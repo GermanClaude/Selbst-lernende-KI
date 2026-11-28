@@ -4,6 +4,18 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.91.0 – 2026-11-28
+
+- **Umlaute überall:** Nova zeigt jetzt auch in der **Premium-Übersicht** und in zusammengesetzten Wörtern
+  (z. B. „Börsen-Coach") echte Umlaute statt „ae/oe/ue". (Die Übersicht lief bisher an der Umwandlung vorbei;
+  dazu greift die Wort-Erkennung jetzt auch in Bindestrich-Wörtern.)
+- **Feedback vereinfacht:** Die Sterne-Bewertungen sind aus der App genommen – „Feedback & Fragen" ist jetzt
+  ein reiner Nachrichten-Kanal an den Entwickler (Text, Anlass, optional Kontakt und Bilder). Keine
+  öffentlichen Rezensionen mehr.
+- **Automaton-Modus (Fundament):** Neue Spiel-Engine (reine Simulation, kein echtes Geld) mit virtuellem
+  Budget, „Verdoppeln als Belohnung" bis zu einer Obergrenze und „pleite = raus" als Strafe. Befehl
+  `/automaton` (start, schritt, stand).
+
 ## 0.90.0 – 2026-11-28
 
 - **Öffentliche Rezensionen werden geprüft:** Eine öffentliche Bewertung erscheint **nicht mehr sofort**,

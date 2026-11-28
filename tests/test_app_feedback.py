@@ -278,22 +278,21 @@ def test_terminal_feedback_asks_step_by_step_and_sends(terminal_fb, tmp_path, ca
     pytest.importorskip("PIL")
     (tmp_path / "mit leer.png").write_bytes(_png())
     cli = terminal_fb(["x", "3",                       # Art: erst Unsinn, dann Idee
-                       "9", "4",                       # Sterne: erst ungueltig
                        "Tolle App", "Zweite Zeile", "",  # Text, leere Zeile = fertig
                        str(tmp_path / "fehlt.png"), f'"{tmp_path / "mit leer.png"}"',
-                       "rueckfrage@example.invalid",
-                       "j", "Testi"])                  # oeffentlich zeigen, als "Testi"
+                       "rueckfrage@example.invalid"])    # Kontakt
     cli._handle_command("/feedback")
     out = capsys.readouterr().out
-    assert "Bitte eine Zahl von 1 bis 4" in out and "Bitte eine Zahl von 1 bis 5" in out
+    assert "Bitte eine Zahl von 1 bis 4" in out
     assert "nicht gefunden" in out and "1 Bild(er) angehaengt" in out
     assert "Danke! Dein Feedback wurde gesendet." in out
     assert "Passwoerter" in out  # Datenschutz-Hinweis vorher
     payload = cli._feedback_post.calls[0]["payload"]
-    assert payload["kind"] == "idee" and payload["stars"] == 4 and payload["text"] == "Tolle App\nZweite Zeile"
+    assert payload["kind"] == "idee" and payload["text"] == "Tolle App\nZweite Zeile"
+    assert payload["stars"] is None  # keine Sterne-Bewertung mehr
     assert payload["contact"] == "rueckfrage@example.invalid" and payload["trigger"] == "menue"
     assert len(payload["images"]) == 1 and payload["images"][0]["name"] == "mit leer.png"
-    assert payload["public"] is True and payload["name"] == "Testi" and payload["install"]
+    assert payload["public"] is False and payload["name"] == "" and payload["install"]
 
 
 def test_terminal_feedback_can_be_cancelled_and_needs_content(terminal_fb, capsys):
@@ -302,13 +301,13 @@ def test_terminal_feedback_can_be_cancelled_and_needs_content(terminal_fb, capsy
         cli._feedback_terminal()
         out = capsys.readouterr().out
         assert "nichts" in out and cli._feedback_post.calls == []
-    cli = terminal_fb(["", "5", "q", "", ""])  # "q" als erste Textzeile bricht ab
+    cli = terminal_fb(["", "q", "", ""])  # "q" als erste Textzeile bricht ab
     cli._feedback_terminal()
     assert "Abgebrochen" in capsys.readouterr().out
-    cli = terminal_fb(["", "*****", "", "", ""])  # Sterne als *****
+    cli = terminal_fb(["", "Klappt gut", "", "", ""])  # ohne Art-Angabe = Frage
     cli._feedback_terminal()
-    assert cli._feedback_post.calls[0]["payload"]["stars"] == 5
-    assert cli._feedback_post.calls[0]["payload"]["kind"] == "bewertung"
+    assert cli._feedback_post.calls[0]["payload"]["stars"] is None
+    assert cli._feedback_post.calls[0]["payload"]["kind"] == "frage"
 
 
 def test_terminal_hint_once_when_due_and_feedback_after_it_counts_as_popup(terminal_fb, tmp_path, capsys):
@@ -326,7 +325,7 @@ def test_terminal_hint_once_when_due_and_feedback_after_it_counts_as_popup(termi
     with pytest.raises(EOFError):
         cli._loop()
     out = capsys.readouterr().out
-    assert out.count("Magst du Nova bewerten? Tippe /feedback") == 1
+    assert out.count("Magst du Nova kurz Feedback geben? Tippe /feedback") == 1
     assert cli._feedback_post.calls[0]["payload"]["trigger"] == "popup"
     assert not feedback.ist_faellig(cli.config)  # gezeigt + gesendet gemerkt
     assert cli._show_feedback_hint() is False

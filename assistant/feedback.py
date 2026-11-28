@@ -54,7 +54,7 @@ FERN_DATEI = "feedback-endpoint.txt"
 
 APP_NAME = "Nova"          # das Apps-Skript nimmt nur app == "Nova" an (nicht der KI-Name!)
 PAYLOAD_VERSION = 2
-ARTEN = ("bewertung", "feedback", "bug", "idee")
+ARTEN = ("frage", "feedback", "bug", "idee")
 AUSLOESER = ("popup", "menue")
 MAX_BILDER = 5
 MAX_KANTE = 1920
@@ -84,7 +84,9 @@ _STEUERZEICHEN = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ZEIT_FORMAT = "%Y%m%d-%H%M%S"
 
 _ART_ALIAS = {
-    "bewertung": "bewertung", "lob": "bewertung", "sterne": "bewertung",
+    "frage": "frage", "fragen": "frage",
+    # Alte Namen (Sterne-Bewertungen gibt es nicht mehr) laufen als normales Feedback weiter.
+    "bewertung": "feedback", "lob": "feedback", "sterne": "feedback",
     "feedback": "feedback", "sonstiges": "feedback", "anderes": "feedback",
     "bug": "bug", "fehler": "bug", "problem": "bug",
     "idee": "idee", "wunsch": "idee", "vorschlag": "idee",

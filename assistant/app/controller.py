@@ -117,11 +117,13 @@ COMMANDS = [
     ("/mitteilen", "Freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)"),
     ("/sehen", "Live-Sehen: Nova schaut auf Bildschirm/Webcam (an, aus, pause, status)"),
     ("/spiel", "Spielmodus: Nova spielt selbst (z.B. Manor Lords) - start, nacht, stopp, kalibrieren"),
+    ("/automaton", "Automaton-Modus (Spiel, reine Simulation): virtuelles Budget, Agenten verdoppeln sich bei "
+                   "Erfolg - start, schritt, stand, stop"),
     ("/sehen handy", "Handy als Kamera koppeln (QR-Code)"),
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
-    ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
+    ("/feedback", "Feedback & Fragen an den Entwickler schicken"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
@@ -340,10 +342,12 @@ class AppController(CLI):
         self._state_changed()   # Seitenleiste/Abzeichen gleich aktualisieren
 
     def premium_uebersicht(self) -> dict:
-        """Alle Stufen und ihre Funktionen - fuer die Uebersicht im Fenster (aktive Stufe hervorgehoben)."""
+        """Alle Stufen und ihre Funktionen - fuer die Uebersicht im Fenster (aktive Stufe hervorgehoben).
+        Mit echten Umlauten (schoen_alles wandelt ae/oe/ue der Funktionstexte um)."""
         from .. import premium as PM
+        from ..anzeige import schoen_alles
 
-        return PM.uebersicht(self.config.project_root)
+        return schoen_alles(PM.uebersicht(self.config.project_root))
 
     # -- Konnektoren (externe Dienste per MCP, assistant/konnektoren.py) ----------------
     def konnektoren_info(self) -> dict:
@@ -2528,7 +2532,7 @@ class AppController(CLI):
         if text:
             self._event({"type": "image_progress", "text": schoen(text)})
 
-    # -- Feedback & Bewertung -------------------------------------------------------------
+    # -- Feedback & Fragen ----------------------------------------------------------------
     def feedback_status(self) -> dict:
         """GET /api/feedback (kann einmal am Tag kurz im Netz nachsehen, ob ein Postfach da ist)."""
         from .. import feedback
@@ -2561,7 +2565,7 @@ class AppController(CLI):
                 text=str(data.get("text") or ""), contact=str(contact) if contact else None,
                 bilder=images or None, trigger=str(data.get("trigger") or "menue"),
                 oeffentlich=data.get("public") is True, name=str(data.get("name") or "")[:200],
-                hardware=data.get("hardware") is True, stern_pflicht=True,
+                hardware=data.get("hardware") is True,
                 post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()
@@ -2572,15 +2576,8 @@ class AppController(CLI):
         return ergebnis.als_antwort()
 
     def bewertungen(self) -> dict:
-        """GET /api/bewertungen - Durchschnitt und oeffentliche Rezensionen (1 Stunde gemerkt)."""
-        from .. import feedback
-
-        try:
-            daten = feedback.bewertungen(self.config, fetch=self._feedback_fetch)
-        except Exception as exc:  # noqa: BLE001
-            logger.info("Bewertungen: %s", type(exc).__name__)
-            daten = None
-        return {"ok": True, "bewertungen": daten}
+        """GET /api/bewertungen - Sterne-Bewertungen gibt es nicht mehr, bleibt fuer alte Clients leer."""
+        return {"ok": True, "bewertungen": None}
 
     def feedback_seen(self, which: str = "gezeigt") -> dict:
         """POST /api/feedback/gezeigt (Pop-up erscheint) und /api/feedback/spaeter (weggeklickt):

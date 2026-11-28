@@ -253,7 +253,8 @@ def test_payload_hat_genau_die_vereinbarten_felder():
 
 
 @pytest.mark.parametrize("kind, erwartet", [
-    ("bewertung", "bewertung"), ("Lob", "bewertung"), ("fehler", "bug"), ("BUG", "bug"),
+    ("frage", "frage"), ("Frage", "frage"), ("fehler", "bug"), ("BUG", "bug"),
+    ("bewertung", "feedback"), ("Lob", "feedback"),
     ("idee", "idee"), ("Vorschlag", "idee"), ("sonstiges", "feedback"), ("", "feedback"),
     (None, "feedback"), ("<script>", "feedback"),
 ])
@@ -627,7 +628,7 @@ def test_abschicken_ganzer_weg(tmp_path):
     assert erg.als_antwort() == {"ok": True, "status": "gesendet",
                                  "message": "Danke! Dein Feedback wurde gesendet."}
     gesendet = json.loads(post.calls[0][1]["data"])
-    assert (gesendet["kind"], gesendet["stars"], gesendet["trigger"]) == ("bewertung", 5, "popup")
+    assert (gesendet["kind"], gesendet["trigger"]) == ("feedback", "popup")
     assert gesendet["brain"] == "claude/claude-opus-5-5" and len(gesendet["images"]) == 1
     assert not feedback.ist_faellig(cfg, JETZT + timedelta(days=11))  # gerade Feedback gegeben
     assert feedback.ist_faellig(cfg, JETZT + timedelta(days=12))

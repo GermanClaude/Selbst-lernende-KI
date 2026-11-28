@@ -2,7 +2,7 @@
    Genutzt von app.js fuer:
      * Bilder anhaengen (Chat, Feedback): erlaubte Typen, Zielgroesse, PNG oder JPEG, Namen
      * Bilder vom Server: nur eigene Adressen /api/bild/<h|e>/<name> (+ ?t=TOKEN)
-     * Feedback: Sterne, Art, Nachfrage-Karte (wann sie erscheinen darf)
+     * Feedback: Art, Nachfrage-Karte (wann sie erscheinen darf)
      * Bildgenerator-Einstellungen (AI Horde / Cloudflare)
    Im Fenster: window.NovaHelfer. In Node: require('.../helfer.js'). */
 (function (root, factory) {
@@ -207,31 +207,25 @@
   const textGewinnt = (text) => !!String(text == null ? '' : text).trim();
 
   // ---------------------------------------------------------------------
-  // Feedback & Bewertung
+  // Feedback & Fragen
   // ---------------------------------------------------------------------
   /** Art-Chips: [Wert fuer den Server, Beschriftung, Symbol] */
   const FEEDBACK_ARTEN = [
-    ['bewertung', 'Lob/Bewertung', 'star'],
+    ['frage', 'Frage', 'chat'],
     ['bug', 'Fehler', 'bug'],
     ['idee', 'Idee', 'brain'],
     ['feedback', 'Sonstiges', 'chat'],
   ];
-  const STERNE_TEXT = ['', 'Gefällt mir gar nicht', 'Eher nicht so', 'Geht so', 'Gut', 'Super!'];
 
-  /** Sterne 1–5, sonst null */
-  function sterne(v) {
-    const n = Number(v);
-    return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
-  }
 
-  /** Art fuer den Server (bewertung|bug|idee|feedback) */
+  /** Art fuer den Server (frage|bug|idee|feedback) */
   function feedbackArt(v) {
     const s = String(v == null ? '' : v).toLowerCase();
     return FEEDBACK_ARTEN.some((a) => a[0] === s) ? s : 'feedback';
   }
 
-  /** Ist etwas zum Senden da? (Sterne, Text oder Bilder) */
-  const feedbackLeer = (stars, text, bilder) => !sterne(stars) && !String(text == null ? '' : text).trim() && !(bilder > 0);
+  /** Ist etwas zum Senden da? (Text oder Bilder) */
+  const feedbackLeer = (stars, text, bilder) => !String(text == null ? '' : text).trim() && !(bilder > 0);
 
   /** Nachricht fuer POST /api/feedback (Bilder: [{name, data}]). */
   function feedbackDaten(f) {
@@ -239,39 +233,15 @@
     const contact = String(x.contact == null ? '' : x.contact).replace(/\s+/g, ' ').trim().slice(0, 200);
     return {
       kind: feedbackArt(x.kind),
-      stars: sterne(x.stars),
       text: String(x.text == null ? '' : x.text).trim().slice(0, 20000),
       contact,
       images: (Array.isArray(x.images) ? x.images : []).filter((b) => b && istBildDaten(b.data))
         .slice(0, MAX_FEEDBACK).map((b) => ({ name: dateiName(b.name, dataUrlTyp(b.data)), data: b.data })),
       trigger: x.trigger === 'popup' ? 'popup' : 'menue',
-      public: x.public === true && sterne(x.stars) !== null,
-      name: x.public === true ? String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().slice(0, 40) : '',
       hardware: x.hardware === true,
     };
   }
 
-  /** Antwort von GET /api/bewertungen -> {anzahl, schnitt, text, rezensionen} oder null */
-  function bewertungAnzeige(r) {
-    const b = r && typeof r === 'object' && r.bewertungen && typeof r.bewertungen === 'object' ? r.bewertungen : null;
-    if (!b) return null;
-    const anzahl = Number(b.anzahl);
-    const schnitt = Number(b.schnitt);
-    if (!Number.isInteger(anzahl) || anzahl < 1 || !(schnitt >= 1 && schnitt <= 5)) return null;
-    const voll = Math.max(0, Math.min(5, Math.round(schnitt)));
-    const rezensionen = (Array.isArray(b.oeffentlich) ? b.oeffentlich : []).filter((x) => x && typeof x === 'object'
-      && sterne(x.sterne) !== null && typeof x.text === 'string' && x.text.trim()).slice(0, 30).map((x) => ({
-      sterne: sterne(x.sterne), text: x.text.trim().slice(0, 600), name: String(x.name || 'Anonym').slice(0, 40),
-      datum: /^\d{4}-\d{2}-\d{2}$/.test(String(x.datum || '')) ? String(x.datum) : '' }));
-    return {
-      anzahl, schnitt, sterne: '★'.repeat(voll) + '☆'.repeat(5 - voll),
-      schnittText: schnitt.toFixed(1).replace('.', ','),
-      anzahlText: anzahl === 1 ? '1 Bewertung' : anzahl + ' Bewertungen',
-      rezensionen,
-    };
-  }
-
-  /** Antwort von POST /api/feedback -> {art: gesendet|gespeichert|fehler, text} */
   function feedbackErgebnis(r) {
     const o = r && typeof r === 'object' ? r : {};
     const msg = String(o.message == null ? '' : o.message).trim();
@@ -413,8 +383,8 @@
     typ, zielMass, behalten, kodierung, hatTransparenz, pruefSchritt, dataUrlTyp, dataUrlBytes, mitTyp,
     istBildDaten, dateiName, anzeigeName, bildUrl, normBilder, anzahlBilder, bildText, groesseText,
     gesamtLaenge, neueId, echoSchluessel, textGewinnt,
-    FEEDBACK_ARTEN, STERNE_TEXT, sterne, feedbackArt, feedbackLeer, feedbackDaten, feedbackErgebnis, nachfrageFrei,
-    bewertungAnzeige,
+    FEEDBACK_ARTEN, feedbackArt, feedbackLeer, feedbackDaten, feedbackErgebnis, nachfrageFrei,
+
     ANBIETER, normBilderSetup, aktivText, kontoIdOk, tokenOk, cloudflareDaten,
   };
 }));

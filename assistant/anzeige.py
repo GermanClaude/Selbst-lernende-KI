@@ -12,8 +12,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-# Wortgrenzen: nicht in Pfaden, Dateinamen, Optionen (--x, -x) - aber in "DeepSeek-Schluessel".
-_WORD = re.compile(r"(?<![\w\\/.=$%])(?<!--)(?<!\s-)[A-Za-z]+(?![\w\\/=(-]|\.\w)")
+# Wortgrenzen: nicht in Pfaden, Dateinamen, Optionen (--x, -x) - aber in zusammengesetzten Woertern wie
+# "DeepSeek-Schluessel" oder "Boersen-Coach" (ein Bindestrich zwischen zwei Buchstaben ist ein Wort-Bindestrich).
+_WORD = re.compile(r"(?<![\w\\/.=$%])(?<!--)(?<!\s-)[A-Za-z]+(?![\w\\/=(]|--|-[^A-Za-z]|-$|\.\w)")
 
 
 @lru_cache(maxsize=1)

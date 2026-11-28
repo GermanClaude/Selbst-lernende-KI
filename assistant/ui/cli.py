@@ -79,7 +79,7 @@ Sonderbefehle (mit '/' beginnen):
                        Infostealern (nur lesen, Windows). Danach: "Was haeltst du davon?" fragen.
   /scan datei <pfad>  - eine einzelne Datei pruefen (Signatur, SHA256, Windows Defender)
   /scan ignorieren <nr ...> - harmlose Funde (Nummern aus dem letzten Bericht) kuenftig nicht melden
-  /feedback           - Feedback & Bewertung an den Entwickler schicken (auch /bewertung)
+  /feedback           - Feedback & Fragen an den Entwickler schicken (auch /bewertung)
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -287,7 +287,7 @@ class CLI:
         self.tool_ctx.extra["on_image"] = self._on_image
         self.tool_ctx.extra["on_image_progress"] = self._on_image_progress
         self._bild_fortschritt = ""
-        # Feedback & Bewertung: Nutzungszeit (fuer die Nachfrage), Ausgang nachsenden.
+        # Feedback & Fragen: Nutzungszeit (fuer die Nachfrage), Ausgang nachsenden.
         # _feedback_post/_feedback_fetch: fuer Tests austauschbar (None = echtes Netz).
         self._feedback_post = None
         self._feedback_fetch = None
@@ -657,19 +657,15 @@ class CLI:
             logger.info("Bild-Hinweis nicht gemerkt: %s", exc)
         return True
 
-    # -- Feedback & Bewertung ------------------------------------------------------
+    # -- Feedback & Fragen ------------------------------------------------------
     def _feedback_terminal(self) -> None:
         """/feedback im Terminal: Art, Sterne, Text, Bilder, Kontakt nacheinander abfragen."""
         from .. import feedback
         from ..bilder import BildFehler
 
         trigger = "popup" if self._feedback_from_hint else "menue"
-        print(_c("\nFeedback & Bewertung", BOLD))
-        schnitt = feedback.bewertungen(self.config, fetch=self._feedback_fetch, netz=self._feedback_fetch is None)
-        if schnitt and schnitt["anzahl"]:
-            print(_c(f"Nova steht gerade bei {feedback.sterne_text(schnitt['schnitt'])} "
-                     f"({str(schnitt['schnitt']).replace('.', ',')} von 5, {schnitt['anzahl']} Bewertungen).", CYAN))
-        print(_c("Text, Bewertung, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. "
+        print(_c("\nFeedback & Fragen", BOLD))
+        print(_c("Text, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. "
                  "Bitte keine Passwoerter oder privaten Daten. (q = abbrechen)", GREY))
         try:
             auswahl = "  ".join(f"{i} = {label}" for i, (_, label) in enumerate(FEEDBACK_ARTEN, 1))
@@ -682,16 +678,7 @@ class CLI:
                     kind = FEEDBACK_ARTEN[int(antwort) - 1][0]
                     break
                 print(_c(f"Bitte eine Zahl von 1 bis {len(FEEDBACK_ARTEN)} eingeben.", YELLOW))
-            while True:
-                antwort = _feedback_frage("Wie viele Sterne gibst du? (1-5, Enter = keine): ")
-                if not antwort:
-                    stars = None
-                    break
-                if antwort.strip("*") == "" or (antwort.isdigit() and 1 <= int(antwort) <= 5):
-                    stars = len(antwort) if antwort.strip("*") == "" else int(antwort)
-                    if 1 <= stars <= 5:
-                        break
-                print(_c("Bitte eine Zahl von 1 bis 5 (oder einfach Enter).", YELLOW))
+            stars = None  # Sterne-Bewertungen gibt es nicht mehr
             print(_c("Was gefaellt dir? Was koennen wir besser machen? Fehler bitte genau beschreiben.", CYAN))
             print(_c("(Mehrere Zeilen moeglich - eine leere Zeile beendet den Text.)", GREY))
             zeilen: list[str] = []
@@ -715,16 +702,6 @@ class CLI:
                     print(_c(str(exc), YELLOW))
             contact = _feedback_frage("Deine E-Mail fuer Rueckfragen (optional, Enter = keine): ")
             oeffentlich, name = False, ""
-            if stars is not None and text.strip():
-                ab = feedback.naechste_rezension(self.config)
-                if ab is not None:
-                    print(_c("Oeffentlich rezensieren geht nur einmal pro Woche - wieder ab "
-                             + ab.strftime("%d.%m.%Y") + ". Deine Sterne zaehlen trotzdem.", GREY))
-                antwort = "" if ab is not None else _feedback_frage(
-                    "Deine Bewertung oeffentlich zeigen (Sterne + Text, ohne E-Mail)? [j/N]: ")
-                oeffentlich = antwort.lower() in ("j", "ja", "y", "yes")
-                if oeffentlich:
-                    name = _feedback_frage("Unter welchem Namen? (Enter = anonym): ")
         except _FeedbackAbbruch:
             print(_c("Abgebrochen - es wurde nichts gesendet.", GREY))
             return
@@ -737,7 +714,7 @@ class CLI:
             return
         try:
             ergebnis = feedback.abschicken(self.config, kind, stars, text, contact or None, bilder, trigger,
-                                           oeffentlich=oeffentlich, name=name, stern_pflicht=True,
+                                           oeffentlich=oeffentlich, name=name,
                                            post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()
@@ -762,7 +739,7 @@ class CLI:
         from .. import feedback
 
         self._feedback_hint_shown = True
-        print(_c(f"\n[Magst du {self.config.ki.name} bewerten? Tippe /feedback - dauert nur eine Minute.]", CYAN))
+        print(_c(f"\n[Magst du {self.config.ki.name} kurz Feedback geben? Tippe /feedback - dauert nur eine Minute.]", CYAN))
         try:
             feedback.gezeigt(root=self.config)
         except Exception as exc:  # noqa: BLE001
@@ -2919,6 +2896,8 @@ class CLI:
             self._livecode_command(cmd.split()[1:])
         elif base in ("/mitteilen", "/nutzerinfo"):
             self._mitteilen_command(cmd.split()[1:])
+        elif base in ("/automaton", "/automat"):
+            self._automaton_command(cmd.split()[1:])
         elif base in ("/versionen", "/version"):
             self._print_versions()
         elif base in ("/zurueck", "/zurück"):
@@ -3814,6 +3793,46 @@ class CLI:
                  f"{'wird gesendet' if T.name_teilen(root) else 'wird NICHT gesendet'}), Stufe, Nutzungszeit, "
                  "Version - kein echter Name, keine IP.", GREY))
 
+    def _automaton_command(self, args: list) -> None:
+        """Automaton-Modus: ein virtuelles Wirtschafts-Spiel. REINE SIMULATION - kein echtes Geld, kein
+        echtes Netz, keine Wallet. Belohnung = verdoppeln (bis Obergrenze), Strafe = pleite -> raus."""
+        from .. import automaton as AM
+
+        root = self.config.project_root
+        sub = args[0].lower() if args else "stand"
+        if sub in ("start", "neu"):
+            ziel = " ".join(args[1:]).strip()
+            w = AM.neu(ziel=ziel or "Aus dem Startbudget mehr machen")
+            AM.speichern(root, w)
+            print(_c("Automaton-Modus gestartet - SIMULATION (kein echtes Geld, kein echtes Netz, keine Wallet). "
+                     f"Ziel: {w.ziel}. Startbudget {w.start_guthaben:g} (virtuell), Obergrenze {w.max_agenten} "
+                     "Agenten. Weiter: /automaton schritt [Anzahl]  |  Stand: /automaton stand.", GREEN))
+            return
+        w = AM.laden(root)
+        if w is None:
+            print(_c("Noch kein Automaton laeuft. Start: /automaton start [dein Ziel].", GREY))
+            return
+        if sub == "ziel" and args[1:]:
+            w.ziel = " ".join(args[1:])[:200]
+            AM.speichern(root, w)
+            print(_c(f"Ziel gesetzt: {w.ziel}", GREEN))
+            return
+        if sub in ("schritt", "runde", "lauf", "laufen"):
+            try:
+                n = int(args[1]) if args[1:] else 1
+            except ValueError:
+                n = 1
+            AM.laufen(w, max(1, min(n, 1000)))
+            AM.speichern(root, w)
+        elif sub in ("stop", "aus", "ende"):
+            print(_c("Automaton angehalten. Der Stand bleibt gespeichert - weiter mit /automaton schritt.", GREEN))
+            return
+        s = AM.stand(w)
+        print(_c(f"Automaton - Runde {s['runde']} | Ziel: {s['ziel'] or '-'}", BOLD))
+        print(_c(f"  Agenten: {s['agenten']}/{s['max_agenten']}  |  Budget gesamt: {s['gesamt_guthaben']:g} "
+                 f"(virtuell)  |  bester: {s['bester']:g}  |  Generationen: {s['generationen']}", GREY))
+        print(_c("  Reine Simulation - es fliesst kein echtes Geld. Mehr Runden: /automaton schritt 20", GREY))
+
     def _livecode_command(self, args: list) -> None:
         """Live-Coding-Fenster (Premium) oeffnen/schliessen: zeigt live, was Nova schreibt."""
         from .. import premium as PM
@@ -4102,7 +4121,7 @@ BILD_HINWEIS = (
     "erstellte Bilder werden dort mit LAION f\u00fcr Forschung geteilt) bzw. an Cloudflare, wenn du es "
     "eingerichtet hast. Schreib deshalb keine pers\u00f6nlichen Daten in Bildbeschreibungen."
 )
-FEEDBACK_ARTEN = [("bewertung", "Lob/Bewertung"), ("bug", "Fehler"), ("idee", "Idee"), ("feedback", "Sonstiges")]
+FEEDBACK_ARTEN = [("frage", "Frage"), ("bug", "Fehler"), ("idee", "Idee"), ("feedback", "Sonstiges")]
 _TEIL = re.compile(r'"([^"]*)"|\'([^\']*)\'|(\S+)')
 _BILD_MARKDOWN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _BILD_ADRESSE = re.compile(r"data:image/[^\s)]+|(?:https?://[^\s/)]+)?/api/bild/[^\s)]+", re.I)
