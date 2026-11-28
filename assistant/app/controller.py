@@ -125,6 +125,7 @@ COMMANDS = [
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
     ("/discord", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
+    ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
@@ -294,6 +295,7 @@ class AppController(CLI):
             "premium_kennung": self._premium_kennung_wenn_shop(),
             "telemetrie_fragen": self._telemetrie_fragen(),
             "alter_fragen": self._alter_fragen(),
+            "zeitkapseln_faellig": self._zeitkapseln_faellig(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
 
@@ -329,6 +331,24 @@ class AppController(CLI):
             return _alter_zahl(load_about(root)) is None
         except Exception:  # noqa: BLE001
             return False
+
+    def _zeitkapseln_faellig(self) -> list[dict]:
+        """Faellige, noch nicht gezeigte Zeitkapseln fuer die sanfte Erinnerung im Fenster."""
+        try:
+            from .. import zeitkapsel as ZK
+
+            return [{"id": e["id"], "text": e["text"], "erstellt": e["erstellt"]}
+                    for e in ZK.faellige(self.config.project_root)]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def zeitkapseln_gesehen(self, ids: list) -> dict:
+        """Die genannten faelligen Zeitkapseln als gezeigt merken (erscheinen nicht erneut von selbst)."""
+        from .. import zeitkapsel as ZK
+
+        ZK.als_gezeigt_merken(self.config.project_root, [str(i) for i in (ids or [])])
+        self._state_changed()
+        return {"ok": True}
 
     def alter_setzen(self, alter: str) -> dict:
         """Antwort auf die Alters-Abfrage. Leer/ungueltig = uebersprungen (nichts gespeichert).

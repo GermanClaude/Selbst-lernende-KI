@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.98.0 – 2026-11-28
+
+- **Zeitkapsel – Nova wird dein Lebensbegleiter:** Du kannst dir selbst eine Nachricht, ein Ziel oder eine
+  Frage für später hinterlegen – z. B. `/zeitkapsel in 1 jahr: Hast du den Job gewechselt?` oder
+  `/zeitkapsel 24.12.2027: Frohe Weihnachten, wie geht es dir?`. Am fälligen Tag bringt Nova sie **einmal
+  behutsam** wieder zur Sprache (sie handelt nicht von selbst wie bei `/zeitplan`, sie erinnert nur). Zeitpunkt
+  geht relativ („in 3 Monaten") oder als Datum. Alles bleibt lokal auf deinem PC. In der Seitenleiste unter
+  „Wissen → Zeitkapsel"; abschließen mit `/zeitkapsel erledigt <Nr>`.
+
 ## 0.97.0 – 2026-11-28
 
 - **Beim ersten Start fragt Nova freiwillig nach deinem Alter:** Ein kleines Fenster fragt einmalig, wie alt

@@ -1389,6 +1389,17 @@
     try { await post('/api/alter', { alter: String(wert || '') }); } catch (_) { /* egal, wird erneut gefragt */ }
   }
 
+  // Zeitkapsel: faellige Nachrichten ans spaetere Ich einmal pro Sitzung sanft als Karte zeigen.
+  let kapselnGezeigt = false;
+  function zeigeFaelligeKapseln(liste) {
+    if (!Array.isArray(liste) || !liste.length) return;
+    const zeilen = liste.map((k) => '• „' + String(k.text || '') + '“').join('\n');
+    addCard('info', 'Zeitkapsel – das hast du dir für heute aufgehoben:\n\n' + zeilen
+      + '\n\nMehr dazu: /zeitkapsel (abschließen: /zeitkapsel erledigt <Nr>).');
+    const ids = liste.map((k) => k.id).filter(Boolean);
+    post('/api/zeitkapsel/gesehen', { ids }).catch(() => { /* beim naechsten Start erneut */ });
+  }
+
   // Pop-up fuer Nachrichten/Rundrufe des Entwicklers (Kundendienst / Update-Hinweis).
   function zeigeEntwicklerNachricht(text) {
     text = String(text || '').trim();
@@ -1516,6 +1527,10 @@
     if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
     // Alters-Abfrage erst, wenn die Einwilligungs-Abfrage nicht (mehr) ansteht - nie zwei Pop-ups auf einmal.
     else if (s.alter_fragen && !alterGezeigt && !s.telemetrie_fragen) { alterGezeigt = true; openAlter(); }
+    // Faellige Zeitkapseln als sanfte Karte, sobald der Verlauf geladen ist (einmal pro Sitzung).
+    if (historyReady && !kapselnGezeigt && s.zeitkapseln_faellig && s.zeitkapseln_faellig.length) {
+      kapselnGezeigt = true; zeigeFaelligeKapseln(s.zeitkapseln_faellig);
+    }
 
     // Gehirn (Karte in der Seitenleiste oeffnet "Gehirn & Schluessel")
     const prov = String(s.provider || '');

@@ -191,6 +191,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + _SELBSTSCHUTZ
         + _premium_werbung()
         + _gemeinschaft_block()
+        + _ZEITKAPSEL
         + _entwickler_block(config)
         + _rollen_block(config)
         + f"=== DEINE WERTE & GRENZEN ===\n{values}\n\n"
@@ -265,6 +266,16 @@ def _rollen_block(config: Config) -> str:
         return rollen.prompt_block(config.project_root)
     except Exception:  # noqa: BLE001
         return ""
+
+
+_ZEITKAPSEL = (
+    "=== ZEITKAPSEL (dein Lebensbegleiter) ===\n"
+    "Es gibt die Zeitkapsel: Der Mensch kann sich selbst eine Nachricht, ein Ziel oder eine Frage fuer "
+    "spaeter hinterlegen (Befehl /zeitkapsel, z.B. '/zeitkapsel in 1 jahr: Hast du den Job gewechselt?'). "
+    "Am faelligen Tag zeigst du sie ihm einmal behutsam wieder. Wenn jemand von einem Vorsatz, Ziel, "
+    "einer offenen Frage oder einem Moment spricht, auf den er spaeter zurueckblicken moechte, biete die "
+    "Zeitkapsel freundlich an - aber draenge nicht.\n\n"
+)
 
 
 def _gemeinschaft_block() -> str:

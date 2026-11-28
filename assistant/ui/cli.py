@@ -81,6 +81,8 @@ Sonderbefehle (mit '/' beginnen):
   /scan ignorieren <nr ...> - harmlose Funde (Nummern aus dem letzten Bericht) kuenftig nicht melden
   /feedback           - Feedback & Bewertung an den Entwickler schicken (auch /bewertung)
   /discord            - zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch) - oeffnet den Browser
+  /zeitkapsel         - Nachricht/Ziel/Frage an dein spaeteres Ich; Nova erinnert dich am faelligen Tag
+                       (z.B. "/zeitkapsel in 1 jahr: Hast du den Job gewechselt?")
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -781,6 +783,96 @@ class CLI:
             print(_c("(im Browser geoeffnet)", GREY))
         else:
             print(_c("Kopiere den Link einfach in deinen Browser, falls er sich nicht von selbst oeffnet.", GREY))
+
+    def _zeitkapsel_command(self, rest: str) -> None:
+        """/zeitkapsel: Nachricht an dein spaeteres Ich anlegen, auflisten, abschliessen oder loeschen."""
+        from datetime import date
+
+        from .. import zeitkapsel as ZK
+
+        rest = (rest or "").strip()
+        sub = rest.split()[0].lower() if rest else ""
+        root = self.config.project_root
+
+        def _format(e: dict, nr: int) -> str:
+            faellig = date.fromisoformat(e["faellig"])
+            offen_tage = (faellig - ZK.heute()).days
+            wann = (f"faellig seit {faellig:%d.%m.%Y}" if offen_tage < 0
+                    else f"heute faellig" if offen_tage == 0 else f"am {faellig:%d.%m.%Y}")
+            marke = "· " if offen_tage <= 0 else "  "
+            return f"  {nr}. {marke}[{wann}] {e['text']}"
+
+        if sub in ("hilfe", "help", "?"):
+            print(_c("\nZeitkapsel - eine Nachricht an dein spaeteres Ich:", BOLD))
+            print(_c("  /zeitkapsel in 1 jahr: Hast du den Job gewechselt?", CYAN))
+            print(_c("  /zeitkapsel 24.12.2027: Frohe Weihnachten, wie geht es dir?", CYAN))
+            print(_c("  Zeitpunkt: 'in 3 tagen/wochen/monaten/jahren', 'morgen', '24.12.' oder '2027-12-24'.", GREY))
+            print(_c("  /zeitkapsel            - alle offenen Kapseln zeigen", GREY))
+            print(_c("  /zeitkapsel erledigt 2 - Kapsel Nr. 2 abschliessen", GREY))
+            print(_c("  /zeitkapsel loeschen 2 - Kapsel Nr. 2 loeschen", GREY))
+            return
+
+        if sub in ("erledigt", "fertig", "abschliessen", "loeschen", "entfernen", "weg"):
+            teile = rest.split()
+            offen = ZK.offen(root)
+            try:
+                nr = int(teile[1])
+                eintrag = offen[nr - 1]
+            except (IndexError, ValueError):
+                print(_c("Welche Nummer? Beispiel: /zeitkapsel erledigt 1 (Nummern zeigt /zeitkapsel).", YELLOW))
+                return
+            if sub in ("loeschen", "entfernen", "weg"):
+                ZK.loeschen(root, eintrag["id"])
+                print(_c(f"Zeitkapsel geloescht: {eintrag['text']}", GREY))
+            else:
+                ZK.erledigen(root, eintrag["id"])
+                print(_c(f"Zeitkapsel abgeschlossen: {eintrag['text']}", GREY))
+            return
+
+        if ":" in rest:
+            wann, _, text = rest.partition(":")
+            try:
+                eintrag = ZK.anlegen(root, wann.strip(), text.strip())
+            except ZK.ZeitkapselFehler as exc:
+                print(_c(str(exc), YELLOW))
+                return
+            faellig = date.fromisoformat(eintrag["faellig"])
+            print(_c(f"\nZeitkapsel angelegt. Ich bringe sie am {faellig:%d.%m.%Y} behutsam wieder zur Sprache.",
+                     CYAN))
+            return
+
+        # ohne Argumente: Uebersicht
+        offen = ZK.offen(root)
+        if not offen:
+            print(_c("\nDu hast noch keine Zeitkapsel. Eine anlegen:", BOLD))
+            print(_c("  /zeitkapsel in 1 jahr: Hast du den Job gewechselt?", CYAN))
+            print(_c("  Mehr Beispiele: /zeitkapsel hilfe", GREY))
+            return
+        print(_c("\nDeine Zeitkapseln (· = jetzt faellig):", BOLD))
+        for i, e in enumerate(offen, 1):
+            print(_c(_format(e, i), CYAN if (date.fromisoformat(e["faellig"]) - ZK.heute()).days <= 0 else GREY))
+        print(_c("  Abschliessen: /zeitkapsel erledigt <Nr> · Loeschen: /zeitkapsel loeschen <Nr>", GREY))
+
+    def _show_zeitkapseln(self) -> bool:
+        """Beim Start einmal die faelligen Zeitkapseln sanft zeigen (und als gezeigt merken)."""
+        from datetime import date
+
+        from .. import zeitkapsel as ZK
+
+        try:
+            faellig = ZK.faellige(self.config.project_root)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Zeitkapsel-Start: %s", exc)
+            return False
+        if not faellig:
+            return False
+        print(_c("\n[Zeitkapsel] Du hast dir das fuer heute aufgehoben:", BOLD))
+        for e in faellig:
+            erstellt = date.fromisoformat(e["erstellt"])
+            print(_c(f"  „{e['text']}“  (notiert am {erstellt:%d.%m.%Y})", CYAN))
+        print(_c("  Mehr dazu: /zeitkapsel  (abschliessen: /zeitkapsel erledigt <Nr>)", GREY))
+        ZK.als_gezeigt_merken(self.config.project_root, [e["id"] for e in faellig])
+        return True
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -2728,6 +2820,7 @@ class CLI:
             self._abgleich_starten()  # Gedaechtnis mit Cloud/anderen Novas abgleichen (wenn eingerichtet)
             self._plugins_starten()   # Plugins (MCP) fuer alle Modelle
             self._premium_laden()     # Nova Premium (geschlossen), falls freigeschaltet
+            self._show_zeitkapseln()  # faellige Zeitkapseln einmal sanft zeigen
             self._loop()
         except (KeyboardInterrupt, EOFError):
             print()
@@ -3027,6 +3120,8 @@ class CLI:
             self._feedback_terminal()
         elif base in ("/discord", "/community", "/server"):
             self._discord_command()
+        elif base in ("/zeitkapsel", "/kapsel", "/zukunft"):
+            self._zeitkapsel_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

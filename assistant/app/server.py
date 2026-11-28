@@ -489,6 +489,8 @@ class AppServer:
                     return self._json(ctl.telemetrie_einwilligung(bool(body.get("an"))))
                 if url.path == "/api/alter":
                     return self._json(ctl.alter_setzen(str(body.get("alter") or "")))
+                if url.path == "/api/zeitkapsel/gesehen":
+                    return self._json(ctl.zeitkapseln_gesehen(body.get("ids") or []))
                 if url.path == "/api/konnektoren":     # Konnektor hinzufuegen/entfernen/an-aus/vertrauen
                     return self._json(ctl.konnektoren_aktion(body))
                 if url.path == "/api/send":
