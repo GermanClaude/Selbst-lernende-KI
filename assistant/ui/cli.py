@@ -85,6 +85,8 @@ Sonderbefehle (mit '/' beginnen):
                        (z.B. "/zeitkapsel in 1 jahr: Hast du den Job gewechselt?")
   /proben [thema]     - schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt, Arzt ...); Nova spielt
                        das Gegenueber und gibt danach Feedback. /proben ende beendet die Uebung
+  /rat [an|aus]       - KI-Rat: bei Entscheidungen mehrere Perspektiven abwaegen (Pragmatik, Vision,
+                       Risiken, Herz ...). Danach einfach dein Dilemma schildern
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -915,6 +917,32 @@ class CLI:
         for key, titel, besch in proben.liste():
             print(_c(f"  /proben {key}  - {titel} ({besch})", GREY))
         print(_c("Waehrend der Uebung: „Wie war ich?“ fuer Feedback. Beenden: /proben ende.", GREY))
+
+    def _kirat_command(self, rest: str) -> None:
+        """/rat: den KI-Rat (Entscheidungshilfe mit mehreren Perspektiven) an- oder ausschalten."""
+        from .. import kirat
+
+        sub = (rest or "").strip().lower()
+        root = self.config.project_root
+        name = self.config.ki.name
+
+        if sub in ("an", "ein", "start"):
+            kirat.setzen(root, True)
+            print(_c(f"\nKI-Rat ist an. Schildere {name} jetzt deine Entscheidung oder dein Dilemma - "
+                     "mehrere Perspektiven kommen zu Wort, dann waegt sie ab.", CYAN))
+            return
+        if sub in ("aus", "stopp", "stop", "beenden"):
+            kirat.setzen(root, False)
+            print(_c("KI-Rat ist aus. Wieder einschalten: /rat an.", GREY))
+            return
+
+        zustand = "an" if kirat.aktiv(root) else "aus"
+        print(_c(f"\nKI-Rat (Entscheidungshilfe) - derzeit {zustand}.", BOLD))
+        print(_c("Bei schwierigen Entscheidungen lassen wir mehrere Stimmen kurz zu Wort kommen und waegen ab:",
+                 GREY))
+        for rname, fokus in kirat.RAETE:
+            print(_c(f"  - {rname}: {fokus}", GREY))
+        print(_c("Einschalten: /rat an - dann einfach dein Dilemma schildern. Ausschalten: /rat aus.", CYAN))
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -3172,6 +3200,8 @@ class CLI:
             self._zeitkapsel_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/proben", "/uebung", "/ueben"):
             self._proben_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/rat", "/kirat", "/beraten", "/entscheidung"):
+            self._kirat_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

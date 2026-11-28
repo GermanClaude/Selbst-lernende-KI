@@ -193,6 +193,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + _gemeinschaft_block()
         + _ZEITKAPSEL
         + _proben_block(config)
+        + _kirat_block(config)
         + _entwickler_block(config)
         + _rollen_block(config)
         + f"=== DEINE WERTE & GRENZEN ===\n{values}\n\n"
@@ -284,6 +285,15 @@ def _proben_block(config: Config) -> str:
         from . import proben
 
         return proben.prompt_block(config.project_root)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _kirat_block(config: Config) -> str:
+    try:
+        from . import kirat
+
+        return kirat.prompt_block(config.project_root)
     except Exception:  # noqa: BLE001
         return ""
 

@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.0.0 – 2026-11-28 🎉
+
+Nova erreicht Version 1.0 – vom Werkzeug zum echten Begleiter.
+
+- **Neu: Der KI-Rat – deine Entscheidungshilfe.** Mit `/rat an` (oder in der Seitenleiste unter
+  „Werkzeuge & Modi → KI-Rat") berufst du einen inneren Rat ein: Schilderst du eine Entscheidung oder ein
+  Dilemma, kommen mehrere klar benannte Perspektiven kurz zu Wort – **die Pragmatikerin** (Machbarkeit),
+  **der Visionär** (Chancen), **die Kritikerin** (Risiken), **das Herz** (Werte & Gefühle) und
+  **die Gelassene** („Was zählt in zehn Jahren?"). Danach wägt Nova ab und gibt eine behutsame Empfehlung
+  samt hilfreicher Rückfrage. Es ist **transparent**: das sind Sichtweisen, die Nova einnimmt – keine echten
+  Personen –, und die Entscheidung bleibt immer bei dir. `/rat aus` schaltet ihn wieder ab.
+- Zusammen mit **Zeitkapsel** (1.x) und **Proben-Modus** rundet der KI-Rat Novas Begleiter-Seite ab.
+
 ## 0.99.0 – 2026-11-28
 
 - **Proben-Modus – schwierige Gespräche gefahrlos üben:** Mit `/proben <thema>` (oder in der Seitenleiste
