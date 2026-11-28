@@ -176,7 +176,6 @@
       <button class="sb-btn sb-premium" type="button" id="sb-premium" hidden><span data-icon="star"></span>Premium</button>
       <button class="sb-btn" type="button" id="sb-tour"><span data-icon="compass"></span>Tour starten</button>
       <button class="sb-btn" type="button" data-cmd="/status"><span data-icon="activity"></span>Status</button>
-      <button class="sb-btn" type="button" id="sb-feedback" aria-haspopup="dialog" title="Feedback &amp; Fragen schicken (/feedback)"><span data-icon="star"></span>Feedback &amp; Fragen</button>
       <button class="sb-btn" type="button" data-cmd="/kosten"><span data-icon="coins"></span>Kosten</button>
       <button class="sb-btn" type="button" data-cmd="/update"><span data-icon="refresh"></span>Nach Updates suchen</button>
       <button class="sb-btn" type="button" data-cmd="/versionen"><span data-icon="history"></span>Versionen</button>
@@ -184,6 +183,7 @@
       <button class="sb-btn" type="button" data-cmd="/rechtliches"><span data-icon="shield"></span>Rechtliches</button>
       <button class="sb-btn" type="button" data-cmd="/autostart"><span data-icon="power"></span>Autostart prüfen</button>
       <button class="sb-btn" type="button" data-cmd="/protokoll"><span data-icon="activity"></span>Aktivitäts-Protokoll</button>
+      <button class="sb-btn" type="button" id="sb-feedback" aria-haspopup="dialog" title="Feedback &amp; Bewertung schicken (/feedback)"><span data-icon="star"></span>Feedback &amp; Bewertung<span class="sb-score" id="sb-score" hidden></span></button>
       <button class="sb-btn" type="button" data-cmd="/hilfe"><span data-icon="help"></span>Hilfe</button>
       <button class="sb-btn" type="button" id="sb-terminal" aria-haspopup="dialog"><span data-icon="terminal"></span>Terminal-Version öffnen</button>
     </nav>
@@ -368,7 +368,8 @@
           <span class="fp-ic" aria-hidden="true"><span data-icon="star"></span></span>
           <div class="fp-main">
             <div class="fp-title" id="fp-title">Wie gefällt dir Nova?</div>
-            <div class="fp-sub" id="fp-sub">Sag kurz, wie es dir geht - ein, zwei S\u00e4tze reichen.</div>
+            <div class="fp-sub" id="fp-sub">Wähle ein paar Sterne – ein, zwei Sätze dazu sind freiwillig.</div>
+            <div class="fb-stars fp-stars" id="fp-stars" role="radiogroup" aria-labelledby="fp-title"></div>
           </div>
           <div class="fp-btns">
             <button class="btn small primary" id="fp-write" type="button" aria-haspopup="dialog">Feedback schreiben</button>
@@ -984,7 +985,7 @@
     <div class="dlg-body">
       <p>Damit der Entwickler Nova verbessern und dir bei Bedarf helfen kann, darf Nova – <b>wenn du möchtest</b> –
         ab und zu ein paar <b>anonyme</b> Eckdaten senden: eine zufällige Geräte-Kennung, wie lange du Nova nutzt,
-        ob du schon Feedback gegeben hast, und den <b>Spitznamen</b>, mit dem du angesprochen werden
+        ob du schon eine Bewertung geschrieben hast, und den <b>Spitznamen</b>, mit dem du angesprochen werden
         möchtest (z. B. „Chef“).</p>
       <p><b>Kein echter Name, keine IP-Adresse, keine Gesprächsinhalte.</b> Alles wird verschlüsselt übertragen
         und ist jederzeit abschaltbar (<code>/mitteilen aus</code>; nur den Spitznamen: <code>/mitteilen name aus</code>).</p>
@@ -1048,19 +1049,35 @@
   </div>
 </div>
 
-<!-- Feedback & Fragen -->
+<!-- Feedback & Bewertung -->
 <div class="modal fmodal" id="fmodal" hidden>
   <div class="dialog fdialog" id="fdialog" role="dialog" aria-modal="true" aria-labelledby="fb-title" aria-describedby="fb-sub" tabindex="-1">
     <div class="dlg-head">
-      <div class="dlg-icon"><span data-icon="chat"></span></div>
+      <div class="dlg-icon"><span data-icon="star"></span></div>
       <div class="dlg-titles">
-        <h2 class="dlg-title" id="fb-title">Feedback &amp; Fragen</h2>
+        <h2 class="dlg-title" id="fb-title">Feedback &amp; Bewertung</h2>
         <p class="dlg-sub" id="fb-sub">Sag uns ehrlich, wie es dir mit Nova geht – jede Rückmeldung hilft.</p>
       </div>
       <button class="icon-btn fb-x" id="fb-close" type="button" aria-label="Schließen" title="Schließen (Esc)" data-icon="x"></button>
     </div>
     <div class="dlg-body fb-body" id="fb-form">
       <p class="fb-note" id="fb-note" hidden><span data-icon="info"></span><span id="fb-note-text"></span></p>
+      <div class="fb-score" id="fb-score" hidden>
+        <div class="fbs-top">
+          <span class="fbs-stars" id="fbs-stars" aria-hidden="true"></span>
+          <b class="fbs-avg" id="fbs-avg"></b>
+          <span class="fbs-count" id="fbs-count"></span>
+          <button class="btn small ghost fbs-more" id="fbs-more" type="button" aria-expanded="false" aria-controls="fbs-list" hidden>Rezensionen ansehen</button>
+        </div>
+        <ul class="fbs-list" id="fbs-list" hidden></ul>
+      </div>
+      <div class="fb-pick">
+        <span class="field-label" id="fb-stars-label">Deine Bewertung <span class="opt">(nötig – auch bei Fehlern)</span></span>
+        <div class="fb-rate">
+          <div class="fb-stars" id="fb-stars" role="radiogroup" aria-labelledby="fb-stars-label"></div>
+          <span class="fb-stars-text" id="fb-stars-text" aria-hidden="true"></span>
+        </div>
+      </div>
       <div class="fb-pick">
         <span class="field-label" id="fb-kind-label">Worum geht es?</span>
         <div class="fb-kinds" id="fb-kinds" role="radiogroup" aria-labelledby="fb-kind-label"></div>
@@ -1088,9 +1105,17 @@
         <input class="input" id="fb-contact" type="email" maxlength="200" autocomplete="email" spellcheck="false" inputmode="email">
       </label>
       <div class="fb-public">
-        <label class="fb-check"><input type="checkbox" id="fb-hw"><span>System- &amp; Hardware-Infos mitsenden <span class="opt">(hilft bei Fehlern: CPU, Kerne, RAM, Betriebssystem - keine Namen, keine IDs)</span></span></label>
+        <label class="fb-check"><input type="checkbox" id="fb-pub"><span>Meine Bewertung öffentlich zeigen <span class="opt">(Sterne und Text – nie deine E-Mail · erscheint nach kurzer Prüfung durch den Entwickler · eine Rezension pro Woche)</span></span></label>
+        <p class="field-hint" id="fb-pub-hint" hidden></p>
+        <label class="field" id="fb-name-row" hidden>
+          <span class="field-label">Name für die Rezension <span class="opt">(optional – leer = „Anonym“)</span></span>
+          <input class="input" id="fb-name" type="text" maxlength="40" autocomplete="nickname" spellcheck="false">
+        </label>
       </div>
-      <p class="fb-privacy"><span data-icon="shield"></span><span>Text, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. Bitte keine Passwörter oder privaten Daten.</span></p>
+      <div class="fb-public">
+        <label class="fb-check"><input type="checkbox" id="fb-hw"><span>System- &amp; Hardware-Infos mitsenden <span class="opt">(hilft bei Fehlern: CPU, Kerne, RAM, Betriebssystem – keine Namen, keine IDs)</span></span></label>
+      </div>
+      <p class="fb-privacy"><span data-icon="shield"></span><span>Text, Bewertung, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. Deine Sterne zählen anonym zum Durchschnitt. Bitte keine Passwörter oder privaten Daten.</span></p>
       <p class="fb-err" id="fb-err" role="alert" hidden></p>
     </div>
     <div class="dlg-body fb-done" id="fb-done" role="status" hidden>

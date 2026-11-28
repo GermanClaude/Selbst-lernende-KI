@@ -73,7 +73,7 @@ def test_dialoge_sind_zugaenglich():
         tag = _tag(dlg)
         assert 'role="dialog"' in tag and 'aria-modal="true"' in tag and 'tabindex="-1"' in tag
         assert f'aria-labelledby="{title}"' in tag and title in _ids()
-    for group in ("fb-kinds", "sbi-pick"):
+    for group in ("fb-stars", "fb-kinds", "fp-stars", "sbi-pick"):
         assert 'role="radiogroup"' in _tag(group)
     assert 'aria-label="Angehängte Bilder"' in _tag("att-tray")
     assert 'role="alert"' in _tag("att-err") and 'role="alert"' in _tag("fb-err")
@@ -192,14 +192,18 @@ def test_token_feld_ist_ein_passwortfeld_und_wird_geleert():
 
 
 def test_sichtbare_texte_mit_umlauten():
-    # Sterne-Bewertungen gibt es nicht mehr - Feedback und Fragen bleiben.
     for text in (
-        "Feedback &amp; Fragen", "Jetzt senden", "Abbrechen",
-        "Deine E-Mail f\u00fcr R\u00fcckfragen",
-        "Text, App-Version und Bilder werden per E-Mail an den Entwickler geschickt.",
+        "Feedback &amp; Bewertung", "Jetzt senden", "Abbrechen",
+        "Was gefällt dir? Was können wir besser machen? Fehler bitte genau beschreiben.",
+        "Deine E-Mail für Rückfragen", "Text, Bewertung, App-Version und Bilder werden per E-Mail an den Entwickler "
+        "geschickt. Deine Sterne zählen anonym zum Durchschnitt. Bitte keine Passwörter oder privaten Daten.",
+        "Meine Bewertung öffentlich zeigen", "Name für die Rezension", "Rezensionen ansehen",
+        "Wie gefällt dir Nova?", "Später",
         "Bilder (optional)", "einen Ausschnitt kopieren und hier mit", "Bilder hier ablegen",
     ):
         assert text in HTML, text
+    for text in ("Lob/Bewertung", "Fehler", "Idee", "Sonstiges", "AI Horde – kostenlos, ohne Anmeldung, manchmal kurze Wartezeit"):
+        assert text in HELFER_JS, text
     for text in ("Create a Workers AI API Token", "Use REST API", "dash.cloudflare.com", "Groß ansehen", "Speichern"):
         assert text in APP_JS, text
 

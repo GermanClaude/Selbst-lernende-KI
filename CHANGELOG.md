@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.95.0 – 2026-11-28
+
+- **Feedback & Bewertung ist zurück – mit deiner Freigabe:** Sterne-Bewertungen und öffentliche Rezensionen
+  gibt es wieder. Eine Sterne-Bewertung ist beim Feedback **Pflicht**. Öffentliche Rezensionen erscheinen
+  **erst, wenn der Entwickler sie freigibt** (Moderation gegen Beleidigungen; Freigeben/Ablehnen im
+  Codegenerator). Private Rückmeldungen gehen weiter direkt an den Entwickler. (Die aufgeräumte Seitenleiste
+  und alle neueren Verbesserungen bleiben erhalten.)
+
 ## 0.94.0 – 2026-11-28
 
 - **Nova passt sich deinem Alter an (freiwillig):** Wenn du im Profil („Über mich") dein **Alter** angibst –

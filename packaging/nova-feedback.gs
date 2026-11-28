@@ -1,10 +1,6 @@
 /**
  * Nova Feedback - kleines Google-Apps-Skript, das Feedback aus der App per E-Mail an dich schickt
- * und jede Rueckmeldung zusaetzlich in einer Google-Tabelle ablegt.
- *
- * Hinweis: Sterne-Bewertungen gibt es in der App nicht mehr. Die App schickt nur noch Text
- * (Art: frage | feedback | bug | idee), Kontakt und Bilder. Aeltere App-Versionen koennen noch
- * Sterne mitsenden - sie landen dann weiterhin in der Tabelle, werden aber nicht mehr angezeigt.
+ * und die Sterne-Bewertungen sammelt (Durchschnitt + oeffentliche Rezensionen).
  *
  * Einrichtung: siehe docs/FEEDBACK_EINRICHTEN.md
  * Wichtig: Im oeffentlichen Repo steht KEINE E-Mail-Adresse. Ohne EMPFAENGER schickt das Skript
@@ -32,7 +28,7 @@ var MAX_BILDER = 5;
 var MAX_BILDER_BYTES = 15 * 1024 * 1024;   // MailApp erlaubt 25 MB je Mail
 var MAX_PRO_STUNDE = 30;                    // Schutz vor Spam ueber die oeffentliche Adresse
 var MAX_OEFFENTLICH = 30;                   // so viele oeffentliche Rezensionen liefert der Abruf
-var ARTEN = {frage: 'Frage', feedback: 'Feedback', bug: 'Fehler', idee: 'Idee'};
+var ARTEN = {bewertung: 'Bewertung', feedback: 'Feedback', bug: 'Fehler', idee: 'Idee'};
 var TABELLE_NAME = 'Nova Bewertungen';
 var SPALTEN = ['Datum', 'Sterne', 'Oeffentlich', 'Name', 'Text', 'Version', 'Kennung', 'Sichtbar', 'ID',
                'Kind', 'HW', 'Brain', 'Kontakt', 'Freigegeben'];   // ab 'Kind' neu; 'Freigegeben' = oeffentlich erst nach Pruefung sichtbar
@@ -315,6 +311,9 @@ function doPost(e) {
     var name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     var zeilen = [
       'Art: ' + art,
+      'Sterne: ' + (sterne ? new Array(sterne + 1).join('★') + ' (' + sterne + '/5)' : '-'),
+      'Oeffentlich zeigen: ' + (oeffentlich ? 'ja' + (name ? ' (als "' + name + '")' : ' (ohne Namen)') :
+        (wochenlimit ? 'nein (Wochenlimit - diese Woche schon eine oeffentliche Rezension)' : 'nein')),
       'Version: ' + String(d.version || '?').slice(0, 30),
       'System: ' + String(d.os || '?').slice(0, 120),
       'Gehirn: ' + String(d.brain || '?').slice(0, 80),

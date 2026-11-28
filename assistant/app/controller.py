@@ -123,7 +123,7 @@ COMMANDS = [
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
-    ("/feedback", "Feedback & Fragen an den Entwickler schicken"),
+    ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
@@ -2565,7 +2565,7 @@ class AppController(CLI):
                 text=str(data.get("text") or ""), contact=str(contact) if contact else None,
                 bilder=images or None, trigger=str(data.get("trigger") or "menue"),
                 oeffentlich=data.get("public") is True, name=str(data.get("name") or "")[:200],
-                hardware=data.get("hardware") is True,
+                hardware=data.get("hardware") is True, stern_pflicht=True,
                 post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()
@@ -2576,8 +2576,15 @@ class AppController(CLI):
         return ergebnis.als_antwort()
 
     def bewertungen(self) -> dict:
-        """GET /api/bewertungen - Sterne-Bewertungen gibt es nicht mehr, bleibt fuer alte Clients leer."""
-        return {"ok": True, "bewertungen": None}
+        """GET /api/bewertungen - Durchschnitt und oeffentliche Rezensionen (1 Stunde gemerkt)."""
+        from .. import feedback
+
+        try:
+            daten = feedback.bewertungen(self.config, fetch=self._feedback_fetch)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Bewertungen: %s", type(exc).__name__)
+            daten = None
+        return {"ok": True, "bewertungen": daten}
 
     def feedback_seen(self, which: str = "gezeigt") -> dict:
         """POST /api/feedback/gezeigt (Pop-up erscheint) und /api/feedback/spaeter (weggeklickt):

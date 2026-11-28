@@ -79,7 +79,7 @@ Sonderbefehle (mit '/' beginnen):
                        Infostealern (nur lesen, Windows). Danach: "Was haeltst du davon?" fragen.
   /scan datei <pfad>  - eine einzelne Datei pruefen (Signatur, SHA256, Windows Defender)
   /scan ignorieren <nr ...> - harmlose Funde (Nummern aus dem letzten Bericht) kuenftig nicht melden
-  /feedback           - Feedback & Fragen an den Entwickler schicken (auch /bewertung)
+  /feedback           - Feedback & Bewertung an den Entwickler schicken (auch /bewertung)
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -664,7 +664,7 @@ class CLI:
         from ..bilder import BildFehler
 
         trigger = "popup" if self._feedback_from_hint else "menue"
-        print(_c("\nFeedback & Fragen", BOLD))
+        print(_c("\nFeedback & Bewertung", BOLD))
         print(_c("Text, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. "
                  "Bitte keine Passwoerter oder privaten Daten. (q = abbrechen)", GREY))
         try:
@@ -714,7 +714,7 @@ class CLI:
             return
         try:
             ergebnis = feedback.abschicken(self.config, kind, stars, text, contact or None, bilder, trigger,
-                                           oeffentlich=oeffentlich, name=name,
+                                           oeffentlich=oeffentlich, name=name, stern_pflicht=True,
                                            post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()

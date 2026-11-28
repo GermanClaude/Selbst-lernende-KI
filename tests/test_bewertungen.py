@@ -91,7 +91,6 @@ def test_neue_bewertung_leert_den_speicher(tmp_path):
         status_code = 200
         text = '{"ok": true}'
 
-    feedback.nutzung_hinzufuegen(21 * 60, root=tmp_path)   # oeffentliche Rezension: 20-Minuten-Regel
     erg = feedback.abschicken(cfg, "bewertung", 5, "Top", oeffentlich=True, name="Kim",
                               post=lambda url, **kw: Antwort())
     assert erg.status == "gesendet"

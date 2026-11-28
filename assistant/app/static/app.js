@@ -1083,7 +1083,7 @@
   const tourEl = byId('tour');
   const cmodal = byId('cmodal');
   const amodal = byId('amodal'); // AFK-Modus starten ("Ich bin weg")
-  const fmodal = byId('fmodal'); // Feedback & Fragen
+  const fmodal = byId('fmodal'); // Feedback & Bewertung
   const fdialog = byId('fdialog');
   const lbEl = byId('lightbox'); // Grossansicht eines Bildes
   let chatTray = null;           // angehaengte Bilder im Chat (siehe "Bilder anhaengen")
@@ -9047,24 +9047,88 @@
   }
 
   // =====================================================================
-  // Feedback & Fragen (Dialog) und die Nachfrage-Karte "Wie gefällt dir Nova?"
+  // Feedback & Bewertung (Dialog) und die Nachfrage-Karte "Wie gefällt dir Nova?"
   //  GET  /api/feedback -> {ok, configured, due, pending, max_images}
-  //  POST /api/feedback {kind: frage|bug|idee|feedback, text, contact,
+  //  POST /api/feedback {kind: bewertung|bug|idee|feedback, stars: 1-5|null, text, contact,
   //       images: [{name, data}], trigger: popup|menue} -> {ok, status: gesendet|gespeichert, message} | {ok:false, error}
   //  POST /api/feedback/gezeigt (Karte erscheint) · POST /api/feedback/spaeter ("Später" / ✕)
   //  Das Fenster kennt keine Adresse: verschickt wird nur ueber die KI.
   //  Der Entwurf bleibt erhalten, bis er gesendet ist (nur im Speicher, nie in localStorage).
   // =====================================================================
-  const fb = { kind: 'frage', trigger: 'menue', back: null, at: 0, sending: false, done: '', max: HL.MAX_FEEDBACK,
+  const fb = { stars: null, kind: 'bewertung', trigger: 'menue', back: null, at: 0, sending: false, done: '', max: HL.MAX_FEEDBACK,
     gen: 0, closeTimer: 0 };
   const fbText = byId('fb-text');
   const fbContact = byId('fb-contact');
+  const fbPub = byId('fb-pub');
+  const fbName = byId('fb-name');
+  fbPub.addEventListener('change', () => { byId('fb-name-row').hidden = !fbPub.checked; });
   const fbErr = byId('fb-err');
   const fbGo = byId('fb-go');
   const fbCancel = byId('fb-cancel');
+  const fbStars = byId('fb-stars');
   const fbKinds = byId('fb-kinds');
 
+  /** 5 Sterne als Radiogruppe (Pfeiltasten, Pos1/Ende); onPick(n) */
+  function makeStars(host, onPick, onHover) {
+    host.replaceChildren();
+    for (let n = 1; n <= 5; n++) {
+      const b = h('button', 'fb-star');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', 'false');
+      b.dataset.value = String(n);
+      b.setAttribute('aria-label', (n === 1 ? '1 Stern' : n + ' Sterne') + ' – ' + HL.STERNE_TEXT[n]);
+      b.title = HL.STERNE_TEXT[n];
+      b.tabIndex = n === 1 ? 0 : -1;
+      b.append(icon('star'));
+      b.addEventListener('click', () => onPick(n));
+      b.addEventListener('pointerenter', () => { paintStars(host, n, true); if (onHover) onHover(n); });
+      host.append(b);
+    }
+    host.addEventListener('pointerleave', () => {
+      const cur = Number(host.dataset.value) || 0;
+      paintStars(host, cur, false);
+      if (onHover) onHover(cur);
+    });
+    host.addEventListener('keydown', (e) => {
+      if (e.key === 'Home' || e.key === 'End') {
+        const items = [...host.children];
+        if (!items.includes(document.activeElement)) return;
+        e.preventDefault();
+        const b = items[e.key === 'Home' ? 0 : items.length - 1];
+        b.focus();
+        onPick(Number(b.dataset.value));
+        return;
+      }
+      arrowRadio(e, host, (b) => onPick(Number(b.dataset.value)));
+    });
+  }
+  function paintStars(host, n, hover) {
+    [...host.children].forEach((b, k) => b.classList.toggle('lit', k < n));
+    host.classList.toggle('hovering', !!hover);
+  }
+  function markStars(host, n) {
+    const cur = HL.sterne(n) || 0;
+    host.dataset.value = cur ? String(cur) : '';
+    [...host.children].forEach((b, k) => {
+      const on = k + 1 === cur;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on || (!cur && k === 0) ? 0 : -1;
+    });
+    paintStars(host, cur, false);
+  }
 
+  function fbStarsText(n) {
+    const el = byId('fb-stars-text');
+    el.textContent = n ? HL.STERNE_TEXT[n] : 'noch keine Sterne';
+    el.classList.toggle('none', !n);
+  }
+  makeStars(fbStars, (n) => {
+    fb.stars = n;
+    markStars(fbStars, n);
+    fbStarsText(n);
+    fbErr.hidden = true;
+  }, (n) => fbStarsText(n || fb.stars || 0));
 
   for (const [v, label, ic] of HL.FEEDBACK_ARTEN) {
     const b = h('button', 'fb-kind');
@@ -9110,7 +9174,7 @@
     fbFile.value = '';
   });
 
-  /** Fenster oeffnen. opts: {trigger: 'popup'|'menue'} */
+  /** Fenster oeffnen. opts: {trigger: 'popup'|'menue', stars} */
   function openFeedback(opts) {
     const o = opts || {};
     if (ended) return;
@@ -9119,8 +9183,11 @@
     fpHide();
     fb.trigger = o.trigger === 'popup' ? 'popup' : 'menue';
     if (fb.done) fbReset(); // schon gesendet: frisch anfangen
+    if (HL.sterne(o.stars)) fb.stars = HL.sterne(o.stars);
+    markStars(fbStars, fb.stars);
+    fbStarsText(fb.stars);
     fbKind(fb.kind);
-    if (!fmodal.hidden) { fbText.focus(); return; }
+    if (!fmodal.hidden) { (fb.stars ? fbText : fbStars.querySelector('[tabindex="0"]')).focus(); return; }
     clearTimeout(fb.closeTimer);
     fb.back = document.activeElement;
     fbView('form');
@@ -9129,7 +9196,11 @@
     fmodal.hidden = false;
     fb.at = performance.now();
     updateInert();
-    fbText.focus();
+    // Sterne schon gewaehlt (aus der Karte): gleich ins Textfeld, sonst zu den Sternen
+    if (fb.stars) {
+      fbText.focus();
+      fbText.setSelectionRange(fbText.value.length, fbText.value.length);
+    } else (fbStars.querySelector('[tabindex="0"]') || fbText).focus();
     fbLoadInfo();
   }
 
@@ -9140,6 +9211,12 @@
     if (gen !== fb.gen || fmodal.hidden || !d || typeof d !== 'object') return;
     const max = Number(d.max_images);
     fb.max = Number.isInteger(max) && max >= 0 && max <= 10 ? max : HL.MAX_FEEDBACK;
+    // Oeffentlich rezensieren: nur einmal pro Woche
+    const pubAb = typeof d.rezension_ab === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(d.rezension_ab) ? d.rezension_ab : '';
+    fbPub.disabled = !!pubAb;
+    if (pubAb) { fbPub.checked = false; byId('fb-name-row').hidden = true; }
+    byId('fb-pub-hint').textContent = pubAb ? 'Diese Woche hast du schon öffentlich rezensiert – wieder ab ' + pubAb + '. Sterne und Feedback kannst du trotzdem senden.' : '';
+    byId('fb-pub-hint').hidden = !pubAb;
     byId('fb-att-max').textContent = '(optional, höchstens ' + fb.max + ')';
     byId('fb-att').hidden = fb.max <= 0;
     fbTray.render();
@@ -9152,8 +9229,41 @@
       : n + ' frühere Rückmeldungen warten noch und werden automatisch gesendet.');
     byId('fb-note-text').textContent = notes.join(' ');
     byId('fb-note').hidden = !notes.length;
+    fbLoadScore(gen);
   }
 
+  /** Durchschnitt + oeffentliche Rezensionen (GET /api/bewertungen) - im Fenster und in der Seitenleiste */
+  async function fbLoadScore(gen) {
+    const s = HL.bewertungAnzeige(await getJson('/api/bewertungen'));
+    const chip = byId('sb-score');
+    chip.hidden = !s;
+    if (s) chip.textContent = '★ ' + s.schnittText;
+    if (gen !== undefined && (gen !== fb.gen || fmodal.hidden)) return;
+    const box = byId('fb-score');
+    box.hidden = !s;
+    if (!s) return;
+    byId('fbs-stars').textContent = s.sterne;
+    byId('fbs-avg').textContent = s.schnittText + ' von 5';
+    byId('fbs-count').textContent = '· ' + s.anzahlText;
+    const more = byId('fbs-more');
+    const list = byId('fbs-list');
+    more.hidden = !s.rezensionen.length;
+    list.replaceChildren(...s.rezensionen.map((r) => {
+      const li = h('li', 'fbs-item');
+      const kopf = h('div', 'fbs-head');
+      kopf.append(h('span', 'fbs-st', '★'.repeat(r.sterne) + '☆'.repeat(5 - r.sterne)), h('b', null, r.name),
+        h('span', 'fbs-date', r.datum ? r.datum.split('-').reverse().join('.') : ''));
+      li.append(kopf, h('p', null, r.text));
+      return li;
+    }));
+  }
+  byId('fbs-more').addEventListener('click', () => {
+    const list = byId('fbs-list');
+    list.hidden = !list.hidden;
+    byId('fbs-more').setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+    byId('fbs-more').textContent = list.hidden ? 'Rezensionen ansehen' : 'Rezensionen ausblenden';
+  });
+  setTimeout(() => { fbLoadScore(); }, 4000); // Sterne in der Seitenleiste (einmal nach dem Start)
 
   function closeFeedback() {
     if (fmodal.hidden) return;
@@ -9176,12 +9286,18 @@
   }
 
   function fbReset() {
-    fb.kind = 'frage';
+    fb.stars = null;
+    fb.kind = 'bewertung';
     fb.done = '';
     fbText.value = '';
     fbContact.value = '';
+    fbPub.checked = false;
+    fbName.value = '';
+    byId('fb-name-row').hidden = true;
     fbTray.clear();
     fbErr.hidden = true;
+    markStars(fbStars, 0);
+    fbStarsText(0);
     fbKind(fb.kind);
     fbView('form');
   }
@@ -9219,10 +9335,19 @@
     if (fb.sending || fmodal.hidden || fb.done) return;
     if (fbTray.busy()) { fbError('Einen Moment – die Bilder werden noch vorbereitet.'); return; }
     const imgs = fbTray.items;
+    if (!fb.stars) {   // Sterne sind Pflicht - auch bei Fehlern/Crashes
+      fbError('Bitte vergib zuerst Sterne (1–5) – auch wenn du einen Fehler meldest.',
+        fbStars.querySelector('[tabindex="0"]') || fbStars);
+      return;
+    }
     const body = HL.feedbackDaten({
-      kind: fb.kind, text: fbText.value, contact: fbContact.value, images: imgs, trigger: fb.trigger,
-      hardware: (byId('fb-hw') || {}).checked === true,
+      kind: fb.kind, stars: fb.stars, text: fbText.value, contact: fbContact.value, images: imgs, trigger: fb.trigger,
+      public: fbPub.checked, name: fbName.value, hardware: (byId('fb-hw') || {}).checked === true,
     });
+    if (fbPub.checked && !fb.stars) {
+      fbError('Für eine öffentliche Bewertung brauche ich ein paar Sterne.', fbStars.querySelector('[tabindex="0"]'));
+      return;
+    }
     fbErr.hidden = true;
     fbSending(true);
     const r = await post('/api/feedback', body);
@@ -9281,8 +9406,13 @@
   // ---------- Nachfrage-Karte (state.feedback_due) ----------
   // Erscheint nur, wenn Nova frei ist (keine Antwort, kein AFK, kein Jarvis, kein Dialog, Schluessel da,
   // Tour erledigt) und du nicht gerade tippst. Beim Erscheinen sofort /api/feedback/gezeigt.
-  const fp = { shown: false, timer: 0 };
+  const fp = { shown: false, stars: 0, timer: 0 };
   const fpEl = byId('fb-pop');
+  const fpStars = byId('fp-stars');
+  makeStars(fpStars, (n) => {
+    fp.stars = n;
+    markStars(fpStars, n);
+  });
 
   function fpFree() {
     return HL.nachfrageFrei({
@@ -9311,10 +9441,12 @@
 
   function fpShow() {
     fp.shown = true; // in diesem Fenster nur einmal
+    fp.stars = 0;
+    markStars(fpStars, 0);
     const n = kiName();
     byId('fp-title').textContent = 'Wie gefällt dir ' + n + '?';
     fpEl.hidden = false;
-    byId('fp-live').textContent = n + ' fragt: Wie gefällt dir ' + n + '? Du kannst kurz schreiben oder „Später“ wählen.';
+    byId('fp-live').textContent = n + ' fragt: Wie gefällt dir ' + n + '? Du kannst Sterne vergeben oder „Später“ wählen.';
     keepBottom();
     post('/api/feedback/gezeigt', {}); // sofort merken – Neuladen zeigt sie nicht noch einmal
   }
@@ -9333,8 +9465,9 @@
     post('/api/feedback/spaeter', {});
   }
   byId('fp-write').addEventListener('click', () => {
+    const n = fp.stars;
     fpHide();
-    openFeedback({ trigger: 'popup' });
+    openFeedback({ trigger: 'popup', stars: n || null });
   });
   byId('fp-later').addEventListener('click', fpLater);
   byId('fp-close').addEventListener('click', fpLater);
