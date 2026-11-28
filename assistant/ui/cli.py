@@ -80,6 +80,7 @@ Sonderbefehle (mit '/' beginnen):
   /scan datei <pfad>  - eine einzelne Datei pruefen (Signatur, SHA256, Windows Defender)
   /scan ignorieren <nr ...> - harmlose Funde (Nummern aus dem letzten Bericht) kuenftig nicht melden
   /feedback           - Feedback & Bewertung an den Entwickler schicken (auch /bewertung)
+  /discord            - zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch) - oeffnet den Browser
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -768,6 +769,18 @@ class CLI:
         except Exception as exc:  # noqa: BLE001
             logger.info("Feedback-Plan: %s", exc)
         return True
+
+    def _discord_command(self) -> None:
+        """/discord: den Einladungslink zeigen und den Server im Browser oeffnen."""
+        from .. import gemeinschaft
+
+        print(_c(f"\nNova-Discord-Server „{gemeinschaft.DISCORD_NAME}“", BOLD))
+        print(_c(gemeinschaft.BESCHREIBUNG, GREY))
+        print(_c(gemeinschaft.DISCORD_EINLADUNG, CYAN))
+        if gemeinschaft.oeffnen():
+            print(_c("(im Browser geoeffnet)", GREY))
+        else:
+            print(_c("Kopiere den Link einfach in deinen Browser, falls er sich nicht von selbst oeffnet.", GREY))
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -3012,6 +3025,8 @@ class CLI:
             self._shortcut_command()
         elif base in ("/feedback", "/bewertung", "/bewerten"):
             self._feedback_terminal()
+        elif base in ("/discord", "/community", "/server"):
+            self._discord_command()
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

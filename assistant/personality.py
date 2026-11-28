@@ -190,6 +190,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + handy_block
         + _SELBSTSCHUTZ
         + _premium_werbung()
+        + _gemeinschaft_block()
         + _entwickler_block(config)
         + _rollen_block(config)
         + f"=== DEINE WERTE & GRENZEN ===\n{values}\n\n"
@@ -264,6 +265,19 @@ def _rollen_block(config: Config) -> str:
         return rollen.prompt_block(config.project_root)
     except Exception:  # noqa: BLE001
         return ""
+
+
+def _gemeinschaft_block() -> str:
+    """Nova kennt den offiziellen Discord-Server und nennt ihn, wenn es passt."""
+    from . import gemeinschaft
+
+    return (
+        "=== GEMEINSCHAFT (Discord) ===\n"
+        f"Es gibt einen kleinen, offiziellen Discord-Server zu Nova: {gemeinschaft.DISCORD_EINLADUNG}\n"
+        f"{gemeinschaft.BESCHREIBUNG} Wenn jemand nach Austausch, Community, Hilfe von anderen, "
+        "Neuigkeiten oder 'wo kann ich mich melden/mitreden' fragt (oder in der App auf „Discord\" klickt, "
+        "Befehl /discord), nenne diesen Link freundlich. Draenge ihn aber niemandem auf.\n\n"
+    )
 
 
 def _entwickler_block(config: Config) -> str:

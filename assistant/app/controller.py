@@ -124,6 +124,7 @@ COMMANDS = [
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
+    ("/discord", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),

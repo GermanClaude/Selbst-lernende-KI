@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.96.0 – 2026-11-28
+
+- **Nova hat jetzt einen Discord-Server:** Über die Seitenleiste („Discord-Community") oder den Befehl
+  `/discord` kommst du direkt zur Nova-Gemeinschaft – für Fragen, Ideen, ehrliches Feedback, Support und
+  einen Sprachkanal zum Reden. Der Einladungslink ist dauerhaft und öffnet sich im Browser. Nova kennt den
+  Link selbst und nennt ihn freundlich, wenn du nach Austausch oder Hilfe von anderen fragst (sie drängt ihn
+  aber niemandem auf).
+
 ## 0.95.0 – 2026-11-28
 
 - **Feedback & Bewertung ist zurück – mit deiner Freigabe:** Sterne-Bewertungen und öffentliche Rezensionen
