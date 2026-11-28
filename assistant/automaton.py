@@ -40,6 +40,17 @@ class Welt:
     runde: int = 0
     agenten: list = field(default_factory=list)
     log: list = field(default_factory=list)
+    plan: dict = field(default_factory=dict)   # Mensch-in-der-Schleife: {schritte, status, anmerkung}
+
+
+def plan_bestaetigt(w: "Welt") -> bool:
+    """Leitplanke: es darf erst laufen, wenn der Mensch einen Plan BESTAETIGT hat."""
+    from . import leitplanken
+
+    p = w.plan or {}
+    return leitplanken.darf_ausfuehren(
+        leitplanken.Plan(schritte=list(p.get("schritte") or []), status=str(p.get("status") or "entwurf"),
+                         anmerkung=str(p.get("anmerkung") or "")))
 
 
 def neu(ziel: str = "", start_guthaben: float = 100.0, verdopplungs_ziel: float = 200.0,

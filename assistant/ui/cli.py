@@ -3817,7 +3817,39 @@ class CLI:
             AM.speichern(root, w)
             print(_c(f"Ziel gesetzt: {w.ziel}", GREEN))
             return
+        # -- Leitplanken / Mensch-in-der-Schleife: erst einen Plan bestaetigen, dann darf es laufen --
+        if sub == "plan":
+            schritte = [t.strip() for t in " ".join(args[1:]).split(";") if t.strip()]
+            if not schritte:
+                print(_c("So setzt du einen Plan: /automaton plan Schritt 1; Schritt 2; Schritt 3", GREY))
+                return
+            w.plan = {"schritte": schritte[:50], "status": "entwurf", "anmerkung": ""}
+            AM.speichern(root, w)
+            print(_c("Plan als ENTWURF gespeichert. Pruefe ihn, dann: /automaton bestaetigen  (oder "
+                     "/automaton ablehnen <Grund>). Erst nach deiner Bestaetigung laeuft etwas.", GREEN))
+            for i, s in enumerate(schritte[:50], 1):
+                print(_c(f"  {i}. {s}", GREY))
+            return
+        if sub in ("bestaetigen", "freigeben", "ok"):
+            if not (w.plan or {}).get("schritte"):
+                print(_c("Es gibt noch keinen Plan. Erst /automaton plan ... setzen.", YELLOW))
+                return
+            w.plan["status"] = "bestaetigt"
+            AM.speichern(root, w)
+            print(_c("Plan bestaetigt. Jetzt darf es laufen: /automaton schritt [Anzahl].", GREEN))
+            return
+        if sub in ("ablehnen", "verwerfen"):
+            w.plan = {"schritte": (w.plan or {}).get("schritte", []), "status": "abgelehnt",
+                      "anmerkung": " ".join(args[1:])[:300]}
+            AM.speichern(root, w)
+            print(_c("Plan abgelehnt. Nichts laeuft. Neuer Plan: /automaton plan ...", GREEN))
+            return
         if sub in ("schritt", "runde", "lauf", "laufen"):
+            if not AM.plan_bestaetigt(w):
+                print(_c("Haelt an (Leitplanke): Es laeuft nichts ohne einen von dir BESTAETIGTEN Plan. "
+                         "Setze einen Plan (/automaton plan Schritt 1; Schritt 2) und bestaetige ihn "
+                         "(/automaton bestaetigen).", YELLOW))
+                return
             try:
                 n = int(args[1]) if args[1:] else 1
             except ValueError:
@@ -3828,10 +3860,14 @@ class CLI:
             print(_c("Automaton angehalten. Der Stand bleibt gespeichert - weiter mit /automaton schritt.", GREEN))
             return
         s = AM.stand(w)
-        print(_c(f"Automaton - Runde {s['runde']} | Ziel: {s['ziel'] or '-'}", BOLD))
+        plan_status = (w.plan or {}).get("status") or "kein Plan"
+        print(_c(f"Automaton - Runde {s['runde']} | Ziel: {s['ziel'] or '-'} | Plan: {plan_status}", BOLD))
         print(_c(f"  Agenten: {s['agenten']}/{s['max_agenten']}  |  Budget gesamt: {s['gesamt_guthaben']:g} "
                  f"(virtuell)  |  bester: {s['bester']:g}  |  Generationen: {s['generationen']}", GREY))
-        print(_c("  Reine Simulation - es fliesst kein echtes Geld. Mehr Runden: /automaton schritt 20", GREY))
+        if not AM.plan_bestaetigt(w):
+            print(_c("  Es laeuft erst nach einem bestaetigten Plan (/automaton plan ... , dann bestaetigen).", GREY))
+        print(_c("  Reine Simulation - es fliesst kein echtes Geld. (Leitplanken aktiv: KI gibt sich als KI zu "
+                 "erkennen, taeuscht nicht, der Mensch entscheidet.)", GREY))
 
     def _livecode_command(self, args: list) -> None:
         """Live-Coding-Fenster (Premium) oeffnen/schliessen: zeigt live, was Nova schreibt."""

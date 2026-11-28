@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.92.0 – 2026-11-28
+
+- **Agenten-Leitplanken (Sicherheit):** Für den Automaton-Modus (und künftige Agenten) gelten jetzt feste
+  Regeln: Agenten geben sich **immer als KI** zu erkennen, **täuschen/betrügen niemanden**, stellen das Ganze
+  als Test einer Privatperson vor, und **alles Rechtliche/Geschäftliche macht der Mensch**. Vor allem:
+  **Mensch-in-der-Schleife** – es läuft nichts, bevor du einen **Plan bestätigt** hast
+  (`/automaton plan …` → `/automaton bestaetigen`; ablehnen/ändern jederzeit).
+
 ## 0.91.0 – 2026-11-28
 
 - **Umlaute überall:** Nova zeigt jetzt auch in der **Premium-Übersicht** und in zusammengesetzten Wörtern

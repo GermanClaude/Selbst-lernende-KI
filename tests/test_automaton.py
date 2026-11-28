@@ -48,3 +48,12 @@ def test_speichern_laden(tmp_path):
     assert w2 is not None and w2.runde == w.runde and len(w2.agenten) == len(w.agenten)
     assert w2.ziel == "Test"
     assert A.laden(tmp_path / "leer") is None
+
+
+def test_plan_gate_blockt_ohne_bestaetigung():
+    w = A.neu(ziel="Test", start_guthaben=100, max_agenten=20)
+    assert A.plan_bestaetigt(w) is False                  # frische Welt: kein Plan -> nichts laeuft
+    w.plan = {"schritte": ["Schritt 1"], "status": "entwurf"}
+    assert A.plan_bestaetigt(w) is False                  # Entwurf reicht nicht
+    w.plan["status"] = "bestaetigt"
+    assert A.plan_bestaetigt(w) is True                   # bestaetigt -> darf laufen
