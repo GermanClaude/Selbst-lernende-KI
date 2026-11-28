@@ -102,7 +102,7 @@ def test_feedback_without_mailbox_is_kept_in_the_outbox(fb_app, tmp_path):
     post = Post()
     server = fb_app(adresse="", post=post)
     assert _req(server, "/api/feedback")[1]["configured"] is False
-    body = _req(server, "/api/feedback", {"kind": "idee", "stars": None, "text": "Dunkles Thema bitte"})[1]
+    body = _req(server, "/api/feedback", {"kind": "idee", "stars": 4, "text": "Dunkles Thema bitte"})[1]
     assert body["ok"] is True and body["status"] == "gespeichert" and "Postfach" in body["message"]
     assert post.calls == [] and _req(server, "/api/feedback")[1]["pending"] == 1
     assert len(list((tmp_path / "data" / "feedback_ausgang").glob("*.json"))) == 1
@@ -113,16 +113,16 @@ def test_bad_feedback_is_refused_with_a_message(fb_app):
     server = fb_app(post=post)
     body = _req(server, "/api/feedback", {"kind": "feedback", "stars": None, "text": "   "})[1]
     assert body["ok"] is False and body["error"]
-    body = _req(server, "/api/feedback", {"text": "x", "images": [{"name": "a.png", "data": "data:text/plain;base64,eA=="}]})[1]
+    body = _req(server, "/api/feedback", {"stars": 3, "text": "x", "images": [{"name": "a.png", "data": "data:text/plain;base64,eA=="}]})[1]
     assert body["ok"] is False and "nicht richtig an" in body["error"]
-    body = _req(server, "/api/feedback", {"text": "x", "images": [{"name": "a.png", "data": _data_url()}] * 6})[1]
+    body = _req(server, "/api/feedback", {"stars": 3, "text": "x", "images": [{"name": "a.png", "data": _data_url()}] * 6})[1]
     assert body["ok"] is False and "5 Bilder" in body["error"]
-    body = _req(server, "/api/feedback", {"text": "x", "images": "nicht-eine-liste"})[1]
+    body = _req(server, "/api/feedback", {"stars": 3, "text": "x", "images": "nicht-eine-liste"})[1]
     assert body["ok"] is False
     assert post.calls == []
     # Zu gross fuer den Postfach-Dienst -> abgelehnt, nicht gespeichert
     post.antworten = [Antwort(200, '{"ok": false, "fehler": "zu_gross"}')]
-    body = _req(server, "/api/feedback", {"text": "gross"})[1]
+    body = _req(server, "/api/feedback", {"stars": 3, "text": "gross"})[1]
     assert body == {"ok": False, "status": "abgelehnt", "error": feedback.MELDUNGEN["zu_gross"]}
 
 
@@ -283,11 +283,12 @@ def test_terminal_feedback_asks_step_by_step_and_sends(terminal_fb, tmp_path, ca
                        str(tmp_path / "fehlt.png"), f'"{tmp_path / "mit leer.png"}"',
                        "rueckfrage@example.invalid",
                        "j", "Testi"])                  # oeffentlich zeigen, als "Testi"
+    feedback.nutzung_hinzufuegen(21 * 60, root=cli.config.project_root)   # genug Nutzung fuer die oeffentliche Rezension
     cli._handle_command("/feedback")
     out = capsys.readouterr().out
     assert "Bitte eine Zahl von 1 bis 4" in out and "Bitte eine Zahl von 1 bis 5" in out
     assert "nicht gefunden" in out and "1 Bild(er) angehaengt" in out
-    assert "Danke! Dein Feedback wurde gesendet." in out
+    assert "geprueft" in out   # oeffentliche Rezension: wird vom Entwickler moderiert (freigeben/ablehnen)
     assert "Passwoerter" in out  # Datenschutz-Hinweis vorher
     payload = cli._feedback_post.calls[0]["payload"]
     assert payload["kind"] == "idee" and payload["stars"] == 4 and payload["text"] == "Tolle App\nZweite Zeile"

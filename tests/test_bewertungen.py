@@ -84,6 +84,7 @@ def test_ohne_postfach_keine_bewertungen(tmp_path):
 
 def test_neue_bewertung_leert_den_speicher(tmp_path):
     cfg = _cfg(tmp_path)
+    feedback.nutzung_hinzufuegen(21 * 60, root=tmp_path)   # genug Nutzungszeit fuer oeffentliche Rezension
     feedback.bewertungen(cfg, holen=lambda u: json.dumps(ANTWORT).encode())
     assert "bewertungen" in json.loads((tmp_path / "data" / "feedback_state.json").read_text())
 
