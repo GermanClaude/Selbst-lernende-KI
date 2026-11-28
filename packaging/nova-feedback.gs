@@ -31,7 +31,7 @@ var MAX_OEFFENTLICH = 30;                   // so viele oeffentliche Rezensionen
 var ARTEN = {bewertung: 'Bewertung', feedback: 'Feedback', bug: 'Fehler', idee: 'Idee'};
 var TABELLE_NAME = 'Nova Bewertungen';
 var SPALTEN = ['Datum', 'Sterne', 'Oeffentlich', 'Name', 'Text', 'Version', 'Kennung', 'Sichtbar', 'ID',
-               'Kind', 'HW', 'Brain', 'Kontakt'];   // ab 'Kind' neu: fuer den Reiter "Benachrichtigungen"
+               'Kind', 'HW', 'Brain', 'Kontakt', 'Freigegeben'];   // ab 'Kind' neu; 'Freigegeben' = oeffentlich erst nach Pruefung sichtbar
 var REZENSION_TAGE = 7;                     // eine oeffentliche Rezension pro Installation und Woche
 var SIG_FENSTER_MS = 10 * 60 * 1000;        // signierte Verwaltungs-Anfragen gelten 10 Minuten
 
@@ -177,7 +177,8 @@ function verwaltung(d) {
       if (!(z[2] === true || String(z[2]).toUpperCase() === 'TRUE') || !z[4]) return;
       liste.push({id: String(z[8] || ''), datum: Utilities.formatDate(new Date(z[0]), 'Europe/Berlin', 'yyyy-MM-dd'),
                   sterne: Number(z[1]), name: String(z[3] || '') || 'Anonym', text: String(z[4] || ''),
-                  sichtbar: !(z[7] === false || String(z[7]).toUpperCase() === 'FALSE')});
+                  sichtbar: !(z[7] === false || String(z[7]).toUpperCase() === 'FALSE'),
+                  freigegeben: z[13] === true || String(z[13]).toUpperCase() === 'TRUE'});
     });
     liste.reverse();
     return {ok: true, rezensionen: liste.slice(0, 200)};
@@ -209,6 +210,9 @@ function verwaltung(d) {
     return geraeteSperreSetzen(d.blob);
   }
   if (!id) return {ok: false, fehler: 'ungueltig'};
+  if (d.aktion === 'freigeben') {                    // oeffentliche Rezension durchlassen -> jetzt sichtbar
+    return {ok: freigabeSetzen(id, true)};
+  }
   return {ok: sichtbarSetzen(id, d.aktion === 'wiederherstellen')};
 }
 
@@ -218,6 +222,20 @@ function sichtbarSetzen(id, sichtbar) {
   for (var i = 1; i < werte.length; i++) {
     if (String(werte[i][8] || '') === id) {
       sheet.getRange(i + 1, 8).setValue(sichtbar);
+      CacheService.getScriptCache().remove('bewertungen');
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Eine oeffentliche Rezension freigeben (sichtbar machen) - Spalte 14 'Freigegeben'. */
+function freigabeSetzen(id, frei) {
+  var sheet = blatt();
+  var werte = sheet.getDataRange().getValues();
+  for (var i = 1; i < werte.length; i++) {
+    if (String(werte[i][8] || '') === id) {
+      sheet.getRange(i + 1, 14).setValue(frei);
       CacheService.getScriptCache().remove('bewertungen');
       return true;
     }
@@ -306,7 +324,9 @@ function doPost(e) {
       text || '(kein Text)'
     ];
     if (oeffentlich) {
-      zeilen.push('', 'Diese Rezension loeschen (ausblenden): ' + ScriptApp.getService().getUrl() +
+      zeilen.push('', '>>> Diese oeffentliche Rezension ist noch NICHT sichtbar. Im Codegenerator (Reiter',
+                  '    "Rezensionen") kannst du sie FREIGEBEN (durchlassen) oder ABLEHNEN (loeschen). <<<',
+                  '', 'Direkt ablehnen (ausblenden): ' + ScriptApp.getService().getUrl() +
                   '?aktion=loeschen&id=' + id + '&t=' + hmacHex('link|' + id));
     }
     var mail = {
@@ -355,10 +375,13 @@ function blatt() {
 function bewertungSpeichern(sterne, oeffentlich, name, text, d, id) {
   var kennung = kennungAus(d);
   // Text/Kontakt werden IMMER gespeichert (fuer den Entwickler-Reiter); nur OEFFENTLICH zeigt die App Name+Text.
+  // Oeffentliche Rezensionen sind zunaechst NICHT freigegeben (der Entwickler prueft sie erst).
+  // Private Rueckmeldungen sind "freigegeben" (nie oeffentlich sichtbar, zaehlen aber sofort zum Schnitt).
   blatt().appendRow([new Date(), sterne || '', oeffentlich, oeffentlich ? name : '',
                      saeubern(text), String(d.version || '').slice(0, 30), kennung, true, id,
                      String(d.kind || '').slice(0, 30), String(d.hw || '').slice(0, 300),
-                     String(d.brain || '').slice(0, 80), String(d.contact || '').slice(0, 200)]);
+                     String(d.brain || '').slice(0, 80), String(d.contact || '').slice(0, 200),
+                     oeffentlich ? false : true]);
   CacheService.getScriptCache().remove('bewertungen');
 }
 
@@ -388,7 +411,10 @@ function bewertungen() {
     if (!(sterne >= 1 && sterne <= 5)) return;
     var eintrag = {datum: z[0], sterne: Math.round(sterne), oeffentlich: z[2] === true || String(z[2]).toUpperCase() === 'TRUE',
                    name: String(z[3] || ''), text: String(z[4] || ''), version: String(z[5] || ''),
-                   versteckt: z[7] === false || String(z[7]).toUpperCase() === 'FALSE', id: String(z[8] || '')};
+                   versteckt: z[7] === false || String(z[7]).toUpperCase() === 'FALSE', id: String(z[8] || ''),
+                   freigegeben: z[13] === true || String(z[13]).toUpperCase() === 'TRUE'};
+    // Oeffentliche Rezension, die der Entwickler noch nicht freigegeben hat: zaehlt NICHT und erscheint NICHT.
+    if (eintrag.oeffentlich && !eintrag.freigegeben) return;
     var kennung = String(z[6] || '');
     if (!kennung) { if (!eintrag.versteckt) ohne.push(eintrag); return; }
     // die neueste zaehlt - auch wenn du sie geloescht hast (dann taucht keine aeltere wieder auf)
@@ -400,7 +426,7 @@ function bewertungen() {
   var summe = 0;
   alle.forEach(function (b) { verteilung[String(b.sterne)] += 1; summe += b.sterne; });
   alle.sort(function (a, b) { return new Date(b.datum) - new Date(a.datum); });
-  var oeffentlich = alle.filter(function (b) { return b.oeffentlich && b.text; }).slice(0, MAX_OEFFENTLICH)
+  var oeffentlich = alle.filter(function (b) { return b.oeffentlich && b.freigegeben && b.text; }).slice(0, MAX_OEFFENTLICH)
     .map(function (b) {
       return {sterne: b.sterne, name: b.name || 'Anonym', text: b.text, version: b.version,
               datum: Utilities.formatDate(new Date(b.datum), 'Europe/Berlin', 'yyyy-MM-dd')};

@@ -729,6 +729,10 @@ def abschicken(config, kind: Any = "feedback", stars: Any = None, text: Any = ""
         gesendet(jetzt, root=root)
         if payload.get("public"):
             _stand_aendern(root, lambda stand: stand.__setitem__("letzte_rezension", _iso(jetzt)))
+            # Oeffentliche Rezensionen werden erst nach Pruefung durch den Entwickler sichtbar.
+            if ergebnis.status == "gesendet":
+                ergebnis.meldung = ("Danke fuer deine Rezension! Sie wird vom Entwickler kurz geprueft "
+                                    "und erscheint dann oeffentlich. Deine Sterne zaehlen nach der Freigabe.")
         if ergebnis.status == "gesendet" and payload.get("stars"):
             # Neue Bewertung -> Durchschnitt beim naechsten Anzeigen frisch holen
             _stand_aendern(root, lambda stand: stand.pop("bewertungen", None))

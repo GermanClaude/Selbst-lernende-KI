@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.90.0 – 2026-11-28
+
+- **Öffentliche Rezensionen werden geprüft:** Eine öffentliche Bewertung erscheint **nicht mehr sofort**,
+  sondern erst, wenn der Entwickler sie **freigibt** (im Codegenerator). So lassen sich echte Beleidigungen
+  abfangen – konstruktive, auch negative Kritik wird durchgelassen. Private Rückmeldungen gehen weiter
+  sofort raus. Die Mindest-Nutzungszeit (20 Min.) und der Namenszwang für öffentliche Rezensionen bleiben.
+
 ## 0.89.0 – 2026-11-28
 
 - **Feedback überarbeitet:** Eine **Sterne-Bewertung ist jetzt Pflicht** – auch wenn du einen Fehler/Absturz

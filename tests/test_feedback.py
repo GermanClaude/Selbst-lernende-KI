@@ -961,3 +961,17 @@ def test_hardware_nur_mit_zustimmung():
     ohne = feedback.baue_payload("bug", 3, "x", "", [], "menue", cfg, hardware=False)
     mit = feedback.baue_payload("bug", 3, "x", "", [], "menue", cfg, hardware=True)
     assert ohne["hw"] == "" and len(mit["hw"]) > 0
+
+
+def test_oeffentliche_rezension_wird_moderiert(tmp_path):
+    cfg = _cfg(tmp_path, adresse=URL)
+    feedback.nutzung_hinzufuegen(21 * 60, root=tmp_path)
+    post = FakePost(ok())
+    r = feedback.abschicken(cfg, "bewertung", 5, "Starke App", oeffentlich=True, name="Max",
+                            stern_pflicht=True, post=post, jetzt=JETZT)
+    assert r.status == "gesendet"
+    assert "prueft" in r.meldung.lower() or "prüf" in r.meldung.lower()   # Hinweis: erst nach Freigabe sichtbar
+    # privat bleibt unveraendert (kein Moderationshinweis)
+    p = feedback.abschicken(cfg, "feedback", 4, "privat", oeffentlich=False, stern_pflicht=True,
+                            post=post, jetzt=JETZT)
+    assert p.status == "gesendet" and "prüf" not in p.meldung.lower() and "prueft" not in p.meldung.lower()
