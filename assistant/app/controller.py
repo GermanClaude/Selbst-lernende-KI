@@ -239,6 +239,7 @@ class AppController(CLI):
         self._event({"type": "notice", "level": level, "text": text})
 
     def state(self) -> dict:
+        self._nutzer_start()        # beim Fensterstart den Nachrichten-/Sperr-Check anwerfen
         usage = self.brain.usage
         _usd, eur = self.brain.cost()
         problem = self.voice_capture.problem() if self.config.voice.f2_aufnahme else None
@@ -551,23 +552,53 @@ class AppController(CLI):
     _SPERR_TEXT = ("Dieses Gerät wurde vom Entwickler gesperrt. Falls das ein Irrtum ist, melde dich "
                    "bitte über die Feedback-Funktion.")
 
+    def _nutzer_start(self) -> None:
+        """Startet den Hintergrund-Check genau einmal (beim ersten State-Abruf = Fensterstart, oder spaetestens
+        bei der ersten Nachricht), damit Entwickler-Nachrichten auch ohne Zutun gleich als Pop-up erscheinen."""
+        if getattr(self, "_nutzer_gestartet", False):
+            return
+        self._nutzer_gestartet = True
+        threading.Thread(target=self._nutzer_hintergrund, name="nutzer-check", daemon=True).start()
+
     def _nutzer_hintergrund(self) -> None:
-        """Einmalig im Hintergrund: Sperre pruefen (auch Gratis), und - nur bei Zustimmung - Eckdaten
-        senden und Nachrichten des Entwicklers holen. Fehler bleiben still; fail-open (kein Netz = frei)."""
+        """Im Hintergrund, in Schleife (beim Start und dann alle paar Minuten): Sperre pruefen (auch Gratis),
+        und - nur bei Zustimmung - Eckdaten senden und Nachrichten des Entwicklers holen und als Pop-up zeigen.
+        Fehler bleiben still; fail-open (kein Netz = frei)."""
+        import time as _t
+
         root, cfg = self.config.project_root, self.config
+        while True:
+            try:
+                from .. import telemetrie as T
+
+                if T.ist_gesperrt(root, cfg):
+                    self._gesperrt = True
+                    self._notice(self._SPERR_TEXT, "error")
+                if T.aktiv(root):
+                    if T.ping_faellig(root):
+                        T.ping(root, cfg)
+                    for m in T.nachrichten_holen(root, cfg):
+                        self._entwickler_nachricht_zeigen(m.get("text", ""))
+            except Exception:  # noqa: BLE001
+                logger.debug("Nutzer-Hintergrund ging nicht", exc_info=True)
+            _t.sleep(600)   # alle 10 Minuten erneut (Nachrichten erreichen den Nutzer auch im Betrieb)
+
+    def _entwickler_nachricht_zeigen(self, text: str) -> None:
+        """Entwickler-Nachricht als Pop-up anzeigen. Platzhalter (User)/{name} wird lokal durch den
+        Spitznamen ersetzt (oder 'User'), damit ein Rundruf 'Hallo (User)' persoenlich ankommt."""
+        text = str(text or "").strip()
+        if not text:
+            return
         try:
             from .. import telemetrie as T
 
-            if T.ist_gesperrt(root, cfg):
-                self._gesperrt = True
-                self._notice(self._SPERR_TEXT, "error")
-            if T.aktiv(root):
-                if T.ping_faellig(root):
-                    T.ping(root, cfg)
-                for m in T.nachrichten_holen(root, cfg):
-                    self._notice("Nachricht vom Entwickler: " + m["text"], "info")
+            name = T.spitzname(self.config.project_root) or "User"
         except Exception:  # noqa: BLE001
-            logger.debug("Nutzer-Hintergrund ging nicht", exc_info=True)
+            name = "User"
+        for platzhalter in ("(User)", "(Name)", "{name}", "{User}"):
+            text = text.replace(platzhalter, name)
+        self.history.append({"role": "notice", "text": text, "level": "info"})
+        self._event({"type": "entwickler_nachricht", "text": schoen(text)})
 
     def submit(self, text: str, interrupt: bool = False, images: Any = None, client_id: Any = None) -> dict:
         """Getippte Nachricht aus dem Fenster. Arbeitet die KI noch, kommt sie in die Warteschlange
@@ -579,9 +610,7 @@ class AppController(CLI):
         from ..bilder import BildFehler
 
         text = (text or "").strip()
-        if not getattr(self, "_nutzer_gestartet", False):
-            self._nutzer_gestartet = True
-            threading.Thread(target=self._nutzer_hintergrund, name="nutzer-check", daemon=True).start()
+        self._nutzer_start()
         if getattr(self, "_gesperrt", False):
             self._notice(self._SPERR_TEXT, "error")
             return {"ok": False, "error": "gesperrt"}

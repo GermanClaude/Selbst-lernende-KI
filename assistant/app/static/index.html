@@ -973,15 +973,33 @@
     </div>
     <div class="dlg-body">
       <p>Damit der Entwickler Nova verbessern und dir bei Bedarf helfen kann, darf Nova – <b>wenn du möchtest</b> –
-        ab und zu ein paar <b>anonyme</b> Eckdaten senden: eine zufällige Geräte-Kennung, wie lange du Nova nutzt
-        und ob du schon eine Bewertung geschrieben hast.</p>
-      <p><b>Kein Name, keine IP-Adresse, keine Gesprächsinhalte.</b> Alles wird verschlüsselt übertragen und ist
-        jederzeit abschaltbar (Befehl <code>/mitteilen aus</code>).</p>
+        ab und zu ein paar <b>anonyme</b> Eckdaten senden: eine zufällige Geräte-Kennung, wie lange du Nova nutzt,
+        ob du schon eine Bewertung geschrieben hast, und den <b>Spitznamen</b>, mit dem du angesprochen werden
+        möchtest (z. B. „Chef“).</p>
+      <p><b>Kein echter Name, keine IP-Adresse, keine Gesprächsinhalte.</b> Alles wird verschlüsselt übertragen
+        und ist jederzeit abschaltbar (<code>/mitteilen aus</code>; nur den Spitznamen: <code>/mitteilen name aus</code>).</p>
     </div>
     <div class="dlg-foot">
       <button class="btn ghost" id="tel-nein" type="button">Nein, danke</button>
       <span class="tour-gap"></span>
       <button class="btn primary" id="tel-ja" type="button">Ja, einverstanden</button>
+    </div>
+  </div>
+</div>
+
+<!-- Nachricht/Rundruf vom Entwickler (Kundendienst, Update-Hinweis) -->
+<div class="modal devmsgmodal" id="devmsgmodal" hidden>
+  <div class="dialog" id="dmdialog" role="dialog" aria-modal="true" aria-labelledby="dm-title" tabindex="-1">
+    <div class="dlg-head">
+      <h2 class="dlg-title" id="dm-title">✉️ Nachricht vom Entwickler</h2>
+      <button class="icon-btn dlg-x" id="dm-x" type="button" aria-label="Schließen" data-icon="x"></button>
+    </div>
+    <div class="dlg-body">
+      <p id="dm-text" style="white-space:pre-wrap"></p>
+    </div>
+    <div class="dlg-foot">
+      <span class="tour-gap"></span>
+      <button class="btn primary" id="dm-ok" type="button">Alles klar</button>
     </div>
   </div>
 </div>

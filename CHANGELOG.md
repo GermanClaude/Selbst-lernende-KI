@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.88.0 – 2026-11-28
+
+- **Nachrichten vom Entwickler als Pop-up:** Schickt dir der Entwickler (Kundendienst oder einen Rundruf
+  an alle), erscheint die Nachricht jetzt als **Fenster** – beim Start und auch während Nova läuft. Ein
+  Platzhalter `(User)` im Rundruf wird in deiner App automatisch zu deinem Spitznamen (sonst „User").
+- **Spitzname mitteilen (freiwillig):** Wenn du das Mitteilen anschaltest, wird auch der **Spitzname**, mit dem
+  du angesprochen werden willst (Profil „So soll sie mich nennen", z. B. „Chef"), mitgesendet – damit der
+  Entwickler dich zuordnen kann. Kein echter Name, keine IP. Abschaltbar mit `/mitteilen name aus`
+  (dann sieht der Entwickler nur „User<Nummer>").
+
 ## 0.87.0 – 2026-11-28
 
 - **Entwickler-/Schöpfer-Schlüssel:** Löst du einen **Entwickler-Code** ein (`/novaaiupdate <Code>`), schaltet

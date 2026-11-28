@@ -1373,6 +1373,16 @@
     try { await post('/api/telemetrie/einwilligung', { an: !!an }); } catch (_) { /* egal, wird erneut gefragt */ }
   }
 
+  // Pop-up fuer Nachrichten/Rundrufe des Entwicklers (Kundendienst / Update-Hinweis).
+  function zeigeEntwicklerNachricht(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    const body = byId('dm-text'); if (body) body.textContent = text;
+    const m = byId('devmsgmodal');
+    if (m) { m.hidden = false; requestAnimationFrame(() => { const d = byId('dmdialog'); if (d) d.focus(); }); }
+  }
+  function closeDevMsg() { const m = byId('devmsgmodal'); if (m) m.hidden = true; }
+
   // Premium-Uebersicht: alle Stufen und ihre Funktionen (aktive hervorgehoben). Holt /api/premium/uebersicht.
   async function openStufen() {
     const m = byId('stufenmodal');
@@ -9816,6 +9826,9 @@
       case 'premium_neustart': // Modus geaendert (entzogen/abgelaufen/hochgestuft): Fenster zu, neues auf
         zeigeNeustart(ev && ev.grund);
         break;
+      case 'entwickler_nachricht': // Nachricht/Rundruf vom Entwickler: Pop-up
+        zeigeEntwicklerNachricht(ev && ev.text);
+        break;
       case 'dialer': // Nova legt einen Anruf bereit: Dialer oeffnen (sie waehlt nie selbst)
         oeffneDialer(ev && ev.nummer);
         break;
@@ -10010,6 +10023,9 @@
     const pm = byId('premmodal'); if (pm) pm.addEventListener('click', (e) => { if (e.target === pm) closePremium(); }); }
   { const tj = byId('tel-ja'); if (tj) tj.addEventListener('click', () => telAntwort(true));
     const tn = byId('tel-nein'); if (tn) tn.addEventListener('click', () => telAntwort(false)); }
+  { const dx = byId('dm-x'); if (dx) dx.addEventListener('click', closeDevMsg);
+    const dok = byId('dm-ok'); if (dok) dok.addEventListener('click', closeDevMsg);
+    const dm = byId('devmsgmodal'); if (dm) dm.addEventListener('click', (e) => { if (e.target === dm) closeDevMsg(); }); }
   { const sx = byId('su-x'); if (sx) sx.addEventListener('click', closeStufen);
     const sm = byId('stufenmodal'); if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) closeStufen(); });
     const sd = byId('stdialog'); if (sd) sd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeStufen(); } }); }

@@ -96,13 +96,22 @@ def test_ist_gesperrt_ohne_netz_false(tmp_path, monkeypatch):
     assert T.ist_gesperrt(tmp_path, _cfg(tmp_path), holen=kaputt) is False   # fail-open
 
 
-def test_nutzlast_ist_minimal_ohne_name(tmp_path, monkeypatch):
+def test_nutzlast_spitzname_abschaltbar(tmp_path, monkeypatch):
+    import assistant.profil as P
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
-    T.setzen(tmp_path, an=True, name="Max", kontakt="max@example.com")
+    T.setzen(tmp_path, an=True)
+    # kein Profil-Spitzname -> Name leer, aber nie ein echter Name/Kontakt im Nutzlast
     last = T._nutzlast(tmp_path, _cfg(tmp_path))
-    assert "name" not in last and "kontakt" not in last          # kein Name/Kontakt mehr
-    assert last["kennung"] and "nutzung_min" in last and "rezensiert" in last and last["aktion"] == "telemetrie"
+    assert last.get("name") == "" and "kontakt" not in last
+    assert last["kennung"] and "nutzung_min" in last and last["aktion"] == "telemetrie"
+    # Mit Profil-Anrede 'Chef' -> wird mitgesendet
+    monkeypatch.setattr(P, "load_about", lambda root: {"anrede": "Chef"})
+    assert T._nutzlast(tmp_path, _cfg(tmp_path))["name"] == "Chef"
+    # Abgeschaltet -> wieder leer
+    T.name_teilen_setzen(tmp_path, False)
+    assert T._nutzlast(tmp_path, _cfg(tmp_path))["name"] == ""
+    assert T.name_teilen(tmp_path) is False
 
 
 def test_einwilligung_gefragt_merken(tmp_path):

@@ -3782,33 +3782,37 @@ class CLI:
         root = self.config.project_root
         sub = args[0].lower() if args else ""
         if sub in ("an", "ein", "ja", "erlauben"):
-            name = " ".join(args[1:]).strip()
-            st = T.setzen(root, an=True, name=name or None)
-            print(_c("Danke! Du teilst dem Entwickler jetzt ein paar Nutzungs-Eckdaten mit "
-                     "(Kennung, Name, Stufe, Nutzungszeit) - keine E-Mail, ausser du gibst sie an. "
-                     "Jederzeit aus mit /mitteilen aus.", GREEN))
-            if st["name"]:
-                print(_c(f"Angezeigter Name: {st['name']}", GREY))
+            T.setzen(root, an=True)
+            spitz = T.spitzname(root)
+            print(_c("Danke! Du teilst dem Entwickler jetzt ein paar Eckdaten mit (Geraete-Kennung, Spitzname, "
+                     "Stufe, Nutzungszeit, Version) - kein echter Name, keine IP. Jederzeit aus mit "
+                     "/mitteilen aus; nur den Spitznamen aus mit /mitteilen name aus.", GREEN))
+            if spitz:
+                print(_c(f"Dein Spitzname (aus dem Profil 'So soll sie mich nennen'): {spitz}", GREY))
             return
         if sub in ("aus", "nein", "widerrufen", "stop"):
             T.setzen(root, an=False)
             print(_c("Aus. Es werden keine Nutzungsdaten mehr gesendet.", GREEN))
             return
-        if sub == "name" and args[1:]:
-            st = T.setzen(root, name=" ".join(args[1:]))
-            print(_c(f"Name gesetzt: {st['name']}", GREEN))
-            return
-        if sub in ("kontakt", "email", "e-mail") and args[1:]:
-            T.setzen(root, kontakt=" ".join(args[1:]))
-            print(_c("Kontakt gespeichert - wird nur gesendet, wenn du das Mitteilen anschaltest.", GREEN))
+        if sub == "name":
+            unter = (args[1].lower() if args[1:] else "")
+            if unter in ("aus", "nein", "weg"):
+                T.name_teilen_setzen(root, False)
+                print(_c("Dein Spitzname wird nicht mehr mitgesendet (der Entwickler sieht stattdessen "
+                         "'User<Nummer>').", GREEN))
+            else:
+                T.name_teilen_setzen(root, True)
+                print(_c("Dein Spitzname wird mitgesendet (aus dem Profil 'So soll sie mich nennen'). "
+                         "Aendern unter Profil / 'Ueber mich'.", GREEN))
             return
         st = T.status(root)
+        spitz = T.spitzname(root)
         print(_c(f"Nutzungsdaten an den Entwickler senden: {'AN' if st['an'] else 'AUS (Standard)'}", BOLD))
-        print(_c("Das ist freiwillig. An: /mitteilen an [Name]   |   Aus: /mitteilen aus   |   "
-                 "Name: /mitteilen name <Name>", GREY))
-        print(_c("Gesendet werden Kennung, dein Name, Stufe, Nutzungszeit, Version - keine E-Mail, ausser "
-                 "du gibst sie mit /mitteilen email <…> an. So kann der Entwickler die App verbessern und "
-                 "dir auf Wunsch antworten.", GREY))
+        print(_c("Freiwillig. An: /mitteilen an   |   Aus: /mitteilen aus   |   Spitzname nicht senden: "
+                 "/mitteilen name aus", GREY))
+        print(_c(f"Gesendet werden Kennung, Spitzname ({spitz or 'keiner gesetzt'}, "
+                 f"{'wird gesendet' if T.name_teilen(root) else 'wird NICHT gesendet'}), Stufe, Nutzungszeit, "
+                 "Version - kein echter Name, keine IP.", GREY))
 
     def _livecode_command(self, args: list) -> None:
         """Live-Coding-Fenster (Premium) oeffnen/schliessen: zeigt live, was Nova schreibt."""

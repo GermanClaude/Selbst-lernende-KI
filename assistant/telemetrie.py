@@ -128,13 +128,15 @@ def _nutzlast(root, config) -> dict:
     except Exception:  # noqa: BLE001
         minuten = 0
     rezensiert = bool(feedback._lade_stand(root).get("letzte_rezension")) if hasattr(feedback, "_lade_stand") else False
-    # Bewusst MINIMAL (Wunsch des Entwicklers): nur anonyme Geraete-Kennung, Nutzungszeit, Stufe,
-    # "Rezension ja/nein" und Version/OS - KEIN Name, KEIN Kontakt, KEINE IP. Zum groben Zuordnen reicht das.
+    # Minimal + anonym. Zusaetzlich (abschaltbar) der SPITZNAME, mit dem der Nutzer angesprochen werden will
+    # (Profil "So soll sie mich nennen", z. B. "Chef") - nur das, kein echter Name, keine IP. Mit /mitteilen
+    # name aus unterdrueckbar; dann zeigt der Entwickler stattdessen "User<Nummer>".
     return {
         "app": "Nova",
         "aktion": "telemetrie",
         "kennung": premium.kennung(root),
         "geraet": geraet.geraet_id(root),
+        "name": spitzname(root) if not d.get("name_aus") else "",
         "stufe": stufe,
         "nutzung_min": minuten,
         "rezensiert": rezensiert,
@@ -142,6 +144,27 @@ def _nutzlast(root, config) -> dict:
         "os": _system(),
         "flags": [f.get("grund", "") for f in (d.get("flags") or []) if isinstance(f, dict)][-20:],
     }
+
+
+def spitzname(root) -> str:
+    """Der Anrede-Name aus dem Profil ('So soll sie mich nennen'), z. B. 'Chef'. Leer, wenn nicht gesetzt."""
+    try:
+        from . import profil
+
+        return " ".join(str(profil.load_about(root).get("anrede", "")).split())[:40]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def name_teilen(root) -> bool:
+    """Wird der Spitzname mitgesendet? (Standard ja, solange Telemetrie an ist.)"""
+    return not _laden(root).get("name_aus")
+
+
+def name_teilen_setzen(root, an: bool) -> None:
+    d = _laden(root)
+    d["name_aus"] = not bool(an)
+    _speichern(root, d)
 
 
 def _system() -> str:
