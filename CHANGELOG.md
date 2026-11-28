@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.89.0 – 2026-11-28
+
+- **Feedback überarbeitet:** Eine **Sterne-Bewertung ist jetzt Pflicht** – auch wenn du einen Fehler/Absturz
+  meldest (hilft beim Einordnen). Neu kannst du optional **System- & Hardware-Infos mitsenden** (CPU, Kerne,
+  RAM, Betriebssystem) – nur mit **eigenem Häkchen**, nie automatisch, und ohne Namen oder IDs. Gehirn, Anlass,
+  Kontakt und Bilder bleiben wie gehabt.
+
 ## 0.88.0 – 2026-11-28
 
 - **Nachrichten vom Entwickler als Pop-up:** Schickt dir der Entwickler (Kundendienst oder einen Rundruf

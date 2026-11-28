@@ -9335,13 +9335,14 @@
     if (fb.sending || fmodal.hidden || fb.done) return;
     if (fbTray.busy()) { fbError('Einen Moment – die Bilder werden noch vorbereitet.'); return; }
     const imgs = fbTray.items;
-    if (HL.feedbackLeer(fb.stars, fbText.value, imgs.length)) {
-      fbError('Vergib ein paar Sterne oder schreib kurz, worum es geht.', fbStars.querySelector('[tabindex="0"]') || fbText);
+    if (!fb.stars) {   // Sterne sind Pflicht - auch bei Fehlern/Crashes
+      fbError('Bitte vergib zuerst Sterne (1–5) – auch wenn du einen Fehler meldest.',
+        fbStars.querySelector('[tabindex="0"]') || fbStars);
       return;
     }
     const body = HL.feedbackDaten({
       kind: fb.kind, stars: fb.stars, text: fbText.value, contact: fbContact.value, images: imgs, trigger: fb.trigger,
-      public: fbPub.checked, name: fbName.value,
+      public: fbPub.checked, name: fbName.value, hardware: (byId('fb-hw') || {}).checked === true,
     });
     if (fbPub.checked && !fb.stars) {
       fbError('Für eine öffentliche Bewertung brauche ich ein paar Sterne.', fbStars.querySelector('[tabindex="0"]'));

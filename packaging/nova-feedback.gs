@@ -30,7 +30,8 @@ var MAX_PRO_STUNDE = 30;                    // Schutz vor Spam ueber die oeffent
 var MAX_OEFFENTLICH = 30;                   // so viele oeffentliche Rezensionen liefert der Abruf
 var ARTEN = {bewertung: 'Bewertung', feedback: 'Feedback', bug: 'Fehler', idee: 'Idee'};
 var TABELLE_NAME = 'Nova Bewertungen';
-var SPALTEN = ['Datum', 'Sterne', 'Oeffentlich', 'Name', 'Text', 'Version', 'Kennung', 'Sichtbar', 'ID'];
+var SPALTEN = ['Datum', 'Sterne', 'Oeffentlich', 'Name', 'Text', 'Version', 'Kennung', 'Sichtbar', 'ID',
+               'Kind', 'HW', 'Brain', 'Kontakt'];   // ab 'Kind' neu: fuer den Reiter "Benachrichtigungen"
 var REZENSION_TAGE = 7;                     // eine oeffentliche Rezension pro Installation und Woche
 var SIG_FENSTER_MS = 10 * 60 * 1000;        // signierte Verwaltungs-Anfragen gelten 10 Minuten
 
@@ -181,6 +182,21 @@ function verwaltung(d) {
     liste.reverse();
     return {ok: true, rezensionen: liste.slice(0, 200)};
   }
+  if (d.aktion === 'alle') {                         // ALLE Rueckmeldungen (auch private + Crash) -> Reiter "Benachrichtigungen"
+    var wAlle = blatt().getDataRange().getValues().slice(1);
+    var fb = [];
+    wAlle.forEach(function (z) {
+      fb.push({id: String(z[8] || ''),
+               datum: z[0] ? Utilities.formatDate(new Date(z[0]), 'Europe/Berlin', 'yyyy-MM-dd HH:mm') : '',
+               sterne: Number(z[1]) || 0, oeffentlich: z[2] === true || String(z[2]).toUpperCase() === 'TRUE',
+               name: String(z[3] || ''), text: String(z[4] || ''), version: String(z[5] || ''),
+               kennung: String(z[6] || ''), sichtbar: !(z[7] === false || String(z[7]).toUpperCase() === 'FALSE'),
+               kind: String(z[9] || ''), hw: String(z[10] || ''), brain: String(z[11] || ''),
+               kontakt: String(z[12] || '')});
+    });
+    fb.reverse();
+    return {ok: true, feedbacks: fb.slice(0, 500)};
+  }
   if (d.aktion === 'nutzer') {                       // Nutzer-Uebersicht (opt-in Telemetrie)
     // Nur die verschluesselten Bloecke herausgeben - das Skript kann sie selbst nicht lesen.
     // Entschluesselt werden sie erst im Codegenerator mit dem privaten Schluessel.
@@ -304,11 +320,10 @@ function doPost(e) {
       mail.replyTo = kontakt;
     }
     MailApp.sendEmail(mail);
-    if (sterne) {
-      try {
-        bewertungSpeichern(sterne, oeffentlich, name, text, d, id);
-      } catch (ignored) {}  // die Mail ist raus - eine volle Tabelle soll das Feedback nicht verhindern
-    }
+    try {
+      // IMMER speichern (auch private Rueckmeldungen und Crash-Berichte) - fuer den Reiter "Benachrichtigungen".
+      bewertungSpeichern(sterne, oeffentlich, name, text, d, id);
+    } catch (ignored) {}  // die Mail ist raus - eine volle Tabelle soll das Feedback nicht verhindern
     cache.put('anzahl', String(zaehler + 1), 3600);
     return antwort({ok: true});
   } catch (err) {
@@ -339,8 +354,11 @@ function blatt() {
 
 function bewertungSpeichern(sterne, oeffentlich, name, text, d, id) {
   var kennung = kennungAus(d);
-  blatt().appendRow([new Date(), sterne, oeffentlich, oeffentlich ? name : '',
-                     oeffentlich ? saeubern(text) : '', String(d.version || '').slice(0, 30), kennung, true, id]);
+  // Text/Kontakt werden IMMER gespeichert (fuer den Entwickler-Reiter); nur OEFFENTLICH zeigt die App Name+Text.
+  blatt().appendRow([new Date(), sterne || '', oeffentlich, oeffentlich ? name : '',
+                     saeubern(text), String(d.version || '').slice(0, 30), kennung, true, id,
+                     String(d.kind || '').slice(0, 30), String(d.hw || '').slice(0, 300),
+                     String(d.brain || '').slice(0, 80), String(d.contact || '').slice(0, 200)]);
   CacheService.getScriptCache().remove('bewertungen');
 }
 
@@ -459,6 +477,14 @@ function nachrichtSpeichern(kennung, text) {
   var ziel = kennung || '*';   // '*' = an alle (Broadcast)
   nachrichtSheet().appendRow([ziel, text, 'Entwickler', new Date(),
                               Utilities.getUuid().replace(/-/g, '').slice(0, 16), '']);
+  if (ziel === '*') {          // Rundruf: dem Entwickler eine Kopie per E-Mail - klar als BROADCAST, kein "Feedback"
+    try {
+      MailApp.sendEmail({to: empfaenger(), name: 'Nova Broadcast',
+        subject: '[Nova-BROADCAST / Intercom] Dein Rundruf an alle Nutzer',
+        body: 'Hinweis: Das ist KEIN Nutzer-Feedback, sondern eine Bestaetigung deines eigenen Rundrufs '
+              + '(Intercom) an ALLE Nova-Nutzer:\n\n' + text});
+    } catch (ignored) {}
+  }
   return true;
 }
 

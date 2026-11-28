@@ -247,6 +247,7 @@
       trigger: x.trigger === 'popup' ? 'popup' : 'menue',
       public: x.public === true && sterne(x.stars) !== null,
       name: x.public === true ? String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().slice(0, 40) : '',
+      hardware: x.hardware === true,
     };
   }
 

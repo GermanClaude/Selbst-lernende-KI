@@ -246,7 +246,7 @@ def test_payload_hat_genau_die_vereinbarten_felder():
     assert p == {
         "app": "Nova", "v": 2, "version": __version__, "kind": "bug", "stars": 2,
         "text": "Der Knopf geht nicht.", "contact": "ich bei beispiel", "os": platform.platform(),
-        "brain": "deepseek/deepseek-flash", "trigger": "popup", "website": "", "images": [],
+        "hw": "", "brain": "deepseek/deepseek-flash", "trigger": "popup", "website": "", "images": [],
         "public": False, "name": "", "install": "",
     }
     assert feedback.baue_payload("idee", None, "x", None, [], "menue", None)["brain"] == "?"
@@ -944,3 +944,20 @@ def test_wochenlimit_verstellte_uhr_sperrt_nicht_ewig(tmp_path):
     feedback.abschicken(cfg, "bewertung", 5, "Zukunft", oeffentlich=True, post=FakePost(ok()),
                         jetzt=JETZT + timedelta(days=400))
     assert feedback.naechste_rezension(cfg, JETZT) is None
+
+
+def test_stern_pflicht_lehnt_ohne_sterne_ab(tmp_path):
+    cfg = SimpleNamespace(project_root=tmp_path, active_provider="x", active_model="y",
+                          feedback=SimpleNamespace(adresse=""))
+    (tmp_path / "data").mkdir()
+    gesendet = []
+    r = feedback.abschicken(cfg, "bug", None, "Absturz beim Start", None, None, "menue",
+                            stern_pflicht=True, post=lambda u, b: gesendet.append(b))
+    assert r.status == "abgelehnt" and r.grund == "stern" and not gesendet
+
+
+def test_hardware_nur_mit_zustimmung():
+    cfg = SimpleNamespace(active_provider="x", active_model="y")
+    ohne = feedback.baue_payload("bug", 3, "x", "", [], "menue", cfg, hardware=False)
+    mit = feedback.baue_payload("bug", 3, "x", "", [], "menue", cfg, hardware=True)
+    assert ohne["hw"] == "" and len(mit["hw"]) > 0

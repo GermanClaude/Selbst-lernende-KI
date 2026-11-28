@@ -1061,7 +1061,7 @@
         <ul class="fbs-list" id="fbs-list" hidden></ul>
       </div>
       <div class="fb-pick">
-        <span class="field-label" id="fb-stars-label">Deine Bewertung <span class="opt">(optional)</span></span>
+        <span class="field-label" id="fb-stars-label">Deine Bewertung <span class="opt">(nötig – auch bei Fehlern)</span></span>
         <div class="fb-rate">
           <div class="fb-stars" id="fb-stars" role="radiogroup" aria-labelledby="fb-stars-label"></div>
           <span class="fb-stars-text" id="fb-stars-text" aria-hidden="true"></span>
@@ -1100,6 +1100,9 @@
           <span class="field-label">Name für die Rezension <span class="opt">(optional – leer = „Anonym“)</span></span>
           <input class="input" id="fb-name" type="text" maxlength="40" autocomplete="nickname" spellcheck="false">
         </label>
+      </div>
+      <div class="fb-public">
+        <label class="fb-check"><input type="checkbox" id="fb-hw"><span>System- &amp; Hardware-Infos mitsenden <span class="opt">(hilft bei Fehlern: CPU, Kerne, RAM, Betriebssystem – keine Namen, keine IDs)</span></span></label>
       </div>
       <p class="fb-privacy"><span data-icon="shield"></span><span>Text, Bewertung, App-Version und Bilder werden per E-Mail an den Entwickler geschickt. Deine Sterne zählen anonym zum Durchschnitt. Bitte keine Passwörter oder privaten Daten.</span></p>
       <p class="fb-err" id="fb-err" role="alert" hidden></p>

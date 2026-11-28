@@ -98,6 +98,12 @@ schickt nur eine Anfrage mit der Geräte-Kennung + Nutzungszeit an dich; du scha
 ⚠️ **Dein Blick / Anwalt bei echtem Verkauf:** Sobald echtes Geld fließt, brauchst du Preisangaben inkl.
 USt., Widerrufsbelehrung + „zahlungspflichtig bestellen"-Button (Button-Lösung), AGB und Impressum.
 
+🖥️ **System-/Hardware-Daten im Feedback:** Werden nur gesendet, wenn der Nutzer im Feedback-Fenster ein
+**eigenes Häkchen** setzt (Standard aus). Inhalt: CPU, Kerne, RAM, Betriebssystem, Python-Version – **keine
+Namen, keine Seriennummern/IDs**. Private Rückmeldungen werden jetzt auch in deiner Tabelle gespeichert
+(für den Reiter „Benachrichtigungen") – öffentlich sichtbar bleibt weiterhin nur, was der Nutzer ausdrücklich
+freigibt. Bitte Einwilligungstext/Zweck mit prüfen.
+
 ⚠️ **Dein Blick / Anwalt:** Auch opt-in ist es personenbezogen – prüfe Einwilligungstext, Speicherdauer,
 Löschkonzept (Recht auf Löschung) und dass die Zustimmung wirklich freiwillig und informiert ist. Dass du
 Nutzern **Nachrichten schicken** kannst, ist Kundendienst – kein Werbekanal ohne gesonderte Einwilligung.

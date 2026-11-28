@@ -737,7 +737,7 @@ class CLI:
             return
         try:
             ergebnis = feedback.abschicken(self.config, kind, stars, text, contact or None, bilder, trigger,
-                                           oeffentlich=oeffentlich, name=name,
+                                           oeffentlich=oeffentlich, name=name, stern_pflicht=True,
                                            post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()

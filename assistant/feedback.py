@@ -441,6 +441,60 @@ def _system() -> str:
         return "?"
 
 
+def _ram_gb() -> int:
+    """Arbeitsspeicher in GB (grob), nur mit Standardbibliothek. 0, wenn unbekannt."""
+    try:
+        import os as _os
+
+        if _os.name == "nt":
+            import ctypes
+
+            class _MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            m = _MS()
+            m.dwLength = ctypes.sizeof(_MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return round(m.ullTotalPhys / (1024 ** 3))
+        return round(_os.sysconf("SC_PHYS_PAGES") * _os.sysconf("SC_PAGE_SIZE") / (1024 ** 3))
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _hardware() -> str:
+    """Grobe System-/Hardware-Details (CPU, Kerne, RAM, OS) - NUR auf ausdrueckliche Zustimmung mitsenden.
+    Enthaelt bewusst keine Namen, Seriennummern oder IDs - nur was zum Nachstellen von Fehlern hilft."""
+    import os as _os
+
+    teile = []
+    try:
+        teile.append((platform.processor() or platform.machine() or "").strip())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        kerne = _os.cpu_count()
+        if kerne:
+            teile.append(f"{kerne} Kerne")
+    except Exception:  # noqa: BLE001
+        pass
+    gb = _ram_gb()
+    if gb:
+        teile.append(f"{gb} GB RAM")
+    try:
+        teile.append(platform.platform())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        teile.append("Python " + platform.python_version())
+    except Exception:  # noqa: BLE001
+        pass
+    return " | ".join(t for t in teile if t)[:300]
+
+
 def kennung(root: Any = None) -> str:
     """Zufaellige, anonyme Kennung dieser Installation (damit pro Installation nur die letzte
     Bewertung zaehlt). Enthaelt nichts ueber den PC oder die Person."""
@@ -455,7 +509,7 @@ def kennung(root: Any = None) -> str:
 
 
 def baue_payload(kind: Any, stars: Any, text: Any, contact: Any, bilder: Any, trigger: Any,
-                 config, oeffentlich: Any = False, name: Any = None) -> dict:
+                 config, oeffentlich: Any = False, name: Any = None, hardware: Any = False) -> dict:
     """Die Nachricht an das Apps-Skript. Wirft BildFehler (Bilder) oder FeedbackFehler (leer).
 
     kind: bewertung | feedback | bug | idee (auch lob/fehler/sonstiges/...; sonst feedback)
@@ -480,6 +534,7 @@ def baue_payload(kind: Any, stars: Any, text: Any, contact: Any, bilder: Any, tr
         "text": inhalt,
         "contact": kontakt,
         "os": _system(),
+        "hw": _hardware() if hardware is True else "",   # Hardware-Details nur mit Extra-Zustimmung
         "brain": _gehirn(config),
         "trigger": _ausloeser(trigger),
         "public": oeffentlich,
@@ -629,17 +684,23 @@ def naechste_rezension(root: Any = None, jetzt: datetime | None = None) -> datet
 
 def abschicken(config, kind: Any = "feedback", stars: Any = None, text: Any = "",
                contact: Any = None, bilder: Any = None, trigger: Any = "menue", *,
-               oeffentlich: Any = False, name: Any = None,
+               oeffentlich: Any = False, name: Any = None, hardware: Any = False,
+               stern_pflicht: bool = False,
                post: Callable | None = None, fetch: Callable | None = None,
                jetzt: datetime | None = None) -> Ergebnis:
     """Alles in einem (fuer Server und Terminal): bauen, Ziel finden, senden, Plan merken.
 
+    stern_pflicht=True: ohne Sterne wird abgelehnt (fuer das Feedback-Formular - auch bei Crash-Meldungen
+    soll zuerst bewertet werden). hardware=True: grobe System-/Hardware-Details mitsenden (Extra-Zustimmung).
     Ungueltige Eingaben/Bilder -> Ergebnis "abgelehnt" mit der Meldung (nichts gespeichert).
     Gesendet oder gespeichert zaehlt als "Feedback gegeben" (keine Nachfrage in naechster Zeit)."""
     root, jetzt = _wurzel(config), _jetzt(jetzt)
+    if stern_pflicht and _sterne(stars) is None:
+        _log("abgelehnt", "stern")
+        return Ergebnis("abgelehnt", "Bitte vergib zuerst Sterne (1-5) - auch bei einer Fehlermeldung.", "stern")
     try:
         payload = baue_payload(kind, stars, text, contact, bilder, trigger, config,
-                               oeffentlich=oeffentlich, name=name)
+                               oeffentlich=oeffentlich, name=name, hardware=hardware)
     except (BildFehler, FeedbackFehler) as exc:
         _log("abgelehnt", "ungueltig")
         return Ergebnis("abgelehnt", str(exc), "ungueltig")
