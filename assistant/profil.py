@@ -236,6 +236,25 @@ def save_about(config, values: dict[str, str]) -> dict[str, str]:
     return clean
 
 
+def _alter_flag_pfad(root: Path) -> Path:
+    return Path(root) / "data" / "alter.json"
+
+
+def alter_schon_gefragt(root: Path) -> bool:
+    """Wurde beim Erststart schon nach dem Alter gefragt (egal ob angegeben oder uebersprungen)?"""
+    try:
+        return bool(json.loads(_alter_flag_pfad(root).read_text(encoding="utf-8")).get("gefragt"))
+    except (OSError, ValueError):
+        return False
+
+
+def alter_gefragt_merken(root: Path) -> None:
+    """Merkt sich, dass gefragt wurde - danach nie wieder von selbst fragen."""
+    path = _alter_flag_pfad(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"gefragt": True}), encoding="utf-8")
+
+
 def about_block(about: dict[str, str]) -> str:
     labels = {k: label for k, label, _ in ABOUT_FIELDS}
     lines = [f"- {labels[k]}: {v}" for k, v in about.items() if k in labels]

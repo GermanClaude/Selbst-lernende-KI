@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.97.0 – 2026-11-28
+
+- **Beim ersten Start fragt Nova freiwillig nach deinem Alter:** Ein kleines Fenster fragt einmalig, wie alt
+  du bist – **ganz freiwillig**, mit „Überspringen". Gibst du es an, passt Nova ihre Sprache an: für **Kinder**
+  einfacher, wärmer und spielerischer, für **ältere** Menschen ruhig und ohne Fachjargon, für alle anderen
+  normal. Die Frage kommt nur einmal (danach nie wieder) und erscheint erst, nachdem die Einwilligungs-Frage
+  beantwortet ist – nie zwei Fenster auf einmal. Ändern kannst du es jederzeit unter „Charakter & Profil" →
+  „Über mich".
+
 ## 0.96.0 – 2026-11-28
 
 - **Nova hat jetzt einen Discord-Server:** Über die Seitenleiste („Discord-Community") oder den Befehl

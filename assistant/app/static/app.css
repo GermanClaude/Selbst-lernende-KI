@@ -1403,6 +1403,15 @@ kbd {
   color: var(--risk-text, var(--text-3));
 }
 .dlg-body { padding: 4px 22px 4px; overflow-y: auto; min-height: 0; }
+.alter-eingabe { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; }
+.alter-eingabe label { font-weight: 600; }
+.alter-eingabe input {
+  width: 120px; padding: 9px 11px; font-size: 1.05rem;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.917);
+  background: var(--surface-2); color: var(--text);
+}
+.alter-eingabe input:focus { outline: 2px solid var(--akzent, #6aa3ff); outline-offset: 1px; }
+.alter-hinweis { color: var(--muted, #8a8f98); font-size: 0.9rem; }
 .dlg-text {
   margin: 0;
   padding: 12px 14px;

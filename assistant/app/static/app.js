@@ -1374,6 +1374,21 @@
     try { await post('/api/telemetrie/einwilligung', { an: !!an }); } catch (_) { /* egal, wird erneut gefragt */ }
   }
 
+  // Freiwillige Alters-Abfrage beim ersten Start (fuer altersgerechte Sprache). Wie telmodal: nur einmal
+  // pro Sitzung zeigen; der Server merkt sich, dass gefragt wurde, und schickt alter_fragen danach nicht mehr.
+  let alterGezeigt = false;
+  function openAlter() {
+    const m = byId('altermodal');
+    if (!m) return;
+    m.hidden = false;
+    requestAnimationFrame(() => { const i = byId('alter-input'); if (i) i.focus(); });
+  }
+  function closeAlter() { const m = byId('altermodal'); if (m) m.hidden = true; }
+  async function alterAntwort(wert) {
+    closeAlter();
+    try { await post('/api/alter', { alter: String(wert || '') }); } catch (_) { /* egal, wird erneut gefragt */ }
+  }
+
   // Pop-up fuer Nachrichten/Rundrufe des Entwicklers (Kundendienst / Update-Hinweis).
   function zeigeEntwicklerNachricht(text) {
     text = String(text || '').trim();
@@ -1499,6 +1514,8 @@
     { const pb = byId('sb-premium');
       if (pb) pb.hidden = !s.premium_shop || !!(s.premium && s.premium.stufe); }
     if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
+    // Alters-Abfrage erst, wenn die Einwilligungs-Abfrage nicht (mehr) ansteht - nie zwei Pop-ups auf einmal.
+    else if (s.alter_fragen && !alterGezeigt && !s.telemetrie_fragen) { alterGezeigt = true; openAlter(); }
 
     // Gehirn (Karte in der Seitenleiste oeffnet "Gehirn & Schluessel")
     const prov = String(s.provider || '');
@@ -10025,6 +10042,9 @@
     const pm = byId('premmodal'); if (pm) pm.addEventListener('click', (e) => { if (e.target === pm) closePremium(); }); }
   { const tj = byId('tel-ja'); if (tj) tj.addEventListener('click', () => telAntwort(true));
     const tn = byId('tel-nein'); if (tn) tn.addEventListener('click', () => telAntwort(false)); }
+  { const as = byId('alter-save'); if (as) as.addEventListener('click', () => alterAntwort(byId('alter-input') && byId('alter-input').value));
+    const ak = byId('alter-skip'); if (ak) ak.addEventListener('click', () => alterAntwort(''));
+    const ai = byId('alter-input'); if (ai) ai.addEventListener('keydown', (e) => { if (e.key === 'Enter') alterAntwort(ai.value); }); }
   { const dx = byId('dm-x'); if (dx) dx.addEventListener('click', closeDevMsg);
     const dok = byId('dm-ok'); if (dok) dok.addEventListener('click', closeDevMsg);
     const dm = byId('devmsgmodal'); if (dm) dm.addEventListener('click', (e) => { if (e.target === dm) closeDevMsg(); }); }

@@ -293,6 +293,7 @@ class AppController(CLI):
             "premium_shop": self._premium_shop(),
             "premium_kennung": self._premium_kennung_wenn_shop(),
             "telemetrie_fragen": self._telemetrie_fragen(),
+            "alter_fragen": self._alter_fragen(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
 
@@ -315,6 +316,36 @@ class AppController(CLI):
         TEL.gefragt_merken(root)
         self._state_changed()
         return {"ok": True, "an": bool(an)}
+
+    def _alter_fragen(self) -> bool:
+        """Beim ERSTEN Start einmal freiwillig nach dem Alter fragen (fuer altersgerechte Sprache).
+        Nicht mehr fragen, wenn schon gefragt wurde oder bereits ein Alter im Profil steht."""
+        try:
+            from ..profil import _alter_zahl, alter_schon_gefragt, load_about
+
+            root = self.config.project_root
+            if alter_schon_gefragt(root):
+                return False
+            return _alter_zahl(load_about(root)) is None
+        except Exception:  # noqa: BLE001
+            return False
+
+    def alter_setzen(self, alter: str) -> dict:
+        """Antwort auf die Alters-Abfrage. Leer/ungueltig = uebersprungen (nichts gespeichert).
+        Merkt sich in jedem Fall, dass gefragt wurde (keine erneute Abfrage)."""
+        from ..profil import _alter_zahl, alter_gefragt_merken, load_about, save_about
+
+        root = self.config.project_root
+        alter_gefragt_merken(root)
+        zahl = _alter_zahl({"alter": str(alter or "")})
+        gespeichert = False
+        if zahl is not None:
+            about = load_about(root)
+            about["alter"] = str(zahl)
+            save_about(self.config, about)
+            gespeichert = True
+        self._state_changed()
+        return {"ok": True, "gespeichert": gespeichert}
 
     def _generator_modus_aktivieren(self, passwort: str = "") -> None:
         """Generator-Passwort erkannt: Modus an, Codegenerator (verschluesselt im Repo) entschluesseln und

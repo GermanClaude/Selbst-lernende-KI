@@ -999,6 +999,31 @@
   </div>
 </div>
 
+<!-- Alters-Abfrage beim Erststart (freiwillig) - damit Nova ihre Sprache anpassen kann -->
+<div class="modal altermodal" id="altermodal" hidden>
+  <div class="dialog" id="alterdialog" role="dialog" aria-modal="true" aria-labelledby="alter-title" tabindex="-1">
+    <div class="dlg-head">
+      <h2 class="dlg-title" id="alter-title">Wie alt bist du?</h2>
+    </div>
+    <div class="dlg-body">
+      <p><b>Ganz freiwillig</b> – du musst nichts angeben. Wenn du magst, passe ich meine Sprache an dich an:
+        für <b>Kinder</b> einfacher, wärmer und spielerischer, für <b>ältere</b> Menschen ruhig und ohne Fachjargon,
+        für alle anderen ganz normal.</p>
+      <div class="alter-eingabe">
+        <label for="alter-input">Alter (Jahre)</label>
+        <input type="number" id="alter-input" min="1" max="120" step="1" inputmode="numeric"
+               placeholder="z. B. 34" autocomplete="off">
+      </div>
+      <p class="alter-hinweis">Du kannst das jederzeit unter „Charakter &amp; Profil“ → „Über mich“ ändern.</p>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn ghost" id="alter-skip" type="button">Überspringen</button>
+      <span class="tour-gap"></span>
+      <button class="btn primary" id="alter-save" type="button">Speichern</button>
+    </div>
+  </div>
+</div>
+
 <!-- Nachricht/Rundruf vom Entwickler (Kundendienst, Update-Hinweis) -->
 <div class="modal devmsgmodal" id="devmsgmodal" hidden>
   <div class="dialog" id="dmdialog" role="dialog" aria-modal="true" aria-labelledby="dm-title" tabindex="-1">
