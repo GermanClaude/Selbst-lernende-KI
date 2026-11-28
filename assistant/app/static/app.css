@@ -367,6 +367,21 @@ button:disabled { cursor: default; }
   color: var(--text-3);
 }
 
+/* Einklappbare Gruppen (Werkzeuge & Modi, Wissen) - halten die Seitenleiste kurz */
+.sb-group { gap: 2px; }
+.sb-group > summary.sb-heading {
+  display: flex; align-items: center; cursor: pointer; user-select: none;
+  list-style: none; padding: 3px 4px 3px 2px; border-radius: 7px;
+}
+.sb-group > summary.sb-heading::-webkit-details-marker { display: none; }
+.sb-group > summary.sb-heading:hover { background: var(--hover, rgba(127,127,127,.1)); }
+.sb-group > summary.sb-heading::after {
+  content: ""; margin-left: auto; width: 0; height: 0;
+  border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  opacity: .55; transition: transform .15s ease;
+}
+.sb-group[open] > summary.sb-heading::after { transform: rotate(90deg); }
+
 /* Schalter */
 .switch-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

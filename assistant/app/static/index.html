@@ -79,8 +79,9 @@
       </div>
     </div>
 
-    <section class="sb-section" aria-labelledby="h-settings">
-      <h2 class="sb-heading" id="h-settings">Einstellungen</h2>
+    <!-- Werkzeuge & Modi: eigenstaendige Betriebsarten (einklappbar, damit die Leiste kurz bleibt) -->
+    <details class="sb-section sb-group" id="grp-modi" open>
+      <summary class="sb-heading">Werkzeuge &amp; Modi</summary>
       <!-- AFK-Modus: "Ich bin weg" (laeuft er, heisst der Knopf "Ich bin zurueck") -->
       <button class="sb-afk" id="sb-afk" type="button" aria-haspopup="dialog">
         <span class="sba-ic" data-icon="moon"></span>
@@ -93,6 +94,21 @@
         <span class="sba-text"><span class="sba-title" id="sb-spiel-title">Spielmodus</span><span class="sba-sub" id="sb-spiel-sub">Nova spielt selbst, z. B. Manor Lords</span></span>
         <span class="sba-chev" data-icon="chevronRight"></span>
       </button>
+      <button class="sb-btn" type="button" data-cmd="/automaton"><span data-icon="cpu"></span>Automaton-Modus</button>
+      <button class="sb-btn" type="button" data-cmd="/transkript"><span data-icon="mic"></span>Mitschnitt / Transkription</button>
+      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span>Fernzugriff (Handy)</button>
+    </details>
+
+    <!-- Wissen: was Nova kann und sich merkt (einklappbar) -->
+    <details class="sb-section sb-group" id="grp-wissen" open>
+      <summary class="sb-heading">Wissen</summary>
+      <button class="sb-btn" type="button" data-cmd="/gedaechtnis"><span data-icon="book"></span>Gedächtnis</button>
+      <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span>Skills</button>
+      <button class="sb-btn" type="button" id="sb-konnektoren" aria-haspopup="dialog"><span data-icon="zap"></span>Konnektoren</button>
+    </details>
+
+    <section class="sb-section" aria-labelledby="h-settings">
+      <h2 class="sb-heading" id="h-settings">Einstellungen</h2>
       <div class="switch-row wheels" data-toggle="stuetzraeder" data-tour="stuetzraeder">
         <div class="switch-text">
           <span class="switch-title" id="lbl-stuetzraeder"><span data-icon="shield"></span>Stützräder</span>
@@ -160,18 +176,13 @@
       <button class="sb-btn sb-premium" type="button" id="sb-premium" hidden><span data-icon="star"></span>Premium</button>
       <button class="sb-btn" type="button" id="sb-tour"><span data-icon="compass"></span>Tour starten</button>
       <button class="sb-btn" type="button" data-cmd="/status"><span data-icon="activity"></span>Status</button>
-      <button class="sb-btn" type="button" data-cmd="/gedaechtnis"><span data-icon="book"></span>Gedächtnis</button>
-      <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span>Skills</button>
-      <button class="sb-btn" type="button" id="sb-konnektoren" aria-haspopup="dialog"><span data-icon="zap"></span>Konnektoren</button>
       <button class="sb-btn" type="button" id="sb-feedback" aria-haspopup="dialog" title="Feedback &amp; Fragen schicken (/feedback)"><span data-icon="star"></span>Feedback &amp; Fragen</button>
       <button class="sb-btn" type="button" data-cmd="/kosten"><span data-icon="coins"></span>Kosten</button>
       <button class="sb-btn" type="button" data-cmd="/update"><span data-icon="refresh"></span>Nach Updates suchen</button>
       <button class="sb-btn" type="button" data-cmd="/versionen"><span data-icon="history"></span>Versionen</button>
       <button class="sb-btn" type="button" data-cmd="/arbeitsordner waehlen"><span data-icon="folder"></span>Arbeitsordner</button>
-      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span>Fernzugriff (Handy)</button>
       <button class="sb-btn" type="button" data-cmd="/rechtliches"><span data-icon="shield"></span>Rechtliches</button>
       <button class="sb-btn" type="button" data-cmd="/autostart"><span data-icon="power"></span>Autostart prüfen</button>
-      <button class="sb-btn" type="button" data-cmd="/transkript"><span data-icon="mic"></span>Mitschnitt / Transkription</button>
       <button class="sb-btn" type="button" data-cmd="/protokoll"><span data-icon="activity"></span>Aktivitäts-Protokoll</button>
       <button class="sb-btn" type="button" data-cmd="/hilfe"><span data-icon="help"></span>Hilfe</button>
       <button class="sb-btn" type="button" id="sb-terminal" aria-haspopup="dialog"><span data-icon="terminal"></span>Terminal-Version öffnen</button>

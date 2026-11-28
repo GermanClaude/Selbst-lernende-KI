@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.93.0 – 2026-11-28
+
+- **Aufgeräumte Seitenleiste:** Die Knöpfe sind jetzt in **einklappbare Kategorien** gruppiert, damit die
+  Leiste kurz bleibt: **„Werkzeuge & Modi"** (Ich bin weg, Spielmodus, Automaton-Modus, Mitschnitt/
+  Transkription, Fernzugriff Handy) und **„Wissen"** (Gedächtnis, Skills, Konnektoren). Einfach auf die
+  Überschrift tippen zum Auf-/Zuklappen.
+
 ## 0.92.0 – 2026-11-28
 
 - **Agenten-Leitplanken (Sicherheit):** Für den Automaton-Modus (und künftige Agenten) gelten jetzt feste
