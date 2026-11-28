@@ -300,8 +300,40 @@ class AppController(CLI):
             "telemetrie_fragen": self._telemetrie_fragen(),
             "alter_fragen": self._alter_fragen(),
             "zeitkapseln_faellig": self._zeitkapseln_faellig(),
+            "werkzeuge": self._werkzeuge_status(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
+
+    def _werkzeuge_status(self) -> dict:
+        """Stand der Modi fuer den Werkzeug-Seitenreiter im Fenster (KI-Rat, Musik,
+        Proben, Mitschnitt). Jeder Zugriff ist einzeln abgesichert - fehlt ein Modul,
+        bleibt der jeweilige Stand einfach aus."""
+        root = self.config.project_root
+        out: dict = {"kirat": False, "musik": False, "proben": None, "mitschnitt": {"laeuft": False}}
+        try:
+            from .. import kirat
+
+            out["kirat"] = kirat.aktiv(root)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from .. import musik
+
+            out["musik"] = musik.aktiv(root)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from .. import proben
+
+            fall = proben.aktiv(root)
+            out["proben"] = {"key": fall["key"], "titel": fall["titel"]} if fall else None
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            out["mitschnitt"] = self._mitschnitt_status()
+        except Exception:  # noqa: BLE001
+            pass
+        return out
 
     def _telemetrie_fragen(self) -> bool:
         """Beim ERSTEN Start einmal nach Einwilligung fragen (opt-in). Danach nie wieder."""

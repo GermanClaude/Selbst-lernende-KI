@@ -1402,6 +1402,247 @@
     post('/api/zeitkapsel/gesehen', { ids }).catch(() => { /* beim naechsten Start erneut */ });
   }
 
+  // kein Pop-up offen? (fuer Esc: dann schliesst Esc den Seitenreiter, sonst das Pop-up)
+  function modalsZu() {
+    return !document.querySelector('.modal:not([hidden]), .pmodal:not([hidden]), '
+      + '.jv:not([hidden]), .lightbox:not([hidden]), .tour:not([hidden])');
+  }
+
+  // Themen/Stimmen fuer die Panels (sichtbarer Text, mit Umlauten - die Schluessel
+  // gehen 1:1 an /proben und spiegeln assistant/proben.py bzw. assistant/kirat.py).
+  const PROBEN_THEMEN = [
+    ['bewerbung', 'Vorstellungsgespräch', 'Bewerbungsfragen üben'],
+    ['gehalt', 'Gehaltsverhandlung', 'mehr Gehalt verhandeln'],
+    ['konflikt', 'Schwieriges Gespräch / Konflikt', 'einen Konflikt ruhig klären'],
+    ['nein', 'Nein sagen / Grenzen setzen', 'freundlich Grenzen setzen'],
+    ['arzt', 'Arztgespräch vorbereiten', 'Beschwerden klar schildern'],
+    ['amt', 'Behörde / Telefonat', 'ein Anliegen am Telefon klären'],
+    ['rede', 'Rede / Präsentation', 'einen Vortrag / eine Rede üben'],
+    ['kennenlernen', 'Kennenlernen / Small Talk', 'locker ins Gespräch kommen'],
+  ];
+  const KIRAT_STIMMEN = [
+    ['Die Pragmatikerin', 'Machbarkeit, Kosten, Zeit und der nächste konkrete Schritt'],
+    ['Der Visionär', 'Chancen, das große Ganze und der Mut zur Veränderung'],
+    ['Die Kritikerin', 'Risiken, blinde Flecken und was schiefgehen könnte'],
+    ['Das Herz', 'Gefühle, Werte, Beziehungen – was dir wirklich wichtig ist'],
+    ['Die Gelassene', 'Abstand und die Frage: Was zählt davon in zehn Jahren?'],
+  ];
+
+  // =====================================================================
+  // Werkzeug-Seitenreiter: die Modi (Automaton, Proben, KI-Rat, Musik,
+  // Mitschnitt) bekommen ein eigenes Panel neben dem Chat - statt dass
+  // alles im Chat passiert. Die bewaehrten Slash-Befehle treiben die Technik;
+  // das Panel ist die bequeme Steuerung und zeigt den Stand (state.werkzeuge).
+  // =====================================================================
+  const Werkzeug = (() => {
+    const panel = byId('werkzeug');
+    const bodyEl = byId('wz-body');
+    const titleEl = byId('wz-title');
+    const subEl = byId('wz-sub');
+    const iconEl = byId('wz-icon');
+    let aktiv = '';
+
+    // kleine Bausteine -------------------------------------------------
+    function sektion(parent, titel) {
+      const s = h('div', 'wz-sec');
+      if (titel) s.appendChild(h('h3', 'wz-h', titel));
+      parent.appendChild(s);
+      return s;
+    }
+    function absatz(parent, text) { parent.appendChild(h('p', 'wz-p', text)); }
+    function notiz(parent, text) { parent.appendChild(h('p', 'wz-note', text)); }
+    function statusPille(parent, an, textAn, textAus) {
+      const p = h('div', 'wz-status ' + (an ? 'an' : 'aus'));
+      p.appendChild(h('span', 'dot'));
+      p.appendChild(document.createTextNode(an ? textAn : textAus));
+      parent.appendChild(p);
+    }
+    function knopf(parent, label, cls, ic, onClick) {
+      const b = h('button', 'btn ' + (cls || 'secondary')); b.type = 'button';
+      if (ic) b.appendChild(icon(ic));
+      b.appendChild(document.createTextNode(label));
+      b.addEventListener('click', onClick);
+      parent.appendChild(b);
+      return b;
+    }
+    function wz() { return (state && state.werkzeuge) || {}; }
+    // Befehl abschicken + den Stand sofort lokal umlegen, damit das Panel
+    // nicht auf das naechste Server-Ereignis warten muss.
+    function befehl(cmd, key, wert) {
+      send(cmd);
+      if (key !== undefined) { state.werkzeuge = state.werkzeuge || {}; state.werkzeuge[key] = wert; render(); }
+    }
+    // Eine Nachricht aus dem Panel ins Gespraech schicken (z.B. das Dilemma an den Rat).
+    function sendeText(ta) {
+      const t = (ta.value || '').trim();
+      if (!t) { ta.focus(); return; }
+      ta.value = '';
+      send(t);
+    }
+    function textFeld(parent, platzhalter, knopfLabel, ic) {
+      const box = h('div', 'wz-field');
+      const ta = h('textarea'); ta.placeholder = platzhalter; ta.rows = 3;
+      ta.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendeText(ta); }
+      });
+      box.appendChild(ta);
+      const b = h('button', 'btn primary'); b.type = 'button';
+      if (ic) b.appendChild(icon(ic));
+      b.appendChild(document.createTextNode(knopfLabel));
+      b.addEventListener('click', () => sendeText(ta));
+      box.appendChild(b);
+      parent.appendChild(box);
+      return ta;
+    }
+
+    // je Modus ---------------------------------------------------------
+    function renderAutomaton(body) {
+      const s = sektion(body);
+      absatz(s, 'Ein kleines Wirtschafts-Gedankenspiel: virtuelle Agenten handeln mit einem '
+        + 'virtuellen Budget und versuchen, es zu verdoppeln. Reine Simulation – es wird nichts '
+        + 'am echten PC getan und kein echtes Geld bewegt.');
+      const feld = sektion(body, 'Womit soll es losgehen?');
+      const box = h('div', 'wz-field');
+      const inp = h('input'); inp.className = 'input'; inp.type = 'text';
+      inp.placeholder = 'Ziel oder Thema (optional), z.B. „Limonadenstand“';
+      box.appendChild(inp);
+      feld.appendChild(box);
+      const btns = h('div', 'wz-btns');
+      knopf(btns, 'Simulation starten', 'primary', 'play', () => {
+        const ziel = (inp.value || '').trim();
+        send('/automaton' + (ziel ? ' ' + ziel : ''));
+      });
+      feld.appendChild(btns);
+      notiz(body, 'Die Runden laufen im Chat ab – hier startest du sie nur bequem.');
+    }
+
+    function renderProben(body) {
+      const fall = wz().proben;
+      const s = sektion(body);
+      absatz(s, 'Übe schwierige Gespräche gefahrlos: ' + kiName() + ' spielt dein Gegenüber. '
+        + 'Danach fragst du einfach „Wie war ich?“ für ehrliches Feedback.');
+      statusPille(s, !!fall, fall ? 'Läuft: ' + fall.titel : '', 'Keine Übung aktiv');
+      if (fall) {
+        const btns = h('div', 'wz-btns');
+        knopf(btns, 'Übung beenden', 'secondary', 'stop', () => befehl('/proben ende', 'proben', null));
+        s.appendChild(btns);
+      }
+      const liste = sektion(body, fall ? 'Anderes Thema wählen' : 'Thema wählen');
+      const ul = h('div', 'wz-list');
+      for (const [key, titel, besch] of PROBEN_THEMEN) {
+        const it = h('button', 'wz-item' + (fall && fall.key === key ? ' an' : '')); it.type = 'button';
+        it.appendChild(icon('users'));
+        const txt = h('div', 'wz-it-text');
+        txt.appendChild(h('div', 'wz-it-title', titel));
+        txt.appendChild(h('div', 'wz-it-sub', besch));
+        it.appendChild(txt);
+        it.addEventListener('click', () => befehl('/proben ' + key, 'proben', { key, titel }));
+        ul.appendChild(it);
+      }
+      liste.appendChild(ul);
+    }
+
+    function renderKirat(body) {
+      const an = !!wz().kirat;
+      const s = sektion(body);
+      absatz(s, 'Bei einer schwierigen Entscheidung lässt ' + kiName() + ' mehrere innere Perspektiven '
+        + 'kurz zu Wort kommen und wägt dann behutsam ab. Es sind Sichtweisen, die ' + kiName()
+        + ' einnimmt – keine echten Personen. Die Entscheidung bleibt immer bei dir.');
+      statusPille(s, an, 'Rat ist eingeschaltet', 'Rat ist aus');
+      const btns = h('div', 'wz-btns');
+      if (an) knopf(btns, 'Ausschalten', 'secondary', 'stop', () => befehl('/rat aus', 'kirat', false));
+      else knopf(btns, 'KI-Rat einschalten', 'primary', 'play', () => befehl('/rat an', 'kirat', true));
+      s.appendChild(btns);
+      const rat = sektion(body, 'Die Stimmen');
+      for (const [name, fokus] of KIRAT_STIMMEN) {
+        const r = h('div', 'wz-rat');
+        r.appendChild(h('b', null, name));
+        r.appendChild(h('span', null, fokus));
+        rat.appendChild(r);
+      }
+      if (an) {
+        const feld = sektion(body, 'Deine Entscheidung');
+        textFeld(feld, 'Was beschäftigt dich? Schildere dein Dilemma …', 'An den Rat schicken', 'send');
+      }
+    }
+
+    function renderMusik(body) {
+      const an = !!wz().musik;
+      const s = sektion(body);
+      absatz(s, 'Schreib zusammen mit ' + kiName() + ' einen Song: Text mit Aufbau (Strophe/Refrain), '
+        + 'eine einfache Akkordfolge in einer Tonart und Ideen für Melodie und Rhythmus.');
+      statusPille(s, an, 'Musik-Modus ist an', 'Musik-Modus ist aus');
+      const btns = h('div', 'wz-btns');
+      if (an) knopf(btns, 'Ausschalten', 'secondary', 'stop', () => befehl('/musik aus', 'musik', false));
+      else knopf(btns, 'Musik-Modus einschalten', 'primary', 'play', () => befehl('/musik an', 'musik', true));
+      s.appendChild(btns);
+      if (an) {
+        const feld = sektion(body, 'Worum soll es gehen?');
+        textFeld(feld, 'Thema, Stimmung, Stil … z.B. „ruhiger Song über einen Neuanfang“', 'Losschreiben', 'send');
+      }
+      notiz(body, 'Fertige Audio-Songs automatisch erzeugen ist (noch) nicht eingebaut.');
+    }
+
+    function renderMitschnitt(body) {
+      const st = wz().mitschnitt || {};
+      const laeuft = !!st.laeuft;
+      const s = sektion(body);
+      absatz(s, 'Schreibt Ton lokal auf deinem PC mit und transkribiert ihn – System-Ton und '
+        + 'Mikrofon zusammen. Das passiert lokal und kostet keine Token.');
+      statusPille(s, laeuft, 'Läuft' + (st.minuten != null ? ' · ' + st.minuten + ' Min.' : ''), 'Kein Mitschnitt aktiv');
+      const btns = h('div', 'wz-btns');
+      if (laeuft) {
+        knopf(btns, 'Stoppen', 'secondary', 'stop', () => befehl('/transkript stop', 'mitschnitt', { laeuft: false }));
+        knopf(btns, 'Zusammenfassung', 'secondary', 'file', () => send('/transkript zusammenfassung'));
+      } else {
+        knopf(btns, 'Mitschnitt starten', 'primary', 'play', () => befehl('/transkript start', 'mitschnitt', { laeuft: true }));
+      }
+      s.appendChild(btns);
+      if (laeuft && st.letzte) { const l = sektion(body, 'Zuletzt gehört'); absatz(l, '„' + String(st.letzte).slice(0, 180) + '“'); }
+      notiz(body, 'Bitte nur mitschneiden, wenn alle Beteiligten einverstanden sind.');
+    }
+
+    const MODI = {
+      automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
+      proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
+      kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
+      musik: { icon: 'music', titel: 'Musik-Werkzeug', sub: 'Songtext, Aufbau und Akkorde schreiben', render: renderMusik },
+      mitschnitt: { icon: 'mic', titel: 'Mitschnitt / Transkription', sub: 'Ton lokal mitschreiben – keine Token', render: renderMitschnitt },
+    };
+
+    function render() {
+      const m = MODI[aktiv]; if (!m) return;
+      bodyEl.replaceChildren();
+      m.render(bodyEl);
+    }
+    function open(name) {
+      const m = MODI[name]; if (!m) return;
+      aktiv = name;
+      iconEl.replaceChildren(icon(m.icon));
+      titleEl.textContent = m.titel;
+      subEl.textContent = m.sub;
+      panel.setAttribute('aria-hidden', 'false');
+      app.classList.add('wz-auf');
+      render();
+      requestAnimationFrame(() => { const f = bodyEl.querySelector('button, input, textarea'); if (f) f.focus(); });
+    }
+    function close() {
+      if (!aktiv) return;
+      aktiv = '';
+      app.classList.remove('wz-auf');
+      panel.setAttribute('aria-hidden', 'true');
+    }
+    function toggle(name) { if (aktiv === name) close(); else open(name); }
+    function applyState() { if (aktiv) render(); }  // offenes Panel mit dem neuen Stand aktualisieren
+
+    return { open, close, toggle, applyState, offen: () => !!aktiv };
+  })();
+  byId('wz-close').addEventListener('click', () => Werkzeug.close());
+  byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && Werkzeug.offen() && modalsZu()) { e.preventDefault(); Werkzeug.close(); }
+  });
+
   // Pop-up fuer Nachrichten/Rundrufe des Entwicklers (Kundendienst / Update-Hinweis).
   function zeigeEntwicklerNachricht(text) {
     text = String(text || '').trim();
@@ -1533,6 +1774,7 @@
     if (historyReady && !kapselnGezeigt && s.zeitkapseln_faellig && s.zeitkapseln_faellig.length) {
       kapselnGezeigt = true; zeigeFaelligeKapseln(s.zeitkapseln_faellig);
     }
+    Werkzeug.applyState();  // offener Modi-Seitenreiter spiegelt den neuen Stand
 
     // Gehirn (Karte in der Seitenleiste oeffnet "Gehirn & Schluessel")
     const prov = String(s.provider || '');
@@ -1955,7 +2197,11 @@
 
   // Befehls-Knoepfe
   for (const b of document.querySelectorAll('[data-cmd]')) {
-    b.addEventListener('click', () => { closeSidebar(); send(b.dataset.cmd); });
+    b.addEventListener('click', () => {
+      closeSidebar();
+      if (b.dataset.werkzeug) { Werkzeug.toggle(b.dataset.werkzeug); return; }  // Modi -> Seitenreiter
+      send(b.dataset.cmd);
+    });
   }
   byId('tb-update').addEventListener('click', () => send('/update'));
 
@@ -2173,7 +2419,7 @@
     } else checkUpdateNow();
   });
   setInterval(() => { if (!byId('sb-upd').hidden) renderUpdate(); }, 30000); // "vor 5 Min." aktuell halten
-  const newChat = () => { closeSidebar(); if (!afkBlocksNew()) send('/neu'); };
+  const newChat = () => { closeSidebar(); Werkzeug.close(); if (!afkBlocksNew()) send('/neu'); };
   byId('sb-new').addEventListener('click', newChat);
   byId('tb-new').addEventListener('click', newChat);
   byId('sb-profile').addEventListener('click', () => openProfile());
@@ -9628,6 +9874,7 @@
     if (!lbEl.hidden) { lb.back = null; lbEl.hidden = true; lbImg.removeAttribute('src'); }
     fpEl.hidden = true;
     clearTimeout(fp.timer);
+    Werkzeug.close();
     dzHide();
     chatTray.clear();
     if (jv.open) closeJarvisView();

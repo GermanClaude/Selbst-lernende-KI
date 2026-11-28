@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.4.0 – 2026-11-29
+
+- **Werkzeug-Seitenreiter:** Die Modi öffnen jetzt ein eigenes Panel neben dem Chat,
+  statt alles mitten im Gespräch zu machen. Ein Klick in der Seitenleiste auf
+  **Automaton-Modus**, **Proben-Modus**, **KI-Rat**, **Musik-Werkzeug** oder
+  **Mitschnitt / Transkription** klappt rechts einen übersichtlichen Bereich auf –
+  mit Erklärung, Ein-/Ausschalter und den passenden Knöpfen.
+- Der Seitenreiter zeigt live, was gerade an ist (z.B. „KI-Rat eingeschaltet“ oder
+  „Mitschnitt läuft“). Beim KI-Rat siehst du die Stimmen und kannst dein Dilemma
+  direkt aus dem Panel schicken; beim Proben-Modus wählst du das Thema per Klick.
+- Auf dem Handy/schmalen Fenster schiebt sich der Bereich sauber von rechts herein;
+  schließen mit **Esc** oder dem X. Der Chat bleibt die ganze Zeit nutzbar.
+
 ## 1.3.0 – 2026-11-28
 
 - **Neu: Shodan.io-Suche.** Nova kann jetzt Shodan.io durchsuchen – die Suchmaschine für ins Internet
