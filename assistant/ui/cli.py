@@ -1650,8 +1650,8 @@ class CLI:
                 print(_c("Erst einrichten: /anruf schluessel <KEY> (Bland) oder /anruf vonage <ID> <Datei>, "
                          "und /anruf nummer <Nummer>.", YELLOW))
                 return
-            if anruf_mod.heute_anzahl(root) >= anruf_mod.MAX_PRO_TAG:
-                print(_c(f"Heute schon {anruf_mod.MAX_PRO_TAG} Anrufe - Kostenbremse, morgen wieder.", YELLOW))
+            if anruf_mod.heute_anzahl(root) >= anruf_mod.max_pro_tag(root):
+                print(_c(f"Heute schon {anruf_mod.max_pro_tag(root)} Anrufe - Kostenbremse, morgen wieder.", YELLOW))
                 return
             if e["anbieter"] == "vonage":
                 print(_c(vonage_anrufen(root, e["nummer"], "Das ist nur ein Testanruf. Sag kurz etwas, damit ich "
@@ -1677,7 +1677,7 @@ class CLI:
               f"Bland-Schluessel: {'gesetzt' if e['key'] else 'fehlt'}   "
               f"Vonage: {'eingerichtet' if e['vonage'] else 'nicht eingerichtet'}   Nummer: "
               f"{anruf_mod.maskiere(e['nummer']) if e['nummer'] else 'fehlt'}   Hoechstdauer: {e['minuten']} Min.   "
-              f"heute: {anruf_mod.heute_anzahl(root)}/{anruf_mod.MAX_PRO_TAG}")
+              f"heute: {anruf_mod.heute_anzahl(root)}/{anruf_mod.max_pro_tag(root)}")
         if e["anbieter"] == "vonage":
             cf = vonage_mod.cloudflared_finden(root)
             print(f"  Antwort am Telefon hoeren: "

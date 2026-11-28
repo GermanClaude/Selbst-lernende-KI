@@ -23,7 +23,21 @@ from pathlib import Path
 from typing import Callable
 
 API = "https://api.bland.ai/v1"
-MAX_PRO_TAG = 5
+MAX_PRO_TAG = 5             # Kostenbremse: Anrufe pro Tag (Standard)
+MAX_PRO_TAG_PREMIUM = 15    # Premium Max / Entwickler: mehr Anrufe pro Tag
+
+
+def max_pro_tag(root) -> int:
+    """Tageslimit fuer Anrufe: 15 fuer Premium Max/Entwickler, sonst 5 (reine Kostenbremse von Nova,
+    unabhaengig vom Anbieter - Bland erlaubt z.B. weit mehr pro Tag)."""
+    try:
+        from . import premium
+
+        if premium.stufe(root) in ("max", "dev"):
+            return MAX_PRO_TAG_PREMIUM
+    except Exception:  # noqa: BLE001
+        pass
+    return MAX_PRO_TAG
 STANDARD_MINUTEN = 3
 _FERTIG = {"completed", "failed", "busy", "no-answer", "canceled", "unknown"}
 

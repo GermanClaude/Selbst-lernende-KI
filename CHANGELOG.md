@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.2.1 – 2026-11-28
+
+- **Premium „mehr Anrufe pro Tag" wirkt jetzt wirklich.** Das Tageslimit für Telefonanrufe war fest auf 5
+  pro Tag – auch mit Premium Max, obwohl dort „15 statt 5" versprochen ist. Jetzt gilt für **Premium Max und
+  Entwickler tatsächlich 15 Anrufe pro Tag**, sonst 5. Das greift überall (Terminal und App), damit das
+  Versprechen stimmt. (Das Limit ist Novas eigene Kostenbremse pro **Tag** – unabhängig vom Anbieter; Bland
+  AI z. B. erlaubt pro Tag weit mehr, rechnet aber pro Gesprächsminute ab.)
+
 ## 1.2.0 – 2026-11-28
 
 - **Neue Stimme: Fish Audio.** Zusätzlich zu ElevenLabs, OpenAI und den kostenlosen lokalen Stimmen

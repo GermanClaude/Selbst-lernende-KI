@@ -1276,6 +1276,9 @@ class AppController(CLI):
         laufend = self.__dict__.get("_gespraech")
         if laufend is not None and not laufend.beendet.is_set():
             return "Es laeuft schon ein Telefonat mit ihm."
+        grenze = anruf_mod.max_pro_tag(root)
+        if anruf_mod.heute_anzahl(root) >= grenze:
+            return f"Heute schon {grenze} Anrufe getaetigt - das ist die Kostenbremse pro Tag. Morgen wieder."
         pem = V.schluessel_text(root)
         if not pem:
             return "Anruf ging nicht: der Vonage-Schluessel fehlt."

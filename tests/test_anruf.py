@@ -73,6 +73,22 @@ def test_tageslimit(tmp_path):
     assert A.heute_anzahl(tmp_path) == 2
 
 
+def test_tageslimit_haengt_von_premium_ab(tmp_path, monkeypatch):
+    import assistant.premium as premium
+
+    # ohne Premium: Standard 5
+    monkeypatch.setattr(premium, "stufe", lambda root, **kw: None)
+    assert A.max_pro_tag(tmp_path) == A.MAX_PRO_TAG == 5
+    # einfaches Premium: der Perk gilt erst ab Max -> weiterhin 5
+    monkeypatch.setattr(premium, "stufe", lambda root, **kw: "premium")
+    assert A.max_pro_tag(tmp_path) == 5
+    # Premium Max und Entwickler: 15 (das beworbene "15 statt 5")
+    monkeypatch.setattr(premium, "stufe", lambda root, **kw: "max")
+    assert A.max_pro_tag(tmp_path) == A.MAX_PRO_TAG_PREMIUM == 15
+    monkeypatch.setattr(premium, "stufe", lambda root, **kw: "dev")
+    assert A.max_pro_tag(tmp_path) == 15
+
+
 # ------------------------------------------------------------------ Werkzeug
 def _ctx(tmp_path, confirm=lambda m, r: True, away=False):
     pm = PermissionManager(PermissionSettings(safe_mode=False, auto_confirm=False), tmp_path, confirm_fn=confirm)
