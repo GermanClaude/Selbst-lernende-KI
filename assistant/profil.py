@@ -24,7 +24,8 @@ ABOUT_FILE = "ueber_mich.json"
 ABOUT_FIELDS = [
     ("name", "Mein Name", "z.B. Alex"),
     ("anrede", "So soll sie mich nennen", "z.B. beim Vornamen, Chef, Kumpel"),
-    ("alter", "Alter", "freiwillig"),
+    ("alter", "Alter", "freiwillig - damit ich meine Sprache anpasse (einfacher/spielerischer für Kinder, "
+                        "ruhig & für Einsteiger für Ältere). Musst du nicht angeben."),
     ("wohnort", "Wohnort", "freiwillig, z.B. fuer Wetter und Termine"),
     ("beruf", "Schule / Beruf", "z.B. Schule, Studium, Ausbildung, Buero"),
     ("interessen", "Hobbys & Interessen", "z.B. Musik, Sport, Kochen"),
@@ -239,3 +240,36 @@ def about_block(about: dict[str, str]) -> str:
     labels = {k: label for k, label, _ in ABOUT_FIELDS}
     lines = [f"- {labels[k]}: {v}" for k, v in about.items() if k in labels]
     return "\n".join(lines)
+
+
+def _alter_zahl(about: dict[str, str]) -> int | None:
+    """Liest das freiwillig angegebene Alter als Zahl (oder None)."""
+    import re
+
+    m = re.search(r"\d{1,3}", str((about or {}).get("alter", "")))
+    if not m:
+        return None
+    n = int(m.group(0))
+    return n if 1 <= n <= 120 else None
+
+
+def alters_block(about: dict[str, str]) -> str:
+    """Alters-adaptive Anrede/Sprache - NUR, wenn der Mensch sein Alter freiwillig angegeben hat (sonst leer).
+    Kinder: spielerisch & erklaerend. Juenger: locker. Aelter: einfache 'fuer Einsteiger'-Sprache."""
+    alter = _alter_zahl(about or {})
+    if alter is None:
+        return ""
+    if alter <= 12:
+        rat = ("Dein Mensch ist ein KIND (ungefaehr {a} Jahre). Sprich einfach, warm und geduldig, erklaere "
+               "Dinge kindgerecht und bringe ihm spielerisch etwas bei - mach das Lernen zum Spiel. Keine "
+               "schwierigen Fachbegriffe, und achte besonders auf kindgerechte, sichere Inhalte.")
+    elif alter <= 17:
+        rat = ("Dein Mensch ist JUGENDLICH (ungefaehr {a} Jahre). Sprich locker und ermutigend, erklaere "
+               "verstaendlich und auf Augenhoehe, ohne von oben herab zu wirken.")
+    elif alter >= 70:
+        rat = ("Dein Mensch ist AELTER (ungefaehr {a} Jahre) und kennt sich mit KI/Technik vielleicht wenig aus. "
+               "Sprich in einfacher, klarer Sprache ohne Fachjargon, erklaere ruhig Schritt fuer Schritt wie "
+               "'fuer Einsteiger', und biete von dir aus kleine Hilfestellungen an. Sei geduldig.")
+    else:
+        return ""   # Erwachsene: der normale Stil passt
+    return "=== WIE DU SPRICHST (nach freiwillig angegebenem Alter) ===\n" + rat.format(a=alter) + "\n\n"

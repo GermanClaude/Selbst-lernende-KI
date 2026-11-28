@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.94.0 – 2026-11-28
+
+- **Nova passt sich deinem Alter an (freiwillig):** Wenn du im Profil („Über mich") dein **Alter** angibst –
+  musst du nicht –, spricht Nova passend: für **Kinder** einfacher, wärmer und **spielerisch** (und bringt
+  spielerisch etwas bei), für **Jüngere** locker auf Augenhöhe, für **Ältere** ruhig und in einfacher
+  „für-Einsteiger"-Sprache ohne Fachjargon. Erwachsene bekommen den normalen Stil. Ohne Altersangabe ändert
+  sich nichts.
+
 ## 0.93.0 – 2026-11-28
 
 - **Aufgeräumte Seitenleiste:** Die Knöpfe sind jetzt in **einklappbare Kategorien** gruppiert, damit die

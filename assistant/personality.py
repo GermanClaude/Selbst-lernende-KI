@@ -147,7 +147,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
     frame = _FRAME.format(name=config.ki.name, meaning=f" ({meaning})" if meaning else "")
     memory_block = memory.context_block(max_facts=config.memory.max_facts_in_context)
 
-    from .profil import about_block, style_block
+    from .profil import about_block, alters_block, style_block
 
     persona = config.persona_text.strip() or "(Keine Persona-Datei gefunden.)"
     values = config.values_text.strip() or "(Keine Werte-Datei gefunden.)"
@@ -184,6 +184,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
         f"=== DEIN STIL ===\n{style_block(config)}\n\n"
         + (f"=== UEBER DEINEN MENSCHEN (hat er selbst eingetragen) ===\n{about}\n\n" if about else "")
+        + alters_block(config.about)
         + skills_block
         + workspace_block
         + handy_block
