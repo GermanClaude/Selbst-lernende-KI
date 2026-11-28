@@ -576,6 +576,13 @@ ELEVEN_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/"
 ELEVEN_VOICES_URL = "https://api.elevenlabs.io/v2/voices"
 ELEVEN_MODELL = "eleven_multilingual_v2"  # gutes Deutsch, stabil fuer lange Texte
 
+# Fish Audio: realistische Stimme, eigener Schluessel (Bearer). Hat eine kostenlose Stimme
+# (Modell 's2.1-pro-free'); bezahlte Modelle kosten pro Zeichen. Modell geht per 'model'-Header.
+# ACHTUNG: Das Gratis-Modell 's2.1-pro-free' kann zeitlich begrenzt sein - bei Bedarf hier anpassen
+# oder in den Einstellungen ein anderes Modell waehlen. Stand 28.11.2026 (siehe docs/ENTWICKLUNG.md).
+FISH_TTS_URL = "https://api.fish.audio/v1/tts"
+FISH_MODELL = "s2.1-pro-free"  # kostenlose Stimme; bezahlt z.B. "s2.1-pro"
+
 _TTS_RATE = 24_000  # OpenAI pcm und ElevenLabs pcm_24000 liefern 24 kHz, 16 bit, mono
 
 # Kokoro-82M: realistische Stimme KOMPLETT lokal (kein Konto, kein Schluessel), als Alternative zu ElevenLabs.
@@ -805,6 +812,10 @@ STIMMEN = [
     {"id": "elevenlabs", "provider": "elevenlabs", "name": "ElevenLabs (am echtesten)", "kostenlos": False,
      "preis": "ca. 0,08 $ je 1.000 Zeichen", "schluessel": "elevenlabs",
      "info": "die natuerlichste Stimme - braucht ein eigenes (kostenloses) ElevenLabs-Konto"},
+    {"id": "fishaudio", "provider": "fishaudio", "name": "Fish Audio (realistisch)", "kostenlos": False,
+     "preis": "kostenlose Stimme (begrenzt) oder ab ca. 15 $ je 1 Mio. Zeichen", "schluessel": "fishaudio",
+     "info": "realistische Stimme ueber einen eigenen Fish-Audio-Schluessel (fish.audio). Es gibt eine "
+             "kostenlose Stimme; ein bestimmtes Stimm-Modell waehlst du optional ueber den Namen (reference_id)."},
 ]
 
 
@@ -874,6 +885,20 @@ class CloudSpeaker:
                 body["instructions"] = anweisung
             headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
             return self._request(OPENAI_TTS_URL, body, headers)
+        if self.provider == "fishaudio":
+            body = {
+                "text": text,
+                "format": "pcm",
+                "sample_rate": _TTS_RATE,          # 24 kHz, 16 bit, mono - wie die anderen Cloud-Stimmen
+                "latency": "balanced",
+                "prosody": {"speed": max(0.5, min(2.0, tempo))},
+            }
+            if self._voice_id:                     # optionales Stimm-Modell (reference_id)
+                body["reference_id"] = self._voice_id
+            modell = (getattr(self.settings, "stimme_modell", "") or FISH_MODELL)
+            headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
+                       "model": modell}
+            return self._request(FISH_TTS_URL, body, headers)
         # ElevenLabs
         voice_id = self._voice_id or self._eleven_default_voice()
         body = {
@@ -1056,7 +1081,7 @@ def build_speaker(settings, keys: dict | None = None, language: str = "de", http
     keys = keys or {}
     stimme = (getattr(settings, "stimme", "") or "frei").strip().lower()
     provider = {"chatgpt": "openai", "eleven": "elevenlabs", "11labs": "elevenlabs",
-                "koko": "kokoro"}.get(stimme, stimme)
+                "koko": "kokoro", "fish": "fishaudio", "fishaudio": "fishaudio"}.get(stimme, stimme)
     if provider == "kokoro":
         spk = KokoroSpeaker(settings, language, http=http)
         if spk.available:
@@ -1065,7 +1090,7 @@ def build_speaker(settings, keys: dict | None = None, language: str = "de", http
         spk = PiperSpeaker(settings, language, http=http)
         if spk.available:
             return spk
-    elif provider in ("openai", "elevenlabs"):
+    elif provider in ("openai", "elevenlabs", "fishaudio"):
         key = keys.get(provider)
         if key:
             spk = CloudSpeaker(provider, key, settings, language, http=http)

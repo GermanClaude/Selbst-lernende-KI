@@ -3563,13 +3563,25 @@ class CLI:
         os.environ["ELEVENLABS_API_KEY"] = key
         self.config.elevenlabs_api_key = key
 
+    def set_fishaudio_key(self, key: str) -> None:
+        from ..config import save_env_value
+
+        key = (key or "").strip()
+        save_env_value(self.config.project_root, "FISHAUDIO_API_KEY", key)
+        os.environ["FISHAUDIO_API_KEY"] = key
+        self.config.fishaudio_api_key = key
+
     def _stimme_command(self, args: list[str]) -> None:
         from .. import voice as voicemod
 
         sub = (args[0].lower() if args else "")
         if sub == "schluessel" and args[1:]:
-            self.set_elevenlabs_key(args[1])
-            print(_c("ElevenLabs-Schluessel gespeichert. Stimme umstellen mit: /stimme elevenlabs", GREEN))
+            if args[1].lower() in ("fish", "fishaudio") and args[2:]:
+                self.set_fishaudio_key(args[2])
+                print(_c("Fish-Audio-Schluessel gespeichert. Stimme umstellen mit: /stimme fishaudio", GREEN))
+            else:
+                self.set_elevenlabs_key(args[1])
+                print(_c("ElevenLabs-Schluessel gespeichert. Stimme umstellen mit: /stimme elevenlabs", GREEN))
             return
         if sub in ("test", "probe"):
             VoiceOutput(True, self.config.voice, self.config.stimme_keys).speak(
@@ -3615,6 +3627,9 @@ class CLI:
             if result["stimme"] == "openai":
                 print(_c("Fuer die OpenAI-Stimme fehlt noch der ChatGPT-Schluessel - trag ihn ein mit "
                          "/schluessel sk-proj-…", YELLOW))
+            elif result["stimme"] == "fishaudio":
+                print(_c("Fuer Fish Audio fehlt noch der Schluessel - /stimme schluessel fish <KEY> "
+                         "(kostenlose Stimme verfuegbar: https://fish.audio).", YELLOW))
             else:
                 print(_c("Fuer ElevenLabs fehlt noch der Schluessel - /stimme schluessel <KEY> "
                          "(kostenlos: https://elevenlabs.io).", YELLOW))

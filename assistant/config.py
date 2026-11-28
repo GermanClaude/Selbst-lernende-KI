@@ -504,6 +504,7 @@ class Config:
     nanogpt: NanogptSettings = field(default_factory=NanogptSettings)
     nanogpt_api_key: str | None = None
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
+    fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
 
     # -- Komfort-Eigenschaften ---------------------------------------------
     @property
@@ -552,7 +553,8 @@ class Config:
     @property
     def stimme_keys(self) -> dict:
         """Schluessel fuer die realistischen Stimmen (OpenAI nutzt den ChatGPT-Schluessel)."""
-        return {"openai": self.openai_api_key, "elevenlabs": self.elevenlabs_api_key}
+        return {"openai": self.openai_api_key, "elevenlabs": self.elevenlabs_api_key,
+                "fishaudio": self.fishaudio_api_key}
 
     @property
     def kostenlos(self) -> bool:
@@ -819,6 +821,7 @@ def load_config(project_root: Path | None = None) -> Config:
         nanogpt=nanogpt,
         nanogpt_api_key=os.environ.get("NANOGPT_API_KEY") or None,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
+        fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
     )
     # Eingestelltes Gehirn ohne Schluessel, das andere hat einen (z.B. nur DEEPSEEK_API_KEY in
     # .env, aber aktiv = "claude"): automatisch das Gehirn nehmen, fuer das es einen Schluessel gibt.

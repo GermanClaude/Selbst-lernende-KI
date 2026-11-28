@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.2.0 – 2026-11-28
+
+- **Neue Stimme: Fish Audio.** Zusätzlich zu ElevenLabs, OpenAI und den kostenlosen lokalen Stimmen
+  (Kokoro, Piper) kannst du Nova jetzt mit **Fish Audio** vorlesen lassen. Du trägst dafür deinen eigenen
+  Fish-Audio-Schlüssel ein (im Stimmen-Menü oder im Terminal mit `/stimme schluessel fish <KEY>`), dann
+  umstellen mit `/stimme fishaudio`. Fish Audio hat eine **kostenlose Stimme** (Modell `s2.1-pro-free`),
+  darum ist es dabei; bezahlte Modelle kosten pro Zeichen. Optional kannst du über den Stimmen-Namen ein
+  bestimmtes Fish-Audio-Stimm-Modell wählen. (Hinweis: Das kostenlose Modell kann zeitlich begrenzt sein –
+  falls es wegfällt, einfach eine andere Stimme nehmen oder ein bezahltes Fish-Audio-Modell eintragen.)
+
 ## 1.1.0 – 2026-11-28
 
 - **Neu: Musik-Werkzeug – Nova wird dein Songwriting-Partner.** Mit `/musik an` (oder in der Seitenleiste

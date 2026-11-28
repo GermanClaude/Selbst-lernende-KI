@@ -2865,7 +2865,11 @@ class AppController(CLI):
     def stimme_api(self, body: dict) -> dict:
         aktion = str(body.get("action", "waehlen"))
         if aktion == "schluessel":
-            self.set_elevenlabs_key(str(body.get("key", "")))
+            prov = str(body.get("provider") or "elevenlabs").strip().lower()
+            if prov == "fishaudio":
+                self.set_fishaudio_key(str(body.get("key", "")))
+            else:
+                self.set_elevenlabs_key(str(body.get("key", "")))
             return {"ok": True, "state": self.state()}
         if aktion == "laden":  # ElevenLabs-Stimmen des Kontos
             return {"ok": True, "stimmen": self._eleven_stimmen_liste()}

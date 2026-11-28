@@ -139,3 +139,34 @@ def test_app_stimme_api(tmp_path, monkeypatch):
     finally:
         ctl.shutdown()
         os.environ.pop("ELEVENLABS_API_KEY", None)  # unsere "schluessel"-Aktion wieder aufraeumen
+
+
+def test_build_speaker_fishaudio_mit_schluessel_ist_cloud():
+    spk = voicemod.build_speaker(VoiceSettings(stimme="fishaudio"), {"fishaudio": "fa-abc"}, http=_Fake())
+    assert isinstance(spk, voicemod.CloudSpeaker) and spk.provider == "fishaudio"
+    # ohne Schluessel -> Rueckfall auf die kostenlose Stimme
+    spk2 = voicemod.build_speaker(VoiceSettings(stimme="fishaudio"), {"fishaudio": None}, http=_Fake())
+    assert isinstance(spk2, voicemod.Speaker)
+
+
+def test_cloud_fishaudio_request_shape():
+    fake = _spk("fishaudio", VoiceSettings(stimme="fishaudio", stimme_name="modell-123"))
+    url, body, headers = fake.calls[0]
+    assert url == voicemod.FISH_TTS_URL
+    assert body["text"] == "Hallo Welt" and body["format"] == "pcm"
+    assert body["sample_rate"] == voicemod._TTS_RATE
+    assert body["reference_id"] == "modell-123"          # gewaehltes Stimm-Modell
+    assert headers["Authorization"] == "Bearer k-123"
+    assert headers["model"] == voicemod.FISH_MODELL       # kostenloses Modell als Standard
+
+
+def test_cloud_fishaudio_ohne_stimmname_ohne_reference():
+    fake = _spk("fishaudio", VoiceSettings(stimme="fishaudio"))
+    _url, body, _headers = fake.calls[0]
+    assert "reference_id" not in body                     # Standardstimme des Modells
+
+
+def test_stimme_keys_enthaelt_fishaudio(tmp_path):
+    cfg = load_config(tmp_path)
+    cfg.fishaudio_api_key = "fa-xyz"
+    assert cfg.stimme_keys.get("fishaudio") == "fa-xyz"

@@ -1738,10 +1738,16 @@
         nameSel.dataset.loading = '1';
         loadElevenVoices().finally(() => { nameSel.dataset.loading = ''; });
       }
+    } else if (st.aktiv === 'fishaudio') {
+      nameSel.hidden = true;
+      keyRow.hidden = !!aktiv.hat_schluessel;
+      byId('stimme-key').placeholder = 'Fish-Audio-Schlüssel einfügen';
+      if (!aktiv.hat_schluessel) sub = 'Füge deinen Fish-Audio-Schlüssel ein (kostenlose Stimme auf fish.audio).';
     } else {
       nameSel.hidden = true;
       keyRow.hidden = true;
     }
+    if (st.aktiv === 'elevenlabs') byId('stimme-key').placeholder = 'ElevenLabs-Schlüssel einfügen';
     byId('stimme-sub').textContent = sub;
   }
 
@@ -1775,11 +1781,12 @@
     byId('stimme-key-save').addEventListener('click', async () => {
       const key = byId('stimme-key').value.trim();
       if (!key) return;
-      const r = await post('/api/stimme', { action: 'schluessel', key });
+      const provider = byId('stimme-provider').value;   // elevenlabs oder fishaudio
+      const r = await post('/api/stimme', { action: 'schluessel', key, provider });
       byId('stimme-key').value = '';
       if (r && r.ok && r.state) applyState(r.state);
-      loadElevenVoices();
-      toast('ElevenLabs-Schlüssel gespeichert.', 'ok');
+      if (provider === 'elevenlabs') loadElevenVoices();
+      toast(provider === 'fishaudio' ? 'Fish-Audio-Schlüssel gespeichert.' : 'ElevenLabs-Schlüssel gespeichert.', 'ok');
     });
   }
 
