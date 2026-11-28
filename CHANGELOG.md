@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.87.0 – 2026-11-28
+
+- **Entwickler-/Schöpfer-Schlüssel:** Löst du einen **Entwickler-Code** ein (`/novaaiupdate <Code>`), schaltet
+  Nova automatisch auf **Vollzugriff** – sie handelt dann ohne Rückfragen und ohne Sperren und weiß, dass du
+  ihr **Urheber** bist. Sie sagt dir nicht mehr „das darf ich nicht / darauf habe ich keinen Zugriff".
+  (Mit `/stuetzraeder` kannst du das jederzeit wieder einschränken.) Solche Codes erzeugst du im
+  Codegenerator; aus Sicherheit können **höchstens 3 gleichzeitig aktiv** sein.
+
 ## 0.86.0 – 2026-11-28
 
 - **Umlaute:** Nova zeigt in Rückfragen und Hinweisen jetzt überall echte Umlaute (ü/ö/ä) statt „ue/oe/ae".

@@ -3059,6 +3059,15 @@ class CLI:
             print("Premium wurde abgeschaltet.")
             return
         print(_c(PM.glueckwunsch(lizenz["stufe"]), BOLD))
+        if lizenz.get("stufe") == "dev":
+            # Entwickler-/Schoepfer-Schluessel: voller Zugriff, keine Rueckfragen, keine Sperren.
+            try:
+                self.set_training_wheels_stufe("alles")
+                print(_c("Entwickler-Vollzugriff ist an - ich handle fuer dich ohne Rueckfragen und ohne "
+                         "Sperren. Du bist als Urheber freigeschaltet; mit /stuetzraeder kannst du das "
+                         "jederzeit wieder einschraenken.", BOLD))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Entwickler-Vollzugriff konnte nicht gesetzt werden: %s", exc)
         print("Ich lade jetzt das Premium-Paket …")
         try:
             PM.paket_holen(root)
