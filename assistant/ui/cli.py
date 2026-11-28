@@ -87,6 +87,8 @@ Sonderbefehle (mit '/' beginnen):
                        das Gegenueber und gibt danach Feedback. /proben ende beendet die Uebung
   /rat [an|aus]       - KI-Rat: bei Entscheidungen mehrere Perspektiven abwaegen (Pragmatik, Vision,
                        Risiken, Herz ...). Danach einfach dein Dilemma schildern
+  /musik [an|aus]     - Musik-Werkzeug: Nova schreibt mit dir Songtext, Aufbau und Akkorde. Danach
+                       einfach Thema, Stimmung und Stil nennen
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -943,6 +945,31 @@ class CLI:
         for rname, fokus in kirat.RAETE:
             print(_c(f"  - {rname}: {fokus}", GREY))
         print(_c("Einschalten: /rat an - dann einfach dein Dilemma schildern. Ausschalten: /rat aus.", CYAN))
+
+    def _musik_command(self, rest: str) -> None:
+        """/musik: den Songwriting-Partner-Modus an- oder ausschalten."""
+        from .. import musik
+
+        sub = (rest or "").strip().lower()
+        root = self.config.project_root
+        name = self.config.ki.name
+
+        if sub in ("an", "ein", "start"):
+            musik.setzen(root, True)
+            print(_c(f"\nMusik-Modus ist an. Erzaehl {name}, worum es gehen soll - Thema, Stimmung, Stil - "
+                     "und ihr schreibt zusammen Songtext, Aufbau und Akkorde.", CYAN))
+            return
+        if sub in ("aus", "stopp", "stop", "beenden"):
+            musik.setzen(root, False)
+            print(_c("Musik-Modus ist aus. Wieder einschalten: /musik an.", GREY))
+            return
+
+        zustand = "an" if musik.aktiv(root) else "aus"
+        print(_c(f"\nMusik-Werkzeug (Songwriting-Partner) - derzeit {zustand}.", BOLD))
+        print(_c(f"{name} schreibt mit dir einen Song: Text mit Aufbau (Strophe/Refrain), eine einfache "
+                 "Akkordfolge, Melodie- und Rhythmus-Ideen und Tipps zum Aufnehmen.", GREY))
+        print(_c("Fertige Audio-Songs automatisch erzeugen ist noch nicht eingebaut.", GREY))
+        print(_c("Einschalten: /musik an - dann Thema/Stimmung/Stil nennen. Ausschalten: /musik aus.", CYAN))
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -3202,6 +3229,8 @@ class CLI:
             self._proben_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/rat", "/kirat", "/beraten", "/entscheidung"):
             self._kirat_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/musik", "/song", "/lied", "/musikmodus"):
+            self._musik_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.1.0 – 2026-11-28
+
+- **Neu: Musik-Werkzeug – Nova wird dein Songwriting-Partner.** Mit `/musik an` (oder in der Seitenleiste
+  unter „Werkzeuge & Modi → Musik-Werkzeug") hilft dir Nova, einen eigenen Song zu machen: Du nennst Thema,
+  Stimmung und Stil, und Nova schreibt mit dir **Songtext mit Aufbau** (Strophe/Refrain/Bridge), schlägt eine
+  **einfache Akkordfolge**, Tempo und **Melodie-/Rhythmus-Ideen** vor und gibt Tipps zum Aufnehmen. Ihr könnt
+  Strophe für Strophe verfeinern. `/musik aus` beendet den Modus. (Ehrlich: Nova schreibt und plant den Song –
+  fertige Audio-Songs automatisch zu erzeugen ist noch nicht eingebaut; das könnte später dazukommen.)
+
 ## 1.0.0 – 2026-11-28 🎉
 
 Nova erreicht Version 1.0 – vom Werkzeug zum echten Begleiter.

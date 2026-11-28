@@ -128,6 +128,7 @@ COMMANDS = [
     ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
     ("/proben", "Schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt ...) - Nova spielt mit und gibt Feedback"),
     ("/rat", "KI-Rat: bei Entscheidungen mehrere Perspektiven abwaegen (an/aus)"),
+    ("/musik", "Musik-Werkzeug: Nova schreibt mit dir Songtext, Aufbau und Akkorde (an/aus)"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
