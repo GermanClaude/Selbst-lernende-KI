@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.99.0 – 2026-11-28
+
+- **Proben-Modus – schwierige Gespräche gefahrlos üben:** Mit `/proben <thema>` (oder in der Seitenleiste
+  unter „Werkzeuge & Modi → Proben-Modus") schlüpft Nova in eine Rolle, damit du ein Gespräch üben kannst –
+  **Vorstellungsgespräch, Gehaltsverhandlung, Konflikt klären, Nein sagen, Arzttermin, Behörden-Telefonat,
+  Rede/Präsentation, Kennenlernen**. Nova bleibt glaubwürdig in der Rolle (es ist eine **transparente**
+  Übung, keine Täuschung) und gibt dir auf Wunsch („Wie war ich?") **ehrliches, konkretes Feedback** mit
+  Tipps. Beenden mit `/proben ende`; ein neues Gespräch beendet die Übung automatisch. Nova bietet den Modus
+  auch von selbst an, wenn du vor so einer Situation nervös bist.
+
 ## 0.98.0 – 2026-11-28
 
 - **Zeitkapsel – Nova wird dein Lebensbegleiter:** Du kannst dir selbst eine Nachricht, ein Ziel oder eine

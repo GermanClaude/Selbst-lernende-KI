@@ -83,6 +83,8 @@ Sonderbefehle (mit '/' beginnen):
   /discord            - zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch) - oeffnet den Browser
   /zeitkapsel         - Nachricht/Ziel/Frage an dein spaeteres Ich; Nova erinnert dich am faelligen Tag
                        (z.B. "/zeitkapsel in 1 jahr: Hast du den Job gewechselt?")
+  /proben [thema]     - schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt, Arzt ...); Nova spielt
+                       das Gegenueber und gibt danach Feedback. /proben ende beendet die Uebung
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -873,6 +875,46 @@ class CLI:
         print(_c("  Mehr dazu: /zeitkapsel  (abschliessen: /zeitkapsel erledigt <Nr>)", GREY))
         ZK.als_gezeigt_merken(self.config.project_root, [e["id"] for e in faellig])
         return True
+
+    def _proben_command(self, rest: str) -> None:
+        """/proben: ein Uebungsgespraech starten, beenden oder die Themen zeigen."""
+        from .. import proben
+
+        rest = (rest or "").strip()
+        sub = rest.lower()
+        root = self.config.project_root
+        name = self.config.ki.name
+
+        if sub in ("ende", "stopp", "stop", "beenden", "fertig", "aus"):
+            if proben.beenden(root):
+                print(_c(f"\nUebung beendet. Frag mich ruhig: „Wie habe ich mich geschlagen?“ - "
+                         f"{name} gibt dir ehrliches Feedback.", CYAN))
+            else:
+                print(_c("Gerade laeuft keine Uebung. Starten: /proben <thema> (Themen: /proben).", GREY))
+            return
+
+        if sub and sub not in ("hilfe", "help", "?"):
+            try:
+                fall = proben.starten(root, sub)
+            except KeyError:
+                print(_c(f"Das Thema „{rest}“ kenne ich nicht. Verfuegbare Themen:", YELLOW))
+                for key, titel, besch in proben.liste():
+                    print(_c(f"  /proben {key}  - {titel} ({besch})", GREY))
+                return
+            print(_c(f"\nProben-Modus: {fall['titel']}", BOLD))
+            print(_c(f"{name} spielt jetzt eine Rolle - es ist eine Uebung. Schreib einfach los (z.B. eine "
+                     "Begruessung).", CYAN))
+            print(_c("Feedback bekommst du mit „Wie war ich?“. Beenden: /proben ende.", GREY))
+            return
+
+        # ohne oder mit unbekanntem Argument: Themen zeigen
+        laeuft = proben.aktiv(root)
+        if laeuft:
+            print(_c(f"\nEs laeuft gerade die Uebung: {laeuft['titel']}. Beenden: /proben ende.", CYAN))
+        print(_c("\nSchwierige Gespraeche gefahrlos ueben - waehle ein Thema:", BOLD))
+        for key, titel, besch in proben.liste():
+            print(_c(f"  /proben {key}  - {titel} ({besch})", GREY))
+        print(_c("Waehrend der Uebung: „Wie war ich?“ fuer Feedback. Beenden: /proben ende.", GREY))
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -2731,6 +2773,12 @@ class CLI:
 
     def _new_conversation(self) -> None:
         self.brain.new_conversation()
+        try:
+            from .. import proben
+
+            proben.beenden(self.config.project_root)  # eine laufende Uebung gilt nicht im neuen Gespraech
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Proben-Modus beim Neustart: %s", exc)
         print(_c(f"Neues Gespraech - {self.config.ki.name} hat Charakter, Stil und dein Profil frisch "
                  "geladen. Das bisherige Gespraech ist als Zusammenfassung im Gedaechtnis.", GREEN))
 
@@ -3122,6 +3170,8 @@ class CLI:
             self._discord_command()
         elif base in ("/zeitkapsel", "/kapsel", "/zukunft"):
             self._zeitkapsel_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/proben", "/uebung", "/ueben"):
+            self._proben_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

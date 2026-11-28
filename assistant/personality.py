@@ -192,6 +192,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + _premium_werbung()
         + _gemeinschaft_block()
         + _ZEITKAPSEL
+        + _proben_block(config)
         + _entwickler_block(config)
         + _rollen_block(config)
         + f"=== DEINE WERTE & GRENZEN ===\n{values}\n\n"
@@ -276,6 +277,15 @@ _ZEITKAPSEL = (
     "einer offenen Frage oder einem Moment spricht, auf den er spaeter zurueckblicken moechte, biete die "
     "Zeitkapsel freundlich an - aber draenge nicht.\n\n"
 )
+
+
+def _proben_block(config: Config) -> str:
+    try:
+        from . import proben
+
+        return proben.prompt_block(config.project_root)
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _gemeinschaft_block() -> str:

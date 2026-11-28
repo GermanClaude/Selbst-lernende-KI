@@ -126,6 +126,7 @@ COMMANDS = [
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
     ("/discord", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
     ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
+    ("/proben", "Schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt ...) - Nova spielt mit und gibt Feedback"),
     ("/terminal", "zur Terminal-Version wechseln"),
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
