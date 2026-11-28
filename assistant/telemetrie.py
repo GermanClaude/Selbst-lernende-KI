@@ -13,6 +13,7 @@ Das Sperren entscheidet IMMER der Entwickler von Hand - hier passiert nichts aut
 """
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -147,9 +148,16 @@ def ping(root, config, *, post: Callable | None = None, jetzt: float | None = No
     url = feedback.ziel_url(config)
     if not url:
         return False
+    from . import premium
+
     nutzlast = _nutzlast(root, config)
     try:
-        koerper = json.dumps(nutzlast, ensure_ascii=True).encode("ascii")
+        # Die eigentlichen Daten (Name, Kennung, Markierungen ...) werden mit dem OEFFENTLICHEN Schluessel
+        # des Entwicklers verschluesselt. Im Google-Blatt steht nur dieser unlesbare Geheimtext; entschluesseln
+        # kann ihn nur der Entwickler mit seinem privaten Schluessel im Codegenerator.
+        klar = json.dumps(nutzlast, ensure_ascii=True).encode("ascii")
+        geheim = base64.urlsafe_b64encode(premium.verschluesseln(klar)).decode("ascii")
+        koerper = json.dumps({"app": "Nova", "aktion": "telemetrie", "geheim": geheim}).encode("ascii")
         if post is not None:
             post(url, koerper)
         else:

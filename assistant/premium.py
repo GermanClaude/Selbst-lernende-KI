@@ -143,6 +143,54 @@ def signatur_ok(daten: bytes, signatur: bytes, n: int = None, e: int = OEFFENTLI
     return secrets.compare_digest(em, erwartet)
 
 
+# --------------------------------------------------------------- Verschluesseln (nur fuer den Entwickler lesbar)
+# Nova verschluesselt kleine Datenmengen (z. B. den opt-in Nutzer-Ping) mit dem OEFFENTLICHEN Schluessel des
+# Entwicklers. Entschluesseln kann das NUR, wer den privaten Schluessel hat - also der Entwickler in seinem
+# Codegenerator. Unterwegs und im Google-Blatt steht dadurch nur unlesbarer Geheimtext. Verfahren: RSA-OAEP
+# (SHA-256, MGF1) - Standard, hier in reinem Python wie der Rest der Krypto, ohne Zusatz-Bibliothek.
+_HLEN = 32  # SHA-256
+
+
+def _mgf1(seed: bytes, laenge: int) -> bytes:
+    out = bytearray()
+    zaehler = 0
+    while len(out) < laenge:
+        out += hashlib.sha256(seed + zaehler.to_bytes(4, "big")).digest()
+        zaehler += 1
+    return bytes(out[:laenge])
+
+
+def _oaep_kodieren(nachricht: bytes, k: int) -> bytes:
+    """Ein einzelner OAEP-Block (Label leer). Wirft ValueError, wenn die Nachricht zu lang ist."""
+    if len(nachricht) > k - 2 * _HLEN - 2:
+        raise ValueError("OAEP: Block zu lang")
+    lhash = hashlib.sha256(b"").digest()
+    ps = b"\x00" * (k - len(nachricht) - 2 * _HLEN - 2)
+    db = lhash + ps + b"\x01" + nachricht
+    seed = secrets.token_bytes(_HLEN)
+    db_maske = _mgf1(seed, k - _HLEN - 1)
+    maskiert_db = bytes(a ^ b for a, b in zip(db, db_maske))
+    seed_maske = _mgf1(maskiert_db, _HLEN)
+    maskiert_seed = bytes(a ^ b for a, b in zip(seed, seed_maske))
+    return b"\x00" + maskiert_seed + maskiert_db
+
+
+def verschluesseln(klartext: bytes, n: int = None, e: int = OEFFENTLICH_E) -> bytes:
+    """Verschluesselt beliebig lange Bytes fuer den Entwickler (OAEP, blockweise). Ergebnis: aneinander-
+    gehaengte k-Byte-Bloecke. Lesbar nur mit dem privaten Schluessel (im Codegenerator)."""
+    n = n or OEFFENTLICH_N
+    k = (n.bit_length() + 7) // 8
+    stueck = k - 2 * _HLEN - 2
+    if stueck <= 0:
+        raise ValueError("Schluessel zu klein fuer OAEP-SHA256")
+    teile = [klartext[i:i + stueck] for i in range(0, len(klartext), stueck)] or [b""]
+    out = bytearray()
+    for t in teile:
+        em = _oaep_kodieren(t, k)
+        out += pow(int.from_bytes(em, "big"), e, n).to_bytes(k, "big")
+    return bytes(out)
+
+
 def kennung(root) -> str:
     """Geraete-Kennung fuer Codes: dieselbe anonyme Installations-Kennung wie beim Feedback (kurz gefasst)."""
     from .feedback import kennung as fb_kennung

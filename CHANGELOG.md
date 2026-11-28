@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.85.0 – 2026-11-28
+
+- Die freiwilligen Nutzungsdaten (opt-in, `/mitteilen`) werden jetzt **verschlüsselt** gesendet:
+  Nova verschlüsselt sie mit dem öffentlichen Schlüssel des Herausgebers, sodass unterwegs und in
+  der Tabelle des Herausgebers nur unlesbarer Geheimtext steht. Lesen kann sie **nur der Herausgeber**
+  mit seinem privaten Schlüssel – nicht Google und niemand mit dem Tabellen-Link. (Dein Name, deine
+  Kennung und etwaige Markierungen verlassen dein Gerät nie im Klartext.) Das Feedback-Skript muss
+  dafür einmal neu bereitgestellt werden.
+
 ## 0.84.1 – 2026-11-28
 
 - Entwickler-Seite der Nutzer-Rückmeldung: das Feedback-Skript (`packaging/nova-feedback.gs`) kann

@@ -112,26 +112,26 @@ function doGet(e) {
 // --- Entwickler-Signatur (RSA) statt Admin-Schluessel: Rezensionen verwalten geht NUR mit dem privaten
 //     Schluessel des Entwicklers (Codegenerator). Hier liegt nur der oeffentliche Schluessel - damit laesst
 //     sich pruefen, aber nichts faelschen. Braucht die V8-Laufzeit (Standard; sonst in appsscript.json setzen).
-var PUB_E = 65537n;
+var PUB_E = BigInt(65537);
 var PUB_N = BigInt('0xc43005df09dd2dcdb5a70ad53c6b21cc1a58307beaf5828c0c41577e0ddf1178e6b9d137e54889865772074f24afd3eb2cd26edf18af9ae194f00ff00a2bbeeab7ec87317c579875bcb97a7e4a6bade350d677fe19d0b23890a243793ffcdcecc98f3c88f1d785e7ae8697462d00b83844481683f9af1e43bed16c0b132aa425ead55d625161ae70ecda9ea2d906827d92b2ddaee22465cf121dc45ca057905f9e80be8e98bafa8f87369195a1a1df649c27c983e0e05f5df5d306cfdb29cf9d1d2f85f184631a4af14041ff81573b8eda001c3a9128564105c39ab7181ba495d2836aa46a42d6f574e5bb1476420041aba1bbd871dd837e310a7b7686dd216489e5f162b6282d5676498700f09adc55fad9c36e2f88250c7c49f343311a3bbb7dc413fb37f07c43ce86b3fbeecc9ba1687098aed777ea0e09c197584ef8b53bf171bac4c7e97ada3518ed87bf5448959dfb92c9ba9cb5b4f275142ca035a1a3b98a12d0a8de22c231683e6c40469264b58c13f59f22da92cf5e672f46aa3e0d');
 var SHA256_DER = [0x30,0x31,0x30,0x0d,0x06,0x09,0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x02,0x01,0x05,0x00,0x04,0x20];
 
 function _modpow(b, e, m) {
   b = b % m;
-  var r = 1n;
-  while (e > 0n) { if (e & 1n) r = (r * b) % m; e >>= 1n; b = (b * b) % m; }
+  var r = BigInt(1);
+  while (e > BigInt(0)) { if (e & BigInt(1)) r = (r * b) % m; e >>= BigInt(1); b = (b * b) % m; }
   return r;
 }
 
 function _bytesToBig(bytes) {
-  var x = 0n;
-  for (var i = 0; i < bytes.length; i++) x = (x << 8n) | BigInt(bytes[i] & 0xff);
+  var x = BigInt(0);
+  for (var i = 0; i < bytes.length; i++) x = (x << BigInt(8)) | BigInt(bytes[i] & 0xff);
   return x;
 }
 
 function _bigToBytes(x, k) {
   var out = new Array(k);
-  for (var i = k - 1; i >= 0; i--) { out[i] = Number(x & 0xffn); x >>= 8n; }
+  for (var i = k - 1; i >= 0; i--) { out[i] = Number(x & BigInt(0xff)); x >>= BigInt(8); }
   return out;
 }
 
@@ -182,7 +182,9 @@ function verwaltung(d) {
     return {ok: true, rezensionen: liste.slice(0, 200)};
   }
   if (d.aktion === 'nutzer') {                       // Nutzer-Uebersicht (opt-in Telemetrie)
-    return {ok: true, nutzer: nutzerListe()};
+    // Nur die verschluesselten Bloecke herausgeben - das Skript kann sie selbst nicht lesen.
+    // Entschluesselt werden sie erst im Codegenerator mit dem privaten Schluessel.
+    return {ok: true, roh: telemetrieRoh()};
   }
   if (d.aktion === 'nachricht') {                    // Nachricht an ein Geraet (id = Kennung) oder alle (leer)
     return {ok: nachrichtSpeichern(id, String(d.text || ''))};
@@ -239,7 +241,7 @@ function doPost(e) {
       return antwort(verwaltung(d));   // signierte Entwickler-Aktionen
     }
     if (d.aktion === 'telemetrie') {   // Opt-in Nutzer-Ping (unsigniert, wie Feedback) - kein Mailversand
-      return antwort(nutzerUpsert(d));
+      return antwort(telemetrieSpeichern(d));
     }
     var cache = CacheService.getScriptCache();
     var zaehler = Number(cache.get('anzahl') || 0);
@@ -415,8 +417,9 @@ function antwort(objekt) {
 // dem privaten Entwickler-Schluessel signiert (aktion|id|zeit). Die Geraete-Sperrliste selbst ist ein
 // zusaetzlich signierter Blob (vom Codegenerator) - hier nur gespeichert und ausgeliefert.
 // =====================================================================================
-var NUTZER_SPALTEN = ['Kennung','Geraet','Name','Kontakt','Stufe','NutzungMin','Version','OS',
-                      'Rezensiert','Markierungen','ErstesMal','ZuletztGesehen'];
+// Das Nutzer-Blatt speichert NUR den verschluesselten Block + Zeitpunkt. Weder Google noch jemand mit dem
+// Tabellen-Link kann Name/Kennung/Markierungen lesen - das geht erst im Codegenerator mit dem privaten Schluessel.
+var NUTZER_SPALTEN = ['Geheim', 'Erstellt'];
 var NACHRICHT_SPALTEN = ['Kennung','Text','Von','Erstellt','ID','Gelesen'];
 
 function mappe() { return blatt().getParent(); }
@@ -430,41 +433,24 @@ function _namensblatt(name, spalten) {
 function nutzerSheet()    { return _namensblatt('Nutzer', NUTZER_SPALTEN); }
 function nachrichtSheet() { return _namensblatt('Nachrichten', NACHRICHT_SPALTEN); }
 
-function nutzerUpsert(d) {
-  var kenn = kennungAus({install: d.kennung});
-  if (!kenn) return {ok: false, fehler: 'ungueltig'};
+function telemetrieSpeichern(d) {
+  var g = String(d.geheim || '');
+  if (!g || g.length > 20000) return {ok: false, fehler: 'ungueltig'};
   var sheet = nutzerSheet();
-  var werte = sheet.getDataRange().getValues();
-  var jetzt = new Date();
-  var flags = (d.flags && d.flags.length) ? d.flags.join('; ').slice(0, 500) : '';
-  var zeile = [kenn, String(d.geraet || '').slice(0, 40), String(d.name || '').slice(0, 40),
-    String(d.kontakt || '').slice(0, 120), String(d.stufe || 'gratis').slice(0, 20),
-    Number(d.nutzung_min) || 0, String(d.version || '').slice(0, 30), String(d.os || '').slice(0, 40),
-    (d.rezensiert ? 'ja' : ''), flags, jetzt, jetzt];
-  for (var i = 1; i < werte.length; i++) {
-    if (String(werte[i][0] || '') === kenn) {
-      zeile[10] = werte[i][10] || jetzt;                 // ErstesMal behalten
-      if (!flags && werte[i][9]) zeile[9] = werte[i][9]; // alte Markierungen nicht ueberschreiben
-      sheet.getRange(i + 1, 1, 1, zeile.length).setValues([zeile]);
-      return {ok: true};
-    }
-  }
-  sheet.appendRow(zeile);
+  sheet.appendRow([g, new Date()]);
+  var n = sheet.getLastRow();                 // Blatt nicht unendlich wachsen lassen
+  if (n > 5000) sheet.deleteRows(2, n - 5000);
   return {ok: true};
 }
 
-function nutzerListe() {
+function telemetrieRoh() {
   var werte = nutzerSheet().getDataRange().getValues().slice(1);
-  var liste = werte.map(function (z) {
-    return {kennung: String(z[0] || ''), geraet: String(z[1] || ''), name: String(z[2] || ''),
-            kontakt: String(z[3] || ''), stufe: String(z[4] || 'gratis'), nutzung_min: Number(z[5]) || 0,
-            version: String(z[6] || ''), os: String(z[7] || ''), rezensiert: !!z[8],
-            markierungen: String(z[9] || ''),
-            erstes_mal: z[10] ? Utilities.formatDate(new Date(z[10]), 'Europe/Berlin', 'yyyy-MM-dd') : '',
-            zuletzt: z[11] ? Utilities.formatDate(new Date(z[11]), 'Europe/Berlin', 'yyyy-MM-dd HH:mm') : ''};
+  var roh = werte.map(function (z) {
+    return {g: String(z[0] || ''),
+            t: z[1] ? Utilities.formatDate(new Date(z[1]), 'Europe/Berlin', 'yyyy-MM-dd HH:mm') : ''};
   });
-  liste.reverse();
-  return liste.slice(0, 1000);
+  roh.reverse();
+  return roh.slice(0, 3000);
 }
 
 function nachrichtSpeichern(kennung, text) {

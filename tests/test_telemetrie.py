@@ -47,9 +47,15 @@ def test_ping_nur_mit_zustimmung(tmp_path, monkeypatch):
     assert not calls
     T.setzen(tmp_path, an=True, name="Max")
     assert T.ping(tmp_path, _cfg(tmp_path), post=lambda u, b: calls.append((u, b))) is True
-    payload = json.loads(calls[-1][1])
-    assert payload["aktion"] == "telemetrie" and payload["name"] == "Max" and payload["stufe"] == "gratis"
-    assert len(payload["geraet"]) == 16 and payload["kennung"]
+    roh = calls[-1][1]
+    assert b"Max" not in roh                              # nichts Lesbares verlaesst das Geraet
+    payload = json.loads(roh)
+    assert payload["aktion"] == "telemetrie"
+    assert "name" not in payload and "kennung" not in payload and "geraet" not in payload
+    import base64
+    geheim = base64.urlsafe_b64decode(payload["geheim"] + "=" * (-len(payload["geheim"]) % 4))
+    k = (premium.OEFFENTLICH_N.bit_length() + 7) // 8     # verschluesselte, blockweise Nutzlast
+    assert geheim and len(geheim) % k == 0
 
 
 def test_nachrichten_nur_mit_zustimmung(tmp_path, monkeypatch):

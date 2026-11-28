@@ -75,6 +75,14 @@ Namen, Stufe, Nutzungszeit, Version/OS** und – zur **manuellen** Prüfung – 
 **Keine E-Mail**, außer der Nutzer gibt sie selbst an. Jederzeit widerrufbar. In der Datenschutzerklärung
 (Abschnitt 3.9) als **Einwilligung** dokumentiert.
 
+🔒 **Verschlüsselt:** Diese Daten werden **auf dem Gerät des Nutzers verschlüsselt** (RSA-OAEP, mit deinem
+öffentlichen Schlüssel) und erst in deinem Generator mit deinem **privaten Schlüssel** wieder lesbar. In
+der Google-Tabelle steht nur Geheimtext – Google bzw. jemand mit dem Tabellen-Link kann **nichts** lesen.
+*Hinweis zur Einordnung:* Es ist **selbst geschriebene** Krypto im selben Stil wie die restliche Signatur-
+Prüfung (keine Fremd-Bibliothek). Sie schützt die **Vertraulichkeit der gespeicherten Daten** (Daten „at
+rest" beim Dienstleister) zuverlässig; sie ersetzt **kein** geprüftes Krypto-Audit, falls dein Anwalt/
+Prüfer das für die Bewertung heranziehen will.
+
 ⚠️ **Noch nötig, damit es wirklich läuft:**
 - Das **Feedback-Skript** (`packaging/nova-feedback.gs`) muss die neuen Aktionen `telemetrie`/`nutzer`/
   `nachricht`/`nachrichten`/`geraete_sperre` können und neu deployed werden (siehe Datei-Kommentare).

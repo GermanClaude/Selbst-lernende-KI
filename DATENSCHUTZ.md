@@ -177,6 +177,11 @@ Nutzungszeit, Version/Betriebssystem** und – zur **manuellen** Prüfung durch 
 E-Mail-Adresse**, außer du gibst sie selbst an. Du kannst jederzeit widerrufen (`/mitteilen aus`).
 Rechtsgrundlage: **Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO).
 
+Diese Daten werden **auf deinem Gerät verschlüsselt**, bevor sie gesendet werden (mit dem öffentlichen
+Schlüssel des Herausgebers). Unterwegs und beim technischen Dienstleister (Google, als Auftragsverarbeiter
+für das Feedback-Skript) liegt dadurch **nur unlesbarer Geheimtext**; entschlüsseln kann die Daten
+ausschließlich der Herausgeber mit seinem privaten Schlüssel.
+
 **Geräte-Sperre (Missbrauchsschutz):** Unabhängig davon prüft Nova beim Start eine **signierte**
 Sperrliste und schaltet sich ab, wenn der Herausgeber **dieses Gerät** gesperrt hat (auch in der
 Gratis-Version). Dafür wird eine **stabile Geräte-Kennung** verwendet, die absichtlich schwerer
