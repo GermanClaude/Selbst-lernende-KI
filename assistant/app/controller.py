@@ -288,8 +288,29 @@ class AppController(CLI):
             "premium": self._premium_status(),
             "premium_shop": self._premium_shop(),
             "premium_kennung": self._premium_kennung_wenn_shop(),
+            "telemetrie_fragen": self._telemetrie_fragen(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
+
+    def _telemetrie_fragen(self) -> bool:
+        """Beim ERSTEN Start einmal nach Einwilligung fragen (opt-in). Danach nie wieder."""
+        try:
+            from .. import telemetrie as TEL
+
+            return not TEL.gefragt(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def telemetrie_einwilligung(self, an: bool) -> dict:
+        """Antwort auf die Einwilligungs-Abfrage. an=True: Senden erlauben, sonst aus. Merkt sich, dass
+        gefragt wurde (keine erneute Abfrage)."""
+        from .. import telemetrie as TEL
+
+        root = self.config.project_root
+        TEL.setzen(root, an=bool(an))
+        TEL.gefragt_merken(root)
+        self._state_changed()
+        return {"ok": True, "an": bool(an)}
 
     def _generator_modus_aktivieren(self, passwort: str = "") -> None:
         """Generator-Passwort erkannt: Modus an, Codegenerator (verschluesselt im Repo) entschluesseln und
@@ -370,8 +391,16 @@ class AppController(CLI):
             tage = int(tage or 1)
         except (TypeError, ValueError):
             tage = 1
+        root = self.config.project_root
+        try:
+            from .. import feedback as FB
+
+            minuten = int(FB.nutzung_sekunden(root) // 60)
+            rezensiert = bool(FB._lade_stand(root).get("letzte_rezension")) if hasattr(FB, "_lade_stand") else False
+        except Exception:  # noqa: BLE001
+            minuten, rezensiert = 0, False
         return PA.senden(self.config, str(stufe or "premium"), tage, betrag, str(notiz or ""),
-                         PM.kennung(self.config.project_root))
+                         PM.kennung(root), nutzung_min=minuten, rezensiert=rezensiert)
 
     def _premium_kennung_wenn_shop(self) -> str:
         if not self._premium_shop():
@@ -384,19 +413,10 @@ class AppController(CLI):
             return ""
 
     def _premium_shop(self) -> bool:
-        """Zeigt die App den 'Premium'-Knopf? Noch nicht fuer alle: nur im Test (Simulation/Entwickler) oder
-        wenn der Entwickler NOVA_PREMIUM_SHOP=1 setzt."""
-        if os.environ.get("NOVA_PREMIUM_SHOP") == "1":
-            return True
-        try:
-            from .. import premium as PM
-
-            d = PM.lizenz(self.config.project_root)
-            sim = d.get("sim") or {}
-            return bool(sim.get("stufe") and float(sim.get("bis") or 0) > time.time()) or PM.stufe(
-                self.config.project_root) == "dev"
-        except Exception:  # noqa: BLE001
-            return False
+        """Zeigt die App den 'Premium'-Knopf? Ja - fuer alle sichtbar (der Reiter ist noch 'in Arbeit':
+        Buchen schickt nur die Anfrage mit Geraete-Kennung an den Entwickler, bezahlt wird noch nicht).
+        Mit NOVA_PREMIUM_SHOP=0 kann der Entwickler ihn ausblenden."""
+        return os.environ.get("NOVA_PREMIUM_SHOP") != "0"
 
     def _premium_status(self) -> dict | None:
         """Fuer die Oberflaeche: welche Premium-Stufe gilt (edlere Optik). None = kostenlos."""
@@ -458,9 +478,9 @@ class AppController(CLI):
             self._writer.flush_notice()  # erst zeigen, was vor der Frage ausgegeben wurde
         ask_id = f"q{next(self._ask_ids)}"
         waiter = {"event": threading.Event(), "value": default, "options": [v for v, _ in options]}
-        clean = _ANSI.sub("", text).strip()
+        clean = schoen(_ANSI.sub("", text).strip())   # echte Umlaute, egal welcher Aufrufer (zentrale Stelle)
         event = {"type": "ask", "id": ask_id, "kind": kind, "risk": risk, "text": clean,
-                 "options": [{"value": v, "label": label} for v, label in options]}
+                 "options": [{"value": v, "label": schoen(label)} for v, label in options]}
         waiter["ask"] = event  # fuer neu verbundene Fenster (open_asks)
         self._asks[ask_id] = waiter
         self._event(event)

@@ -932,6 +932,9 @@
     </div>
     <div class="dlg-body pm-body">
       <p class="pm-intro" id="pm-intro">Mehr aus Nova holen – mit Premium.</p>
+      <p class="pm-wip" id="pm-wip">⚠️ <b>Noch in Arbeit.</b> Die Preise unten sind <b>nur Beispiele</b> –
+        kaufen ist noch <b>nicht</b> möglich. „Buchen“ schickt vorerst nur deine Anfrage (mit deiner
+        Geräte-Kennung) an den Entwickler, der dich dann von Hand freischaltet. Bezahlung (z. B. PayPal) folgt.</p>
       <ul class="pm-feats" id="pm-feats"></ul>
       <div class="pm-form">
         <label class="pm-lab">Stufe
@@ -957,7 +960,28 @@
       <button class="btn ghost" id="pm-overview" type="button">Alle Stufen ansehen</button>
       <button class="btn ghost" id="pm-code" type="button">Ich habe schon einen Code</button>
       <span class="tour-gap"></span>
-      <button class="btn primary" id="pm-send" type="button">Anfrage senden</button>
+      <button class="btn primary" id="pm-send" type="button">Jetzt buchen (Anfrage)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Einwilligung beim ersten Start: darf Nova anonyme Eckdaten senden? (opt-in, einmalig) -->
+<div class="modal telmodal" id="telmodal" hidden>
+  <div class="dialog" id="teldialog" role="dialog" aria-modal="true" aria-labelledby="tel-title" tabindex="-1">
+    <div class="dlg-head">
+      <h2 class="dlg-title" id="tel-title">Darf Nova etwas senden?</h2>
+    </div>
+    <div class="dlg-body">
+      <p>Damit der Entwickler Nova verbessern und dir bei Bedarf helfen kann, darf Nova – <b>wenn du möchtest</b> –
+        ab und zu ein paar <b>anonyme</b> Eckdaten senden: eine zufällige Geräte-Kennung, wie lange du Nova nutzt
+        und ob du schon eine Bewertung geschrieben hast.</p>
+      <p><b>Kein Name, keine IP-Adresse, keine Gesprächsinhalte.</b> Alles wird verschlüsselt übertragen und ist
+        jederzeit abschaltbar (Befehl <code>/mitteilen aus</code>).</p>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn ghost" id="tel-nein" type="button">Nein, danke</button>
+      <span class="tour-gap"></span>
+      <button class="btn primary" id="tel-ja" type="button">Ja, einverstanden</button>
     </div>
   </div>
 </div>

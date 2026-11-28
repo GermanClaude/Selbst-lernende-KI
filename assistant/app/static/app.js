@@ -1324,6 +1324,11 @@
     max: ['Alles aus Premium', 'Fokus-Blöcke mit Erinnerungen', 'Lange Texte gründlich zusammenfassen',
       'Mehr Anrufe pro Tag', 'Sandbox-Nova unbegrenzt', 'Wochenrückblick'],
   };
+  // Beispiel-Preise (noch NICHT kaufbar – Platzhalter, bis die Bezahlung angebunden ist).
+  const PM_PREISE = {
+    premium: 'z. B. ca. 2 €/Monat oder ca. 15 €/Jahr',
+    max: 'z. B. ca. 4 €/Monat oder ca. 30 €/Jahr · Lifetime ca. 49 €',
+  };
   function renderPmFeats() {
     const sel = byId('pm-stufe');
     const stufe = sel ? sel.value : 'max';
@@ -1332,6 +1337,14 @@
     ul.innerHTML = '';
     const feats = stufe === 'max' ? PM_FEATURES.max : PM_FEATURES.premium;
     for (const f of feats) { const li = document.createElement('li'); li.textContent = f; ul.appendChild(li); }
+    const pr = byId('pm-preis');
+    if (pr) {
+      pr.innerHTML = '';
+      const b = document.createElement('b'); b.textContent = 'Beispiel-Preis: ' + (PM_PREISE[stufe] || '–');
+      const s = document.createElement('span'); s.className = 'klein';
+      s.textContent = ' (nur Beispiel – kaufen noch nicht möglich)';
+      pr.appendChild(b); pr.appendChild(s);
+    }
   }
   function openPremium() {
     const m = byId('premmodal');
@@ -1344,6 +1357,21 @@
     requestAnimationFrame(() => { const d = byId('pdialog'); if (d) d.focus(); });
   }
   function closePremium() { const m = byId('premmodal'); if (m) m.hidden = true; }
+
+  // Einwilligungs-Abfrage beim ersten Start (opt-in). Nur einmal pro Sitzung zeigen; der Server merkt sich,
+  // dass gefragt wurde, und schickt telemetrie_fragen danach nicht mehr.
+  let telGezeigt = false;
+  function openTel() {
+    const m = byId('telmodal');
+    if (!m) return;
+    m.hidden = false;
+    requestAnimationFrame(() => { const d = byId('teldialog'); if (d) d.focus(); });
+  }
+  function closeTel() { const m = byId('telmodal'); if (m) m.hidden = true; }
+  async function telAntwort(an) {
+    closeTel();
+    try { await post('/api/telemetrie/einwilligung', { an: !!an }); } catch (_) { /* egal, wird erneut gefragt */ }
+  }
 
   // Premium-Uebersicht: alle Stufen und ihre Funktionen (aktive hervorgehoben). Holt /api/premium/uebersicht.
   async function openStufen() {
@@ -1459,6 +1487,7 @@
     deck.ausState(s);
     { const pb = byId('sb-premium');
       if (pb) pb.hidden = !s.premium_shop || !!(s.premium && s.premium.stufe); }
+    if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
 
     // Gehirn (Karte in der Seitenleiste oeffnet "Gehirn & Schluessel")
     const prov = String(s.provider || '');
@@ -9979,6 +10008,8 @@
     const pov = byId('pm-overview'); if (pov) pov.addEventListener('click', () => { closePremium(); openStufen(); });
     const pst = byId('pm-stufe'); if (pst) pst.addEventListener('change', renderPmFeats);
     const pm = byId('premmodal'); if (pm) pm.addEventListener('click', (e) => { if (e.target === pm) closePremium(); }); }
+  { const tj = byId('tel-ja'); if (tj) tj.addEventListener('click', () => telAntwort(true));
+    const tn = byId('tel-nein'); if (tn) tn.addEventListener('click', () => telAntwort(false)); }
   { const sx = byId('su-x'); if (sx) sx.addEventListener('click', closeStufen);
     const sm = byId('stufenmodal'); if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) closeStufen(); });
     const sd = byId('stdialog'); if (sd) sd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeStufen(); } }); }

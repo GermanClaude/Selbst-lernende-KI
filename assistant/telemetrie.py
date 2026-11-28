@@ -56,6 +56,17 @@ def aktiv(root) -> bool:
     return _laden(root).get("an") is True
 
 
+def gefragt(root) -> bool:
+    """Wurde die Einwilligung beim ersten Start schon abgefragt? (Dann nicht noch einmal fragen.)"""
+    return _laden(root).get("gefragt") is True
+
+
+def gefragt_merken(root) -> None:
+    d = _laden(root)
+    d["gefragt"] = True
+    _speichern(root, d)
+
+
 def status(root) -> dict:
     d = _laden(root)
     return {"an": d.get("an") is True, "name": d.get("name", ""), "kontakt": d.get("kontakt", ""),
@@ -117,13 +128,13 @@ def _nutzlast(root, config) -> dict:
     except Exception:  # noqa: BLE001
         minuten = 0
     rezensiert = bool(feedback._lade_stand(root).get("letzte_rezension")) if hasattr(feedback, "_lade_stand") else False
+    # Bewusst MINIMAL (Wunsch des Entwicklers): nur anonyme Geraete-Kennung, Nutzungszeit, Stufe,
+    # "Rezension ja/nein" und Version/OS - KEIN Name, KEIN Kontakt, KEINE IP. Zum groben Zuordnen reicht das.
     return {
         "app": "Nova",
         "aktion": "telemetrie",
         "kennung": premium.kennung(root),
         "geraet": geraet.geraet_id(root),
-        "name": d.get("name", ""),
-        "kontakt": d.get("kontakt", ""),
         "stufe": stufe,
         "nutzung_min": minuten,
         "rezensiert": rezensiert,

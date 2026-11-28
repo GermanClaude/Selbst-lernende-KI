@@ -33,7 +33,8 @@ def _discord_senden(url: str, text: str) -> bool:
         return False
 
 
-def _text(stufe: str, tage: int, betrag: float, notiz: str, kennung: str) -> str:
+def _text(stufe: str, tage: int, betrag: float, notiz: str, kennung: str,
+          nutzung_min: int = 0, rezensiert: bool = False) -> str:
     name = STUFEN.get(stufe, stufe)
     zeilen = [
         "Neue Premium-Anfrage (Ablauf-Test, KEIN echtes Geld):",
@@ -41,6 +42,8 @@ def _text(stufe: str, tage: int, betrag: float, notiz: str, kennung: str) -> str
         f"  Laufzeit:     {tage} Tage",
         f"  Betrag:       {betrag:.2f} EUR (SIMULATION - nichts abgebucht)",
         f"  Kennung:      {kennung}",
+        f"  Nutzungszeit: {int(nutzung_min)} Minuten",
+        f"  Rezension:    {'ja' if rezensiert else 'nein'}",
     ]
     if notiz.strip():
         zeilen.append(f"  Notiz:        {notiz.strip()[:400]}")
@@ -49,15 +52,22 @@ def _text(stufe: str, tage: int, betrag: float, notiz: str, kennung: str) -> str
     return "\n".join(zeilen)
 
 
-def senden(config, stufe: str, tage: int, betrag: float, notiz: str, kennung: str, post=None) -> dict:
-    """Schickt die Anfrage an den Entwickler (Gmail + Discord). Gibt {ok, wege, meldung} zurueck."""
+def senden(config, stufe: str, tage: int, betrag: float, notiz: str, kennung: str, post=None,
+           nutzung_min: int = 0, rezensiert: bool = False) -> dict:
+    """Schickt die Anfrage an den Entwickler (Gmail + Discord). Gibt {ok, wege, meldung} zurueck.
+    Mitgeschickt wird zusaetzlich zur Kennung nur die Nutzungszeit und ob schon rezensiert wurde -
+    damit der Entwickler die Buchung zuordnen kann. Keine weiteren persoenlichen Daten."""
     stufe = stufe if stufe in STUFEN else "premium"
     tage = max(1, min(int(tage or 1), 3660))
     try:
         betrag = max(0.0, min(float(betrag or 0), 100000))
     except (TypeError, ValueError):
         betrag = 0.0
-    text = _text(stufe, tage, betrag, str(notiz or ""), str(kennung or "?"))
+    try:
+        nutzung_min = max(0, int(nutzung_min or 0))
+    except (TypeError, ValueError):
+        nutzung_min = 0
+    text = _text(stufe, tage, betrag, str(notiz or ""), str(kennung or "?"), nutzung_min, bool(rezensiert))
     wege = []
 
     dc = discord_webhook()

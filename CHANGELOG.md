@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 0.86.0 – 2026-11-28
+
+- **Umlaute:** Nova zeigt in Rückfragen und Hinweisen jetzt überall echte Umlaute (ü/ö/ä) statt „ue/oe/ae".
+  (Die Bestätigungs-Dialoge liefen bisher an der Umwandlung vorbei; dazu viele fehlende Wörter ergänzt.)
+- **Premium-Reiter für alle sichtbar** (Knopf „Premium" in der Seitenleiste): zeigt die Vorteile je Stufe und
+  **Beispiel-Preise**. Deutlicher Hinweis, dass es **noch in Arbeit** ist – kaufen geht noch nicht. „Buchen"
+  schickt vorerst nur deine Anfrage mit deiner Geräte-Kennung an den Entwickler, der dich dann von Hand
+  freischaltet (Bezahlung z. B. per PayPal folgt später). Mitgeschickt werden außerdem Nutzungszeit und ob du
+  schon eine Bewertung geschrieben hast – kein Name, keine IP.
+- **Einwilligung beim ersten Start:** Ein einmaliges Ja/Nein-Fenster fragt, ob Nova anonyme Eckdaten senden
+  darf (zufällige Geräte-Kennung, Nutzungszeit, Bewertung ja/nein – **kein Name, keine IP, keine Inhalte**,
+  verschlüsselt). Standard bleibt: nichts ohne dein „Ja". Jederzeit abschaltbar mit `/mitteilen aus`.
+
 ## 0.85.0 – 2026-11-28
 
 - Die freiwilligen Nutzungsdaten (opt-in, `/mitteilen`) werden jetzt **verschlüsselt** gesendet:

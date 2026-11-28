@@ -3548,6 +3548,11 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .pm-dur { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .pm-dur input { width: 100px; }
 .pm-sim { color: #b45309; font-weight: 600; }
+.pm-wip { margin: 0 0 12px; padding: 9px 11px; border-radius: 9px; line-height: 1.4;
+  color: #7a5b00; background: color-mix(in srgb, #eab308 16%, transparent);
+  border: 1px solid color-mix(in srgb, #eab308 45%, transparent); }
+.pm-preis { margin: 2px 0; color: var(--text); }
+.pm-preis .klein { color: var(--muted, #8a8a99); }
 .pm-id { color: var(--muted, #8a8a99); }
 .pm-hint { color: var(--muted, #8a8a99); }
 .pm-msg { margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, #ef4444 12%, transparent);

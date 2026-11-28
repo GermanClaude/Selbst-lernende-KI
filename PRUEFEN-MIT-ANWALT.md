@@ -88,6 +88,16 @@ Prüfer das für die Bewertung heranziehen will.
   `nachricht`/`nachrichten`/`geraete_sperre` können und neu deployed werden (siehe Datei-Kommentare).
 - Im **Generator** kommt ein Reiter **„Nutzer"** (Liste, Zeiträume, Nachricht senden, sperren).
 
+✅ **Einwilligung beim ersten Start gebaut:** Ein einmaliges Ja/Nein-Fenster fragt aktiv nach, bevor etwas
+gesendet wird (Standard bleibt AUS). Gesendet werden nur **anonyme** Eckdaten: zufällige Geräte-Kennung,
+Nutzungszeit, Bewertung ja/nein – **kein Name, keine IP, keine Inhalte**, verschlüsselt, jederzeit widerrufbar.
+
+🛒 **Premium-Reiter ist „in Arbeit":** Die angezeigten **Preise sind ausdrücklich nur Beispiele**, es ist
+**kein kaufbares Angebot** und es wird nichts abgebucht (Bezahlung z. B. PayPal folgt später). „Buchen"
+schickt nur eine Anfrage mit der Geräte-Kennung + Nutzungszeit an dich; du schaltest manuell frei.
+⚠️ **Dein Blick / Anwalt bei echtem Verkauf:** Sobald echtes Geld fließt, brauchst du Preisangaben inkl.
+USt., Widerrufsbelehrung + „zahlungspflichtig bestellen"-Button (Button-Lösung), AGB und Impressum.
+
 ⚠️ **Dein Blick / Anwalt:** Auch opt-in ist es personenbezogen – prüfe Einwilligungstext, Speicherdauer,
 Löschkonzept (Recht auf Löschung) und dass die Zustimmung wirklich freiwillig und informiert ist. Dass du
 Nutzern **Nachrichten schicken** kannst, ist Kundendienst – kein Werbekanal ohne gesonderte Einwilligung.

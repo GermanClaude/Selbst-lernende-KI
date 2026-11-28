@@ -94,3 +94,23 @@ def test_ist_gesperrt_ohne_netz_false(tmp_path, monkeypatch):
         raise OSError("kein netz")
 
     assert T.ist_gesperrt(tmp_path, _cfg(tmp_path), holen=kaputt) is False   # fail-open
+
+
+def test_nutzlast_ist_minimal_ohne_name(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    T.setzen(tmp_path, an=True, name="Max", kontakt="max@example.com")
+    last = T._nutzlast(tmp_path, _cfg(tmp_path))
+    assert "name" not in last and "kontakt" not in last          # kein Name/Kontakt mehr
+    assert last["kennung"] and "nutzung_min" in last and "rezensiert" in last and last["aktion"] == "telemetrie"
+
+
+def test_einwilligung_gefragt_merken(tmp_path):
+    (tmp_path / "data").mkdir()
+    assert T.gefragt(tmp_path) is False
+    T.gefragt_merken(tmp_path)
+    assert T.gefragt(tmp_path) is True
+    # Zustimmung getrennt davon
+    assert T.aktiv(tmp_path) is False
+    T.setzen(tmp_path, an=True)
+    assert T.aktiv(tmp_path) is True

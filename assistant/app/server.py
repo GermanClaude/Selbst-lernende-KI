@@ -485,6 +485,8 @@ class AppServer:
                 if url.path == "/api/premium/anfrage":
                     return self._json(ctl.premium_anfrage(str(body.get("stufe") or ""), body.get("tage"),
                                                           body.get("betrag"), str(body.get("notiz") or "")))
+                if url.path == "/api/telemetrie/einwilligung":
+                    return self._json(ctl.telemetrie_einwilligung(bool(body.get("an"))))
                 if url.path == "/api/konnektoren":     # Konnektor hinzufuegen/entfernen/an-aus/vertrauen
                     return self._json(ctl.konnektoren_aktion(body))
                 if url.path == "/api/send":
