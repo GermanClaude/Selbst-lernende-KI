@@ -505,6 +505,7 @@ class Config:
     nanogpt_api_key: str | None = None
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
+    shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
 
     # -- Komfort-Eigenschaften ---------------------------------------------
     @property
@@ -822,6 +823,7 @@ def load_config(project_root: Path | None = None) -> Config:
         nanogpt_api_key=os.environ.get("NANOGPT_API_KEY") or None,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
+        shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
     )
     # Eingestelltes Gehirn ohne Schluessel, das andere hat einen (z.B. nur DEEPSEEK_API_KEY in
     # .env, aber aktiv = "claude"): automatisch das Gehirn nehmen, fuer das es einen Schluessel gibt.

@@ -89,6 +89,8 @@ Sonderbefehle (mit '/' beginnen):
                        Risiken, Herz ...). Danach einfach dein Dilemma schildern
   /musik [an|aus]     - Musik-Werkzeug: Nova schreibt mit dir Songtext, Aufbau und Akkorde. Danach
                        einfach Thema, Stimmung und Stil nennen
+  /shodan <suche>     - Shodan.io durchsuchen (ins Internet gestellte Geraete/Dienste, Sicherheit/OSINT).
+                       Schluessel: /shodan schluessel <KEY> (kostenloses Konto auf shodan.io)
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -970,6 +972,48 @@ class CLI:
                  "Akkordfolge, Melodie- und Rhythmus-Ideen und Tipps zum Aufnehmen.", GREY))
         print(_c("Fertige Audio-Songs automatisch erzeugen ist noch nicht eingebaut.", GREY))
         print(_c("Einschalten: /musik an - dann Thema/Stimmung/Stil nennen. Ausschalten: /musik aus.", CYAN))
+
+    def _shodan_command(self, rest: str) -> None:
+        """/shodan: Schluessel setzen oder Shodan.io durchsuchen (Geraete/Dienste im Internet)."""
+        from .. import shodan as shodan_mod
+
+        rest = (rest or "").strip()
+        sub = rest.split()[0].lower() if rest else ""
+        root = self.config.project_root
+
+        if sub in ("schluessel", "key") and rest.split()[1:]:
+            self.set_shodan_key(rest.split(None, 1)[1])
+            print(_c("Shodan-Schluessel gespeichert. Jetzt suchen mit: /shodan <suchbegriff>", GREEN))
+            return
+
+        key = (os.environ.get("SHODAN_API_KEY") or "").strip()
+        if not rest or sub in ("hilfe", "help", "?"):
+            zustand = "gesetzt" if key else "fehlt"
+            print(_c(f"\nShodan.io - Suche nach ins Internet gestellten Geraeten/Diensten (Schluessel: {zustand}).",
+                     BOLD))
+            print(_c("  /shodan schluessel <KEY>   - deinen Shodan-Schluessel setzen (kostenlos: shodan.io)", GREY))
+            print(_c("  /shodan <suchbegriff>      - suchen, z.B. /shodan apache country:DE", GREY))
+            print(_c("  /shodan host <IP>          - was ueber eine IP bekannt ist", GREY))
+            print(_c("Nur lesen - seriöse Sicherheits-/OSINT-Suche. Die Anfrage geht an Shodan.", GREY))
+            return
+        if not key:
+            print(_c("Erst den Schluessel setzen: /shodan schluessel <KEY> (kostenlos auf shodan.io).", YELLOW))
+            return
+        try:
+            if sub == "host" and rest.split()[1:]:
+                d = shodan_mod.host(rest.split(None, 1)[1].strip(), key)
+                ports = ", ".join(str(p) for p in d["ports"]) or "keine bekannt"
+                print(_c(f"\nShodan zu {d['ip']}:", BOLD))
+                print(_c(f"  Offene Ports: {ports}", CYAN))
+                for feld, wert in (("Organisation", d["org"]), ("Ort", d["ort"]),
+                                   ("Namen", ", ".join(d["hostnames"][:5]))):
+                    if wert:
+                        print(_c(f"  {feld}: {wert}", GREY))
+            else:
+                ergebnis = shodan_mod.suchen(rest, key, anzahl=10)
+                print(_c("\n" + shodan_mod.suche_text(rest, ergebnis), CYAN))
+        except shodan_mod.ShodanFehler as exc:
+            print(_c(f"Shodan: {exc}", YELLOW))
 
     _NUTZUNG_TAKT = 60.0          # Sekunden zwischen zwei Zaehlungen
     _NUTZUNG_SPEICHERN = 5        # alle 5 Zaehlungen (= 5 min) speichern
@@ -3231,6 +3275,8 @@ class CLI:
             self._kirat_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/musik", "/song", "/lied", "/musikmodus"):
             self._musik_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/shodan", "/geraetesuche"):
+            self._shodan_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):
@@ -3570,6 +3616,14 @@ class CLI:
         save_env_value(self.config.project_root, "FISHAUDIO_API_KEY", key)
         os.environ["FISHAUDIO_API_KEY"] = key
         self.config.fishaudio_api_key = key
+
+    def set_shodan_key(self, key: str) -> None:
+        from ..config import save_env_value
+
+        key = (key or "").strip()
+        save_env_value(self.config.project_root, "SHODAN_API_KEY", key)
+        os.environ["SHODAN_API_KEY"] = key
+        self.config.shodan_api_key = key
 
     def _stimme_command(self, args: list[str]) -> None:
         from .. import voice as voicemod

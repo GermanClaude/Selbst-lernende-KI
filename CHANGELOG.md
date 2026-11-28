@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.3.0 – 2026-11-28
+
+- **Neu: Shodan.io-Suche.** Nova kann jetzt Shodan.io durchsuchen – die Suchmaschine für ins Internet
+  gestellte Geräte und Dienste (ein seriöses Sicherheits-/OSINT-Werkzeug, z. B. um zu sehen, was von deinem
+  Netz öffentlich erreichbar ist). Du trägst deinen **eigenen Shodan-Schlüssel** ein (kostenloses Konto auf
+  shodan.io): im Terminal mit `/shodan schluessel <KEY>`, dann `/shodan <suchbegriff>` (z. B.
+  `/shodan apache country:DE`) oder `/shodan host <IP>`. In der Seitenleiste unter „Werkzeuge & Modi →
+  Shodan-Suche". Nova kann die Suche auch selbst nutzen, wenn du sie im Gespräch darum bittest. Es wird nur
+  gelesen – nichts wird angegriffen oder verändert.
+
 ## 1.2.1 – 2026-11-28
 
 - **Premium „mehr Anrufe pro Tag" wirkt jetzt wirklich.** Das Tageslimit für Telefonanrufe war fest auf 5

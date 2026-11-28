@@ -8,7 +8,7 @@ nutzen kann.
 from __future__ import annotations
 
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
-               mitschnitt, sehen, shell, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web)
+               mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -20,6 +20,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     filesystem.register(registry)
     system_info.register(registry)
     web.register(registry)
+    shodan.register(registry)   # Shodan.io: Geraete-/Sicherheitssuche (eigener Schluessel)
     shell.register(registry)
     if include_computer:
         computer.register(registry)
