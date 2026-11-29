@@ -298,8 +298,9 @@ compact_after_messages = 40
 # (~4 Zeichen = 1 Token). 0 = aus.
 max_verlauf_zeichen = 400000
 # So viele Werkzeug-Schritte (Datei lesen, schreiben, ...) darf die KI pro Nachricht
-# machen. Danach haelt sie an und du schreibst "weiter".
-max_werkzeug_runden = 60
+# machen, bevor sie anhaelt und du "weiter" schreibst. 0 = unbegrenzt (Standard):
+# sie arbeitet durch, bis sie fertig ist. Der Stopp-Knopf haelt jederzeit an.
+max_werkzeug_runden = 0
 # Am Schritt-Limit so oft von selbst weiterarbeiten, bevor sie fragt (0 = immer
 # fragen). Strg+C haelt jederzeit an.
 automatisch_weiter = 3

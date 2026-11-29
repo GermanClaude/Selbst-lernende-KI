@@ -4,6 +4,17 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.7.0 – 2026-11-29
+
+- **Kein starres Werkzeug-Limit mehr pro Nachricht:** Bisher hielt Nova nach 60 Werkzeug-Schritten
+  (Datei lesen, schreiben, Befehl ausführen …) an, und du musstest „weiter“ schreiben. Jetzt
+  arbeitet sie **standardmäßig unbegrenzt** durch, bis die Aufgabe erledigt ist – kein ständiges
+  Nachhaken mehr. Der **Stopp-Knopf** hält sie natürlich jederzeit an.
+- **Trotzdem einstellbar:** Wer lieber eine feste Grenze möchte, trägt in den Einstellungen
+  (`settings.toml`) bei `max_werkzeug_runden` eine Zahl ein – z. B. `25`. `0` heißt „unbegrenzt“.
+- Hinweis: Im „Ich bin weg“-Modus und bei Hintergrund-Agenten bleibt aus Kostengründen weiterhin
+  eine sinnvolle Obergrenze bestehen.
+
 ## 1.6.0 – 2026-11-29
 
 - **Sieh, was Nova gerade tut – zum Aufklappen:** Wenn Nova während einer Antwort Werkzeuge

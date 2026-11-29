@@ -363,7 +363,10 @@ class LLMProvider(ABC):
 
     # -- gemeinsam ----------------------------------------------------------
     def _rounds(self, max_tool_rounds: int | None) -> int:
-        return max(1, max_tool_rounds or self.config.conversation.max_werkzeug_runden)
+        wert = max_tool_rounds if max_tool_rounds is not None else self.config.conversation.max_werkzeug_runden
+        if not wert or int(wert) <= 0:
+            return 1_000_000          # 0 = unbegrenzt: praktisch kein Limit (sehr hoher Sicherheits-Deckel)
+        return max(1, int(wert))
 
     def _exec_tool(self, name: str, tool_input: Any) -> tuple[str | ToolOutput, bool]:
         """Fuehrt ein Werkzeug aus und kuerzt die Ausgabe im Sparmodus.

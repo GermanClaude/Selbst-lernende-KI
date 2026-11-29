@@ -386,8 +386,9 @@ class ConversationSettings:
     # wird (~4 Zeichen = 1 Token). Schuetzt vor zu vollem Kontext. 0 = aus.
     max_verlauf_zeichen: int = 400_000
     # So viele Werkzeug-Schritte darf die KI pro Nachricht machen, bevor sie
-    # anhaelt und fragt, ob sie weitermachen soll.
-    max_werkzeug_runden: int = 60
+    # anhaelt und fragt, ob sie weitermachen soll. 0 = unbegrenzt (Standard):
+    # sie arbeitet, bis sie fertig ist. Der Stopp-Knopf haelt jederzeit an.
+    max_werkzeug_runden: int = 0
     # Am Schritt-Limit automatisch so oft weiterarbeiten, bevor sie nachfragt
     # (0 = immer nachfragen). Strg+C haelt jederzeit an.
     automatisch_weiter: int = 3
