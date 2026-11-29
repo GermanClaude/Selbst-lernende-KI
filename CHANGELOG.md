@@ -4,6 +4,18 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.6.0 – 2026-11-29
+
+- **Sieh, was Nova gerade tut – zum Aufklappen:** Wenn Nova während einer Antwort Werkzeuge
+  benutzt (eine Datei liest, eine Datei bearbeitet, einen Befehl ausführt, im Web sucht …),
+  erscheinen dafür wie bisher kleine Chips im Chat. **Neu:** Diese Chips lassen sich jetzt
+  **anklicken und aufklappen** – darunter steht dann, *was genau* sie macht: welche Datei sie
+  gerade liest, welchen Befehl sie ausführt oder wonach sie sucht.
+- So kannst du jederzeit nachvollziehen, woran Nova arbeitet, ohne dass der Chat unübersichtlich
+  wird: zugeklappt bleibt alles schön kompakt, aufgeklappt siehst du die Details.
+- **Sicher:** Beim Schreiben einer Datei zeigt der Chip nur den Dateinamen und die Länge an
+  („… (250 Zeichen)“), nie den kompletten Inhalt im Chat.
+
 ## 1.5.0 – 2026-11-29
 
 - **Mehrere Gespräche nebeneinander:** Nova merkt sich jetzt mehrere Gespräche als

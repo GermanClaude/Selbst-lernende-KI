@@ -18,6 +18,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
+    werkzeug_detail,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -183,7 +184,8 @@ class AnthropicProvider(LLMProvider):
                     output, is_error = TRUNCATED_TOOL_ERROR, True
                 else:
                     if on_text:
-                        on_text(f"\n  … nutze Werkzeug: {block.name}\n")
+                        _det = werkzeug_detail(block.name, block.input)
+                        on_text(f"\n  … nutze Werkzeug: {block.name}{(' · ' + _det) if _det else ''}\n")
                     output, is_error = self._exec_tool(block.name, block.input)
                 tool_results.append(
                     {

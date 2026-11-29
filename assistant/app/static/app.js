@@ -3003,25 +3003,40 @@
   const roleLabel = (r) => pick(ROLE_NAMES, String(r).toLowerCase()) ||
     (String(r).charAt(0).toUpperCase() + String(r).slice(1));
 
-  function addChip(host, name) {
+  function addChip(host, name, detail) {
+    detail = detail == null ? '' : String(detail);
     let row = host.lastElementChild;
     if (!row || !row.classList.contains('tools')) {
       row = h('div', 'tools');
       host.append(row);
     }
     const last = row.lastElementChild;
-    if (last && last.dataset.name === String(name)) {
+    if (last && last.dataset.name === String(name) && (last.dataset.detail || '') === detail) {
       const n = (Number(last.dataset.count) || 1) + 1;
       last.dataset.count = String(n);
       last.querySelector('.chip-count').textContent = '×' + n;
       return;
     }
     const [ic, label] = toolInfo(name);
-    const chip = h('span', 'chip');
-    chip.dataset.name = String(name);
-    chip.title = 'Werkzeug: ' + name;
-    chip.append(icon(ic), h('span', 'chip-label', label), h('span', 'chip-count'));
-    row.append(chip);
+    if (detail) {
+      // Aufklappbarer Chip: zeigt beim Antippen, was gerade passiert (Datei, Befehl, Suche).
+      const item = h('details', 'chip-item');
+      item.dataset.name = String(name);
+      item.dataset.detail = detail;
+      item.title = 'Werkzeug: ' + name + ' – antippen für Details';
+      const sum = h('summary', 'chip');
+      sum.append(icon(ic), h('span', 'chip-label', label), h('span', 'chip-count'), icon('chevron', 'chip-chev'));
+      const dd = h('div', 'chip-dd');
+      dd.append(h('span', 'chip-dd-text', detail));
+      item.append(sum, dd);
+      row.append(item);
+    } else {
+      const chip = h('span', 'chip');
+      chip.dataset.name = String(name);
+      chip.title = 'Werkzeug: ' + name;
+      chip.append(icon(ic), h('span', 'chip-label', label), h('span', 'chip-count'));
+      row.append(chip);
+    }
   }
 
   function makeAgentBlock(role, task) {
@@ -3187,13 +3202,13 @@
         [...this.agents].reverse().find((b) => b.role === role) || null;
     }
 
-    tool(name, agent) {
+    tool(name, agent, detail) {
       const blk = agent ? this.agentFor(agent) : null;
       if (blk) {
-        addChip(blk.body, name);
+        addChip(blk.body, name, detail);
         blk.step();
       } else {
-        addChip(this.content, name);
+        addChip(this.content, name, detail);
         this.seg = null;
       }
       keepBottom();
@@ -10378,7 +10393,7 @@
         moodSync();
         break;
       case 'tool':
-        ensureReply().tool(String(ev.name || ''), ev.agent ? String(ev.agent) : null);
+        ensureReply().tool(String(ev.name || ''), ev.agent ? String(ev.agent) : null, ev.detail ? String(ev.detail) : '');
         if (rs.phase !== 'working') sphere.kick(0.4);
         rs.phase = 'working';
         moodSync();

@@ -24,6 +24,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
+    werkzeug_detail,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -157,7 +158,8 @@ class DeepSeekProvider(LLMProvider):
                     output = TRUNCATED_TOOL_ERROR
                 else:
                     if on_text:
-                        on_text(f"\n  … nutze Werkzeug: {tc['name']}\n")
+                        _det = werkzeug_detail(tc["name"], parsed)
+                        on_text(f"\n  … nutze Werkzeug: {tc['name']}{(' · ' + _det) if _det else ''}\n")
                     output, _is_error = self._exec_tool(tc["name"], parsed)
                 output, images = aufteilen(output)
                 if images:

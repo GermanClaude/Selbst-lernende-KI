@@ -40,8 +40,8 @@ from ..voice import VoiceOutput
 logger = get_logger()
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_TOOL_LINE = re.compile(r"^\s*… nutze Werkzeug: (\S+)\s*$")
-_AGENT_TOOL = re.compile(r"^\s*\[Agent (\w+)\] … nutze Werkzeug: (\S+)\s*$")
+_TOOL_LINE = re.compile(r"^\s*… nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
+_AGENT_TOOL = re.compile(r"^\s*\[Agent (\w+)\] … nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
 _AGENT_START = re.compile(r"^\s*>> Agent '(\w+)' startet: (.*)$")
 _AGENT_END = re.compile(r"^\s*<< Agent '(\w+)' fertig\s*$")
 _INFO_LINE = re.compile(r"^\s*\[(Ich arbeite weiter[^\]]*)\]\s*$")
@@ -868,10 +868,10 @@ class AppController(CLI):
             rest: list[str] = []
             for line in chunk.split("\n"):
                 if m := _AGENT_TOOL.match(line):
-                    self._event({"type": "tool", "name": m.group(2), "agent": m.group(1)})
+                    self._event({"type": "tool", "name": m.group(2), "agent": m.group(1), "detail": m.group(3) or ""})
                     self._live_hook("tool")
                 elif m := _TOOL_LINE.match(line):
-                    self._event({"type": "tool", "name": m.group(1), "agent": None})
+                    self._event({"type": "tool", "name": m.group(1), "agent": None, "detail": m.group(2) or ""})
                     self._live_hook("tool")
                 elif m := _AGENT_START.match(line):
                     self._event({"type": "agent", "phase": "start", "role": m.group(1), "task": m.group(2)})

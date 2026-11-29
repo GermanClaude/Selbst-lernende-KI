@@ -693,7 +693,7 @@ button:disabled { cursor: default; }
 .badge.stopped { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
 
 /* Werkzeug-Chips */
-.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 3px 10px 3px 8px;
@@ -709,6 +709,23 @@ button:disabled { cursor: default; }
   background: var(--surface-3); color: var(--text-2);
   font-size: calc(11px * var(--font-scale)); font-weight: 600; font-variant-numeric: tabular-nums;
 }
+/* Aufklappbarer Werkzeug-Chip: Antippen zeigt Datei / Befehl / Suche */
+.chip-item { display: inline-block; vertical-align: top; }
+.chip-item > summary.chip { cursor: pointer; list-style: none; }
+.chip-item > summary.chip::-webkit-details-marker { display: none; }
+.chip-item > summary.chip::marker { content: ''; }
+.chip-item > summary.chip:hover { border-color: var(--accent-text); color: var(--text); }
+.chip-chev { width: 12px; height: 12px; color: var(--text-2); transition: transform .15s ease; }
+.chip-item[open] > summary .chip-chev { transform: rotate(90deg); }
+.chip-dd {
+  margin-top: 5px; max-width: min(560px, 90vw);
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-1); color: var(--text-2);
+  font-size: calc(12px * var(--font-scale)); line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  animation: pop .14s ease both;
+}
+.chip-dd-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* Agenten-Block */
 .agent {

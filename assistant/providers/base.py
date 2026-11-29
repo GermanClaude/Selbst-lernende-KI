@@ -64,6 +64,52 @@ BILD_ABGELEHNT = ("Das Modell hat die Nachricht mit Bild abgelehnt (siehe Fehler
                   "Bitte nochmal senden - wenn es wieder nicht klappt, mit einem anderen Bild.")
 
 
+def werkzeug_detail(name: str, args: Any) -> str:
+    """Kurze, sichere Ein-Zeilen-Angabe zu einem Werkzeugaufruf (Pfad/Befehl/Suche) fuer die Anzeige.
+    Nie der ganze Dateiinhalt - nur ein knapper Hinweis, damit man im Chat aufklappen und sehen kann,
+    WAS gerade passiert (welche Datei, welcher Befehl, welche Suche)."""
+    if not isinstance(args, dict):
+        return ""
+
+    def g(*keys: str) -> str:
+        for k in keys:
+            v = args.get(k)
+            if isinstance(v, (str, int, float)) and str(v).strip():
+                return str(v)
+        return ""
+
+    d = ""
+    if name in ("datei_lesen", "datei_loeschen", "ordner_auflisten"):
+        d = g("pfad", "datei", "ordner", "verzeichnis", "path")
+    elif name == "datei_schreiben":
+        pfad, inhalt = g("pfad", "datei", "path"), g("inhalt", "text")
+        d = pfad + (f"  ({len(inhalt)} Zeichen)" if inhalt else "")
+    elif name == "datei_bearbeiten":
+        pfad, suchen = g("pfad", "datei", "path"), g("suchen", "alt")
+        d = pfad + (f"  « {suchen} »" if suchen else "")
+    elif name == "shell_befehl":
+        d = g("befehl", "command", "cmd")
+    elif name == "web_suche":
+        d = g("q", "suche", "query", "begriff")
+    elif name == "web_abrufen":
+        d = g("url", "adresse", "link")
+    elif name in ("merken", "erinnern", "vergessen"):
+        d = g("text", "was", "inhalt", "schluessel", "begriff")
+    elif name == "bild_erstellen":
+        d = g("prompt", "beschreibung", "text")
+    elif name == "agent_beauftragen":
+        d = g("auftrag", "aufgabe", "task", "beschreibung")
+    if not d:
+        for v in args.values():
+            if isinstance(v, str) and v.strip():
+                d = v
+                break
+    d = " ".join(str(d).split())                  # Zeilenumbrueche/Whitespace glaetten
+    if len(d) > 180:
+        d = d[:179].rstrip() + "…"
+    return d.replace(" · ", " — ")        # ' . ' (Separator) im Detail nicht zulassen
+
+
 class BildTeil(dict):
     """Bild-Block im Verlauf - ein ganz normales dict fuer die API, merkt sich aber nebenbei
     den Dateinamen (fuer "[Bild: name]" in Zusammenfassungen). Der Name geht nie mit an die
