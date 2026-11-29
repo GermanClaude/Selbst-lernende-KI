@@ -4,6 +4,22 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.8.0 – 2026-11-30
+
+- **Zwei neue Looks zum Umschalten** (oben rechts auf das Paletten-Symbol → Stil):
+  - **Retro 2000er** – klobig und rustikal wie ein Windows-2000-Fenster: eckige Knöpfe mit 3D-Rand,
+    Silbergrau, Tahoma. Herrlich altmodisch.
+  - **Kali / Hacker** – dunkles Terminal in Monospace mit Cyan und Prompt-Grün; deine Nachrichten
+    sehen aus wie eine echte Shell-Eingabe.
+- **Weg vom „Jarvis“-Look:** Der Standard-Stil ist jetzt **Klassisch** (klare Chat-Blasen) statt der
+  Kommandozentrale „Cockpit“. Cockpit, Neon & Co. gibt es weiterhin zur Auswahl.
+- **„Ich bin weg“ (AFK) jetzt länger – bis unbegrenzt:** Du kannst die Dauer bis **12 Stunden** wählen
+  oder **„Unbegrenzt“** – dann arbeitet Nova weiter, bis das Budget aufgebraucht ist oder du zurück bist.
+- **PC zeitgesteuert abschalten:** Sag einfach „schalte den PC um 5:20 ab“ oder „fahr in 30 Minuten
+  runter“ – Nova plant das zuverlässig übers Betriebssystem (läuft auch, wenn Nova dann aus ist).
+  „Doch nicht mehr abschalten“ bricht es wieder ab. Auch Neustart geht.
+- **Terminal-Version im Hacker-Look:** Start-Banner und Eingabezeile (`name@kali:~$`) im Kali-Stil.
+
 ## 1.7.0 – 2026-11-29
 
 - **Kein starres Werkzeug-Limit mehr pro Nachricht:** Bisher hielt Nova nach 60 Werkzeug-Schritten

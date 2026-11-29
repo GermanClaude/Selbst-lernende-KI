@@ -248,12 +248,12 @@ def settings_session(settings, auftrag: str = "", minutes: int | None = None, bu
             return default
     try:
         unbegrenzt = minutes is not None and int(minutes) <= 0
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         unbegrenzt = False
     return AfkSession(
         auftrag=str(auftrag or "").strip()[:2000],
         max_minutes=(UNBEGRENZT_MIN if unbegrenzt
-                     else clamp(minutes if minutes is not None else settings.max_minuten, 5, 72 * 60, 120)),
+                     else clamp(minutes if minutes is not None else settings.max_minuten, 5, 24 * 60, 120)),
         max_eur=clamp(budget if budget is not None else settings.max_euro, 0.01, 50.0, 1.0),
         max_rounds=(1_000_000 if unbegrenzt else clamp(settings.max_schritte, 1, 200, 12)),
         pause_seconds=clamp(settings.pause_sekunden, 0.0, 600.0, 20.0),

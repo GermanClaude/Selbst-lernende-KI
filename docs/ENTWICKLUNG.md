@@ -16,6 +16,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Zuletzt (1.8.0, 2026-11-30):** Zwei neue Oberflaechen-Stile `retro2000` (Windows-2000-Bevel) und `kali` (Hacker/Terminal) in `assistant/aussehen.py` (CHOICES["stil"]), `app.css` (`:root[data-stil=...]` + `.pv-*`-Vorschau), `index.html` (stil-pop) und `app.js` (STILE/STIL_NAME). Standard-Stil von `cockpit` auf `klassisch`. AFK (`abwesend.py`): `settings_session` kennt 0 Minuten = unbegrenzt (UNBEGRENZT_MIN), Dialog `AFK_DUR` bis 12 Std + Unbegrenzt. Neues Werkzeug `assistant/tools/herunterfahren.py` (OS-`shutdown`, zeitgesteuert, abbrechbar). Terminal-Banner/Prompt im Kali-Look (`ui/cli.py`).
 - Standard-Branch: `ccr-cfa1ff8c-wgsyxb` (so benannt, weil das Projekt in einer Claude-Cloud-Session
   entstand). Nur dieser Branch erzeugt Releases.
 - **Privates Backup:** Der ganze Verlauf + alle Release-Tags liegen zusaetzlich im PRIVATEN Repo

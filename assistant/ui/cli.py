@@ -129,6 +129,8 @@ CYAN = "\033[36m"
 GREEN = "\033[32m"
 YELLOW = "\033[33m"
 GREY = "\033[90m"
+BGREEN = chr(27) + "[92m"
+BCYAN = chr(27) + "[96m"
 
 
 def _c(text: str, color: str) -> str:
@@ -3104,7 +3106,7 @@ class CLI:
         if self.voice_mode:
             print(_c("\n[Sprich jetzt… (oder Enter druecken, um zu tippen)]", GREY))
             try:
-                typed = input(_c("Du: ", GREEN))
+                typed = input(_c(f"{self.config.ki.name.lower()}@kali:~$ ", BGREEN + BOLD))
             except (EOFError, KeyboardInterrupt):
                 raise
             if typed.strip():
@@ -3115,7 +3117,7 @@ class CLI:
                 return spoken
             print(_c("(nichts verstanden)", GREY))
             return None
-        return self.reader.read("\n" + _c("Du: ", GREEN))
+        return self.reader.read("\n" + _c(f"{self.config.ki.name.lower()}@kali:~$ ", BGREEN + BOLD))
 
     # -- Befehle ------------------------------------------------------------
     def _handle_command(self, cmd: str) -> bool:
@@ -4383,8 +4385,12 @@ class CLI:
 
         name = self.config.ki.name
         meaning = self.config.ki.bedeutung.strip()
-        print(_c(f"\n=== {name}{' - ' + meaning if meaning else ' - deine lernfaehige KI'} "
-                 f"(Version {__version__}) ===", BOLD))
+        _bed = meaning or "deine lernfaehige KI"
+        _kurz = "".join(ch for ch in name.lower() if ch.isalnum()) or "nova"
+        print()
+        print(_c(f"▓▓▓ {name.upper()} ▓▓▓  terminal", BGREEN + BOLD))
+        print(_c(f"┌──(you㉿{_kurz})-[~]", BGREEN))
+        print(_c("└──╬═ ", BGREEN) + _c(f"{_bed} · v{__version__}", GREY))
         print(
             _c(
                 f"Gehirn: {self.config.active_provider} ({kurzbeschreibung(self.config)})"
