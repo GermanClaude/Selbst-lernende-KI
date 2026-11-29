@@ -3,11 +3,17 @@
 Jeder Faden ist ein eigener Verlauf (Modell + Anzeige). Man schaltet zwischen ihnen um; der nicht
 aktive bleibt vollstaendig erhalten. Alles liegt lokal unter data/gespraeche/.
 """
+import json
 import re
+import urllib.error
+import urllib.request
 from pathlib import Path
+
+import pytest
 
 from assistant import gespraeche
 from assistant.app.controller import AppController
+from assistant.app.server import AppServer
 from assistant.config import load_config
 
 STATIC = Path(__file__).resolve().parent.parent / "assistant" / "app" / "static"
@@ -195,5 +201,95 @@ def test_controller_startet_frisch_bei_komplett_kaputtem_index(tmp_path):
     try:
         g = ctl.state()["gespraeche"]
         assert g["aktiv"] and len(g["liste"]) == 1           # neuer Faden angelegt, kein Absturz
+    finally:
+        ctl.shutdown()
+
+
+# ---------------------------------------------------------------------------
+# End-to-End ueber den echten AppServer: die Route /api/gespraeche
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def server(tmp_path):
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    srv = AppServer(lambda broadcast: AppController(cfg, broadcast))
+    srv.start()
+    try:
+        yield srv
+    finally:
+        srv.controller.shutdown()
+        srv.stop()
+
+
+def _req(server, path, body=None, token=True):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-KI-Token"] = server.token
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}{path}", data=data,
+                                 headers=headers, method="POST" if data is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        return exc.code, None
+
+
+def _gespr(server):
+    return _req(server, "/api/state")[1]["gespraeche"]
+
+
+def test_api_gespraeche_voller_durchlauf(server):
+    g = _gespr(server)
+    assert g["aktiv"] and len(g["liste"]) == 1
+
+    code, r = _req(server, "/api/gespraeche", {"action": "neu"})
+    assert code == 200 and r["ok"]
+    g = _gespr(server)
+    assert len(g["liste"]) == 2
+    neu_id = g["aktiv"]
+
+    _, r = _req(server, "/api/gespraeche", {"action": "umbenennen", "id": neu_id, "titel": "Projekt X"})
+    assert r["ok"]
+    assert any(e["id"] == neu_id and e["titel"] == "Projekt X" for e in _gespr(server)["liste"])
+
+    anderer = next(e["id"] for e in _gespr(server)["liste"] if e["id"] != neu_id)
+    _, r = _req(server, "/api/gespraeche", {"action": "wechseln", "id": anderer})
+    assert r["ok"]
+    assert _gespr(server)["aktiv"] == anderer
+
+    _, r = _req(server, "/api/gespraeche", {"action": "loeschen", "id": neu_id})
+    assert r["ok"]
+    g = _gespr(server)
+    assert len(g["liste"]) == 1 and all(e["id"] != neu_id for e in g["liste"])
+
+
+def test_api_gespraeche_unbekannte_aktion(server):
+    code, r = _req(server, "/api/gespraeche", {"action": "quatsch"})
+    assert code == 200 and r["ok"] is False
+
+
+def test_api_gespraeche_braucht_token(server):
+    code, _ = _req(server, "/api/gespraeche", {"action": "neu"}, token=False)
+    assert code == 403                      # wie die anderen API-POSTs: ohne Token abgewiesen
+
+
+# ---------------------------------------------------------------------------
+# Randfall: ein Faden eines ANDEREN Gehirns (Provider) -> frisch beginnen
+# ---------------------------------------------------------------------------
+def test_wechseln_anderes_gehirn_startet_frisch(tmp_path):
+    ctl = _ctl(tmp_path)
+    try:
+        a = ctl.state()["gespraeche"]["aktiv"]
+        ctl.gespraech_neu()                          # Faden B aktiv
+        # A-Datei auf ein anderes Gehirn umschreiben, mit Modell-Verlauf + Anzeige
+        gespraeche.sichern(tmp_path, a, "ein_ganz_anderes_gehirn",
+                           [{"role": "user", "content": "alt-geheim"}],
+                           [{"role": "user", "text": "alt-geheim"}])
+        assert ctl.gespraech_wechseln(a)["ok"]
+        assert ctl.history == [{"role": "user", "text": "alt-geheim"}]   # Anzeige kommt zurueck
+        # ... aber der fremde Modell-Verlauf wird NICHT uebernommen (frischer Provider)
+        inhalte = [m.get("content") for m in ctl.brain.provider.messages if isinstance(m, dict)]
+        assert "alt-geheim" not in inhalte
     finally:
         ctl.shutdown()
