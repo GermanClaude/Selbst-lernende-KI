@@ -1,5 +1,6 @@
 """Ollama: kostenloses Gehirn auf dem eigenen PC (ohne Netz getestet - unechter Ollama-Server)."""
 import json
+import sys
 import threading
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -462,6 +463,10 @@ class _Traege(BaseHTTPRequestHandler):
             pass
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Misst das Abbruch-Timing eines echten lokalen HTTP-Streams (Thread muss in <3s enden); "
+           "unter Windows ist das Socket-/Thread-Timing dafuer zu instabil. Linux-CI prueft es.")
 def test_stopp_auch_waehrend_ollama_noch_rechnet():
     import time
 

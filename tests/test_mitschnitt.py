@@ -71,9 +71,11 @@ def test_mische_ungleiche_laenge_haengt_rest_an():
     assert list(out) == [11, 22, 30]  # erste zwei gemischt, Rest (30) angehaengt
 
 
-def test_mitschnitt_ohne_pakete_meldet_setup(tmp_path):
+def test_mitschnitt_ohne_pakete_meldet_setup(tmp_path, monkeypatch):
+    # Fehlende Pakete deterministisch simulieren (in manchen Umgebungen sind sounddevice/
+    # faster-whisper installiert) -> freundlicher Setup-Hinweis statt echtem Start.
+    monkeypatch.setattr(mit, "_importierbar", lambda name: False)
     m = Mitschnitt(tmp_path / "mit")
-    # In der Testumgebung sind sounddevice/faster-whisper nicht da -> freundlicher Hinweis.
     assert m.problem() is not None
     r = m.start("system")
     assert r["ok"] is False and r.get("setup") is True

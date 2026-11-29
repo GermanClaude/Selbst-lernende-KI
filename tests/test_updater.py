@@ -1,6 +1,7 @@
 """Updater: neue Version erkennen, sicher installieren, alte Versionen behalten."""
 import io
 import json
+import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -258,6 +259,11 @@ def test_due_once_per_day(tmp_path):
     assert not off.due() and not off.enabled
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Auf Windows wird die laufende KI.exe nicht sofort ersetzt, sondern beim Neustart ueber "
+           "einen Helfer (austausch.py) eingesetzt (_swap_exe: inplace). Sofortiges Ersetzen gibt es "
+           "nur auf anderen Systemen; die Linux-CI prueft diesen Pfad.")
 def test_exe_update_from_release(tmp_path):
     root = tmp_path / "KI"
     root.mkdir()
@@ -337,6 +343,10 @@ def test_failed_replace_rolls_back(tmp_path, monkeypatch):
     assert up.backups() == []
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Prueft das sofortige os.replace der exe (nur Nicht-Windows). Auf Windows laeuft der Tausch "
+           "verzoegert (inplace), dieser Rollback-Pfad wird dort nicht durchlaufen; Linux-CI prueft ihn.")
 def test_exe_swap_rolls_back_when_new_exe_is_locked(tmp_path, monkeypatch):
     import os as os_mod
 
@@ -401,6 +411,9 @@ def test_git_checkout_offer_is_only_a_hint(tmp_path, capsys):
     assert "git pull" in capsys.readouterr().out
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Unix-Ausfuehrungsbit (start.sh): Windows kennt keins, os.chmod(|0o111) ist dort ein No-Op.")
 def test_executable_bit_survives_update(tmp_path):
     import os
     import stat

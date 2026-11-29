@@ -148,7 +148,10 @@ def test_testhaken_nur_auf_localhost():
 def test_vendor_jsqr_herkunft():
     herkunft = (SEITE / "vendor" / "HERKUNFT.txt").read_text(encoding="utf-8")
     soll = re.search(r"SHA-256 \(jsQR\.js\):\s+([0-9a-f]{64})", herkunft).group(1)
-    assert hashlib.sha256((SEITE / "vendor" / "jsQR.js").read_bytes()).hexdigest() == soll
+    # Zeilenenden normalisieren: der SHA ist fuer LF aufgezeichnet (wie in der fertigen KI.exe),
+    # ein lokaler Windows-Checkout kann die Datei aber mit CRLF ausgecheckt haben.
+    roh = (SEITE / "vendor" / "jsQR.js").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(roh).hexdigest() == soll
     assert "Apache License" in (SEITE / "vendor" / "jsQR-LICENSE.txt").read_text(encoding="utf-8")
 
 

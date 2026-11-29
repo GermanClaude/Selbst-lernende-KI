@@ -1,6 +1,7 @@
 """Spielmodus in der App (/api/spiel, Band/Bericht-Ereignisse, Bilder) und im Terminal (/spiel)."""
 import json
 import queue
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -145,6 +146,10 @@ def test_api_spiel_ganze_sitzung_mit_bericht_und_bildern(app):
     assert ctl._with_afk_hints("Und jetzt?", None) is None
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Der Spielmodus wird hier mit gefaketem win32 simuliert; auf echtem Windows greifen reale "
+           "Fenster-/Eingabe-Bausteine ein, die die Simulation nicht ueberschreibt. Linux-CI prueft dies.")
 def test_api_spiel_stopp_und_kein_afk_waehrenddessen(app):
     server = app([_aktion(1, [{"typ": "warten", "zahl": 3}]), _text("weiter")])
     ctl = server.controller
@@ -238,11 +243,19 @@ def test_terminal_ganze_sitzung(cli, capsys, monkeypatch):
     assert "Bericht deiner letzten Spielsitzung" in cli._spiel_rueckkehr() and cli._spiel_rueckkehr() == ""
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Prueft die 'nur unter Windows'-Meldung, gilt also fuer Nicht-Windows. Auf Windows ist der "
+           "Spielmodus verfuegbar und /spiel start wuerde ihn tatsaechlich starten (statt die Meldung).")
 def test_terminal_nicht_unter_linux(cli, capsys):
     cli._handle_command("/spiel start Stadt")
     assert "nur unter Windows" in capsys.readouterr().out
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Der Spielmodus wird hier mit gefaketem win32 simuliert; auf echtem Windows greifen reale "
+           "Fenster-/Eingabe-Bausteine ein, die die Simulation nicht ueberschreibt. Linux-CI prueft dies.")
 def test_spiel_befehl_ohne_angabe_haelt_ein_laufendes_spiel_nicht_an(app):
     server = app([_text("ok")])
     ctl = server.controller

@@ -150,3 +150,50 @@ def test_js_kennt_die_gespraechsliste():
 
 def test_css_fuer_die_liste():
     assert ".gespr-item" in CSS and ".gespr-pick" in CSS and ".gespr-item.an" in CSS
+
+
+# ---------------------------------------------------------------------------
+# Robustheit: leere / kaputte Dateien duerfen nie abstuerzen
+# ---------------------------------------------------------------------------
+def test_kaputte_gespraechsdatei_laedt_als_none(tmp_path):
+    fid = gespraeche.neu(tmp_path, "claude")
+    (tmp_path / "data" / "gespraeche" / f"{fid}.json").write_text("{kaputt , kein json", encoding="utf-8")
+    assert gespraeche.laden(tmp_path, fid) is None
+    assert any(e["id"] == fid for e in gespraeche.liste(tmp_path)["liste"])  # Index bleibt lesbar
+
+
+def test_kaputter_index_faellt_auf_leer_zurueck(tmp_path):
+    (tmp_path / "data" / "gespraeche").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data" / "gespraeche" / "index.json").write_text("<<< kaputt >>>", encoding="utf-8")
+    assert gespraeche.liste(tmp_path) == {"aktiv": None, "liste": []}
+
+
+def test_leere_gespraechsdatei(tmp_path):
+    fid = gespraeche.neu(tmp_path, "claude")
+    daten = gespraeche.laden(tmp_path, fid)
+    assert daten["messages"] == [] and daten["anzeige"] == []
+
+
+def test_controller_wechseln_zu_kaputtem_faden_meldet_sauber(tmp_path):
+    ctl = _ctl(tmp_path)
+    try:
+        a = ctl.state()["gespraeche"]["aktiv"]
+        ctl.history.append({"role": "user", "text": "bleibt"})
+        ctl.gespraech_neu()                                  # Faden B aktiv; A hat "bleibt" gesichert
+        (tmp_path / "data" / "gespraeche" / f"{a}.json").write_text("kaputt", encoding="utf-8")
+        r = ctl.gespraech_wechseln(a)
+        assert r["ok"] is False                              # sauber gemeldet, kein Absturz
+        assert ctl.state()["gespraeche"]["aktiv"] != a       # aktiver Faden (B) unveraendert
+    finally:
+        ctl.shutdown()
+
+
+def test_controller_startet_frisch_bei_komplett_kaputtem_index(tmp_path):
+    (tmp_path / "data" / "gespraeche").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data" / "gespraeche" / "index.json").write_text("voellig kaputt", encoding="utf-8")
+    ctl = _ctl(tmp_path)
+    try:
+        g = ctl.state()["gespraeche"]
+        assert g["aktiv"] and len(g["liste"]) == 1           # neuer Faden angelegt, kein Absturz
+    finally:
+        ctl.shutdown()

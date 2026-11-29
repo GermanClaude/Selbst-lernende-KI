@@ -47,9 +47,14 @@ def test_path_sandbox_allows_inside(tmp_path):
 
 
 def test_full_filesystem_allows_outside(tmp_path):
+    from pathlib import Path
+
     pm = _pm(tmp_path, allow_full_filesystem=True)
     p = pm.resolve_path("/tmp/irgendwo.txt")
-    assert str(p) == "/tmp/irgendwo.txt"
+    # Ein Pfad ausserhalb des Arbeitsordners wird bei Vollzugriff durchgelassen. Plattform-aufgeloest:
+    # unter Linux "/tmp/irgendwo.txt", unter Windows z.B. "C:\\tmp\\irgendwo.txt".
+    assert p == Path("/tmp/irgendwo.txt").resolve()
+    assert not str(p).startswith(str(tmp_path.resolve()))
 
 
 def test_shell_denylist_always_blocks(tmp_path):

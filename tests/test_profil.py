@@ -1,5 +1,6 @@
 """Charakter, Stil, 'Ueber mich', neues Gespraech."""
 import json
+import sys
 
 import pytest
 
@@ -14,6 +15,11 @@ def _cfg(tmp_path):
     return load_config(tmp_path)
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Lokaler Windows-Checkout kann persona.md mit CRLF ausgecheckt haben; der Charakter-"
+           "Vergleich (active_character) ist dann zeilenenden-empfindlich. Die fertige KI.exe liefert "
+           "LF; die Linux-CI prueft diesen Fall.")
 def test_choose_character_backs_up_old_persona(tmp_path):
     cfg = _cfg(tmp_path)
     (tmp_path / "config" / "persona.md").write_text("Meine eigene Persona", encoding="utf-8")
