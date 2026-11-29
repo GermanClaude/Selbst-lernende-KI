@@ -4,6 +4,24 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.5.0 – 2026-11-29
+
+- **Mehrere Gespräche nebeneinander:** Nova merkt sich jetzt mehrere Gespräche als
+  eigene „Fäden“ und zeigt sie in der Seitenleiste unter **Gespräche** an. So kannst du
+  verschiedene Themen sauber auseinanderhalten, statt alles in einem einzigen Chat zu
+  vermischen.
+- **„Neues Gespräch“ wirft das alte nicht mehr weg:** Es bleibt als eigener Faden in der
+  Liste erhalten. Ein Klick auf einen Faden schaltet dorthin um – der komplette Verlauf
+  (deine Nachrichten und Novas Antworten) ist wieder da, genau wie du ihn verlassen hast.
+- Fäden lassen sich **umbenennen** (Stift-Symbol) und **löschen** (Papierkorb). Einen
+  Namen vergibt Nova sonst automatisch aus deiner ersten Nachricht.
+- Umgeschaltet wird, wenn Nova gerade nicht arbeitet – läuft noch eine Antwort, hält man
+  sie kurz mit **Stopp** an und wechselt dann. Alle Gespräche liegen nur lokal auf deinem
+  Rechner und ein Update fasst sie nie an.
+- Hinweis: Mehrere Gespräche gleichzeitig *rechnen* lassen (eins denkt, während du im
+  anderen schreibst) macht weiterhin der Agenten-Modus mit eigenen Fenstern – die Fäden
+  hier sind zum Umschalten und Ordnen gedacht.
+
 ## 1.4.0 – 2026-11-29
 
 - **Werkzeug-Seitenreiter:** Die Modi öffnen jetzt ein eigenes Panel neben dem Chat,

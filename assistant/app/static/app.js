@@ -1842,6 +1842,7 @@
       moodSync();
     }
     renderQueue();
+    renderGespraeche();
     renderAfk();
     profileNames();
     updateEmpty();
@@ -2419,7 +2420,7 @@
     } else checkUpdateNow();
   });
   setInterval(() => { if (!byId('sb-upd').hidden) renderUpdate(); }, 30000); // "vor 5 Min." aktuell halten
-  const newChat = () => { closeSidebar(); Werkzeug.close(); if (!afkBlocksNew()) send('/neu'); };
+  const newChat = () => { closeSidebar(); Werkzeug.close(); if (!afkBlocksNew()) neuesGespraech(); };
   byId('sb-new').addEventListener('click', newChat);
   byId('tb-new').addEventListener('click', newChat);
   byId('sb-profile').addEventListener('click', () => openProfile());
@@ -3755,6 +3756,124 @@
     if (li) queueAct(b.dataset.qact, li.dataset.qid);
   });
   qClear.addEventListener('click', () => queueAct('clear'));
+
+  // ---- Mehrere Gespraeche (Faeden): Liste in der Seitenleiste, umschalten/umbenennen/loeschen ----
+  const gesprBox = byId('gespr-liste');
+  let gesprUmId = null;   // welcher Faden gerade inline umbenannt wird (null = keiner)
+  let gesprSig = '';
+
+  function gespraecheStand() {
+    const g = state.gespraeche;
+    const list = g && Array.isArray(g.liste) ? g.liste : [];
+    return { aktiv: g ? g.aktiv : null, liste: list.filter((e) => e && e.id != null) };
+  }
+
+  function renderGespraeche() {
+    if (gesprUmId) return;   // mitten im Umbenennen nicht neu zeichnen (sonst ist das Eingabefeld weg)
+    const g = gespraecheStand();
+    const sig = JSON.stringify(g);
+    if (sig === gesprSig) return;
+    gesprSig = sig;
+    gesprBox.replaceChildren();
+    if (!g.liste.length) {
+      gesprBox.append(h('div', 'gespr-leer', 'Noch keine – „Neues Gespräch“ beginnt das erste.'));
+      return;
+    }
+    g.liste.forEach((e) => {
+      const id = String(e.id);
+      const titel = String(e.titel || '').trim() || 'Neues Gespräch';
+      const an = id === String(g.aktiv);
+      const item = h('div', 'gespr-item' + (an ? ' an' : ''));
+      item.dataset.gid = id;
+      item.setAttribute('role', 'listitem');
+      const pick = h('button', 'gespr-pick', titel);
+      pick.type = 'button';
+      pick.dataset.gact = 'pick';
+      pick.title = an ? 'Aktuelles Gespräch' : 'Zu diesem Gespräch wechseln: ' + titel;
+      pick.setAttribute('aria-current', an ? 'true' : 'false');
+      const acts = h('span', 'gespr-acts');
+      const um = h('button', 'gespr-act');
+      um.type = 'button'; um.dataset.gact = 'um';
+      um.append(icon('pen')); um.title = 'Umbenennen';
+      um.setAttribute('aria-label', 'Gespräch umbenennen: ' + titel);
+      const del = h('button', 'gespr-act');
+      del.type = 'button'; del.dataset.gact = 'del';
+      del.append(icon('trash')); del.title = 'Löschen';
+      del.setAttribute('aria-label', 'Gespräch löschen: ' + titel);
+      acts.append(um, del);
+      item.append(pick, acts);
+      gesprBox.append(item);
+    });
+  }
+
+  function gesprUmZeigen(item, id) {
+    gesprUmId = id;
+    const jetzt = (item.querySelector('.gespr-pick') || {}).textContent || '';
+    const feld = h('input', 'gespr-um-feld');
+    feld.type = 'text';
+    feld.value = jetzt === 'Neues Gespräch' ? '' : jetzt;
+    feld.maxLength = 80;
+    feld.placeholder = 'Name des Gesprächs';
+    feld.setAttribute('aria-label', 'Gespräch umbenennen');
+    feld.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); gesprUmFertig(id, feld.value); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); gesprUmAbbrechen(); }
+    });
+    feld.addEventListener('blur', () => { if (gesprUmId === id) gesprUmFertig(id, feld.value); });
+    item.replaceChildren(feld);
+    feld.focus();
+    feld.select();
+  }
+
+  function gesprUmAbbrechen() {
+    gesprUmId = null;
+    gesprSig = '';
+    renderGespraeche();
+  }
+
+  async function gesprUmFertig(id, titel) {
+    if (gesprUmId !== id) return;   // Enter + danach blur: nur einmal
+    gesprUmId = null;
+    gesprSig = '';
+    renderGespraeche();
+    const r = await post('/api/gespraeche', { action: 'umbenennen', id, titel: String(titel || '').slice(0, 80) });
+    if (!r || !r.ok) toast((r && r.error) || 'Umbenennen ging nicht.', 'error');
+  }
+
+  async function gesprAct(action, id) {
+    const r = await post('/api/gespraeche', { action, id });
+    if (!r || !r.ok) toast((r && r.error) || 'Das hat nicht geklappt.', 'error');
+    // Wechsel/Loeschen: der Server leert (reset) und laedt den Verlauf neu (verlauf_neu); Liste folgt dem Zustand.
+  }
+
+  gesprBox.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-gact]');
+    if (!b) return;
+    const item = b.closest('[data-gid]');
+    if (!item) return;
+    const id = item.dataset.gid;
+    const act = b.dataset.gact;
+    if (act === 'pick') {
+      if (!item.classList.contains('an')) gesprAct('wechseln', id);
+      closeSidebar();
+    } else if (act === 'um') {
+      gesprUmZeigen(item, id);
+    } else if (act === 'del') {
+      const titel = (item.querySelector('.gespr-pick') || {}).textContent || 'dieses Gespräch';
+      const ja = await confirmDialog({
+        icon: 'trash', title: 'Gespräch löschen?',
+        body: '„' + titel + '“ wird dauerhaft gelöscht – das lässt sich nicht rückgängig machen.',
+        ok: 'Löschen', cancel: 'Behalten', cls: 'risk-hoch',
+      });
+      if (ja) gesprAct('loeschen', id);
+    }
+  });
+
+  /** Neues Gespraech beginnen (eigener Faden) – das bisherige bleibt in der Liste. */
+  async function neuesGespraech() {
+    const r = await post('/api/gespraeche', { action: 'neu' });
+    if (!r || !r.ok) toast((r && r.error) || 'Neues Gespräch ging nicht.', 'error');
+  }
 
   /** Ereignis "queue_returned": nach "Stopp" kommen die wartenden Nachrichten zurueck ins Feld –
    *  {items: [{text, images: [{url, name}]}]} (aeltere KI: {text}). Bilder holt das Fenster ueber
@@ -6005,7 +6124,7 @@
     if (afkBlocksNew()) return;
     if (busy) { toast('Ich arbeite noch – ein neues Gespräch geht, sobald ich fertig bin.'); return; }
     closeProfile();
-    send('/neu');
+    neuesGespraech();
   }
 
   byId('pn-save').addEventListener('click', () => saveProfile(false));
@@ -10237,6 +10356,9 @@
         resyncWait = false;
         updateEmpty();
         toBottom(true);
+        break;
+      case 'verlauf_neu':   // anderer Gespraechs-Faden: den Verlauf frisch laden
+        loadHistory();
         break;
       case 'ask':
         showAsk(ev);

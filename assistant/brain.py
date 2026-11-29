@@ -229,15 +229,19 @@ class Brain:
             self.memory.add_episode(summary)
             self.provider.reset_to_summary(summary)
 
-    def new_conversation(self) -> None:
+    def new_conversation(self, zusammenfassen: bool = True) -> None:
         """Neues Gespraech: das bisherige landet als Zusammenfassung im Gedaechtnis,
-        Charakter, Stil, 'Ueber mich' und Werte werden frisch geladen."""
+        Charakter, Stil, 'Ueber mich' und Werte werden frisch geladen.
+
+        zusammenfassen=False: das bisherige NICHT ins Gedaechtnis zusammenfassen (z.B. beim Wechsel
+        zwischen gespeicherten Gespraechen - der alte Faden wird ja erhalten, nicht verworfen)."""
         from .config import _load_about, _read_text, bundle_dir
 
-        try:
-            self.end_session_summary()
-        except Exception as exc:  # noqa: BLE001
-            logger.info("Zusammenfassung beim Neustart: %s", exc)
+        if zusammenfassen:
+            try:
+                self.end_session_summary()
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Zusammenfassung beim Neustart: %s", exc)
         cfg_dir = self.config.project_root / "config"
         bundled = bundle_dir() / "config"
         self.config.persona_text = _read_text(cfg_dir / "persona.md") or _read_text(bundled / "persona.md")

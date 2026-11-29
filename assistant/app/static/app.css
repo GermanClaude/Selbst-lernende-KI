@@ -3956,3 +3956,32 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
     background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; }
   .app.wz-auf .wz-scrim { opacity: 1; pointer-events: auto; }
 }
+
+/* ------------------------------------------------------------------ Gespraechsliste (mehrere Faeden) */
+.sb-gespr .gespr-liste { display: flex; flex-direction: column; gap: 2px; max-height: 34vh; overflow-y: auto; }
+.gespr-item { display: flex; align-items: center; gap: 4px; border-radius: calc(var(--radius) * 0.75); }
+.gespr-item:hover { background: var(--surface-3); }
+.gespr-item.an { background: var(--accent-soft); }
+.gespr-pick {
+  flex: 1 1 auto; min-width: 0; display: block;
+  padding: calc(6px * var(--density)) 10px; border: 0; background: transparent; cursor: pointer;
+  font-size: calc(13.5px * var(--font-scale)); text-align: left; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gespr-item.an .gespr-pick { color: var(--accent-text); font-weight: 600; }
+.gespr-leer { padding: 6px 10px; color: var(--text-3); font-size: calc(13px * var(--font-scale)); }
+.gespr-acts { display: flex; gap: 2px; flex: 0 0 auto; padding-right: 4px; opacity: 0; }
+.gespr-item:hover .gespr-acts, .gespr-item:focus-within .gespr-acts { opacity: 1; }
+.gespr-act {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border: 0; border-radius: calc(var(--radius) * 0.6);
+  background: transparent; color: var(--text-3); cursor: pointer;
+}
+.gespr-act:hover { background: var(--surface); color: var(--accent-text); }
+.gespr-act .ic { width: 15px; height: 15px; }
+.gespr-um-feld {
+  flex: 1 1 auto; min-width: 0; margin: 2px 6px; padding: calc(5px * var(--density)) 8px;
+  border: 1px solid var(--accent); border-radius: calc(var(--radius) * 0.6);
+  background: var(--surface); color: var(--text); font-size: calc(13.5px * var(--font-scale));
+}
+@media (max-width: 800px) { .gespr-acts { opacity: 1; } }

@@ -56,13 +56,19 @@
     </div>
 
     <div class="sb-actions">
-      <button class="sb-new" id="sb-new" type="button" title="Neues Gespräch beginnen (/neu)"><span data-icon="plus"></span>Neues Gespräch</button>
+      <button class="sb-new" id="sb-new" type="button" title="Neues Gespräch beginnen – das bisherige bleibt in der Liste erhalten"><span data-icon="plus"></span>Neues Gespräch</button>
       <button class="sb-profile" id="sb-profile" type="button" aria-haspopup="dialog" data-tour="profil">
         <span class="sbp-ic" data-icon="userCog"></span>
         <span class="sbp-text"><span class="sbp-title">Charakter &amp; Profil</span><span class="sbp-sub">Persönlichkeit, Stil, Über mich</span></span>
         <span class="sbp-chev" data-icon="chevronRight"></span>
       </button>
     </div>
+
+    <!-- Mehrere Gespraeche nebeneinander: Faeden, zwischen denen man umschaltet (gespraeche.py) -->
+    <details class="sb-section sb-group sb-gespr" id="grp-gespr" open>
+      <summary class="sb-heading">Gespräche</summary>
+      <div class="gespr-liste" id="gespr-liste" role="list" aria-label="Deine Gespräche"></div>
+    </details>
 
     <div class="sb-alerts" id="sb-alerts" aria-live="polite"></div>
 

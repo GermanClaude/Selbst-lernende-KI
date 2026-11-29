@@ -207,6 +207,7 @@ class AppController(CLI):
         self._front = 0              # so viele Eintraege vorne sind "sofort" (Unterbrechen/Rueckkehr)
         self._last_qid = 0           # zuletzt vergebene Warteschlangen-Nummer
         self._turn_mark = 0          # ... beim Beginn der laufenden Antwort (spaeter = waehrenddessen getippt)
+        self._gespraech_aktiv: str | None = None  # id des aktiven Gespraechs-Fadens (gespraeche.py), lazy
         self._afk_dropped = False    # vorgemerkter AFK-Modus verworfen -> Hinweis zeigen
         self._closing = False
         # AFK-Modus (abwesend.py): vorgemerkt / laufend / Bericht fuer die Rueckkehr
@@ -301,6 +302,7 @@ class AppController(CLI):
             "alter_fragen": self._alter_fragen(),
             "zeitkapseln_faellig": self._zeitkapseln_faellig(),
             "werkzeuge": self._werkzeuge_status(),
+            "gespraeche": self._gespraeche_status(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
 
@@ -334,6 +336,181 @@ class AppController(CLI):
         except Exception:  # noqa: BLE001
             pass
         return out
+
+    # -- Mehrere Gespraeche (Faeden) -----------------------------------------
+    # Jeder Faden ist ein eigener Verlauf (gespraeche.py). Nur EINER ist aktiv; der ruht
+    # waehrend eine Antwort laeuft - umgeschaltet wird erst, wenn Nova gerade nicht arbeitet.
+    def _provider_name(self) -> str:
+        return str(getattr(self.brain.provider, "name", "") or self.config.active_provider or "")
+
+    def _gespraeche_init(self) -> None:
+        """Einmalig: den aktiven Faden bestimmen. Beim allerersten Mal wird der laufende Verlauf
+        zu Faden Nr. 1 (nichts geht verloren)."""
+        from .. import gespraeche
+
+        root = self.config.project_root
+        idx = gespraeche.liste(root)
+        if idx["aktiv"]:
+            self._gespraech_aktiv = idx["aktiv"]
+        elif idx["liste"]:
+            self._gespraech_aktiv = idx["liste"][0]["id"]
+            gespraeche.aktiv_setzen(root, self._gespraech_aktiv)
+        else:
+            self._gespraech_aktiv = gespraeche.neu(root, self._provider_name())
+
+    def _gespraech_id(self) -> str:
+        if self._gespraech_aktiv is None:
+            self._gespraeche_init()
+        return self._gespraech_aktiv
+
+    def _gespraeche_status(self) -> dict:
+        """Fuer state(): der aktive Faden und die Liste aller Faeden (Titel). Faellt nie hart aus."""
+        try:
+            from .. import gespraeche
+
+            aktiv = self._gespraech_id()
+            idx = gespraeche.liste(self.config.project_root)
+            return {"aktiv": aktiv,
+                    "liste": [{"id": e["id"], "titel": e["titel"]} for e in idx["liste"]]}
+        except Exception:  # noqa: BLE001
+            logger.info("Gespraechsliste nicht verfuegbar", exc_info=True)
+            return {"aktiv": None, "liste": []}
+
+    def _gespraech_sichern_locked(self) -> None:
+        """Den aktiven Faden auf die Platte schreiben (unter self._lock, busy=False). Laesst sich der
+        Modell-Verlauf nicht als JSON ablegen, wird wenigstens die Anzeige gesichert."""
+        from .. import gespraeche
+
+        fid = self._gespraech_aktiv
+        if not fid:
+            return
+        root, prov = self.config.project_root, self._provider_name()
+        msgs = list(getattr(self.brain.provider, "messages", []) or [])
+        anzeige = list(self.history)
+        try:
+            gespraeche.sichern(root, fid, prov, msgs, anzeige)
+        except (TypeError, ValueError):
+            logger.info("Modell-Verlauf nicht serialisierbar - sichere nur die Anzeige.")
+            gespraeche.sichern(root, fid, prov, [], anzeige)
+
+    def _verlauf_einsetzen(self, ziel: dict) -> None:
+        """Einen gesicherten Faden in den lebenden Provider + die Anzeige laden. Bei einem anderen
+        Gehirn (Provider) als beim Sichern wird frisch begonnen (die Verlaufsformate passen nicht)."""
+        self.brain.new_conversation(zusammenfassen=False)   # frischer, korrekt gebauter Provider
+        msgs = ziel.get("messages") or []
+        passt = bool(ziel.get("provider")) and ziel["provider"] == self._provider_name()
+        if passt and msgs:
+            frisch = list(getattr(self.brain.provider, "messages", []) or [])
+            ohne_system = [m for m in msgs if not (isinstance(m, dict) and m.get("role") == "system")]
+            if frisch and isinstance(frisch[0], dict) and frisch[0].get("role") == "system":
+                self.brain.provider.messages = [frisch[0]] + ohne_system   # neues System + alter Verlauf
+            else:
+                self.brain.provider.messages = list(msgs)
+        self.history.clear()
+        self.history.extend(ziel.get("anzeige") or [])
+
+    def gespraeche_aktion(self, body: dict) -> dict:
+        """POST /api/gespraeche: {action: neu|wechseln|umbenennen|loeschen, id?, titel?}."""
+        aktion = str((body or {}).get("action") or "")
+        if aktion == "neu":
+            return self.gespraech_neu()
+        if aktion == "wechseln":
+            return self.gespraech_wechseln((body or {}).get("id"))
+        if aktion == "umbenennen":
+            return self.gespraech_umbenennen((body or {}).get("id"), (body or {}).get("titel"))
+        if aktion == "loeschen":
+            return self.gespraech_loeschen((body or {}).get("id"))
+        return {"ok": False, "error": f"Unbekannte Aktion '{aktion}'."}
+
+    def gespraech_neu(self) -> dict:
+        """Ein neues, leeres Gespraech beginnen - das bisherige bleibt als eigener Faden erhalten."""
+        from .. import gespraeche
+
+        with self._lock:
+            if self.busy:
+                return {"ok": False, "error": "Ich arbeite gerade - halt mich kurz an (Stopp), dann beginne "
+                                              "ich ein neues Gespraech."}
+            self._gespraech_id()
+            self._gespraech_sichern_locked()
+            try:
+                fid = gespraeche.neu(self.config.project_root, self._provider_name())
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            self._gespraech_aktiv = fid
+            self.brain.new_conversation(zusammenfassen=False)
+            self.history.clear()
+        self._after_provider_change()
+        self._event({"type": "reset"})
+        self._state_changed()
+        return {"ok": True, "id": fid}
+
+    def gespraech_wechseln(self, item_id: Any) -> dict:
+        """Zu einem anderen Faden umschalten. Der aktuelle wird vorher gesichert."""
+        from .. import gespraeche
+
+        fid = gespraeche.gueltige_id(item_id)
+        if not fid:
+            return {"ok": False, "error": "Unbekanntes Gespraech."}
+        with self._lock:
+            if self.busy:
+                return {"ok": False, "error": "Ich arbeite gerade - halt mich kurz an (Stopp), dann wechsle ich."}
+            if fid == self._gespraech_id():
+                return {"ok": True, "schon_aktiv": True}
+            ziel = gespraeche.laden(self.config.project_root, fid)
+            if ziel is None:
+                return {"ok": False, "error": "Dieses Gespraech gibt es nicht mehr."}
+            self._gespraech_sichern_locked()
+            self._verlauf_einsetzen(ziel)
+            self._gespraech_aktiv = fid
+            gespraeche.aktiv_setzen(self.config.project_root, fid)
+        self._after_provider_change()
+        self._event({"type": "reset"})
+        self._event({"type": "verlauf_neu"})   # Fenster laedt /api/history frisch
+        self._state_changed()
+        return {"ok": True}
+
+    def gespraech_umbenennen(self, item_id: Any, titel: Any) -> dict:
+        from .. import gespraeche
+
+        ok = gespraeche.umbenennen(self.config.project_root, str(item_id or ""), str(titel or ""))
+        if ok:
+            self._state_changed()
+        return {"ok": ok} if ok else {"ok": False, "error": "Dieses Gespraech gibt es nicht mehr."}
+
+    def gespraech_loeschen(self, item_id: Any) -> dict:
+        from .. import gespraeche
+
+        fid = gespraeche.gueltige_id(item_id)
+        if not fid:
+            return {"ok": False, "error": "Unbekanntes Gespraech."}
+        root = self.config.project_root
+        wechsel = False
+        with self._lock:
+            self._gespraech_id()
+            if fid == self._gespraech_aktiv:
+                if self.busy:
+                    return {"ok": False, "error": "Ich arbeite gerade in diesem Gespraech - erst anhalten."}
+                if not gespraeche.loeschen(root, fid):
+                    return {"ok": False, "error": "Dieses Gespraech gibt es nicht mehr."}
+                rest = gespraeche.liste(root)["liste"]
+                if rest:
+                    ziel_id = rest[0]["id"]
+                    self._verlauf_einsetzen(gespraeche.laden(root, ziel_id) or {})
+                    self._gespraech_aktiv = ziel_id
+                    gespraeche.aktiv_setzen(root, ziel_id)
+                else:
+                    self._gespraech_aktiv = gespraeche.neu(root, self._provider_name())
+                    self.brain.new_conversation(zusammenfassen=False)
+                    self.history.clear()
+                wechsel = True
+            elif not gespraeche.loeschen(root, fid):
+                return {"ok": False, "error": "Dieses Gespraech gibt es nicht mehr."}
+        if wechsel:
+            self._after_provider_change()
+            self._event({"type": "reset"})
+            self._event({"type": "verlauf_neu"})
+        self._state_changed()
+        return {"ok": True}
 
     def _telemetrie_fragen(self) -> bool:
         """Beim ERSTEN Start einmal nach Einwilligung fragen (opt-in). Danach nie wieder."""
