@@ -2120,12 +2120,13 @@ class AppController(CLI):
             task = (f"Auftrag: {session.auftrag}" if session.auftrag
                     else "Ich mache mit dem weiter, woran wir zuletzt gearbeitet haben.")
             cost = f"{session.max_eur:.2f}".replace(".", ",")
+            dauer_txt = "ohne Zeitlimit" if getattr(session, "unbegrenzt", False) else f"hoechstens {session.max_minutes} Min."
             grenze = (" Ich handle nach eigenem Ermessen; schwer Umkehrbares (viel loeschen, verschicken, "
                       "Geld ausgeben) nur, wenn dein Auftrag das klar meint, sonst als Vorschlag. Automatische "
                       "Starts richte ich nicht ein." if session.autonom else
                       " Ich loesche, ueberschreibe, verschicke und starte dabei nichts \u2013 das schreibe ich "
                       "dir als Vorschlag auf.")
-            self._notice(f"AFK-Modus an \u2013 ich arbeite allein weiter (hoechstens {session.max_minutes} Min., ca. "
+            self._notice(f"AFK-Modus an \u2013 ich arbeite allein weiter ({dauer_txt}, ca. "
                          f"{cost} EUR). {task}{grenze} Zurueck? Einfach eine Nachricht schreiben "
                          "(eine kurze reicht nicht \u2013 ein Mikrofon-Geraeusch beendet den AFK-Modus nicht).", "afk")
             self._state_changed()

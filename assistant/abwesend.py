@@ -32,7 +32,7 @@ AWAY_DENIED = (
 )
 
 _ROUND_PROMPT = """[AFK-Modus - Schritt {n} von hoechstens {max_rounds}. Dein Mensch ist seit {minutes} Min. weg.
-Noch etwa {left_min} Min. Zeit und {left_eur} EUR Budget.]
+{zeit_rest}, noch {left_eur} EUR Budget.]
 
 {task}
 
@@ -117,6 +117,11 @@ def sounds_like_away(text: str) -> bool:
     return bool(_AWAY_PHRASE.search(text or ""))
 
 
+# AFK ohne Zeitlimit: ein so grosser Minutenwert, dass die Zeitgrenze praktisch nie greift
+# (dann bremsen nur noch Budget und "Ich bin zurueck"). 0 Minuten aus der App = unbegrenzt.
+UNBEGRENZT_MIN = 100 * 365 * 24 * 60
+
+
 @dataclass
 class AfkSession:
     auftrag: str = ""
@@ -142,6 +147,10 @@ class AfkSession:
     def minutes(self) -> int:
         return int((time.time() - self.started) // 60)
 
+    @property
+    def unbegrenzt(self) -> bool:
+        return self.max_minutes >= UNBEGRENZT_MIN
+
     def limit_reached(self) -> str:
         if self.stop_event.is_set():
             return "zurueck"
@@ -159,11 +168,13 @@ class AfkSession:
 
     def round_prompt(self) -> str:
         task = _TASK_GIVEN.format(auftrag=self.auftrag) if self.auftrag.strip() else _TASK_OPEN
-        left_min = max(0, self.max_minutes - self.minutes)
         left_eur = f"{max(0.0, self.max_eur - self.spent_eur):.2f}".replace(".", ",")
         rules = _RULES_AUTONOM if self.autonom else _RULES_VORSICHTIG
-        return _ROUND_PROMPT.format(n=self.rounds, max_rounds=self.max_rounds, minutes=self.minutes,
-                                    left_min=left_min, left_eur=left_eur, task=task, rules=rules)
+        zeit_rest = ("Ohne Zeitlimit" if self.unbegrenzt
+                     else f"Noch etwa {max(0, self.max_minutes - self.minutes)} Min. Zeit")
+        max_rounds_txt = "unbegrenzt" if self.unbegrenzt else self.max_rounds
+        return _ROUND_PROMPT.format(n=self.rounds, max_rounds=max_rounds_txt, minutes=self.minutes,
+                                    zeit_rest=zeit_rest, left_eur=left_eur, task=task, rules=rules)
 
     def status(self) -> dict:
         return {
@@ -235,11 +246,16 @@ def settings_session(settings, auftrag: str = "", minutes: int | None = None, bu
             return min(high, max(low, type(default)(number)))
         except (TypeError, ValueError, OverflowError):
             return default
+    try:
+        unbegrenzt = minutes is not None and int(minutes) <= 0
+    except (TypeError, ValueError):
+        unbegrenzt = False
     return AfkSession(
         auftrag=str(auftrag or "").strip()[:2000],
-        max_minutes=clamp(minutes if minutes is not None else settings.max_minuten, 5, 24 * 60, 120),
+        max_minutes=(UNBEGRENZT_MIN if unbegrenzt
+                     else clamp(minutes if minutes is not None else settings.max_minuten, 5, 72 * 60, 120)),
         max_eur=clamp(budget if budget is not None else settings.max_euro, 0.01, 50.0, 1.0),
-        max_rounds=clamp(settings.max_schritte, 1, 200, 12),
+        max_rounds=(1_000_000 if unbegrenzt else clamp(settings.max_schritte, 1, 200, 12)),
         pause_seconds=clamp(settings.pause_sekunden, 0.0, 600.0, 20.0),
         max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 25), 1, 200, 25),
         start_eur=start_eur,

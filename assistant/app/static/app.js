@@ -2467,15 +2467,15 @@
   applyTheme(theme);
 
   // Stil: Cockpit (seriös, Standard) / Neon (dunkel, cool) / Einfach (ganz reduziert) / Klassisch (Chat-Blasen)
-  const STILE = ['cockpit', 'neon', 'einfach', 'klassisch'];
-  const STIL_NAME = { cockpit: 'Cockpit', neon: 'Neon', einfach: 'Einfach', klassisch: 'Klassisch' };
-  let stil = 'cockpit';
-  try { stil = localStorage.getItem('ki-stil') || 'cockpit'; } catch (_) { /* egal */ }
-  if (!STILE.includes(stil)) stil = 'cockpit';
+  const STILE = ['cockpit', 'neon', 'einfach', 'klassisch', 'retro2000', 'kali'];
+  const STIL_NAME = { cockpit: 'Cockpit', neon: 'Neon', einfach: 'Einfach', klassisch: 'Klassisch', retro2000: 'Retro 2000er', kali: 'Kali / Hacker' };
+  let stil = 'klassisch';
+  try { stil = localStorage.getItem('ki-stil') || 'klassisch'; } catch (_) { /* egal */ }
+  if (!STILE.includes(stil)) stil = 'klassisch';
   const stilPop = byId('stil-pop');
   const stilBtn = byId('stil-btn');
   function applyStil(s) {
-    stil = STILE.includes(s) ? s : 'cockpit';
+    stil = STILE.includes(s) ? s : 'klassisch';
     document.documentElement.dataset.stil = stil;
     for (const b of stilPop.querySelectorAll('.sp-opt')) b.setAttribute('aria-checked', b.dataset.wahl === stil ? 'true' : 'false');
     stilBtn.title = 'Stil: ' + STIL_NAME[stil] + ' – klicken zum Wechseln';
@@ -4517,7 +4517,7 @@
   //  Bericht ZWEIMAL (notice level "afk" und Ereignis afk_report) – gezeigt wird EINE Karte:
   //  die Notice baut sie (so auch beim Neuladen aus dem Verlauf), afk_report "bestaetigt" sie nur.
   // =====================================================================
-  const AFK_DUR = [[30, '30 Min'], [60, '1 Std'], [120, '2 Std'], [240, '4 Std']];
+  const AFK_DUR = [[30, '30 Min'], [60, '1 Std'], [120, '2 Std'], [240, '4 Std'], [480, '8 Std'], [720, '12 Std'], [0, 'Unbegrenzt']];
   const AFK_BUD = [[0.1, '0,10 €'], [0.25, '0,25 €'], [0.5, '0,50 €'], [1, '1 €'], [-1, 'Eigener']];
   const AFK_BUD_KEY = 'nova.afk.budget';  // zuletzt gewaehlter Betrag (nur Bequemlichkeit, darf fehlen)
   const AFK_TALK = 'Lass uns die Vorschläge durchgehen.';
@@ -4732,7 +4732,7 @@
     const mm = m % 60;
     return 'seit ' + hh + ' Std' + (mm ? ' ' + mm + ' Min' : '');
   }
-  const afkLimit = (m) => (m % 60 === 0 && m >= 60 ? m / 60 + ' Std' : m + ' Min');
+  const afkLimit = (m) => (!m || m >= 100000 ? 'unbegrenzt' : (m % 60 === 0 && m >= 60 ? m / 60 + ' Std' : m + ' Min'));
   /** 1 -> "1 €", 0.2 -> "0,20 €"; exact=true: immer zwei Stellen ("0,01 €"). */
   function afkEur(v, exact) {
     v = Math.max(0, Number(v) || 0);

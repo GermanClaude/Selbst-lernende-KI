@@ -3662,6 +3662,14 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .pv-klassisch i:nth-child(1) { background: #e5e7eb; }
 .pv-klassisch i:nth-child(2) { width: 60%; margin-left: auto; background: #4f46e5; border-radius: 5px; }
 .pv-klassisch i:nth-child(3) { width: 75%; background: #fff; border: 1px solid #e5e7eb; border-radius: 5px; }
+.pv-retro2000 { background: #c3c7cb; gap: 2px; padding: 3px; }
+.pv-retro2000 i:nth-child(1) { background: #000080; height: 5px; }
+.pv-retro2000 i:nth-child(2) { background: #fff; box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #808080; border: 1px solid #808080; }
+.pv-retro2000 i:nth-child(3) { width: 55%; background: #c3c7cb; border: 1px solid; border-color: #fff #404040 #404040 #fff; }
+.pv-kali { background: #061019; }
+.pv-kali i:nth-child(1) { background: linear-gradient(90deg, #3fc8ff, #38ffa0); box-shadow: 0 0 5px #10a5e0; }
+.pv-kali i:nth-child(2) { background: #0a1a27; box-shadow: inset 0 0 0 1px #16455f; }
+.pv-kali i:nth-child(3) { width: 60%; background: #0c3626; box-shadow: inset 0 0 0 1px #38ffa055; }
 
 /* ---------- Status-Deck ---------- */
 .deck {
@@ -3854,6 +3862,110 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 :root[data-stil="einfach"] .msg.ai .bubble { border-radius: 20px; padding: 14px 18px; }
 :root[data-stil="einfach"] .msg.user .bubble { border-radius: 20px; padding: 12px 18px; }
 :root[data-stil="einfach"] .jv-launch { padding-inline: 16px; }
+
+/* ---------- Retro 2000er: primitiv & rustikal, wie ein Windows-2000-Fenster ---------- */
+:root[data-stil="retro2000"] {
+  --font: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+  --mono: "Courier New", Courier, monospace;
+  --radius: 0px; --font-scale: .97; --col-w: 900px;
+  --bg: #c3c7cb; --bg-sidebar: #c3c7cb;
+  --surface: #ffffff; --surface-2: #ececec; --surface-3: #dcdcdc;
+  --border: #808080; --border-strong: #404040;
+  --text: #000000; --text-2: #1c1c1c; --text-3: #585858;
+  --accent: #000080; --accent-hover: #0000c0; --accent-soft: #c8d2ea; --accent-text: #000080; --on-accent: #ffffff;
+  --user-bg: #000080; --user-text: #ffffff;
+  --code-bg: #ffffff; --code-head: #ececec; --code-inline: #e4e4e4; --input-bg: #ffffff;
+  --shadow-sm: none; --shadow: 1px 1px 0 rgba(0,0,0,.25); --shadow-lg: 2px 2px 0 rgba(0,0,0,.35);
+  --ring: 0 0 0 2px #000080; --scrim: rgba(0,0,32,.55);
+  color-scheme: light;
+}
+/* Der typische 3D-Bevel (hell oben/links, dunkel unten/rechts) */
+:root[data-stil="retro2000"] .btn,
+:root[data-stil="retro2000"] .suggestion,
+:root[data-stil="retro2000"] .dk-tile,
+:root[data-stil="retro2000"] .model-chip,
+:root[data-stil="retro2000"] .composer {
+  border: 2px solid; border-color: #ffffff #808080 #808080 #ffffff !important;
+  box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #404040; border-radius: 0 !important;
+}
+:root[data-stil="retro2000"] .btn:active {
+  border-color: #808080 #ffffff #ffffff #808080 !important;
+  box-shadow: inset 1px 1px 0 #404040, inset -1px -1px 0 #dfdfdf;
+}
+:root[data-stil="retro2000"] .composer:focus-within { outline: 1px dotted #000080; outline-offset: -4px; }
+:root[data-stil="retro2000"] .msg.ai .bubble {
+  border: 2px solid; border-color: #ffffff #808080 #808080 #ffffff; border-radius: 0;
+  box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; background: #fffef2;
+}
+:root[data-stil="retro2000"] .msg.user .bubble { border-radius: 0; box-shadow: 1px 1px 0 #404040; }
+:root[data-stil="retro2000"] .sidebar { border-right: 2px solid; border-color: #ffffff #404040 #404040 #ffffff; }
+:root[data-stil="retro2000"] .topbar { background: var(--surface-2); border-bottom: 2px solid #404040; box-shadow: inset 0 1px 0 #ffffff; }
+:root[data-stil="retro2000"] .empty h1 { color: #000080; background: none; -webkit-text-fill-color: #000080; letter-spacing: 0; }
+:root[data-stil="retro2000"] .sb-heading, :root[data-stil="retro2000"] .sb-label { letter-spacing: 0; text-transform: none; }
+:root[data-stil="retro2000"] ::selection { background: #000080; color: #fff; }
+/* Klassische, klobige Rollbalken */
+:root[data-stil="retro2000"] *::-webkit-scrollbar { width: 17px; height: 17px; }
+:root[data-stil="retro2000"] *::-webkit-scrollbar-thumb {
+  background: #c3c7cb; border: 2px solid; border-color: #ffffff #808080 #808080 #ffffff; }
+:root[data-stil="retro2000"] *::-webkit-scrollbar-track { background: #dfdfdf; }
+
+/* ---------- Kali: Hacker-Terminal, dunkel, Monospace, Cyan & Prompt-Gruen (immer dunkel) ---------- */
+:root[data-stil="kali"] {
+  --font: "Cascadia Code", "Cascadia Mono", "DejaVu Sans Mono", Consolas, monospace;
+  --radius: 3px; --col-w: 960px;
+  --bg: #061019; --bg-sidebar: #040b13;
+  --surface: #0a1a27; --surface-2: #0e2433; --surface-3: #133243;
+  --border: #16455f; --border-strong: #1f6286;
+  --text: #cdeffb; --text-2: #78b6d4; --text-3: #52859e;
+  --accent: #10a5e0; --accent-hover: #46c7f7; --accent-soft: rgba(16,165,224,.14); --accent-text: #3fc8ff; --on-accent: #00161f;
+  --user-bg: #0c3626; --user-text: #7dffb0;
+  --grad-a: #10a5e0; --grad-b: #38ffa0; --orb-a: #10a5e0; --orb-b: #0a6e4a;
+  --ok: #38ffa0; --ok-soft: rgba(56,255,160,.10); --ok-border: rgba(56,255,160,.32);
+  --warn: #ffd23f; --warn-soft: rgba(255,210,63,.10); --warn-border: rgba(255,210,63,.32);
+  --orange: #ff9d4d; --orange-soft: rgba(255,157,77,.12); --orange-border: rgba(255,157,77,.34);
+  --danger: #ff5f6b; --danger-soft: rgba(255,95,107,.12); --danger-border: rgba(255,95,107,.34);
+  --info: #5fc9ff; --info-soft: rgba(16,165,224,.12); --info-border: rgba(16,165,224,.32);
+  --code-bg: #03090f; --code-head: #06131d; --code-inline: #0b2130; --input-bg: #030b13;
+  --shadow-sm: 0 0 0 1px rgba(16,165,224,.05);
+  --shadow: 0 0 0 1px rgba(16,165,224,.08), 0 8px 24px rgba(0,0,0,.55);
+  --shadow-lg: 0 0 0 1px rgba(16,165,224,.18), 0 24px 60px rgba(0,0,0,.7), 0 0 40px rgba(16,165,224,.08);
+  --ring: 0 0 0 3px rgba(16,165,224,.35); --scrim: rgba(0,6,12,.74);
+  color-scheme: dark;
+}
+:root[data-stil="kali"] body { background: var(--bg); }
+:root[data-stil="kali"] .main {
+  background:
+    linear-gradient(rgba(16,165,224,.025) 1px, transparent 1px) 0 0 / 100% 3px,
+    radial-gradient(900px 420px at 80% -10%, rgba(16,165,224,.08), transparent 60%),
+    var(--bg);
+}
+:root[data-stil="kali"] .sb-heading, :root[data-stil="kali"] .sb-label, :root[data-stil="kali"] .dk-lbl {
+  font-family: var(--mono); letter-spacing: .1em; color: #3fc8ff; }
+/* Deine Nachrichten als Kali-Prompt */
+:root[data-stil="kali"] .msg.user { justify-content: flex-start; }
+:root[data-stil="kali"] .msg.user .bubble {
+  max-width: 100%; padding: 2px 0 2px 12px; background: transparent; color: var(--text);
+  border: 0; border-left: 2px solid #7dffb0; border-radius: 0; box-shadow: none;
+  font-family: var(--mono); font-weight: 500;
+}
+:root[data-stil="kali"] .msg.user .bubble::before {
+  content: "\250C\2500\2500(you\327Fnova)-[~]\A\2514\2500$"; white-space: pre; display: block; margin-bottom: 2px;
+  font: 700 calc(10.5px * var(--font-scale)) / 1.5 var(--mono); color: #7dffb0; letter-spacing: 0;
+}
+:root[data-stil="kali"] .msg.ai .bubble {
+  background: rgba(10,26,39,.88); border: 1px solid rgba(16,165,224,.26); border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(16,165,224,.04), inset 0 1px 0 rgba(255,255,255,.02); font-family: var(--mono);
+}
+:root[data-stil="kali"] .composer { background: rgba(3,11,19,.92); border-color: rgba(16,165,224,.35); }
+:root[data-stil="kali"] .composer:focus-within { border-color: #10a5e0; box-shadow: 0 0 0 3px rgba(16,165,224,.25), 0 0 30px rgba(16,165,224,.16); }
+:root[data-stil="kali"] .composer textarea { font-family: var(--mono); }
+:root[data-stil="kali"] .suggestion { background: rgba(10,26,39,.8); border-color: rgba(16,165,224,.2); font-family: var(--mono); }
+:root[data-stil="kali"] .suggestion:hover { border-color: #10a5e0; box-shadow: 0 0 20px rgba(16,165,224,.16); }
+:root[data-stil="kali"] .topbar { background: rgba(4,11,19,.86); border-bottom: 1px solid rgba(16,165,224,.22); }
+:root[data-stil="kali"] .sidebar { border-right: 1px solid rgba(16,165,224,.18); background: linear-gradient(180deg,#050e16,#040b13); }
+:root[data-stil="kali"] .empty h1 { background: linear-gradient(90deg,#3fc8ff,#7dffb0); -webkit-background-clip: text; background-clip: text; color: transparent; font-family: var(--mono); }
+:root[data-stil="kali"] .stil-pop { background: #061019; border-color: rgba(16,165,224,.35); }
+:root[data-stil="kali"] ::selection { background: rgba(16,165,224,.35); color: #eaffff; }
 
 /* ---------- Sprachmodus als HUD (0.53): Ringe um die Kugel, Eckmarken, Uhr und Systemwerte ---------- */
 .jv-hud { position: absolute; inset: 14px; pointer-events: none; z-index: 0; }
