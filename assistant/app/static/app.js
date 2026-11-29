@@ -1843,6 +1843,7 @@
     }
     renderQueue();
     renderGespraeche();
+    renderAssistenz(s.assistenz);
     renderAfk();
     profileNames();
     updateEmpty();
@@ -3873,6 +3874,119 @@
   async function neuesGespraech() {
     const r = await post('/api/gespraeche', { action: 'neu' });
     if (!r || !r.ok) toast((r && r.error) || 'Neues Gespräch ging nicht.', 'error');
+  }
+
+  // -- Assistenzmodus: berufstaugliche Sekretaerin. Panel + eigenes "Buero"-Overlay. Alles lokal. ----
+  const assGrp = byId('grp-assistenz');
+  const assDienste = byId('ass-dienste');
+  let assSig = '';
+
+  function assLookAn() {
+    try { return localStorage.getItem('ki-ass-look') === '1'; } catch (e) { return false; }
+  }
+
+  function applyAssLook(on) {
+    document.documentElement.dataset.assistenz = on ? 'an' : '';
+    const sw = byId('ass-look'); if (sw) setSwitch(sw, !!on);
+  }
+
+  function assSetFeld(el, val) {   // nicht ueberschreiben, waehrend der Mensch gerade darin tippt
+    if (el && document.activeElement !== el) el.value = val;
+  }
+
+  function renderAssDienste(list) {
+    if (!assDienste) return;
+    assDienste.replaceChildren();
+    list.forEach((d) => {
+      const row = h('div', 'ass-dienst');
+      row.setAttribute('role', 'listitem');
+      const txt = h('span', 'ass-dienst-txt', String(d.adresse || ''));
+      txt.title = (d.verknuepft ? 'verschlüsselt im Tresor' : 'nur vermerkt') + (d.hinweis ? ' – ' + d.hinweis : '');
+      const badge = h('span', 'ass-dienst-tag', d.verknuepft ? 'verknüpft' : 'offen');
+      if (d.verknuepft) badge.classList.add('an');
+      const del = h('button', 'ass-dienst-del');
+      del.type = 'button'; del.append(icon('trash'));
+      del.title = 'Verknüpfung entfernen'; del.setAttribute('aria-label', 'Dienst entfernen: ' + (d.adresse || ''));
+      del.dataset.art = String(d.art || 'email'); del.dataset.adresse = String(d.adresse || '');
+      row.append(txt, badge, del);
+      assDienste.append(row);
+    });
+  }
+
+  function renderAssistenz(a) {
+    if (!assGrp) return;
+    const frei = !!(a && a.frei);
+    assGrp.hidden = !frei;
+    if (!frei) { applyAssLook(false); return; }
+    const p = (a && a.profil) || {};
+    assSetFeld(byId('ass-beruf'), p.beruf || '');
+    assSetFeld(byId('ass-aufgaben'), p.aufgaben || '');
+    const br = p.briefing || {};
+    setSwitch(byId('ass-briefing'), !!br.an);
+    assSetFeld(byId('ass-briefing-zeit'), br.uhrzeit || '07:30');
+    assSetFeld(byId('ass-briefing-kanal'), br.kanal || 'app');
+    const dienste = Array.isArray(p.dienste) ? p.dienste : [];
+    const sig = JSON.stringify(dienste);
+    if (sig !== assSig) { assSig = sig; renderAssDienste(dienste); }
+    applyAssLook(assLookAn());
+  }
+
+  function assErgebnis(r, gut) {
+    if (r && r.ok) {
+      if (gut) toast(gut);
+      if (r.assistenz) { assSig = ''; renderAssistenz(r.assistenz); }
+      return true;
+    }
+    toast((r && r.error) || 'Das hat nicht geklappt.', 'error');
+    return false;
+  }
+
+  async function assBriefingSenden() {
+    const an = byId('ass-briefing').getAttribute('aria-checked') === 'true';
+    const r = await post('/api/assistenz', { action: 'briefing', an,
+      uhrzeit: byId('ass-briefing-zeit').value || '07:30', kanal: byId('ass-briefing-kanal').value || 'app' });
+    assErgebnis(r, an ? 'Tägliches Briefing eingestellt.' : 'Briefing aus.');
+  }
+
+  if (assGrp) {
+    byId('ass-speichern').addEventListener('click', async () => {
+      const r = await post('/api/assistenz', { action: 'profil',
+        beruf: byId('ass-beruf').value, aufgaben: byId('ass-aufgaben').value });
+      assErgebnis(r, 'Profil gespeichert.');
+    });
+    byId('ass-briefing').addEventListener('click', () => {
+      const sw = byId('ass-briefing');
+      setSwitch(sw, sw.getAttribute('aria-checked') !== 'true');   // optimistisch umschalten
+      assBriefingSenden();
+    });
+    byId('ass-briefing-zeit').addEventListener('change', () => {
+      if (byId('ass-briefing').getAttribute('aria-checked') === 'true') assBriefingSenden();
+    });
+    byId('ass-briefing-kanal').addEventListener('change', () => {
+      if (byId('ass-briefing').getAttribute('aria-checked') === 'true') assBriefingSenden();
+    });
+    byId('ass-mail-link').addEventListener('click', async () => {
+      const adresse = byId('ass-mail').value.trim();
+      if (!adresse) { toast('Bitte zuerst die E-Mail-Adresse eingeben.', 'error'); return; }
+      const r = await post('/api/assistenz', { action: 'dienst_verknuepfen', art: 'email', adresse,
+        passwort: byId('ass-mail-pw').value, haupt: byId('ass-mail-haupt').value });
+      if (assErgebnis(r, 'E-Mail verschlüsselt verknüpft.')) {
+        byId('ass-mail-pw').value = ''; byId('ass-mail-haupt').value = '';   // Passwoerter sofort aus dem Feld
+      } else if (r && (r.braucht === 'haupt' || r.braucht === 'haupt_neu')) {
+        byId('ass-mail-haupt').focus();
+      }
+    });
+    byId('ass-look').addEventListener('click', () => {
+      const neu = !assLookAn();
+      try { localStorage.setItem('ki-ass-look', neu ? '1' : '0'); } catch (e) { /* egal */ }
+      applyAssLook(neu);
+    });
+    assDienste.addEventListener('click', async (e) => {
+      const b = e.target.closest('.ass-dienst-del');
+      if (!b) return;
+      const r = await post('/api/assistenz', { action: 'dienst_entfernen', art: b.dataset.art, adresse: b.dataset.adresse });
+      assErgebnis(r, 'Verknüpfung entfernt.');
+    });
   }
 
   /** Ereignis "queue_returned": nach "Stopp" kommen die wartenden Nachrichten zurueck ins Feld –

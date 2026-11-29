@@ -40,6 +40,12 @@ OEFFENTLICH_N = int(
     "c43005df09dd2dcdb5a70ad53c6b21cc1a58307beaf5828c0c41577e0ddf1178e6b9d137e54889865772074f24afd3eb2cd26edf18af9ae194f00ff00a2bbeeab7ec87317c579875bcb97a7e4a6bade350d677fe19d0b23890a243793ffcdcecc98f3c88f1d785e7ae8697462d00b83844481683f9af1e43bed16c0b132aa425ead55d625161ae70ecda9ea2d906827d92b2ddaee22465cf121dc45ca057905f9e80be8e98bafa8f87369195a1a1df649c27c983e0e05f5df5d306cfdb29cf9d1d2f85f184631a4af14041ff81573b8eda001c3a9128564105c39ab7181ba495d2836aa46a42d6f574e5bb1476420041aba1bbd871dd837e310a7b7686dd216489e5f162b6282d5676498700f09adc55fad9c36e2f88250c7c49f343311a3bbb7dc413fb37f07c43ce86b3fbeecc9ba1687098aed777ea0e09c197584ef8b53bf171bac4c7e97ada3518ed87bf5448959dfb92c9ba9cb5b4f275142ca035a1a3b98a12d0a8de22c231683e6c40469264b58c13f59f22da92cf5e672f46aa3e0d", 16)
 OEFFENTLICH_E = 65537
 STUFEN = {"premium": "Premium", "max": "Premium Max", "dev": "Entwickler"}
+# Assistenzmodus ist KEINE Stufe, sondern ein eigenstaendiges Abo (orthogonal zu premium/max/dev):
+# man kann ihn allein oder zusaetzlich zu einer Stufe haben. Freigeschaltet mit einem unterschriebenen
+# Code wie alle anderen (t == "assistenz"), nur dass er einen eigenen Ablauf-Block (d["assistenz"]) in
+# data/premium.json bekommt und die Stufe unberuehrt laesst. Alles rein lokal.
+ASSISTENZ = "assistenz"
+ASSISTENZ_NAME = "Assistenz"
 CODE_MUSTER = re.compile(r"^NOVA-[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}$")
 
 # Was jede Stufe kann (fuer die Glueckwunsch-Meldung beim Freischalten).
@@ -284,6 +290,40 @@ def stufe(root, jetzt: float | None = None, n: int = None) -> str | None:
     return d["stufe"] if bis > (jetzt or time.time()) else None
 
 
+# ---------------------------------------------------------------- Assistenzmodus (eigenstaendiges Abo)
+def _assistenz_bis(root, blk: dict, n: int = None) -> float:
+    """Obergrenze fuer den Assistenz-Ablauf, nur aus unterschriebenen Codes dieses Geraets mit t=="assistenz"
+    (wie _hoechstens_bis). Von-Hand-Aendern an data/premium.json bringt also nichts."""
+    meine, fristen, summe = kennung(root), [], 0.0
+    for code in _codes(blk):
+        try:
+            c = code_lesen(code, n)
+        except PremiumFehler:
+            continue
+        if c.get("k") != meine or c.get("t") != ASSISTENZ:
+            continue
+        dauer = float(c.get("d") or 0) or max(1, int(c.get("m") or 1)) * 30 * _TAG
+        summe += max(60.0, min(dauer, 1001 * 365 * _TAG))
+        fristen.append(float(c.get("b") or 0))
+    return (max(fristen) + summe) if fristen else 0.0
+
+
+def assistenz_status(root, jetzt: float | None = None, n: int = None) -> dict:
+    """Ist der Assistenzmodus freigeschaltet? {aktiv, bis, name}. Die Laufzeit muss durch die gespeicherten,
+    unterschriebenen Codes gedeckt sein; eine globale Sperre (gesperrt) schaltet auch die Assistenz ab."""
+    d = lizenz(root)
+    blk = d.get("assistenz") if isinstance(d.get("assistenz"), dict) else {}
+    if d.get("gesperrt") or not blk:
+        return {"aktiv": False, "bis": 0.0, "name": ""}
+    bis = min(float(blk.get("bis") or 0), _assistenz_bis(root, blk, n))
+    aktiv = bis > (jetzt or time.time())
+    return {"aktiv": aktiv, "bis": bis if aktiv else 0.0, "name": str(blk.get("name") or "")[:40]}
+
+
+def assistenz_aktiv(root, jetzt: float | None = None, n: int = None) -> bool:
+    return assistenz_status(root, jetzt, n)["aktiv"]
+
+
 def sperrliste_lesen(blob: bytes, n: int = None) -> dict:
     """Signierte Sperrliste {"gesperrt":[nonce...], "kennungen":[...], "stand":ts}. Nur mit gueltiger
     Unterschrift des Entwicklers. Wirft PremiumFehler, wenn die Unterschrift fehlt/falsch ist."""
@@ -347,22 +387,35 @@ def einloesen(root, code: str, jetzt: float | None = None, n: int = None) -> dic
     if c.get("n") in benutzt:
         raise PremiumFehler("Dieser Code wurde schon eingeloest - jeder Code gilt nur einmal.")
     benutzt = (benutzt + [c.get("n")])[-200:]
+    # Nichts Geheimes speichern: nur der (selbst nicht geheime) Code fuer den Lizenzserver und dessen Adresse.
+    sauber = "NOVA-" + "".join((code or "").split()).removeprefix("NOVA-").removeprefix("nova-")
+    dauer = max(60.0, min(float(c.get("d") or 0) or max(1, int(c.get("m") or 1)) * 30 * _TAG,
+                          1001 * 365 * _TAG))   # Sekunden (Stunden..Jahre)
+    # Auf dem bisherigen Stand aufsetzen, damit Stufe und Assistenz unabhaengig nebeneinander bestehen.
+    neu = dict(alt)
+    neu["benutzt"] = benutzt
     if c.get("t") == "aus":
+        # Entwickler-Not-Aus: nimmt Stufe UND Assistenz zurueck (Nonce-Liste bleibt fuer den Replay-Schutz).
         neu = {"benutzt": benutzt, "stufe": None, "bis": 0}
+    elif c.get("t") == ASSISTENZ:
+        alt_blk = alt.get("assistenz") if isinstance(alt.get("assistenz"), dict) else {}
+        laeuft = float(alt_blk.get("bis") or 0) > jetzt
+        start = max(jetzt, float(alt_blk.get("bis") or 0)) if laeuft else jetzt
+        frueher = _codes(alt_blk) if laeuft else []
+        neu["assistenz"] = {"bis": start + dauer, "nonce": c.get("n"),
+                            "codes": (frueher + [sauber])[-50:],
+                            "server": str(c.get("u") or ""), "eingeloest": jetzt,
+                            "name": str(c.get("name") or "")[:40]}
     elif c.get("t") in STUFEN:
-        dauer = float(c.get("d") or 0) or max(1, int(c.get("m") or 1)) * 30 * _TAG   # Sekunden (Stunden..Jahre)
-        dauer = max(60.0, min(dauer, 1001 * 365 * _TAG))
         start = max(jetzt, float(alt.get("bis") or 0)) if alt.get("stufe") == c["t"] else jetzt
-        # Nichts Geheimes speichern: nur der (selbst nicht geheime) Code fuer den Lizenzserver und dessen Adresse.
-        sauber = "NOVA-" + "".join((code or "").split()).removeprefix("NOVA-").removeprefix("nova-")
         frueher = _codes(alt) if alt.get("stufe") == c["t"] and float(alt.get("bis") or 0) > jetzt else []
-        neu = {"benutzt": benutzt, "stufe": c["t"], "bis": start + dauer, "nonce": c.get("n"),
-               "code": sauber, "codes": (frueher + [sauber])[-50:],
-               "server": str(c.get("u") or ""), "eingeloest": jetzt,
-               # Individuelles Abo: eigener Anzeigename und (optional) ausgewaehlte Funktionen - beide stehen
-               # im Code und sind mit unterschrieben, lassen sich also nicht faelschen.
-               "name": str(c.get("name") or "")[:40],
-               "features": ([str(f)[:40] for f in c["f"]][:40] if isinstance(c.get("f"), list) else None)}
+        neu.update({"stufe": c["t"], "bis": start + dauer, "nonce": c.get("n"),
+                    "code": sauber, "codes": (frueher + [sauber])[-50:],
+                    "server": str(c.get("u") or ""), "eingeloest": jetzt,
+                    # Individuelles Abo: eigener Anzeigename und (optional) ausgewaehlte Funktionen - beide stehen
+                    # im Code und sind mit unterschrieben, lassen sich also nicht faelschen.
+                    "name": str(c.get("name") or "")[:40],
+                    "features": ([str(f)[:40] for f in c["f"]][:40] if isinstance(c.get("f"), list) else None)})
     else:
         raise PremiumFehler("Unbekannte Stufe im Code.")
     _speichern(root, neu)

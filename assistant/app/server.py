@@ -506,6 +506,8 @@ class AppServer:
                     return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id")))
                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
                     return self._json(ctl.gespraeche_aktion(body))
+                if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
+                    return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":
                     return self._json(ctl.afk(body))
                 if url.path == "/api/sehen":

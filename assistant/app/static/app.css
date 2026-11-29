@@ -3985,3 +3985,73 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
   background: var(--surface); color: var(--text); font-size: calc(13.5px * var(--font-scale));
 }
 @media (max-width: 800px) { .gespr-acts { opacity: 1; } }
+
+/* ============================================================================
+   Assistenzmodus (berufstaugliche Sekretaerin). Seitenleisten-Panel + eigenes,
+   ruhiges "Buero"-Overlay (data-assistenz="an" am :root, unabhaengig von hell/dunkel).
+   Alles rein optisch - keine Logik, nichts geht kaputt.
+   ============================================================================ */
+.sb-assistenz .ass-box { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 4px; }
+.sb-assistenz .ass-intro,
+.sb-assistenz .ass-hinweis { font-size: 12px; color: var(--text-3); line-height: 1.4; margin: 0; }
+.sb-assistenz .ass-hinweis b { color: var(--text-2); }
+.sb-assistenz .ass-feld { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.sb-assistenz .ass-feld > span { font-weight: 600; }
+.sb-assistenz .ass-feld input,
+.sb-assistenz .ass-feld textarea,
+.sb-assistenz .ass-feld select {
+  width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--input-bg); color: var(--text);
+  font: inherit; font-size: 13px;
+}
+.sb-assistenz .ass-feld textarea { resize: vertical; min-height: 54px; }
+.sb-assistenz .ass-feld input:focus,
+.sb-assistenz .ass-feld textarea:focus,
+.sb-assistenz .ass-feld select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sb-assistenz .ass-zeile { display: flex; gap: 8px; }
+.sb-assistenz .ass-zeile .ass-feld.klein { flex: 1; }
+.sb-assistenz .ass-trenner {
+  margin-top: 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-3); border-top: 1px solid var(--border); padding-top: 8px;
+}
+.sb-assistenz .switch-row { padding: 2px 0; }
+.sb-assistenz .ass-dienste { display: flex; flex-direction: column; gap: 4px; }
+.sb-assistenz .ass-dienst { display: flex; align-items: center; gap: 6px; font-size: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 7px; }
+.sb-assistenz .ass-dienst-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.sb-assistenz .ass-dienst-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--text-3); padding: 1px 6px; border-radius: 999px; background: var(--surface-3); }
+.sb-assistenz .ass-dienst-tag.an { color: var(--ok); background: var(--ok-soft); }
+.sb-assistenz .ass-dienst-del { display: inline-flex; border: 0; background: transparent; color: var(--text-3);
+  cursor: pointer; padding: 2px; border-radius: 6px; }
+.sb-assistenz .ass-dienst-del:hover { color: var(--danger); background: var(--danger-soft); }
+.sb-assistenz .ass-dienst-del svg { width: 15px; height: 15px; }
+.sb-assistenz .ass-status:empty { display: none; }
+.sb-assistenz .ass-status { font-size: 12px; color: var(--text-3); }
+
+/* Das Buero-Overlay: ruhiges, serioeses Blaugruen, warme neutrale Flaechen. */
+:root[data-assistenz="an"] {
+  --accent: #0f766e; --accent-hover: #0b5c55; --accent-soft: #d7efec; --accent-text: #0b5c55;
+  --grad-a: #0f766e; --grad-b: #0ea5a0; --orb-a: #14b8a6; --orb-b: #0f766e;
+  --user-bg: #0f766e; --user-text: #ffffff;
+  --bg: #f3f1ec; --bg-sidebar: #eceae3; --surface: #fbfaf7; --surface-2: #f3f1ec; --surface-3: #e7e4db;
+  --border: #ddd9cf; --border-strong: #c7c2b5;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-assistenz="an"]:not([data-theme="light"]) {
+    --accent: #2dd4bf; --accent-hover: #5eead4; --accent-soft: rgba(45, 212, 191, .15); --accent-text: #99f6e4;
+    --grad-a: #14b8a6; --grad-b: #0d9488; --orb-a: #2dd4bf; --orb-b: #0f766e;
+    --user-bg: #134e4a; --user-text: #ecfeff;
+    --bg: #0e1513; --bg-sidebar: #0a110f; --surface: #141d1b; --surface-2: #1a2522; --surface-3: #23302c;
+    --border: #233029; --border-strong: #33463e;
+  }
+}
+:root[data-assistenz="an"][data-theme="dark"] {
+  --accent: #2dd4bf; --accent-hover: #5eead4; --accent-soft: rgba(45, 212, 191, .15); --accent-text: #99f6e4;
+  --grad-a: #14b8a6; --grad-b: #0d9488; --orb-a: #2dd4bf; --orb-b: #0f766e;
+  --user-bg: #134e4a; --user-text: #ecfeff;
+  --bg: #0e1513; --bg-sidebar: #0a110f; --surface: #141d1b; --surface-2: #1a2522; --surface-3: #23302c;
+  --border: #233029; --border-strong: #33463e;
+}
+/* kleiner Hinweis, dass die Assistenz die Buehne hat: die Seitenleisten-Ueberschrift traegt Akzent */
+:root[data-assistenz="an"] .sb-assistenz > .sb-heading { color: var(--accent-text); }

@@ -711,3 +711,70 @@ def test_lebenszeit_code_nicht_auf_10_jahre_gekappt(root):
     lebenszeit = 1000 * 365 * 86400
     P.einloesen(root, _code(k, "max", dauer=lebenszeit, u=SERVER), jetzt=jetzt)
     assert P.stufe(root, jetzt + 50 * 365 * 86400) == "max"   # nach 50 Jahren noch aktiv
+
+
+# -- Assistenzmodus (eigenstaendiges Abo, orthogonal zu den Stufen) ------------
+def test_assistenz_code_schaltet_frei(root):
+    k = P.kennung(root)
+    assert P.assistenz_aktiv(root) is False
+    P.einloesen(root, _code(k, "assistenz", 3600, nonce="a1" * 8, u=SERVER))
+    assert P.assistenz_aktiv(root) is True
+    assert P.stufe(root) is None   # ist KEINE Stufe - premium/max bleiben unberuehrt
+
+
+def test_assistenz_und_premium_nebeneinander(root):
+    k = P.kennung(root)
+    P.einloesen(root, _code(k, "premium", 3600, nonce="b1" * 8, u=SERVER))
+    P.einloesen(root, _code(k, "assistenz", 3600, nonce="b2" * 8, u=SERVER))
+    assert P.stufe(root) == "premium" and P.assistenz_aktiv(root) is True
+    # andere Reihenfolge, frische Lizenz: gleiches Ergebnis
+    (root / "data" / "premium.json").unlink()
+    P.einloesen(root, _code(k, "assistenz", 3600, nonce="b3" * 8, u=SERVER))
+    P.einloesen(root, _code(k, "max", 3600, nonce="b4" * 8, u=SERVER))
+    assert P.stufe(root) == "max" and P.assistenz_aktiv(root) is True
+
+
+def test_assistenz_laeuft_aus(root):
+    k = P.kennung(root)
+    jetzt = time.time()
+    P.einloesen(root, _code(k, "assistenz", dauer=3600, nonce="c1" * 8), jetzt=jetzt)
+    assert P.assistenz_aktiv(root, jetzt + 60) is True
+    assert P.assistenz_aktiv(root, jetzt + 4000) is False
+
+
+def test_assistenz_code_nur_einmal(root):
+    k = P.kennung(root)
+    c = _code(k, "assistenz", 3600, nonce="d1" * 8)
+    P.einloesen(root, c)
+    with pytest.raises(P.PremiumFehler, match="schon eingeloest"):
+        P.einloesen(root, c)
+
+
+def test_assistenz_verlaengert_sich(root):
+    k = P.kennung(root)
+    jetzt = time.time()
+    P.einloesen(root, _code(k, "assistenz", dauer=3600, nonce="e1" * 8), jetzt=jetzt)
+    P.einloesen(root, _code(k, "assistenz", dauer=3600, nonce="e2" * 8), jetzt=jetzt)
+    # zweimal 1 h stapelt sich: nach gut einer Stunde noch aktiv
+    assert P.assistenz_aktiv(root, jetzt + 5000) is True
+
+
+def test_aus_code_schaltet_auch_assistenz_ab(root):
+    k = P.kennung(root)
+    P.einloesen(root, _code(k, "assistenz", 3600, nonce="f1" * 8))
+    assert P.assistenz_aktiv(root) is True
+    P.einloesen(root, _code(k, "aus", nonce="f2" * 8))
+    assert P.assistenz_aktiv(root) is False
+
+
+def test_assistenz_name_aus_code(root):
+    k = P.kennung(root)
+    P.einloesen(root, _code(k, "assistenz", 3600, nonce="g1" * 8, name="Sekretariat Pro"))
+    assert P.assistenz_status(root)["name"] == "Sekretariat Pro"
+
+
+def test_assistenz_von_hand_eingetragen_zaehlt_nicht(root):
+    # Ohne gedeckten, unterschriebenen Code bringt ein manuell gesetztes 'bis' nichts.
+    (root / "data" / "premium.json").write_text(
+        json.dumps({"assistenz": {"bis": time.time() + 10 ** 9, "codes": []}}), encoding="utf-8")
+    assert P.assistenz_aktiv(root) is False

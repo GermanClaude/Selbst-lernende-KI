@@ -303,6 +303,7 @@ class AppController(CLI):
             "zeitkapseln_faellig": self._zeitkapseln_faellig(),
             "werkzeuge": self._werkzeuge_status(),
             "gespraeche": self._gespraeche_status(),
+            "assistenz": self._assistenz_status(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
         }
 
@@ -511,6 +512,154 @@ class AppController(CLI):
             self._event({"type": "verlauf_neu"})
         self._state_changed()
         return {"ok": True}
+
+    # -- Assistenzmodus (berufstauglich) -------------------------------------
+    # Eigenstaendiges Abo (premium.assistenz_aktiv). Das Profil liegt rein lokal (assistant/assistenz.py,
+    # data/assistenz.json). E-Mail-Zugaenge wandern verschluesselt in den Tresor (assistant/tresor.py);
+    # hier wird nur vermerkt, DASS ein Dienst verknuepft ist, nie das Passwort. Das Briefing laeuft ueber
+    # den normalen Zeitplan (assistant/zeitplan.py).
+    def _tresor_offen(self) -> bool:
+        try:
+            from .. import tresor as TR
+
+            return TR.ist_offen(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _assistenz_status(self) -> dict:
+        """Fuer state(): ist der Assistenzmodus frei? Wenn ja, ein sicherer Profil-Ueberblick (keine Geheimnisse)."""
+        root = self.config.project_root
+        try:
+            from .. import premium as PM
+
+            st = PM.assistenz_status(root)
+        except Exception:  # noqa: BLE001
+            return {"frei": False}
+        out = {"frei": bool(st.get("aktiv")), "name": st.get("name") or ""}
+        if out["frei"]:
+            try:
+                from .. import assistenz as AS
+
+                out["profil"] = AS.status(root)
+                out["tresor_offen"] = self._tresor_offen()
+            except Exception:  # noqa: BLE001
+                out["profil"] = None
+        return out
+
+    def _assistenz_gesperrt(self) -> dict | None:
+        from .. import premium as PM
+
+        if not PM.assistenz_aktiv(self.config.project_root):
+            return {"ok": False, "error": "Der Assistenzmodus ist nicht freigeschaltet. Er laesst sich mit "
+                                          "einem Assistenz-Code oeffnen (Einstellungen > Premium)."}
+        return None
+
+    def assistenz_aktion(self, body: dict) -> dict:
+        """POST /api/assistenz: {action: status|profil|briefing|dienst_verknuepfen|dienst_entfernen}.
+        'status' geht immer (die App muss wissen, ob frei); alles andere erst nach Freischaltung."""
+        aktion = str((body or {}).get("action") or "")
+        if aktion == "status":
+            return {"ok": True, "assistenz": self._assistenz_status()}
+        gesperrt = self._assistenz_gesperrt()
+        if gesperrt:
+            return gesperrt
+        from .. import assistenz as AS
+
+        root = self.config.project_root
+        try:
+            if aktion == "profil":
+                AS.profil_setzen(root, beruf=(body or {}).get("beruf"), aufgaben=(body or {}).get("aufgaben"))
+            elif aktion == "briefing":
+                return self._assistenz_briefing(body or {})
+            elif aktion == "dienst_verknuepfen":
+                return self._assistenz_dienst(body or {})
+            elif aktion == "dienst_entfernen":
+                AS.dienst_entfernen(root, str((body or {}).get("art") or "email"),
+                                    str((body or {}).get("adresse") or ""))
+            else:
+                return {"ok": False, "error": f"Unbekannte Aktion '{aktion}'."}
+        except AS.AssistenzFehler as exc:
+            return {"ok": False, "error": str(exc)}
+        self._state_changed()
+        return {"ok": True, "assistenz": self._assistenz_status()}
+
+    def _briefing_auftrag(self, kanal: str) -> str:
+        ziel = "schicke es mir per Telegram" if kanal == "telegram" else "lege es mir in der App bereit"
+        return ("Erstelle mein taegliches Assistenz-Briefing: wichtige Termine heute, offene Aufgaben und "
+                "alles Dringende aus meinen verknuepften Diensten. Fasse es kurz zusammen und " + ziel + ".")
+
+    def _assistenz_briefing(self, body: dict) -> dict:
+        """Taegliches Briefing an/aus. Legt dafuer einen taeglichen Zeitplan-Eintrag an (oder entfernt ihn)."""
+        from .. import assistenz as AS, zeitplan as ZP
+
+        root = self.config.project_root
+        an = bool(body.get("an"))
+        uhrzeit = str(body.get("uhrzeit") or "07:30")
+        kanal = str(body.get("kanal") or "app")
+        alte_id = str((AS.laden(root).get("briefing") or {}).get("eintrag_id") or "")
+        if alte_id:
+            try:
+                ZP.loeschen(root, alte_id)
+            except Exception:  # noqa: BLE001
+                pass
+        neue_id = ""
+        if an:
+            try:
+                eintrag = ZP.planen(root, uhrzeit, self._briefing_auftrag(kanal), "taeglich")
+            except ZP.ZeitplanFehler as exc:
+                return {"ok": False, "error": str(exc)}
+            neue_id = str(eintrag.get("id") or "")
+        try:
+            AS.briefing_setzen(root, an, uhrzeit, kanal, eintrag_id=neue_id)
+        except AS.AssistenzFehler as exc:
+            return {"ok": False, "error": str(exc)}
+        self._state_changed()
+        return {"ok": True, "assistenz": self._assistenz_status()}
+
+    def _assistenz_dienst(self, body: dict) -> dict:
+        """Einen Dienst (z.B. E-Mail) verknuepfen. Das Passwort (am besten ein App-Passwort, nicht das
+        Haupt-Passwort des Kontos) wandert verschluesselt in den Tresor - nie in den Chat, nie ins Log."""
+        from .. import assistenz as AS, tresor as TR
+
+        root = self.config.project_root
+        art = str(body.get("art") or "email")
+        adresse = str(body.get("adresse") or "").strip()
+        passwort = body.get("passwort") or ""          # App-Passwort - NIE loggen oder zurueckgeben
+        haupt = body.get("haupt") or ""
+        hinweis = str(body.get("hinweis") or "")
+        if not adresse:
+            return {"ok": False, "error": "Bitte die E-Mail-Adresse angeben."}
+        tresor_dienst = ""
+        if passwort:
+            if not TR.existiert(root):
+                if not haupt:
+                    return {"ok": False, "braucht": "haupt_neu",
+                            "error": "Lege zuerst ein Tresor-Haupt-Passwort fest - damit wird dein Zugang "
+                                     "verschluesselt (nur auf diesem Geraet, nie im Chat)."}
+                try:
+                    TR.einrichten(root, str(haupt))
+                except TR.TresorFehler as exc:
+                    return {"ok": False, "error": str(exc), "braucht": "haupt_neu"}
+            elif not TR.ist_offen(root):
+                if not haupt:
+                    return {"ok": False, "braucht": "haupt",
+                            "error": "Bitte den Tresor mit deinem Haupt-Passwort oeffnen."}
+                try:
+                    TR.oeffnen(root, str(haupt))
+                except TR.TresorFehler as exc:
+                    return {"ok": False, "error": str(exc), "braucht": "haupt"}
+            tresor_dienst = (f"E-Mail: {adresse}" if art == "email" else f"{art}: {adresse}")
+            try:
+                TR.eintrag(root, tresor_dienst, benutzer=adresse, passwort=str(passwort),
+                           notiz="Assistenzmodus")
+            except TR.TresorFehler as exc:
+                return {"ok": False, "error": str(exc)}
+        try:
+            AS.dienst_merken(root, art, adresse, tresor_dienst=tresor_dienst, hinweis=hinweis)
+        except AS.AssistenzFehler as exc:
+            return {"ok": False, "error": str(exc)}
+        self._state_changed()
+        return {"ok": True, "assistenz": self._assistenz_status()}
 
     def _telemetrie_fragen(self) -> bool:
         """Beim ERSTEN Start einmal nach Einwilligung fragen (opt-in). Danach nie wieder."""

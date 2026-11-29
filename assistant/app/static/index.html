@@ -70,6 +70,54 @@
       <div class="gespr-liste" id="gespr-liste" role="list" aria-label="Deine Gespräche"></div>
     </details>
 
+    <!-- Assistenzmodus: berufstaugliche, virtuelle Sekretärin. Nur sichtbar, wenn freigeschaltet
+         (Assistenz-Code). Alles rein lokal: Profil in data/assistenz.json, Zugänge im verschlüsselten
+         Tresor – nie im Chat, nie in der Cloud. -->
+    <details class="sb-section sb-group sb-assistenz" id="grp-assistenz" open hidden>
+      <summary class="sb-heading"><span data-icon="briefcase"></span>Assistenz</summary>
+      <div class="ass-box">
+        <p class="ass-intro" id="ass-intro">Deine virtuelle Sekretärin. Sag ihr, was du beruflich machst und was sie übernehmen soll – alles bleibt lokal auf diesem Gerät.</p>
+        <label class="ass-feld"><span>Beruf / Rolle</span>
+          <input id="ass-beruf" type="text" maxlength="200" autocomplete="off" placeholder="z. B. Steuerberaterin, Student, Handwerksmeister"></label>
+        <label class="ass-feld"><span>Was soll ich für dich übernehmen?</span>
+          <textarea id="ass-aufgaben" rows="3" maxlength="4000" placeholder="z. B. E-Mails sichten, Termine koordinieren, Rechnungen schreiben, Dokumente vorbereiten"></textarea></label>
+        <button class="btn small" id="ass-speichern" type="button">Profil speichern</button>
+
+        <div class="ass-trenner">Tägliches Briefing</div>
+        <div class="switch-row" id="ass-briefing-row">
+          <div class="switch-text">
+            <span class="switch-title" id="lbl-ass-briefing">Briefing jeden Morgen</span>
+            <span class="switch-sub" id="sub-ass-briefing">kurz: Termine, Aufgaben, Dringendes</span>
+          </div>
+          <button class="switch" id="ass-briefing" type="button" role="switch" aria-checked="false"
+                  aria-labelledby="lbl-ass-briefing" aria-describedby="sub-ass-briefing"><span class="knob"></span></button>
+        </div>
+        <div class="ass-zeile">
+          <label class="ass-feld klein"><span>Uhrzeit</span><input id="ass-briefing-zeit" type="time" value="07:30"></label>
+          <label class="ass-feld klein"><span>Kanal</span>
+            <select id="ass-briefing-kanal"><option value="app">In der App</option><option value="telegram">Telegram</option></select></label>
+        </div>
+
+        <div class="ass-trenner">E-Mail verknüpfen</div>
+        <p class="ass-hinweis" id="ass-mail-hinweis">Nutze am besten ein <b>App-Passwort</b> deines Anbieters, nicht dein Konto-Passwort. Es wird nur hier verschlüsselt gespeichert (Tresor) – nie im Chat, nie in der Cloud.</p>
+        <label class="ass-feld"><span>E-Mail-Adresse</span><input id="ass-mail" type="email" maxlength="200" autocomplete="off" placeholder="deine berufliche E-Mail-Adresse"></label>
+        <label class="ass-feld"><span>App-Passwort</span><input id="ass-mail-pw" type="password" maxlength="400" autocomplete="off" placeholder="App-Passwort des Anbieters"></label>
+        <label class="ass-feld"><span>Tresor-Haupt-Passwort</span><input id="ass-mail-haupt" type="password" maxlength="400" autocomplete="off" placeholder="nur nötig, wenn der Tresor noch zu ist"></label>
+        <button class="btn small" id="ass-mail-link" type="button">Verschlüsselt verknüpfen</button>
+        <div class="ass-dienste" id="ass-dienste" role="list" aria-label="Verknüpfte Dienste"></div>
+
+        <div class="switch-row" id="ass-look-row">
+          <div class="switch-text">
+            <span class="switch-title" id="lbl-ass-look">Assistenz-Ansicht</span>
+            <span class="switch-sub" id="sub-ass-look">ruhigeres Büro-Design für die ganze App</span>
+          </div>
+          <button class="switch" id="ass-look" type="button" role="switch" aria-checked="false"
+                  aria-labelledby="lbl-ass-look" aria-describedby="sub-ass-look"><span class="knob"></span></button>
+        </div>
+        <div class="ass-status" id="ass-status" aria-live="polite"></div>
+      </div>
+    </details>
+
     <div class="sb-alerts" id="sb-alerts" aria-live="polite"></div>
 
     <div class="sb-cards">
