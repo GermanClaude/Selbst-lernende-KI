@@ -1721,7 +1721,7 @@
     // Premium aktiv -> edlere Optik (goldener Akzent + Abzeichen). Stufen: premium | max | dev.
     const stufe = p && typeof p === 'object' ? String(p.stufe || '') : '';
     const body = document.body;
-    for (const c of ['premium', 'premium-premium', 'premium-max', 'premium-dev', 'in-sandbox']) body.classList.remove(c);
+    for (const c of ['premium', 'premium-premium', 'premium-max', 'premium-allrounder', 'premium-dev', 'in-sandbox']) body.classList.remove(c);
     let badge = byId('premium-badge');
     if (!stufe) { if (badge) badge.hidden = true; return; }
     body.classList.add('premium', 'premium-' + stufe);

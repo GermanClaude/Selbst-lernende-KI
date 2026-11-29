@@ -621,7 +621,7 @@ def test_sperre_schlaegt_freischaltung(root, monkeypatch):
 # -- Funktionsuebersicht je Stufe (Anzeige) -----------------------------------
 def test_uebersicht_listet_alle_stufen():
     u = P.uebersicht()                       # ohne root: keine aktive Stufe
-    assert [s["stufe"] for s in u["stufen"]] == ["premium", "max", "dev"]
+    assert [s["stufe"] for s in u["stufen"]] == ["premium", "max", "allrounder", "dev"]
     assert u["aktiv"] is None and all(not s["aktiv"] for s in u["stufen"])
     assert all(s["funktionen"] for s in u["stufen"])        # jede Stufe nennt Funktionen
 
@@ -778,3 +778,39 @@ def test_assistenz_von_hand_eingetragen_zaehlt_nicht(root):
     (root / "data" / "premium.json").write_text(
         json.dumps({"assistenz": {"bis": time.time() + 10 ** 9, "codes": []}}), encoding="utf-8")
     assert P.assistenz_aktiv(root) is False
+
+
+# -- Allrounder (Rundum-Stufe: alle Premium- + Max-Funktionen) -----------------
+def test_allrounder_code_schaltet_frei(root):
+    k = P.kennung(root)
+    assert P.stufe(root) is None
+    P.einloesen(root, _code(k, "allrounder", 3600, nonce="aa11" * 4, u=SERVER))
+    assert P.stufe(root) == "allrounder"
+    assert "Allrounder" in P.status_text(root)
+
+
+def test_allrounder_umfasst_premium_und_max(root):
+    al = set(P.FUNKTIONEN["allrounder"])
+    # alle echten Premium-Funktionen (ohne den Optik-Platzhalter) und alle Max-Extras sind enthalten
+    for f in P.FUNKTIONEN["premium"]:
+        if not f.startswith("Edlere Premium"):
+            assert f in al, f
+    for f in P.FUNKTIONEN["max"]:
+        if f != "Alles aus Premium":
+            assert f in al, f
+
+
+def test_allrounder_in_uebersicht(root):
+    k = P.kennung(root)
+    P.einloesen(root, _code(k, "allrounder", 3600, nonce="bb22" * 4, u=SERVER))
+    u = P.uebersicht(root)
+    assert u["aktiv"] == "allrounder" and u["aktiv_name"] == "Allrounder"
+    assert [s["stufe"] for s in u["stufen"]] == ["premium", "max", "allrounder", "dev"]
+
+
+def test_allrounder_laeuft_aus_wie_andere_stufen(root):
+    k = P.kennung(root)
+    jetzt = time.time()
+    P.einloesen(root, _code(k, "allrounder", dauer=3600, nonce="cc33" * 4), jetzt=jetzt)
+    assert P.stufe(root, jetzt + 60) == "allrounder"
+    assert P.stufe(root, jetzt + 4000) is None

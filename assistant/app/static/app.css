@@ -3386,6 +3386,12 @@ body.premium-dev #premium-badge {
 body.premium-max #premium-badge {
   background: linear-gradient(135deg, #fff1b0 0%, #f0c000 40%, #9c6b00 100%);
 }
+/* Allrounder: die Rundum-Stufe - edles Smaragd-Gold, deutlich von Premium/Max abgesetzt */
+body.premium-allrounder #premium-badge {
+  color: #ecfff6;
+  background: linear-gradient(135deg, #6ee7b7 0%, #10b981 42%, #f0c000 100%);
+  box-shadow: 0 1px 8px rgba(16, 185, 129, .5), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
 /* dezenter Gold-Schimmer am Rand des Fensters + an der Sphaere */
 body.premium::before {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
@@ -3393,8 +3399,10 @@ body.premium::before {
   border-radius: 2px;
 }
 body.premium-dev::before { box-shadow: inset 0 0 0 2px rgba(124, 58, 237, .55), inset 0 0 36px rgba(124, 58, 237, .14); }
+body.premium-allrounder::before { box-shadow: inset 0 0 0 2px rgba(16, 185, 129, .5), inset 0 0 36px rgba(16, 185, 129, .13); }
 body.premium #orb, body.premium .ai-avatar > .av-l { filter: drop-shadow(0 0 6px rgba(232, 184, 0, .5)); }
 body.premium-dev #orb { filter: drop-shadow(0 0 7px rgba(124, 58, 237, .6)); }
+body.premium-allrounder #orb { filter: drop-shadow(0 0 7px rgba(16, 185, 129, .6)); }
 /* Sandbox: zusaetzlich ein ruhiger Hinweisstreifen oben */
 body.in-sandbox::after {
   content: "Sandbox-Test – frisches Gedächtnis, simulierte Hardware";

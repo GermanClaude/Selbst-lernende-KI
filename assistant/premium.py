@@ -39,7 +39,7 @@ logger = get_logger()
 OEFFENTLICH_N = int(
     "c43005df09dd2dcdb5a70ad53c6b21cc1a58307beaf5828c0c41577e0ddf1178e6b9d137e54889865772074f24afd3eb2cd26edf18af9ae194f00ff00a2bbeeab7ec87317c579875bcb97a7e4a6bade350d677fe19d0b23890a243793ffcdcecc98f3c88f1d785e7ae8697462d00b83844481683f9af1e43bed16c0b132aa425ead55d625161ae70ecda9ea2d906827d92b2ddaee22465cf121dc45ca057905f9e80be8e98bafa8f87369195a1a1df649c27c983e0e05f5df5d306cfdb29cf9d1d2f85f184631a4af14041ff81573b8eda001c3a9128564105c39ab7181ba495d2836aa46a42d6f574e5bb1476420041aba1bbd871dd837e310a7b7686dd216489e5f162b6282d5676498700f09adc55fad9c36e2f88250c7c49f343311a3bbb7dc413fb37f07c43ce86b3fbeecc9ba1687098aed777ea0e09c197584ef8b53bf171bac4c7e97ada3518ed87bf5448959dfb92c9ba9cb5b4f275142ca035a1a3b98a12d0a8de22c231683e6c40469264b58c13f59f22da92cf5e672f46aa3e0d", 16)
 OEFFENTLICH_E = 65537
-STUFEN = {"premium": "Premium", "max": "Premium Max", "dev": "Entwickler"}
+STUFEN = {"premium": "Premium", "max": "Premium Max", "allrounder": "Allrounder", "dev": "Entwickler"}
 # Assistenzmodus ist KEINE Stufe, sondern ein eigenstaendiges Abo (orthogonal zu premium/max/dev):
 # man kann ihn allein oder zusaetzlich zu einer Stufe haben. Freigeschaltet mit einem unterschriebenen
 # Code wie alle anderen (t == "assistenz"), nur dass er einen eigenen Ablauf-Block (d["assistenz"]) in
@@ -93,6 +93,18 @@ FUNKTIONEN = {
     ],
 }
 
+# Allrounder = die komplette Ausstattung fuer Nutzer: alle Premium- UND Max-Funktionen, alle Charaktere
+# und Experten-Rollen, ohne Limits. Zusammengesetzt aus Premium + Max (ohne die Verweis-Platzhalter),
+# damit die Glueckwunsch-/Uebersicht-Liste automatisch vollstaendig bleibt, wenn oben etwas dazukommt.
+FUNKTIONEN["allrounder"] = (
+    ["Alles aus Premium UND Premium Max auf einmal - die komplette Ausstattung, nichts gesperrt",
+     "Alle Charaktere und Experten-Rollen",
+     "Keine Limits (mehr Anrufe, Sandbox-Nova unbegrenzt)"]
+    + [f for f in FUNKTIONEN["premium"] if not f.startswith("Edlere Premium")]
+    + [f for f in FUNKTIONEN["max"] if f != "Alles aus Premium"]
+    + ["Edle Allrounder-Optik in der App"]
+)
+
 
 def glueckwunsch(stufe: str) -> str:
     name = STUFEN.get(stufe, "Premium")
@@ -106,7 +118,7 @@ def uebersicht(root=None, jetzt: float | None = None) -> dict:
     'aktiv' ist die gerade gueltige Stufe (oder None), damit die App sie hervorheben kann."""
     aktiv = stufe(root, jetzt) if root is not None else None
     stufen = [{"stufe": s, "name": STUFEN.get(s, s), "funktionen": list(FUNKTIONEN.get(s, [])),
-               "aktiv": s == aktiv} for s in ("premium", "max", "dev")]
+               "aktiv": s == aktiv} for s in ("premium", "max", "allrounder", "dev")]
     return {"aktiv": aktiv, "aktiv_name": (STUFEN.get(aktiv) if aktiv else None), "stufen": stufen}
 
 

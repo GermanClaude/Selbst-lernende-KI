@@ -226,7 +226,7 @@ def _premium_werbung() -> str:
         from .premium import FUNKTIONEN, STUFEN
 
         zeilen = []
-        for stufe in ("premium", "max"):
+        for stufe in ("premium", "max", "allrounder"):
             feats = ", ".join(FUNKTIONEN.get(stufe, []))
             if feats:
                 zeilen.append(f"- {STUFEN.get(stufe, stufe)}: {feats}")
