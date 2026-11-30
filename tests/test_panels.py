@@ -39,6 +39,42 @@ def test_aktivitaet_typ_als_string_haerte(tmp_path):
     assert [e["typ"] for e in r["eintraege"]] == ["werkzeug"]
 
 
+def _eintraege(ctl):
+    return ctl.aktivitaet_lesen(limit=50)["eintraege"]
+
+
+def test_erfassung_aus_ereignissen(tmp_path):
+    """Die Capture-Logik (_aktivitaet_merken in _event) haelt Werkzeug/Agent/Hinweis fest -
+    und ignoriert haeufige Ereignisse (mic/thinking/state)."""
+    ctl = _ctl(tmp_path)
+    ctl._event({"type": "tool", "name": "datei_lesen", "detail": "liest README", "agent": None})
+    ctl._event({"type": "tool", "name": "web", "detail": "sucht", "agent": "recherche"})
+    ctl._event({"type": "agent", "phase": "start", "role": "pruefer", "task": "prueft Modul"})
+    ctl._event({"type": "agent", "phase": "end", "role": "pruefer", "task": ""})   # Ende: NICHT erfassen
+    ctl._event({"type": "notice", "level": "info", "text": "ein Hinweis"})
+    ctl._event({"type": "notice", "level": "afk", "text": "AFK-Rauschen"})          # afk: NICHT erfassen
+    ctl._event({"type": "mic", "level": 0.4})                                       # haeufig: NICHT erfassen
+    ctl._event({"type": "thinking", "on": True})                                    # haeufig: NICHT erfassen
+
+    eintraege = _eintraege(ctl)
+    typen = [e["typ"] for e in eintraege]
+    # 2x werkzeug, 1x agent (nur start), 1x hinweis (nicht afk) = 4
+    assert typen.count("werkzeug") == 2
+    assert typen.count("agent") == 1
+    assert typen.count("hinweis") == 1
+    assert len(eintraege) == 4
+    # Agenten-Name steckt im werkzeug-Detail
+    wz = [e for e in eintraege if e["typ"] == "werkzeug"]
+    assert any(e.get("name") == "web" and "[recherche]" in e["text"] for e in wz)
+
+
+def test_erfassung_ohne_projektpfad_stuerzt_nicht(tmp_path):
+    ctl = _ctl(tmp_path)
+    ctl.config.project_root = None
+    ctl._event({"type": "tool", "name": "x", "detail": "y", "agent": None})   # darf nicht krachen
+    # (nichts zu pruefen ausser: kein Absturz)
+
+
 # -- Nachrichten-Farben (U) ---------------------------------------------------------
 def test_appearance_setzen_gut(tmp_path):
     from assistant import aussehen
@@ -55,6 +91,20 @@ def test_appearance_setzen_zuruecksetzen(tmp_path):
     ctl.appearance_setzen({"blase_ich": "#112233"})
     ctl.appearance_setzen({"blase_ich": ""})   # leer = zuruecksetzen
     assert aussehen.generated_css(ctl.config.project_root) == ""
+
+
+def test_eigenes_css_gewinnt_ueber_blasenfarbe(tmp_path):
+    """Invariante: von Nova erzeugtes CSS (Blasenfarbe) kommt VOR dem eigenen CSS des Nutzers,
+    damit dessen handgeschriebenes CSS gewinnt."""
+    from assistant import aussehen
+    ctl = _ctl(tmp_path)
+    ctl.appearance_setzen({"blase_ich": "#112233"})
+    aussehen.set_css(ctl.config.project_root, ".msg.user .bubble{background:#998877 !important}")
+    css = ctl.custom_css()
+    i_erzeugt = css.find("#112233")
+    i_eigen = css.find("#998877")
+    assert i_erzeugt != -1 and i_eigen != -1
+    assert i_erzeugt < i_eigen   # erzeugt zuerst, eigenes danach -> eigenes gewinnt
 
 
 def test_appearance_setzen_schlechte_eingaben(tmp_path):
