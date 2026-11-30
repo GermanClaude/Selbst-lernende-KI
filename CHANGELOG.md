@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.27.0 – 2026-12-01
+
+- **Parallele Spuren robuster.** War eine Neben-Spur aktiv und Nova wurde neu gestartet (Neben-Spuren leben nur im Arbeitsspeicher), konnte ein „toter" Reiter zurückbleiben. Jetzt springt die Ansicht in so einem Fall sauber zur Haupt-Spur zurück.
+
 ## 1.26.0 – 2026-11-30
 
 - **Fragen zu Novas eigener Kennung/Status: direkte Antwort statt Code-Durchsuchen.** Fragst du nach Novas **Geräte-Kennung**, ihrem **Premium-Status/Rang** oder ihrer **Version**, liest sie das jetzt aus einem eigenen Nur-Lese-Werkzeug (`mein_status`) ab – statt in ihrem eigenen Code oder in Dateien danach zu suchen (das hattest du zu Recht als unschön gemeldet). Schneller, sauberer und bleibt in ihrem geschützten Bereich.

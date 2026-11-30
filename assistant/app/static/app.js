@@ -10331,6 +10331,13 @@
       s.name = x.name || x.id; s.busy = !!x.busy; spuren.set(x.id, s);
     }
     for (const id of [...spuren.keys()]) if (id !== aktiveSpur && !ids.has(id)) spuren.delete(id);
+    if (aktiveSpur !== 'haupt' && !ids.has(aktiveSpur)) {   // aktive Spur gibt es nicht mehr (z.B. Neustart) -> zurueck zur Haupt-Spur
+      spuren.delete(aktiveSpur);
+      aktiveSpur = 'haupt';
+      renderSpurLeiste();
+      spurReSync();
+      return;
+    }
     renderSpurLeiste();
   }
 
