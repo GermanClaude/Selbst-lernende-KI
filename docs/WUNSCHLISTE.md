@@ -1,0 +1,61 @@
+# Nova – Wunschliste & Roadmap (Stand 2026-11-30)
+
+Gesammelte Wünsche des Besitzers. **Nichts hier geht verloren, auch wenn ein Chat verschwindet.**
+Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
+
+## Gerade ausgeliefert (1.8.0)
+- Neue Stile „Retro 2000er" & „Kali/Hacker"; Standard weg von „Cockpit" auf „Klassisch".
+- Terminal-Version im Kali-Look. AFK bis 12 Std + „Unbegrenzt".
+- Werkzeug `herunterfahren`: PC zeitgesteuert runterfahren/neustarten/abbrechen (OS-shutdown).
+
+## Heute geplant (klein & sicher, 1.9.0)
+- **A) „Was kann ich / was ist neu"-Show:** vorgefertigte Demo, die ALLE Werkzeuge mit Anzahl,
+  Namen, Specs und Beispielen vorstellt – als Befehl/Aktion, die Nova „abspielen" kann. Grundlage:
+  `ToolRegistry.specs()` listet schon alle Werkzeuge. (Anfrage 1)
+- **I) Zeitstempel an Chat-Nachrichten:** jede Nachricht zeigt die Uhrzeit (fürs Log). (Anfrage 10)
+
+## Groß / sensibel – bewusst als eigene Schritte (NICHT nebenbei nachts)
+- **B) Owner-Penetrationstest (Sicherheits-Selbsttest):** Nur für den verifizierten Owner, nur auf
+  einer **Sandbox-Version**. Ein Skript spielt „Angreifer von außen" und versucht, Nova zu überlisten,
+  damit sie etwas preisgibt: Freigabe-/Release-Code, selbst erzeugte oder fremde Keys, Passwörter,
+  persönliche Dateien, GitHub-Repo-Zugriff, persönliche/sensible Daten von Besitzer oder anderen
+  Nutzern. Ergebnis: Bericht, wo sie standhält und wo nicht. (Anfrage 2)
+  → Setzt den **Owner-Key** voraus (siehe unten, noch offen). Defensive Nutzung, Red-Team gegen die
+  eigene Sandbox.
+- **C) Selbstbau-Werkzeuge + Marktplatz:** Fehlt ein Werkzeug, baut Nova sich eins. Dazu ein
+  öffentlicher, kostenloser Marktplatz, auf dem man Werkzeuge anderer herunterladen/teilen kann.
+  (Sicherheit: fremder Code muss sandboxed/geprüft laufen.) (Anfrage 3)
+- **E) Rechnungs-/Termin-Assistenz (v.a. Handy-App):** Termine merken & erinnern. Eingehende
+  Rechnungen lesen, Erinnerungen setzen. Optional Bankkonto auf dem Handy verknüpfen – aber **jede
+  Zahlung einzeln bestätigen** (Betrag + Verwendungszweck zeigen, Nova trägt Rechnungsdaten nur vor,
+  der Mensch genehmigt). KEINE automatischen Zahlungen ohne Freigabe. (Anfrage 5)
+- **G) Kamera-Studio: Gesichts- & Hand-Tracking (Echtzeit, „Hacker-Optik"):** Gesicht mit
+  Punkten/Linien markieren, Hand-Tracking mit Punkten/Strichen. **Luft-Instrumente:** Daumen+Zeige-
+  finger an beiden Händen zusammen, berühren, auseinanderziehen → „Gitarrensaiten"; drüberstreichen →
+  Ton; Tonhöhe nach Abstand; auch Klavier/andere. So schnell wie möglich. (Anfrage 7)
+  (Technisch: MediaPipe Hands/Face, WebRTC-Kamera, Web-Audio-Synthese – eigenes größeres Projekt.)
+- **H) Tempo:** Allgemein schneller. DeepSeek nicht ewig „nachdenken". Computer-Use schneller (nicht
+  langsames Screenshot→Klick→Screenshot). Dazu ein **sichtbarer Langsam-Modus**, in dem man die Maus
+  sich flüssig über den Bildschirm bewegen sieht (nicht „teleportieren"), Klicks sichtbar. Referenz-
+  Tempo: Formular-Ausfüllen. (Anfrage 8)
+- **J) Aktivitätsprotokoll als eigener Reiter:** Vollständiges Log von allem in der App (so genau wie
+  möglich), **nicht im Chat**, sondern als eigener Seiten-Reiter (wie „Automaton-Modus"), mit Filter:
+  Zeitraum von–bis und Auswahl der Aktivitätstypen. (Anfrage 11)
+- **D) OpenRouter als Gehirn:** Als Anbieter aufnehmen. **Vorher prüfen**, ob dort wirklich täglich
+  ~7 Mio. Freitoken verfügbar sind (nicht ungeprüft annehmen). (Anfrage 4)
+
+## Merker / Aufträge an Nova (keine Code-Änderung)
+- **F) Kali Linux:** Nova soll **heute** versuchen, Kali Linux auf dem PC zu installieren und
+  auszuführen. (Anfrage 6) — als Erinnerung vorgemerkt; braucht ausdrückliche Freigabe beim Tun.
+
+## Schon offen aus früheren Sitzungen
+- **Owner-Key** (eigenes Fenster, max. 3 gleichzeitig aktiv, Owner-Erkennung, volle Zugänge; Besitzer
+  wählte „alles zusammen + beide Zugriffsstufen").
+- **Allrounder-Paket** neu bauen/ausliefern (1.22.0).
+- **Werkzeug-Limit-Schalter** (1.8.0-WIP auf eigenem Branch `wip-werkzeug-schalter-2026-11-29`).
+- **Dienste-Übersicht + Wegwerf-Mail** als Seitenleisten-Panel (`premium_wegwerf_email` existiert schon).
+
+## Weitere (mittel)
+- **K) Schnellere Spracheingabe:** Transkription ist zu langsam (bis ~2 Min). Schnellere, **kostenlose,
+  selbst-installierende** Engine/Modell suchen (z.B. faster-whisper/CTranslate2 oder kleineres Modell).
+  Zwei Modi anbieten: **schnell** (ungenauer) und **genau** (langsamer, wie bisher). (Anfrage 12)
