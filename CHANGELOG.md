@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.34.1 – 2026-12-01
+
+- **Kleiner Sicherheits-Feinschliff am Aktivitäts-Verlauf.** Fügst du aus Versehen einen API-Schlüssel direkt in eine Nachricht ein, wird er im neuen Aktivitäts-Verlauf jetzt **maskiert** gespeichert statt vollständig (Befehls-Argumente werden dort ohnehin nicht protokolliert). Der Verlauf bleibt wie bisher **nur lokal** auf deinem PC – es ging also nie etwas nach außen.
+
 ## 1.34.0 – 2026-12-01
 
 - **Uhrzeit an jeder Chat-Nachricht – auch nach dem Neuladen.** Deine Nachrichten und Novas Antworten zeigten die Uhrzeit bisher nur, solange das Fenster offen blieb; nach einem Neustart oder Gesprächswechsel war sie weg. Jetzt merkt sich Nova die **echte Uhrzeit jeder Nachricht** und zeigt sie auch im wieder geladenen Verlauf an. Rein zur Anzeige – am Gespräch mit dem Modell ändert sich dadurch nichts.

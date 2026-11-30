@@ -1119,16 +1119,9 @@ class AppController(CLI):
         if images and _mask_key(text)[0].startswith("/"):
             return {"ok": False, "error": schoen("Befehle (mit / am Anfang) und Schluessel bitte ohne Bilder "
                                                  "schicken.")}
-        try:   # die Nachricht ins Aktivitaets-Protokoll (nach den Schluessel-/Befehls-Pruefungen oben,
-            from .. import aktivitaet as _akt   # damit nie ein Schluessel oder Generator-Passwort protokolliert wird)
-            root = getattr(self.config, "project_root", None)
-            if root is not None and text:
-                if text.startswith("/"):
-                    _akt.erfassen(root, "nachricht", text.split()[0])   # nur der Befehlsname, keine Argumente
-                else:
-                    _akt.erfassen(root, "nachricht", _mask_key(text)[0])
-        except Exception:  # noqa: BLE001
-            pass
+        # die Nachricht ins Aktivitaets-Protokoll (hier, nach den Schluessel-/Befehls-Pruefungen oben,
+        # damit nie ein Schluessel oder Generator-Passwort protokolliert wird)
+        self._nachricht_protokollieren(text)
         try:
             bilder, anzeigen = self._bilder_annehmen(images)
         except BildFehler as exc:
@@ -3440,6 +3433,27 @@ class AppController(CLI):
         if root:
             aktivitaet.leeren(root)
         return {"ok": True}
+
+    def _nachricht_protokollieren(self, text: str) -> None:
+        """Eine Nutzer-Nachricht ins Aktivitaets-Protokoll. Befehle (mit /) nur als Name - die
+        Argumente koennten ein Schluessel/Generator-Passwort sein; sonstiger Text mit maskierten
+        Schluesseln. Darf eine Nachricht nie stoeren (Fehler werden still geschluckt)."""
+        try:
+            from .. import aktivitaet
+            root = getattr(self.config, "project_root", None)
+            if root is None or not text:
+                return
+            if text.startswith("/"):
+                aktivitaet.erfassen(root, "nachricht", text.split()[0])   # nur der Befehlsname, keine Argumente
+            else:
+                # _mask_key[0] enthaelt bei einem erkannten Schluessel den KLARTEXT-Schluessel
+                # ("/schluessel <key>"); die maskierte Anzeige steht in [1]. Also [1] bevorzugen,
+                # damit nie ein ganzer Schluessel ins Protokoll gelangt; ohne Schluessel ist [1]
+                # None -> dann der normale Text.
+                gezeigt = _mask_key(text)
+                aktivitaet.erfassen(root, "nachricht", gezeigt[1] or gezeigt[0])
+        except Exception:  # noqa: BLE001
+            pass
 
     # -- Schalter -----------------------------------------------------------------
     def toggle(self, name: str, value: bool) -> None:

@@ -43,6 +43,23 @@ def _eintraege(ctl):
     return ctl.aktivitaet_lesen(limit=50)["eintraege"]
 
 
+def test_nachricht_protokoll_schuetzt_geheimnisse(tmp_path):
+    """Sicherheit: ins Aktivitaets-Protokoll darf NIE ein ganzer Schluessel/ein Befehls-Argument,
+    das ein Geheimnis sein koennte."""
+    ctl = _ctl(tmp_path)
+    ctl._nachricht_protokollieren("/novaaiupdate GEHEIMER-CODE-123")   # Befehl: nur der Name
+    fake = "sk-" + "a" * 48                                            # erkannter API-Schluessel
+    ctl._nachricht_protokollieren("mein key ist " + fake)
+    ctl._nachricht_protokollieren("Hallo wie gehts")                   # normal: unveraendert
+    ctl._nachricht_protokollieren("")                                  # leer: nichts
+    texte = [e["text"] for e in ctl.aktivitaet_lesen(typen=["nachricht"])["eintraege"]]
+    assert "/novaaiupdate" in texte
+    assert all("GEHEIMER-CODE-123" not in t for t in texte)   # kein Befehls-Argument
+    assert all(fake not in t for t in texte)                  # nie der ganze Schluessel
+    assert "Hallo wie gehts" in texte
+    assert "" not in texte
+
+
 def test_erfassung_aus_ereignissen(tmp_path):
     """Die Capture-Logik (_aktivitaet_merken in _event) haelt Werkzeug/Agent/Hinweis fest -
     und ignoriert haeufige Ereignisse (mic/thinking/state)."""
