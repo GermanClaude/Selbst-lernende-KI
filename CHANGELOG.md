@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.34.0 – 2026-12-01
+
+- **Uhrzeit an jeder Chat-Nachricht – auch nach dem Neuladen.** Deine Nachrichten und Novas Antworten zeigten die Uhrzeit bisher nur, solange das Fenster offen blieb; nach einem Neustart oder Gesprächswechsel war sie weg. Jetzt merkt sich Nova die **echte Uhrzeit jeder Nachricht** und zeigt sie auch im wieder geladenen Verlauf an. Rein zur Anzeige – am Gespräch mit dem Modell ändert sich dadurch nichts.
+
 ## 1.33.0 – 2026-12-01
 
 - **Nachrichten-Farben selbst einstellen (ohne Nova fragen zu müssen).** Neuer Reiter **„Nachrichten-Farben"** in der Seitenleiste: dort wählst du mit einem Klick die **Farbe deiner eigenen Nachrichten-Blasen**, die **Farbe von Novas Blasen** und den **Chat-Hintergrund** direkt aus (Farbwähler je Zeile, „Zurücksetzen" pro Farbe). Die **Textfarbe wird automatisch** passend hell oder dunkel gewählt, damit alles gut lesbar bleibt. Änderungen **wirken sofort** und bleiben gespeichert – und ein Update überschreibt dein Aussehen nie. (Für ein ganzes Hintergrundbild oder eine fertige Design-Vorlage wie „Dracula" sag es weiterhin einfach Nova.)

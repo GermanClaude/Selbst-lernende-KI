@@ -2937,12 +2937,16 @@
     updateStatus();
   }
 
-  /** Uhrzeit HH:MM fuer den Zeitstempel einer Nachricht. */
-  function uhrzeitJetzt() { const d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
-  function zeitEl() { return h("span", "msg-time", uhrzeitJetzt()); }
+  /** Uhrzeit HH:MM fuer den Zeitstempel einer Nachricht. Ohne Argument: jetzt (Live-Nachricht);
+   *  mit zeit (Epoch-Sekunden aus dem Verlauf): die echte Entstehungszeit der Nachricht. */
+  function uhrzeitJetzt(zeit) {
+    const d = (zeit != null && isFinite(Number(zeit))) ? new Date(Number(zeit) * 1000) : new Date();
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+  function zeitEl(zeit) { return h("span", "msg-time", uhrzeitJetzt(zeit)); }
 
   /** Nutzer-Blase. imgs: [{src, name}] – Miniaturen ueber dem Text (Klick = Grossansicht). */
-  function addUser(text, imgs) {
+  function addUser(text, imgs, zeit) {
     const t = String(text == null ? '' : text);
     const list = Array.isArray(imgs) ? imgs.filter((b) => b && b.src) : [];
     const row = h('div', 'msg user' + (t.trim().startsWith('/') && !list.length ? ' cmd' : ''));
@@ -2952,7 +2956,9 @@
       if (t.trim()) col.append(h('div', 'bubble', t));
       row.append(col);
     } else row.append(h('div', 'bubble', t));
-    if (!histBuilding) row.append(zeitEl());
+    // Live-Nachricht: aktuelle Uhrzeit. Verlauf-Aufbau: die gespeicherte Zeit (sonst nichts).
+    if (!histBuilding) row.append(zeitEl(zeit));
+    else if (zeit != null) row.append(zeitEl(zeit));
     msgs.append(row);
     added();
     return row;
@@ -3331,7 +3337,7 @@
 
   /** Eine KI-Antwort (Sprechblase) mit Text-Abschnitten, Chips, Agenten. */
   class Reply {
-    constructor() {
+    constructor(zeit) {
       this.row = h('div', 'msg ai');
       this.row.append(aiAvatar());
       const col = h('div', 'ai-col');
@@ -3340,7 +3346,9 @@
       this.live = h('div', 'live');
       this.bubble.append(this.content, this.live);
       this.meta = h('div', 'meta');
+      // Live-Antwort: aktuelle Uhrzeit. Verlauf-Aufbau: die gespeicherte Zeit (sonst nichts).
       if (!histBuilding) this.meta.append(zeitEl());
+      else if (zeit != null) this.meta.append(zeitEl(zeit));
       col.append(this.bubble, this.meta);
       this.row.append(col);
       this.seg = null;
@@ -10588,7 +10596,7 @@
     if (m.role === 'assistant') {
       const list = histImgs;
       histImgs = [];
-      const r = new Reply();
+      const r = new Reply(m.zeit);
       for (const ev of list) r.image(ev);
       r.text(text);
       r.finish('done');
@@ -10596,7 +10604,7 @@
     }
     flushHistImgs();
     if (m.role === 'user') {
-      addUser(text, HL.normBilder(m.images).map(serverImg).filter(Boolean));
+      addUser(text, HL.normBilder(m.images).map(serverImg).filter(Boolean), m.zeit);
       if (text.trim()) rememberOwn(text.trim());
     } else if (m.role === 'notice') {
       if (m.level === 'afk') addAfkNotice(text); // AFK-Schritt (Trennzeile) oder Bericht (Karte)

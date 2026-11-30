@@ -1448,7 +1448,7 @@ class AppController(CLI):
 
     def _user_message(self, text: str, images: list | None, client_id: str | None) -> dict:
         """Deine Nachricht in den Verlauf und ins Fenster (Bilder nur als URL, nie Base64)."""
-        entry: dict = {"role": "user", "text": text}
+        entry: dict = {"role": "user", "text": text, "zeit": time.time()}   # zeit: nur fuer die Anzeige
         if images:
             entry["images"] = [dict(i) for i in images]
         if client_id:
@@ -2104,7 +2104,8 @@ class AppController(CLI):
                 self._event({"type": "retract"})
                 return
             self.brain.provider.abort_turn(snapshot, text)
-            self.history.append({"role": "assistant", "text": "".join(self._answer_parts) + "\n\n*(angehalten)*"})
+            self.history.append({"role": "assistant", "text": "".join(self._answer_parts) + "\n\n*(angehalten)*",
+                                 "zeit": time.time()})   # zeit: nur fuer die Anzeige
             self._event({"type": "thinking", "on": False})
             self._event({"type": "stopped"})
             return
@@ -2124,7 +2125,8 @@ class AppController(CLI):
             return
         if sehen:
             self.brain.provider.als_wortmeldung(snapshot)  # zaehlt nicht als deine Nachricht, nie ins Gedaechtnis
-        self.history.append({"role": "assistant", "text": "".join(self._answer_parts) or answer})
+        self.history.append({"role": "assistant", "text": "".join(self._answer_parts) or answer,
+                             "zeit": time.time()})   # zeit: nur fuer die Anzeige
         self._event({"type": "thinking", "on": False})
         self._event({"type": "done"})
         self._last_answer = "".join(self._answer_parts) or answer
