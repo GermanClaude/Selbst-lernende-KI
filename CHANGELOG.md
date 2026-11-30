@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.26.0 – 2026-11-30
+
+- **Fragen zu Novas eigener Kennung/Status: direkte Antwort statt Code-Durchsuchen.** Fragst du nach Novas **Geräte-Kennung**, ihrem **Premium-Status/Rang** oder ihrer **Version**, liest sie das jetzt aus einem eigenen Nur-Lese-Werkzeug (`mein_status`) ab – statt in ihrem eigenen Code oder in Dateien danach zu suchen (das hattest du zu Recht als unschön gemeldet). Schneller, sauberer und bleibt in ihrem geschützten Bereich.
+
 ## 1.25.0 – 2026-11-30
 
 - **Musik: Nova komponiert jetzt echte, abspielbare Stücke – kostenlos und offline.** Bisher hat Nova im Musik-Modus nur Texte, Akkorde und Ideen geschrieben. Jetzt kann sie ein kurzes, vollständiges Musikstück (Melodie + Akkorde) als **MIDI-Datei** komponieren, die du mit jedem Media-Player oder Musikprogramm abspielst – **ohne Internet, ohne Kosten, alles lokal**. Sag ihr einfach, was für eine Melodie oder ein Lied du möchtest (Stimmung/Stil). Die Datei landet im Arbeitsordner unter `musik/`.

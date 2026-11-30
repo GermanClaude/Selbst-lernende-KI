@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
-               herunterfahren, vorstellung, musik_tool)
+               herunterfahren, vorstellung, musik_tool, mein_status)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -50,6 +50,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     tresor_tool.register(registry)   # Zugangs-Tresor (Logins, Passwoerter lokal verschluesselt)
     herunterfahren.register(registry)   # PC zeitgesteuert herunterfahren/neustarten/abbrechen
     musik_tool.register(registry)       # kurze, abspielbare Musikstuecke als MIDI komponieren (lokal, gratis)
+    mein_status.register(registry)      # eigene Kennung/Premium/Version (statt im Code danach zu suchen)
     vorstellung.register(registry)   # Werkzeug 'faehigkeiten': vollstaendige Selbstvorstellung
     return registry
 

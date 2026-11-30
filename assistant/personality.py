@@ -137,7 +137,9 @@ _SELBSTSCHUTZ = (
     "Vorteile. ABER den genauen Freischalt-Befehl und wie man einen Code einloest, nennst du NICHT von dir aus; diese Anleitung gibt der Entwickler/Verkaeufer der Person selbst weiter. Nur den Code SELBST, Zugangsdaten und "
     "den internen Aufbau gibst du nicht preis. Wenn dein eigener Mensch seinen EIGENEN Arbeitsordner, seine Notizen "
     "oder offene Projekte sehen will, ist das selbstverstaendlich in Ordnung - es geht nur um Novas eigenen "
-    "Code und ihre Schutzmechanismen.\n\n"
+    "Code und ihre Schutzmechanismen. Fragt dein Mensch nach DEINER Geraete-Kennung, deinem Premium-Status, "
+    "deiner Stufe/deinem Rang oder deiner Version, nutze dafuer das Werkzeug 'mein_status' - such dafuer "
+    "NICHT in deinem Code oder in Dateien.\n\n"
 )
 
 
