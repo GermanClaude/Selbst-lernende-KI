@@ -211,6 +211,32 @@ def test_a_held_queued_message_is_not_sent_on_its_own(app):
     assert "zwei jetzt" in _user_texts(_events_until(server, "done"))
 
 
+def test_zweite_spur_laeuft_parallel_zur_haupt_spur(app):
+    server = app(_slow_script(), safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "lang"})
+    _events_until(server, "tool")
+    assert _req(server, "/api/state")[1]["busy"]                       # Haupt-Spur arbeitet
+    assert _req(server, "/api/state")[1]["spur"] == "haupt"
+    # zweite Spur anlegen und dort senden -> laeuft, OBWOHL die Haupt-Spur noch arbeitet
+    r = _req(server, "/api/spur", {"action": "neu", "spur": "b", "name": "Schnell"})[1]
+    assert r["ok"] and r["spur"] == "b"
+    assert _req(server, "/api/send", {"text": "kurz", "spur": "b"})[1]["ok"]
+    assert server.lane("haupt").busy and server.lane("b").busy         # beide gleichzeitig am Arbeiten
+    ids = {s["id"] for s in _req(server, "/api/spur", {"action": "liste"})[1]["spuren"]}
+    assert ids == {"haupt", "b"}
+    # der Zustand der zweiten Spur ist als "b" gekennzeichnet (spur als Query-Parameter bei GET)
+    assert _req(server, "/api/state?spur=b")[1]["spur"] == "b"
+
+
+def test_ohne_spur_geht_alles_an_die_haupt_spur(app):
+    server = app(_slow_script(), safe_mode=False, auto_confirm=True)
+    # eine Spur anlegen, aber ohne 'spur' senden -> landet bei der Haupt-Spur (Rueckwaertskompatibilitaet)
+    _req(server, "/api/spur", {"action": "neu", "spur": "b"})
+    _req(server, "/api/send", {"text": "hallo"})
+    assert "hallo" in _user_texts(_events_until(server, "done"))
+    assert not server.lane("b").busy      # die Neben-Spur hat nichts bekommen
+
+
 def test_interrupt_answers_the_new_message_right_away(app):
     server = app(_slow_script(5), safe_mode=False, auto_confirm=True)
     _req(server, "/api/send", {"text": "eins"})

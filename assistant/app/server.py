@@ -102,7 +102,8 @@ class AppServer:
         self._fehlversuche: dict[str, list[float]] = {}   # Absender -> Zeiten falscher Schluessel
         self._fehl_lock = threading.Lock()
         self.hub = EventHub()
-        self.controller = None
+        self.controller = None       # = die Haupt-Spur (Rueckwaertskompatibilitaet)
+        self.lanes: dict = {}        # spur-id -> Controller (parallele Chat-Spuren)
         self._factory = controller_factory
         self.httpd = ThreadingHTTPServer((host, port), self._handler_class())
         self.httpd.daemon_threads = True
@@ -129,17 +130,87 @@ class AppServer:
         return f"http://127.0.0.1:{self.port}/?t={self.token}"
 
     def start(self) -> None:
-        self.controller = self._factory(self.hub.broadcast)
+        self.controller = self._factory(self.hub.broadcast)   # Haupt-Spur: Events ungetaggt (wie bisher)
+        try:
+            self.controller.spur = "haupt"
+            self.controller.spur_name = "Haupt"
+        except Exception:  # noqa: BLE001 - z.B. ein Test-Dummy ohne diese Felder
+            pass
+        self.lanes = {"haupt": self.controller}
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
 
     def stop(self) -> None:
         self.stopping.set()
         self.hub.broadcast({"type": "bye"})
+        for spur in [s for s in getattr(self, "lanes", {}) if s != "haupt"]:
+            try:
+                self.lane_schliessen(spur)
+            except Exception:  # noqa: BLE001
+                pass
         try:
             self.httpd.shutdown()
             self.httpd.server_close()
         except Exception:  # noqa: BLE001
             pass
+
+    # -- Parallele Chat-Spuren ----------------------------------------------------
+    # Jede Spur ist ein eigener Controller (eigener Provider, busy, Warteschlange, Arbeits-Thread,
+    # Gespraechsfaden) -> echte Parallelitaet. Die Haupt-Spur bleibt server.controller; globale
+    # Hintergrund-Dienste laufen nur dort (startup vs. startup_nebenspur).
+    def lane(self, spur):
+        """Controller einer Spur; leer/unbekannt -> Haupt-Spur (so bleibt alles Alte unveraendert)."""
+        return self.lanes.get(spur) or self.controller
+
+    def _lane_broadcast(self, spur):
+        hub = self.hub
+        def bc(ev):
+            hub.broadcast(ev if ev.get("spur") else dict(ev, spur=spur))
+        return bc
+
+    def lane_neu(self, spur, name=""):
+        if not spur or spur == "haupt":
+            return self.controller
+        if spur in self.lanes:
+            return self.lanes[spur]
+        ctl = self._factory(self._lane_broadcast(spur))
+        ctl.primary = False
+        ctl.spur = spur
+        ctl.spur_name = name or spur
+        try:
+            ctl.startup_nebenspur()
+        except Exception:  # noqa: BLE001 - eine Neben-Spur darf den Server nie stoppen
+            logger.exception("Neben-Spur %s konnte nicht starten", spur)
+        self.lanes[spur] = ctl
+        return ctl
+
+    def lane_liste(self):
+        return [{"id": s, "name": getattr(c, "spur_name", "") or s, "busy": bool(getattr(c, "busy", False))}
+                for s, c in self.lanes.items()]
+
+    def lane_schliessen(self, spur):
+        ctl = self.lanes.pop(spur, None) if spur != "haupt" else None
+        if ctl is not None and ctl is not self.controller:
+            try:
+                ctl.shutdown()
+            except Exception:  # noqa: BLE001
+                logger.exception("Neben-Spur %s schliessen", spur)
+
+    def spur_aktion(self, body):
+        aktion = str((body or {}).get("action") or "liste")
+        if aktion == "liste":
+            return {"ok": True, "spuren": self.lane_liste()}
+        if aktion == "neu":
+            spur = str((body or {}).get("spur") or "") or ("spur-" + secrets.token_hex(3))
+            ctl = self.lane_neu(spur, str((body or {}).get("name") or ""))
+            return {"ok": True, "spur": spur, "spuren": self.lane_liste(),
+                    "state": ctl.state() if hasattr(ctl, "state") else None}
+        if aktion == "schliessen":
+            spur = str((body or {}).get("spur") or "")
+            if spur in ("", "haupt"):
+                return {"ok": False, "error": "Die Haupt-Spur bleibt bestehen."}
+            self.lane_schliessen(spur)
+            return {"ok": True, "spuren": self.lane_liste()}
+        return {"ok": False, "error": "Unbekannte Aktion."}
 
     # -- Anfragen -----------------------------------------------------------------
     def _handler_class(self):
@@ -218,7 +289,7 @@ class AppServer:
                     return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
                 if not self._token_ok(query):
                     return self._deny()
-                ctl = server.controller
+                ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
                 if url.path == "/api/events":
                     return self._events()
                 if url.path == "/api/geraet/auftrag":   # die Handy-App holt Auftraege ab (wartet bis zu 25 s)
@@ -473,7 +544,10 @@ class AppServer:
                 return self._json(server.controller.kamera_bild(data))
 
             def _post(self, url, body: dict):
-                ctl = server.controller
+                spur = str((body or {}).get("spur") or "")
+                if url.path == "/api/spur":            # parallele Chat-Spuren: neu / liste / schliessen
+                    return self._json(server.spur_aktion(body))
+                ctl = server.lane(spur)                # fehlt spur -> Haupt-Spur
                 if url.path == "/api/frage":           # Sprachbefehl vom Handy: wartet auf die Antwort
                     return self._json(ctl.frage(str(body.get("text") or "")))
                 if url.path == "/api/aufwachen":       # Wachwort gehoert (assistant/wachwort.py)

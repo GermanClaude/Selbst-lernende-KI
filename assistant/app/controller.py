@@ -179,9 +179,12 @@ def _afk_noise(text: str) -> bool:
 
 
 class AppController(CLI):
-    def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None):
+    def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
+                 primary: bool = True, spur: str = "haupt"):
         super().__init__(config, started_by=started_by)
         self.broadcast = broadcast
+        self.primary = primary   # True = Haupt-Spur: globale Hintergrund-Dienste laufen nur hier
+        self.spur = spur         # Kennung dieser Spur (parallele Chat-Spuren); "haupt" = die urspruengliche
         self.brain.provider.wait_fn = lambda: self._event({"type": "thinking", "on": True})
         self.tool_ctx.extra["cancel_event"] = self.brain.provider.cancel_event
         self.tool_ctx.extra["tresor_filler"] = lambda daten: __import__("assistant.tresor", fromlist=["x"]).tippe_login(daten, self.config.ki.name)
@@ -261,6 +264,7 @@ class AppController(CLI):
             "model": self.config.active_model,
             "model_name": schoen(kurzbeschreibung(self.config)),
             "busy": self.busy,
+            "spur": self.spur,   # welche parallele Chat-Spur dieser Zustand ist ("haupt" = die urspruengliche)
             "max_bilder": max(1, int(self.config.bilder.max_bilder_pro_nachricht or 10)),
             "queue": [{"id": item["id"], "text": item["shown"] or item["text"],
                        "held": bool(item.get("held")),
@@ -3549,6 +3553,15 @@ class AppController(CLI):
             "auftrag": lambda ziel, text: agenten.auftrag_geben(root(), ziel, text),
             "schliessen": lambda ziel="": agenten.schliessen(root(), ziel),
         }
+
+    def startup_nebenspur(self) -> None:
+        """Start einer PARALLELEN Neben-Spur (nicht die Haupt-Spur): nur das, was pro Spur gebraucht wird -
+        eigenes Dauer-Autospeichern und die Werkzeug-Verdrahtung. Globale Hintergrund-Dienste (Zeitplan,
+        Proaktiv, Gedaechtnis-Abgleich, Wachwort, Telemetrie, Update-/Premium-/Feedback-Wache, Handy) laufen
+        bewusst NUR in der Haupt-Spur, damit sie nicht doppelt feuern."""
+        self._autosave_starten()
+        self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech
+        self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen
 
     def startup(self) -> None:
         """Nach dem Oeffnen des Fensters: Hinweise und (hoechstens taeglich) Update-Pruefung."""
