@@ -60,6 +60,7 @@ class Brain:
         self.compact_interrupted = False
         tool_ctx.extra["agent_runner"] = self.run_agent
         tool_ctx.extra["config"] = config
+        tool_ctx.extra["registry"] = registry   # fuer das Werkzeug "faehigkeiten" (Selbstvorstellung)
         tool_ctx.extra.setdefault("on_model", self.model_changed)
 
     def model_changed(self) -> None:

@@ -2750,6 +2750,10 @@
     updateStatus();
   }
 
+  /** Uhrzeit HH:MM fuer den Zeitstempel einer Nachricht. */
+  function uhrzeitJetzt() { const d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function zeitEl() { return h("span", "msg-time", uhrzeitJetzt()); }
+
   /** Nutzer-Blase. imgs: [{src, name}] – Miniaturen ueber dem Text (Klick = Grossansicht). */
   function addUser(text, imgs) {
     const t = String(text == null ? '' : text);
@@ -2761,6 +2765,7 @@
       if (t.trim()) col.append(h('div', 'bubble', t));
       row.append(col);
     } else row.append(h('div', 'bubble', t));
+    if (!histBuilding) row.append(zeitEl());
     msgs.append(row);
     added();
     return row;
@@ -3148,6 +3153,7 @@
       this.live = h('div', 'live');
       this.bubble.append(this.content, this.live);
       this.meta = h('div', 'meta');
+      if (!histBuilding) this.meta.append(zeitEl());
       col.append(this.bubble, this.meta);
       this.row.append(col);
       this.seg = null;

@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.9.0 – 2026-11-30
+
+- **„Was kannst du?" / „Was ist neu?" – die große Show:** Frag Nova einfach, was sie alles kann –
+  sie stellt dir jetzt **alle Werkzeuge** vor (aktuell über 50), schön nach Themen gruppiert, mit
+  Kurzbeschreibung, und sagt dir obendrein, was in der neuesten Version neu ist. Im Terminal geht das
+  sofort mit `/kann`.
+- **Uhrzeit an jeder Nachricht:** Jede Chat-Nachricht zeigt jetzt dezent die Uhrzeit – praktisch als
+  kleines Protokoll, wann was gesagt wurde.
+
 ## 1.8.0 – 2026-11-30
 
 - **Zwei neue Looks zum Umschalten** (oben rechts auf das Paletten-Symbol → Stil):

@@ -4192,3 +4192,8 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 }
 /* kleiner Hinweis, dass die Assistenz die Buehne hat: die Seitenleisten-Ueberschrift traegt Akzent */
 :root[data-assistenz="an"] .sb-assistenz > .sb-heading { color: var(--accent-text); }
+
+/* Zeitstempel an Nachrichten (Log) */
+.msg-time { font-size: calc(10.5px * var(--font-scale)); color: var(--text-3); opacity: .75; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.msg.user .msg-time { flex-basis: 100%; margin-top: 2px; padding-left: 2px; }
+.msg.ai .meta .msg-time { margin-left: 2px; }

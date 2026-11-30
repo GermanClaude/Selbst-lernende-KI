@@ -59,3 +59,13 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 - **K) Schnellere Spracheingabe:** Transkription ist zu langsam (bis ~2 Min). Schnellere, **kostenlose,
   selbst-installierende** Engine/Modell suchen (z.B. faster-whisper/CTranslate2 oder kleineres Modell).
   Zwei Modi anbieten: **schnell** (ungenauer) und **genau** (langsamer, wie bisher). (Anfrage 12)
+- **L) Webcrawler-Baukasten (SCP-Style):** Nova baut Crawler, die nach eingegebenen Begriffen alles
+  durchsuchen. Sichtbares Fenster: live anzeigen, was gerade durchsucht wird und welche Infos gefunden
+  werden; am Ende alles zu einer Zusammenfassung/„Dossier" zusammensetzen. Optik: „Geister-Tippen"
+  (Text erscheint wie von selbst getippt), damit es cool aussieht. (Anfrage 13)
+- **M) Code-Generator härten (Sicherheit + Penetrationstests):** Den Premium-Codegenerator
+  (`premium-git/werkzeuge/codegenerator.py`) sicherer machen und systematisch durchtesten (Angriffe
+  gegen Signatur, Freischaltliste, Admin-Token, Selbst-Update, Entschlüsselung). Zudem mit den neuen
+  Inhalten aktualisieren (Owner-Key, Allrounder, neue Stufen) – setzt diese voraus. Sensibel: privater
+  Schlüssel, Code-Signatur – nur mit Sorgfalt, nicht nebenbei. (Anfrage 14)
+  Bereits erledigt: Selbst-Update-404 behoben (1.22.0, holt jetzt die verschlüsselte `.enc`).

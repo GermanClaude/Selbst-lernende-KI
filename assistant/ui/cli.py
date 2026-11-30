@@ -6,6 +6,7 @@ Sprechen (bei leerer Eingabezeile): F2 gedrueckt HALTEN und sprechen, loslassen 
 
 Sonderbefehle (mit '/' beginnen):
   /hilfe              - Hilfe anzeigen
+  /kann               - zeigt ALLE Werkzeuge/Faehigkeiten (und was neu ist)
   /sprache            - Stand der Spracheingabe (F2) anzeigen
   /sprache einrichten - Spracheingabe installieren
   /sprache vorlesen   - Antworten vorlesen an/aus
@@ -3127,6 +3128,9 @@ class CLI:
             return True
         if base in ("/hilfe", "/help"):
             print(__doc__)
+        elif base in ("/kann", "/faehigkeiten", "/show"):
+            from ..tools import vorstellung
+            print(_c(vorstellung.uebersicht(self.registry, __version__, self.config.project_root), CYAN))
         elif base == "/status":
             self._print_status()
         elif base == "/codewort":        # Codewort-Schutz: Eingabe bleibt lokal, geht nie ans Modell
