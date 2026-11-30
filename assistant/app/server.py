@@ -50,6 +50,19 @@ _KAMERA_TYPEN = ("image/jpeg", "image/png", "image/webp")
 _ZU_GROSS = ("Die Nachricht ist zu gro\u00df (h\u00f6chstens 40 MB). Bitte weniger oder kleinere "
              "Bilder anh\u00e4ngen.")
 
+# Freundliche Seite statt rohem {"ok":false,...}, wenn ein BROWSER eine veraltete Adresse oeffnet
+# (z.B. ein altes Ersatz-Fenster nach einem Neustart) - sonst steht da nur "nicht erlaubt".
+_VERALTET_HTML = (
+    "<!doctype html><html lang=de><head><meta charset=utf-8>"
+    "<meta name=viewport content='width=device-width,initial-scale=1'><title>Nova</title>"
+    "<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#111318;color:#e6e8ee;"
+    "display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}"
+    ".box{max-width:430px}h1{font-size:20px;margin:0 0 10px}p{color:#9aa0ac;line-height:1.55}</style></head>"
+    "<body><div class=box><h1>Diese Adresse ist veraltet</h1>"
+    "<p>Dieses Fenster geh\u00f6rt zu einer fr\u00fcheren Sitzung von Nova. Bitte schlie\u00dfe es und starte "
+    "Nova neu \u2013 dann \u00f6ffnet sich das aktuelle Fenster von selbst.</p></div></body></html>"
+).encode("utf-8")
+
 
 class EventHub:
     """Verteilt Ereignisse an alle offenen Fenster (jedes hat eine eigene Warteschlange)."""
@@ -266,6 +279,9 @@ class AppServer:
                 self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
             def _deny(self, code: int = 403) -> None:
+                # Oeffnet ein BROWSER eine veraltete Adresse, eine verstaendliche Seite statt rohem JSON.
+                if "text/html" in (self.headers.get("Accept") or "").lower():
+                    return self._send(code, _VERALTET_HTML, "text/html; charset=utf-8")
                 self._json({"ok": False, "error": "nicht erlaubt"}, code)
 
             def do_GET(self):  # noqa: N802
@@ -281,7 +297,7 @@ class AppServer:
                     return self._deny()
                 if url.path in ("/", "/index.html"):
                     if not self._token_ok(query):
-                        return self._send(403, "Bitte die App neu starten.".encode("utf-8"), "text/plain; charset=utf-8")
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("index.html")
                 if url.path.startswith("/static/"):
                     return self._static(url.path[len("/static/"):])

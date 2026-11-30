@@ -155,6 +155,10 @@ a = Analysis(
                    "assistant.spiel.profile.manor_lords",
                    "assistant.premium", "assistant.diagnose", "assistant.deinstallieren", "assistant.wachwort",
                    "assistant.zeitplan", "assistant.anruf_gespraech", "assistant.handy_app",
+                   # Freie Computerstimme (pyttsx3): der SAPI5-Treiber wird zur Laufzeit per Name geladen,
+                   # darum hier ausdruecklich - sonst fehlt die Stimme in der .exe ("pywintypes ...").
+                   "pyttsx3", "pyttsx3.drivers", "pyttsx3.drivers.sapi5",
+                   "win32com", "win32com.client", "pythoncom", "pywintypes",
                    "tkinter"] + sehen_imports + handy_imports + trans_imports
                   + hw_imports,
     hookspath=[],

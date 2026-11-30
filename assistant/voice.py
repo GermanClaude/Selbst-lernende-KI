@@ -9,11 +9,17 @@ die KI laeuft dann einfach per Tastatur weiter.
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 from .logging_setup import get_logger
 
 logger = get_logger()
+
+# pyttsx3/SAPI ist eine GETEILTE Engine (ein Singleton je Treiber): sprechen zwei Stimmen gleichzeitig
+# (z.B. die laufende Antwort und ein "Anhoeren"-Test), gibt es "run loop already started". Darum spricht
+# immer nur EINE zur Zeit - dieses Schloss serialisiert alle pyttsx3-Laeufe.
+_PYTTSX_LOCK = threading.Lock()
 
 
 class VoiceOutput:
@@ -508,12 +514,10 @@ class Speaker:
             with self._lock:
                 if generation != self._generation:
                     continue  # nach stop() nichts Altes mehr sprechen
-                try:
-                    self._engine.say(text)
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("Vorlese-Fehler: %s", exc)
             try:
-                self._engine.runAndWait()
+                with _PYTTSX_LOCK:   # nur EIN pyttsx3-Lauf gleichzeitig -> kein "run loop already started"
+                    self._engine.say(text)
+                    self._engine.runAndWait()
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Vorlese-Fehler: %s", exc)
             with self._lock:

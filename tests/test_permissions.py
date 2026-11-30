@@ -62,6 +62,15 @@ def test_shell_denylist_always_blocks(tmp_path):
     assert not pm.check_shell("sudo rm -rf / jetzt").allowed
 
 
+def test_shell_blocks_novas_own_secrets_even_with_full_access(tmp_path):
+    # Vollzugriff an UND confirm_fn sagt immer "ja" - trotzdem sind Novas eigene Kronjuwelen HART gesperrt.
+    pm = _pm(tmp_path, safe_mode=False, auto_confirm=True, vollzugriff=True)
+    assert not pm.check_shell("type %USERPROFILE%\\.nova-premium\\privat.pem").allowed
+    assert not pm.check_shell("cat ~/.nova-premium/pins.json").allowed
+    assert not pm.check_shell("copy data\\premium\\paket.zip woanders.zip").allowed
+    assert pm.check_shell("echo hallo").allowed   # normaler Befehl bleibt erlaubt
+
+
 def test_shell_blocked_in_safe_mode(tmp_path):
     pm = _pm(tmp_path, safe_mode=True)
     assert not pm.check_shell("echo hallo").allowed

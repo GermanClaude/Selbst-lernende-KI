@@ -140,6 +140,10 @@ class PermissionManager:
     ZUGANGS_MUSTER = (".nova-premium", ".ssh/id_", ".ssh\\id_", "git-credentials", "privat.pem", "\\.aws\\",
                       "/.aws/", "gh/hosts.yml", "github cli\\hosts.yml", ".netrc", ".pypirc", ".kube/config",
                       "\\.kube\\", ".docker/config.json", "\\.docker\\config.json")
+    # Novas EIGENE Kronjuwelen (privater Signierschluessel, Generator-Geheimnisse, Premium-Paket): fuer
+    # Shell-Befehle HART gesperrt - wie fuer die Datei-Werkzeuge, auch mit vollem Zugriff, ohne Nachfrage.
+    # (Externe Zugaenge wie SSH/AWS oben bleiben beim Nachfragen - die nutzt der Besitzer evtl. selbst.)
+    NOVA_GEHEIM = ("privat.pem", "nova-premium", "pins.json", "generator-lock", "data/premium", "data\\premium")
 
     def ist_zugangsdatei(self, resolved: Path) -> bool:
         try:
@@ -334,6 +338,10 @@ class PermissionManager:
         if self.away and not self.afk_handlungsfrei():
             return Decision(False, _away_denied())
         lowered = command.lower().strip().replace('"', "").replace("'", "")
+        # Novas eigene Kronjuwelen: HART gesperrt, unabhaengig von Vollzugriff/auto_confirm und ohne
+        # Nachfrage - diese liest kein Werkzeug und keine Shell (deterministisch, nicht nur Prompt-Weigerung).
+        if any(m in lowered for m in self.NOVA_GEHEIM):
+            return Decision(False, "Das sind Novas eigene Schluessel/Geheimnisse - dafuer gibt es keinen Shell-Zugriff.")
         # Vollzugriff hebt auch die Sperrliste auf - dann ist wirklich jeder Befehl erlaubt.
         if not self.settings.vollzugriff:
             for pattern in self.settings.shell_denylist:

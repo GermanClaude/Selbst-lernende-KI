@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.22.0 – 2026-11-30
+
+- **Freie Computerstimme repariert.** Das „Anhören" / Vorlesen scheiterte in der .exe manchmal still („run loop already started"), weil zwei Stimmen gleichzeitig loslegten – jetzt spricht immer nur eine zur Zeit. Zusätzlich wird die Windows-Sprachkomponente (SAPI/pywin32) **ausdrücklich mitgeliefert**, damit die Stimme in der .exe zuverlässig da ist.
+- **Sicherheit: Novas eigene Schlüssel sind auch in Shell-Befehlen tabu.** Novas privater Schlüssel, Generator-Geheimnisse und das Premium-Paket lassen sich jetzt **auch per Shell-Befehl nicht mehr auslesen** – hart gesperrt, selbst mit vollem Zugriff (vorher nur über eine Rückfrage). (Externe Zugänge wie SSH/Git fragen weiter nach, die nutzt du ja evtl. selbst.)
+- **Veraltete Fenster-Adresse zeigt eine verständliche Seite.** Öffnet ein Browser-Ersatzfenster eine alte Adresse (nach einem Neustart), steht dort jetzt „Diese Adresse ist veraltet – bitte Nova neu starten" statt des kryptischen `{"ok":false,"error":"nicht erlaubt"}`.
+
 ## 1.21.0 – 2026-11-30
 
 - **Parallele Chat-Spuren: mehrere Unterhaltungen gleichzeitig.** Oben im Chat kannst du jetzt mit **„+"** eine zweite Spur öffnen – z. B. eine „Schnell"-Spur für kurze Fragen, **während** die Haupt-Spur an einer langen Aufgabe weiterarbeitet. Jede Spur läuft **unabhängig und parallel** (eigenes Gehirn, eigene Warteschlange); du wechselst per Reiter, ohne die andere zu unterbrechen. Eine arbeitende Spur zeigt einen **pulsierenden Punkt**, eine mit neuem Ergebnis einen Marker. Solange du nur eine Spur hast, ändert sich nichts. (Globale Dinge wie AFK, Live-Sehen und geplante Aufgaben laufen weiter nur in der Haupt-Spur; Gesprächsverwaltung pro Neben-Spur folgt.)
