@@ -16,6 +16,7 @@ gesperrt, und ausschalten geht nur mit einem "aus"-Code. Befehl: /novaaiupdate (
 from __future__ import annotations
 
 import base64
+import datetime
 import hashlib
 import hmac
 import io
@@ -509,10 +510,23 @@ def features(root) -> list | None:
     return [str(x) for x in f] if isinstance(f, list) else None
 
 
+def _datum(ts) -> str:
+    """Zeitstempel als lesbares Datum. Windows' localtime() scheitert oberhalb von Jahr 3000 mit
+    OSError [Errno 22]; dann rechnen wir ersatzweise in UTC."""
+    try:
+        return time.strftime("%d.%m.%Y %H:%M", time.localtime(float(ts)))
+    except (OSError, OverflowError, ValueError):
+        try:
+            u = datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=float(ts))
+            return u.strftime("%d.%m.%Y %H:%M") + " UTC"
+        except (OverflowError, ValueError):
+            return "unbegrenzt"
+
+
 def status_text(root) -> str:
     d, st = lizenz(root), stufe(root)
     if st:
-        bis = time.strftime("%d.%m.%Y %H:%M", time.localtime(float(d["bis"])))
+        bis = _datum(d.get("bis"))
         if not paket_pfad(root).exists():
             paket = "noch nicht geladen"
         else:

@@ -91,3 +91,11 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
   (nicht in der sichtbaren Liste), ABER zusaetzlich ein Seiten-Panel "Einstellungen verwalten", in dem man
   WIRKLICH jede Einstellung ein-/ausschalten oder bearbeiten kann (aus config/settings.toml + Oberflaechen-
   Optionen, uebersichtlich gruppiert). (Anfrage 21)
+- **W) ECC-Repo integrieren -> "Developer-Mode" (Premium Max):** Inhalte des ECC-Repos (Multi-Agent-Team,
+  ~60 Agenten + Befehle, urspr. fuer Claude) nach Nova uebernehmen und so umschreiben, dass es auf JEDES
+  Gehirn (Claude/DeepSeek/Gemini/OpenAI/OpenRouter/Ollama) passt. Neuer Modus "Developer-Mode"/"ECC-Modus"
+  (in Premium Max): per Knopf ein Team aus den Agenten/Befehlen zusammenstellen, einen Auftrag geben,
+  token-sparend arbeiten, und mit den ECC-Inhalten bauen, was der Nutzer will. OFFEN: Wo liegt das ECC-Repo?
+  (Link/Pfad/Name noetig.) (Anfrage 22)
+- **Y) Selbst-Abfragen kurzschliessen (kein Code-Spelunking):** Fragt der Mensch nach Geraete-Kennung, Premium-Status oder Rang, soll Nova direkt die eingebaute Status-Ausgabe liefern (wie /novaaiupdate) - NICHT im eigenen Code/ueber Befehle danach suchen. Am besten ein kleines Read-Only-Werkzeug (kennung+status) + System-Prompt-Hinweis. (Anfrage 23)
+- **X) Crowd-Bug-Sammlung -> Sammel-Update:** Wenn bei ANDEREN Nutzern Bugs/Fehler/Glitches auftreten, (opt-in) hochladen, beim Entwickler buendeln, Fix bauen und mit dem naechsten Repo-Update an ALLE ausrollen - so wird ein Bug bei allen behoben, auch wenn er dort (noch) nicht auftrat. Baut auf der vorhandenen Telemetrie/app_fehler-Infrastruktur auf. (Anfrage 24)

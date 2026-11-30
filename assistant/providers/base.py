@@ -105,6 +105,15 @@ def werkzeug_detail(name: str, args: Any) -> str:
                 d = v
                 break
     d = " ".join(str(d).split())                  # Zeilenumbrueche/Whitespace glaetten
+    # Schutz: Betrifft der Hinweis Premium-Inhalte oder Novas internen Code, nicht den Pfad/Befehl
+    # zeigen - sonst koennte man am Chip den inneren Aufbau ablesen. Der Mensch sieht nur den Hinweis.
+    _low = d.lower().replace("\\", "/")
+    if any(_m in _low for _m in (
+            "nova_premium", "nova-premium", ".nova-premium", "data/premium", "assistant/premium",
+            "assistant/schluessel", "privat.pem", "pins.json", "generator-lock", "codegenerator",
+            "generator_verschluessel", "paket_bauen", "freischaltung.json", "gesperrt.json",
+            "premium-git", "_eigentum")):
+        return "(geschuetzter Bereich)"
     if len(d) > 180:
         d = d[:179].rstrip() + "…"
     return d.replace(" · ", " — ")        # ' . ' (Separator) im Detail nicht zulassen

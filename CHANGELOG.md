@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.16.0 – 2026-11-30
+
+- **Schutz: interne/Premium-Aktivitaet wird im Chat verdeckt.** Fasst Nova Dateien oder Befehle an, die ihr **Premium oder ihren internen Code** betreffen, zeigt der aufklappbare Werkzeug-Chip jetzt nur noch „(geschützter Bereich)“ statt des genauen Pfads/Befehls – so lässt sich am Verlauf nicht ihr innerer Aufbau ablesen. Normale Dateien/Befehle werden wie gewohnt angezeigt.
+
+- **Fix: „Lebenszeit“-Laufzeiten brachen die Status-Anzeige.** Ein Premium-/Owner-Code auf Lebenszeit landet im Jahr ~3026; Windows konnte so grosse Datumswerte nicht umrechnen (`[Errno 22]`), wodurch `/novaaiupdate` scheiterte. Jetzt wird das Datum sicher berechnet (notfalls „unbegrenzt“). (Von Nova selbst gefunden und vorgeschlagen.)
+
 ## 1.15.0 – 2026-11-30
 
 - **Owner-Modus ist offen fuer DEIN eigenes Produkt:** Mit einem gueltigen Owner-Key (nur du kannst ihn erzeugen) behandelt Nova dich als den **kryptografisch verifizierten Urheber** und redet offen ueber IHRE eigene App – wie sie funktioniert, ihren Aufbau, die Premium-Logik – und hilft dir, deine eigenen (auch geschlossenen/Premium-) Dateien zu lesen, zu erklaeren, zu bearbeiten und zu skripten. Sie verweigert sich dir gegenueber nicht mehr bei Premium/Internem. Die echten Sicherheitsgrenzen bleiben (nichts Schaedliches/Illegales, keine Daten Dritter), und gegenueber ALLEN ANDEREN bleibt der Kopierschutz voll aktiv.
