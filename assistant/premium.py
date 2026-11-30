@@ -95,7 +95,7 @@ FUNKTIONEN = {
     "owner": [
         "Alles aus dem Entwicklermodus - die persoenliche Hoechststufe des Urhebers",
         "Owner-Identitaet: Nova erkennt dich als ihren Owner/Schoepfer",
-        "Voller Zugriff; hoechstens 3 Owner-Keys gleichzeitig aktiv",
+        "Voller Zugriff; hoechstens 2 Owner-Keys gleichzeitig aktiv",
     ],
 }
 
