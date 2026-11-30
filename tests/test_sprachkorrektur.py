@@ -30,6 +30,24 @@ def test_lernen_lehnt_unsinn_ab(tmp_path):
     assert SK.anwenden(tmp_path, "nichts gelernt") == "nichts gelernt"
 
 
+def test_controller_lernt_aus_gesprochener_korrektur(tmp_path):
+    import time
+    from assistant.app.controller import AppController
+    from assistant.config import load_config
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    cfg.anthropic_api_key = cfg.anthropic_api_key or "sk-ant-test-schluessel"
+    ctl = AppController(cfg, lambda e: None)
+    try:
+        ctl._letzte_erkennung = ("frag klaut nach dem code", time.monotonic())
+        ctl._aus_sprache_lernen("frag Claude nach dem code")        # korrigiert vor dem Senden
+        assert SK.anwenden(tmp_path, "klaut") == "Claude"
+        ctl._aus_sprache_lernen("ohne neue Erkennung")              # einmalig: jetzt kein Lernen mehr
+        assert SK.anwenden(tmp_path, "ohne") == "ohne"
+    finally:
+        ctl.shutdown()
+
+
 def test_aus_korrektur_lernt_einzelne_woerter_vorsichtig(tmp_path):
     # gleiche Wortzahl, EIN Wort weicht ab -> wird gelernt
     assert SK.aus_korrektur(tmp_path, "frag klaut nach dem code", "frag Claude nach dem code") == 1

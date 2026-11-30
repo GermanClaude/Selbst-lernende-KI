@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.24.0 – 2026-11-30
+
+- **Spracheingabe lernt jetzt automatisch aus deinen Korrekturen.** Korrigierst du ein gerade gesprochenes Wort, bevor du die Nachricht absendest, merkt sich Nova das **von selbst** – vorsichtig, nur bei klaren 1:1-Korrekturen gleicher Länge – und schreibt es künftig richtig. Ergänzt das manuelle `/sprache lernen` aus 1.23.
+
 ## 1.23.0 – 2026-11-30
 
 - **Spracheingabe lernt mit.** Du kannst Nova Wörter beibringen, die sie beim Zuhören oft falsch versteht: `/sprache lernen Klaut = Claude`. Ab dann **ersetzt Nova das in jedem Transkript automatisch** – und gibt die gelernten Begriffe zusätzlich als Hinweis an die Erkennung (Whisper), damit sie sie eher richtig hört. Alles bleibt lokal (`data/sprachkorrektur.json`). `/sprache lernen` zeigt die Liste, `/sprache vergessen X` entfernt eine Korrektur. (Automatisches Lernen aus deinen Korrekturen beim Tippen ist vorbereitet und folgt.)

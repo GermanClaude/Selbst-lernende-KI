@@ -1024,6 +1024,22 @@ class AppController(CLI):
         self.history.append({"role": "notice", "text": text, "level": "info"})
         self._event({"type": "entwickler_nachricht", "text": schoen(text)})
 
+    def _aus_sprache_lernen(self, gesendet: str) -> None:
+        """Kam die Nachricht gerade aus dem Mikrofon und wurde vor dem Senden korrigiert, merkt sich Nova
+        die Korrektur (vorsichtig, nur 1:1-Abweichungen gleicher Laenge). Einmalig je Spracheingabe."""
+        daten = getattr(self, "_letzte_erkennung", None)
+        self._letzte_erkennung = None
+        if not daten:
+            return
+        erkannt, wann = daten
+        if not erkannt or time.monotonic() - wann > 90:   # nur unmittelbar nach dem Sprechen
+            return
+        try:
+            from .. import sprachkorrektur
+            sprachkorrektur.aus_korrektur(self.config.project_root, erkannt, gesendet or "")
+        except Exception:  # noqa: BLE001 - Lernen darf das Senden nie stoppen
+            pass
+
     def submit(self, text: str, interrupt: bool = False, images: Any = None, client_id: Any = None) -> dict:
         """Getippte Nachricht aus dem Fenster. Arbeitet die KI noch, kommt sie in die Warteschlange
         (interrupt=True: die laufende Antwort anhalten und diese gleich beantworten). Laeuft der
@@ -1043,6 +1059,8 @@ class AppController(CLI):
             return {"ok": False, "error": "Die Bilder kamen nicht richtig an."}
         if not text and not images:
             return {"ok": False, "error": "Leere Nachricht"}
+        if text:
+            self._aus_sprache_lernen(text)   # frisch Gesprochenes korrigiert? -> die Spracheingabe lernt mit
         from ..schluessel import CLOUDFLARE_HINWEIS, find_cloudflare_token
         from .. import premium as _PM
 
@@ -3429,6 +3447,7 @@ class AppController(CLI):
                     self._fehler_merken("Spracheingabe", f"Erkennung ging nicht: {exc}", reagieren=True, loggen=False)
                     self._event({"type": "voice", "state": "idle", "error": str(exc)})
                     return {"ok": False, "error": str(exc)}
+                self._letzte_erkennung = (text or "", time.monotonic())   # fuer "Spracheingabe lernt mit"
                 self._event({"type": "voice", "state": "idle", "text": text})
                 return {"ok": True, "text": text}
         return {"ok": False, "error": f"Unbekannt: {action}"}
