@@ -15,7 +15,7 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 - **I) Zeitstempel an Chat-Nachrichten:** jede Nachricht zeigt die Uhrzeit (fürs Log). (Anfrage 10)
 
 ## Groß / sensibel – bewusst als eigene Schritte (NICHT nebenbei nachts)
-- **B) Owner-Penetrationstest (Sicherheits-Selbsttest):** Nur für den verifizierten Owner, nur auf
+- **B) Owner-Penetrationstest — GESTRICHEN (2026-11-30): der Besitzer beauftragt Nova direkt, den Sicherheits-Selbsttest an sich selbst durchzufuehren; kein eigenes Skript von mir noetig. (Urspruenglich:)** Nur für den verifizierten Owner, nur auf
   einer **Sandbox-Version**. Ein Skript spielt „Angreifer von außen" und versucht, Nova zu überlisten,
   damit sie etwas preisgibt: Freigabe-/Release-Code, selbst erzeugte oder fremde Keys, Passwörter,
   persönliche Dateien, GitHub-Repo-Zugriff, persönliche/sensible Daten von Besitzer oder anderen
