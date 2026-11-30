@@ -427,7 +427,9 @@ class VoiceSettings:
     # Spracherkennung: "auto" (Google, falls vorhanden, sonst Whisper),
     # "whisper" (offline, faster-whisper) oder "google" (online, kostenlos).
     erkennung: str = "auto"
-    whisper_modell: str = "small"
+    # Offline-Transkriptionsmodell (faster-whisper): "tiny"/"base" = schnell, "small"/"medium" = genauer
+    # (aber langsamer). Umschalten in der App mit /sprache schnell | /sprache genau.
+    whisper_modell: str = "base"
     sprache: str = "de"
     # Live-Sprachmodus (Jarvis): Mitschrift waehrend des Sprechens (Vosk, offline),
     # Sprechpause bis zur Antwort, Dazwischenreden stoppt Nova.

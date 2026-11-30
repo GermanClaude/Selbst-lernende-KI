@@ -79,3 +79,8 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
   vertrauenswürdiger Kontext/Begrüßung vom Entwickler, den Nova als echt erkennt. NICHT baubar (harte
   Grenze, wie der Protokoll-Schalter): eine Notiz, die Nova anweist, Schutz abzuschalten oder sensible
   Daten/Geheimnisse herauszugeben – auch wenn sie signiert ist. (Anfrage 18)
+- **S) Sofort-/Live-Speicher (Crash-Sicherheit):** Nova soll den Gespraechs-/Arbeitsstand SOFORT speichern -
+  nach jeder Nachricht UND nach jeder Werkzeug-/Befehls-Ausfuehrung - sodass ein App-Crash keinen Fortschritt
+  kostet und sie genau dort weitermacht (Wiederaufnahme nach Absturz). Pruefen, wann aktuell persistiert wird
+  (gespraeche.py / Provider-messages) und einen Auto-Save-Hook nach Nachricht + nach Tool-Runde einbauen,
+  robust und guenstig (nur bei Aenderung schreiben). (Anfrage 19)

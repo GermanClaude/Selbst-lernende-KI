@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.13.0 – 2026-11-30
+
+- **Schnellere Spracheingabe:** Die Offline-Transkription nutzt jetzt standardmaessig das **schnellere Modell „base“** statt „small“ – deutlich flotter, gerade bei laengeren Aufnahmen. Mit **`/sprache schnell`** bzw. **`/sprache genau`** kannst du jederzeit zwischen *schnell* (base) und *genau* (small) umschalten; `/sprache tempo` zeigt den Stand. (Google-Online-Erkennung bleibt wie gehabt die erste Wahl, wenn verfuegbar.)
+
 ## 1.12.0 – 2026-11-30
 
 - **Verbrauchs-Statistik (`/statistik`):** Nova merkt sich jetzt dauerhaft und **nur lokal**, wie viele Token du **pro Modell** verbrauchst – aufgeschluesselt nach **Heute, 7 Tagen, Monat, Jahr und gesamt**, pro Modell und ueber alle Modelle zusammen, inkl. **geschaetzter Kosten in Euro**. Einfach `/statistik` eingeben. (Lokale Modelle wie Ollama kosten nichts.)

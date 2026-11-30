@@ -10,6 +10,7 @@ Sonderbefehle (mit '/' beginnen):
   /sprache            - Stand der Spracheingabe (F2) anzeigen
   /sprache einrichten - Spracheingabe installieren
   /sprache vorlesen   - Antworten vorlesen an/aus
+  /sprache schnell|genau - Transkription schneller (base) oder genauer (small)
   /stimme [frei|kokoro|piper|openai|elevenlabs] - Stimme waehlen (kokoro/piper = lokal & gratis)
   /transkript [start system|start mikrofon|stop|name N Name|zusammenfassung] - Ton lokal mitschreiben
   /protokoll [an|aus|zeigen] - Aktivitaets-Protokoll: welche Apps/Fenster (kein Keylogger)
@@ -3553,6 +3554,25 @@ class CLI:
             else:
                 self.voice_out.enabled = False
                 print(_c("Vorlesen ist AUS.", CYAN))
+        elif sub in ("schnell", "genau", "tempo", "langsam"):
+            from ..config import save_setting, toml_string
+            if sub == "tempo":
+                jetzt = (self.config.voice.whisper_modell or "base").lower()
+                modus = "schnell" if jetzt in ("tiny", "base") else "genau"
+                print(_c(f"Transkriptions-Tempo: {modus} (Modell '{jetzt}'). "
+                         "Umstellen: /sprache schnell  oder  /sprache genau", CYAN))
+                return
+            modell = "base" if sub == "schnell" else "small"
+            try:
+                save_setting(self.config.project_root, "voice", "whisper_modell", toml_string(modell))
+                self.config.voice.whisper_modell = modell
+                if hasattr(self.voice_capture, "_whisper"):
+                    self.voice_capture._whisper = None   # beim naechsten Mal mit neuem Modell laden
+            except Exception as exc:  # noqa: BLE001
+                print(_c(f"Konnte die Einstellung nicht speichern: {exc}", YELLOW)); return
+            wie = "schneller, etwas ungenauer" if sub == "schnell" else "genauer, dafuer etwas langsamer"
+            print(_c(f"Spracheingabe auf '{sub}' gestellt (Whisper-Modell '{modell}' - {wie}). "
+                     "Gilt ab der naechsten Aufnahme (beim ersten Mal wird das Modell kurz geladen).", CYAN))
         elif sub in ("an", "aus"):
             self._toggle_voice()
         else:
