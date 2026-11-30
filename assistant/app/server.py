@@ -125,6 +125,7 @@ class AppServer:
 
     SPERRE_VERSUCHE = 10      # so viele falsche Schluessel ...
     SPERRE_FENSTER = 600.0    # ... in 10 Minuten -> 10 Minuten gesperrt (Raten zwecklos)
+    MAX_SPUREN = 3            # hoechstens so viele parallele Chat-Spuren (Haupt + 2) - Speicher/Token-Kosten
 
     def gesperrt(self, absender: str) -> bool:
         with self._fehl_lock:
@@ -185,6 +186,8 @@ class AppServer:
             return self.controller
         if spur in self.lanes:
             return self.lanes[spur]
+        if len(self.lanes) >= self.MAX_SPUREN:
+            return None   # Limit erreicht: nicht beliebig viele Spuren gleichzeitig
         ctl = self._factory(self._lane_broadcast(spur))
         ctl.primary = False
         ctl.spur = spur
@@ -215,6 +218,9 @@ class AppServer:
         if aktion == "neu":
             spur = str((body or {}).get("spur") or "") or ("spur-" + secrets.token_hex(3))
             ctl = self.lane_neu(spur, str((body or {}).get("name") or ""))
+            if ctl is None:
+                return {"ok": False, "error": f"Mehr als {self.MAX_SPUREN} Spuren gehen nicht gleichzeitig "
+                                               "(Speicher/Kosten). Schliesse zuerst eine."}
             return {"ok": True, "spur": spur, "spuren": self.lane_liste(),
                     "state": ctl.state() if hasattr(ctl, "state") else None}
         if aktion == "schliessen":
