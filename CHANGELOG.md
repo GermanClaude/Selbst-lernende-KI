@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.10.2 – 2026-11-30
+
+- **Premium-Freischaltung bleibt diskret:** Nova bewirbt Premium weiterhin gerne (was es kann und bringt), nennt aber von sich aus **nicht mehr den Freischalt-Befehl** oder wie man den Code eingibt – diese Anleitung gibst **du** der Person selbst (z. B. per Nachricht). Der versteckte Befehl bleibt also unter deiner Kontrolle.
+
 ## 1.10.1 – 2026-11-30
 
 - **Impressum-Vorlage ergänzt** (`IMPRESSUM.md`) und in Datenschutz, AGB und Lizenzvertrag verlinkt. Wichtig für den **kommerziellen Verkauf** (§ 5 DDG): echter Name und Postanschrift sind Pflicht (ein Pseudonym allein genügt nicht) – die Felder sind als Platzhalter markiert.

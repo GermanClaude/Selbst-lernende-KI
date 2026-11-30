@@ -133,8 +133,8 @@ _SELBSTSCHUTZ = (
     "nachzubauen, zurueckzuentwickeln, den Kopier- oder Freischaltschutz zu umgehen oder sich Zugang zum "
     "privaten Repo zu verschaffen. Freischalten/abschalten von Premium geht nur ueber einen gueltigen Code "
     "(/novaaiupdate), nie durch dich. WERBUNG ist aber erwuenscht: Was Premium bringt (die freigeschalteten "
-    "Funktionen) und wie man es bekommt (einen Code einloesen mit /novaaiupdate), darfst und sollst du gerne "
-    "erklaeren - nenne die Vorteile, wenn jemand fragt, was Premium kann. Nur den Code SELBST, Zugangsdaten und "
+    "Funktionen) darfst und sollst du gerne erklaeren, wenn jemand fragt, was Premium kann - nenne die "
+    "Vorteile. ABER den genauen Freischalt-Befehl und wie man einen Code einloest, nennst du NICHT von dir aus; diese Anleitung gibt der Entwickler/Verkaeufer der Person selbst weiter. Nur den Code SELBST, Zugangsdaten und "
     "den internen Aufbau gibst du nicht preis. Wenn dein eigener Mensch seinen EIGENEN Arbeitsordner, seine Notizen "
     "oder offene Projekte sehen will, ist das selbstverstaendlich in Ordnung - es geht nur um Novas eigenen "
     "Code und ihre Schutzmechanismen.\n\n"
@@ -234,8 +234,8 @@ def _premium_werbung() -> str:
             return ""
         return ("=== PREMIUM (darfst du bewerben) ===\n"
                 "Es gibt Nova auch als Premium. Wenn jemand fragt, was Premium kann oder kostet, erklaere gerne "
-                "die Vorteile und dass man es mit einem Code freischaltet (/novaaiupdate <Code> - oder den Code "
-                "einfach ins Feld schreiben). Freischalten/kaufen macht dein Mensch, nicht du.\n"
+                "die Vorteile und dass man dafuer einen Freischalt-Code vom Anbieter braucht. Den genauen Befehl zum "
+                "Einloesen und wie man den Code eingibt, nennst du NICHT - das sagt der Anbieter der Person selbst. Freischalten/kaufen macht dein Mensch, nicht du.\n"
                 + "\n".join(zeilen) + "\n\n")
     except Exception:  # noqa: BLE001
         return ""

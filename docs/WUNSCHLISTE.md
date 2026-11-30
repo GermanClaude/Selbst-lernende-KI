@@ -69,3 +69,4 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
   Inhalten aktualisieren (Owner-Key, Allrounder, neue Stufen) – setzt diese voraus. Sensibel: privater
   Schlüssel, Code-Signatur – nur mit Sorgfalt, nicht nebenbei. (Anfrage 14)
   Bereits erledigt: Selbst-Update-404 behoben (1.22.0, holt jetzt die verschlüsselte `.enc`).
+- **O) Broadcast an alle Nutzer:** Der Entwickler kann eine Nachricht an ALLE Nova-Installationen senden. Technisch wie Sperr-/Freischaltliste: eine mit dem privaten Schluessel SIGNIERTE `broadcast.json` (privates Repo / Lizenzserver), die jede Nova beim Start holt, mit dem oeffentlichen Schluessel prueft und einmal anzeigt (gesehene IDs lokal merken); im Generator eine Oberflaeche zum Verfassen+Signieren+Hochladen. Sicherheitskritisch (nur signiert) - sorgfaeltig bauen. (Anfrage 15)
