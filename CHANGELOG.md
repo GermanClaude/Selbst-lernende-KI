@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.19.0 – 2026-11-30
+
+- **Fix: „Kokoro/Piper installieren" konnte die App lahmlegen.** In der fertigen KI.exe startete der Installieren-Versuch der lokalen Realistik-Stimmen in Wirklichkeit **die App neu** (statt zu installieren) – dadurch häuften sich hängende Fenster an, bis gar nichts mehr ging. Jetzt sagt Nova in der .exe klar, dass diese Stimmen dort nicht nachinstallierbar sind, und schlägt eine Cloud-Stimme (OpenAI / ElevenLabs / Fish Audio) oder die freie Computerstimme vor – **kein Neustart-Chaos mehr**.
+
 ## 1.18.0 – 2026-11-30
 
 - **Der `base_library.zip`-Fehler kann jetzt gar nicht mehr auftreten.** Nova (Einzeldatei-EXE) entpackt sich beim Start in einen Arbeitsordner. Bisher lag der im Windows-Temp-Ordner – und wenn die **Datenträgerbereinigung / „Storage Sense"** oder ein Virenscanner den Temp-Ordner *während* Nova lief aufräumte, verschwanden ihre Programm-Dateien und sie konnte Teile von sich nicht mehr laden. Ab jetzt entpackt sie sich in einen **festen, geschützten Ordner** (`AppData\Local\Nova`), den Windows nicht automatisch leert. Reste von früheren Abstürzen räumt Nova beim Start selbst weg. (Wirkt ab diesem Update – deine laufende Version muss dafür einmal aktualisiert werden.)

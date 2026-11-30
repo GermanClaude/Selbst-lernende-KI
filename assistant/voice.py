@@ -646,6 +646,13 @@ def install_kokoro(run=None, fetch=None, fortschritt=None) -> tuple[bool, str]:
 
     run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True))
     if not _importable("kokoro_onnx"):
+        if getattr(sys, "frozen", False):
+            # In der fertigen .exe wuerde [sys.executable, -m, pip, ...] NICHT pip starten, sondern die
+            # App erneut oeffnen (sys.executable ist die KI.exe) - das hat frueher zu mehreren haengenden
+            # Instanzen gefuehrt. Darum hier gar nicht erst versuchen, sondern sauber Bescheid geben.
+            return False, ("Die lokale Realistik-Stimme (Kokoro) laesst sich in der fertigen KI.exe nicht "
+                           "nachinstallieren. Nimm so lange eine Cloud-Stimme (OpenAI / ElevenLabs / Fish "
+                           "Audio) oder die freie Computerstimme.")
         res = run([sys.executable, "-m", "pip", "install", *KOKORO_PACKAGES])
         if getattr(res, "returncode", 1) != 0:
             return False, "Konnte 'kokoro-onnx' nicht installieren: " + (getattr(res, "stderr", "") or "")[-400:]
@@ -760,6 +767,11 @@ def install_piper(run=None, fetch=None, fortschritt=None, voice: str = "") -> tu
 
     run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True))
     if not _importable("piper"):
+        if getattr(sys, "frozen", False):
+            # Siehe install_kokoro: in der .exe startet [sys.executable, -m, pip, ...] nur die App neu.
+            return False, ("Die lokale Realistik-Stimme (Piper) laesst sich in der fertigen KI.exe nicht "
+                           "nachinstallieren. Nimm so lange eine Cloud-Stimme (OpenAI / ElevenLabs / Fish "
+                           "Audio) oder die freie Computerstimme.")
         res = run([sys.executable, "-m", "pip", "install", *PIPER_PACKAGES])
         if getattr(res, "returncode", 1) != 0:
             return False, "Konnte 'piper-tts' nicht installieren: " + (getattr(res, "stderr", "") or "")[-400:]
