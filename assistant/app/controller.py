@@ -263,6 +263,7 @@ class AppController(CLI):
             "busy": self.busy,
             "max_bilder": max(1, int(self.config.bilder.max_bilder_pro_nachricht or 10)),
             "queue": [{"id": item["id"], "text": item["shown"] or item["text"],
+                       "held": bool(item.get("held")),
                        "images": list(item.get("images") or [])} for item in list(self._queue)],
             "afk": self._afk.status() if self._afk is not None else None,
             "afk_pending": self._afk_pending is not None,
@@ -1178,30 +1179,46 @@ class AppController(CLI):
         if index < self._front:
             self._front -= 1
 
-    def queue_action(self, action: str, item_id: Any = None) -> dict:
-        """Warteschlange: 'remove' (eine Nachricht raus), 'clear' (alle), 'now' (diese jetzt - unterbricht)."""
+    def queue_action(self, action: str, item_id: Any = None, text: str | None = None) -> dict:
+        """Warteschlange: 'remove' (eine Nachricht raus), 'clear' (alle), 'now' (diese jetzt - unterbricht),
+        'edit' (Text einer wartenden Nachricht aendern), 'hold'/'unhold' (nicht automatisch abschicken,
+        solange du sie bearbeitest - erst mit Enter wird sie gesendet)."""
+        shown_neu = None
         with self._lock:
             if action == "clear":
                 self._queue.clear()
                 self._front = 0
-            elif action in ("remove", "now"):
+            elif action in ("remove", "now", "edit", "hold", "unhold"):
                 item = next((q for q in self._queue if str(q["id"]) == str(item_id)), None)
                 if item is None:
                     return {"ok": False, "error": "Diese Nachricht wartet nicht mehr."}
-                self._remove_queued_locked(item)
-                if action == "now":
-                    self._queue.insert(0, item)
-                    self._front += 1
-                    if self.busy:
-                        self.brain.provider.cancel()
-                        if self._afk_pending is not None:  # du klickst gerade -> du bist da
-                            self._afk_pending = None
-                            self._afk_dropped = True
+                if action == "edit":
+                    neu = (text or "").strip()
+                    if not neu:
+                        return {"ok": False, "error": "Leere Nachricht."}
+                    item["text"], item["shown"] = _mask_key(neu)
+                    shown_neu = item["shown"] or item["text"]   # Anzeigetext (ohne evtl. Schluessel)
+                elif action == "hold":
+                    item["held"] = True   # waehrend du sie bearbeitest, wird sie NICHT selbst abgeschickt
+                elif action == "unhold":
+                    item["held"] = False
+                else:   # remove / now
+                    self._remove_queued_locked(item)
+                    if action == "now":
+                        self._queue.insert(0, item)
+                        self._front += 1
+                        if self.busy:
+                            self.brain.provider.cancel()
+                            if self._afk_pending is not None:  # du klickst gerade -> du bist da
+                                self._afk_pending = None
+                                self._afk_dropped = True
             else:
                 return {"ok": False, "error": f"Unbekannte Aktion '{action}'."}
         if action == "now" and self.busy:
             self._cancel_rest()
         self._state_changed()
+        if shown_neu is not None:
+            return {"ok": True, "shown": shown_neu}
         return {"ok": True}
 
     def _cancel_current(self) -> None:
@@ -1225,11 +1242,15 @@ class AppController(CLI):
         if self._closing:
             return None
         if self._queue:
-            self.brain.provider.cancel_event.clear()
-            self._drop_turn = False  # galt der vorigen Antwort (z.B. einer Wortmeldung von Live-Sehen)
-            self._front = max(0, self._front - 1)
-            self._turn_mark = self._last_qid
-            return {"message": self._queue.pop(0)}
+            # Gehaltene Nachrichten (du bearbeitest sie gerade) ueberspringen - sie warten auf dein Enter.
+            idx = next((i for i, q in enumerate(self._queue) if not q.get("held")), None)
+            if idx is not None:
+                self.brain.provider.cancel_event.clear()
+                self._drop_turn = False  # galt der vorigen Antwort (z.B. einer Wortmeldung von Live-Sehen)
+                if idx < self._front:
+                    self._front -= 1
+                self._turn_mark = self._last_qid
+                return {"message": self._queue.pop(idx)}
         if self._afk_pending is not None:
             request, self._afk_pending = self._afk_pending, None
             live = self._live

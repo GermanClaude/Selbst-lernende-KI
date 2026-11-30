@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.20.0 – 2026-11-30
+
+- **Wartende Nachrichten bearbeiten – „Halten bis Enter".** Tippst du etwas, während Nova noch arbeitet, wartet es in der Warteschlange. Diese wartende Nachricht kannst du jetzt mit dem **Stift-Knopf bearbeiten** (z. B. einen Tippfehler korrigieren). Solange du sie bearbeitest, wird sie **angehalten**: Wird Nova in der Zwischenzeit fertig, schickt sie die Nachricht **nicht** von selbst ab – erst mit **Enter** (bzw. „Senden") geht sie raus. So hast du in Ruhe Zeit, Fehler zu korrigieren. (Erster Baustein der geplanten parallelen Chat-Spuren.)
+
 ## 1.19.0 – 2026-11-30
 
 - **Fix: „Kokoro/Piper installieren" konnte die App lahmlegen.** In der fertigen KI.exe startete der Installieren-Versuch der lokalen Realistik-Stimmen in Wirklichkeit **die App neu** (statt zu installieren) – dadurch häuften sich hängende Fenster an, bis gar nichts mehr ging. Jetzt sagt Nova in der .exe klar, dass diese Stimmen dort nicht nachinstallierbar sind, und schlägt eine Cloud-Stimme (OpenAI / ElevenLabs / Fish Audio) oder die freie Computerstimme vor – **kein Neustart-Chaos mehr**.

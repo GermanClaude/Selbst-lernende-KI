@@ -80,6 +80,7 @@
     send: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>',
     queue: '<path d="M4 6h12M4 12h8M4 18h8"/><path d="M18 13v8M14 17h8"/>',
+    pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
     gamepad: '<path d="M7.5 6.5h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L15.6 15H8.4l-1.6 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6a4.5 4.5 0 0 1 4.4-3.6z"/><path d="M7 11h3M8.5 9.5v3"/><path d="M15.5 10.5h.01M17.5 12.5h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
     mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/>',
@@ -3646,6 +3647,8 @@
     sig: '',
     startAt: 0,          // wann zuletzt eine Nachricht drankam (Ereignis "user")
     timer: 0,
+    editing: null,       // id der wartenden Nachricht, die du gerade bearbeitest (wird "gehalten")
+    editValue: '',       // aktueller Text im Bearbeiten-Feld (bleibt beim Neuzeichnen erhalten)
   };
   const qBox = byId('queue');
   const qList = byId('q-list');
@@ -3654,11 +3657,17 @@
   function queueAll() {
     const list = Array.isArray(state.queue) ? state.queue : [];
     return list.filter((it) => it && typeof it === 'object' && it.id != null)
-      .map((it) => ({ id: String(it.id), text: String(it.text == null ? '' : it.text), pics: HL.anzahlBilder(it.images) }));
+      .map((it) => ({ id: String(it.id), text: String(it.text == null ? '' : it.text),
+                      held: !!it.held, pics: HL.anzahlBilder(it.images) }));
   }
 
   function renderQueue() {
     const all = queueAll();
+    // Eine serverseitig "gehaltene" Nachricht (z.B. nach dem Neuladen der Seite) wieder ins Bearbeiten holen;
+    // ist die bearbeitete Nachricht nicht mehr da (gesendet/entfernt), Bearbeiten beenden.
+    const heldNow = all.find((it) => it.held);
+    if (qs.editing == null && heldNow) { qs.editing = heldNow.id; qs.editValue = heldNow.text; }
+    if (qs.editing != null && !all.some((it) => it.id === qs.editing)) { qs.editing = null; qs.editValue = ''; }
     // Merker aufraeumen: was nicht mehr wartet, braucht keinen mehr
     const ids = new Set(all.map((it) => it.id));
     for (const set of [qs.now, qs.removing]) for (const id of [...set.keys()]) if (!ids.has(id)) set.delete(id);
@@ -3666,7 +3675,7 @@
     // "kommt gleich …" (ohne Knoepfe) nur fuer die erste wartende Nachricht – und nur, solange sie
     // wirklich gleich kommt (siehe queueGoing)
     const goingId = items.length && queueGoing(items[0].id) ? items[0].id : null;
-    const sig = JSON.stringify([items, goingId]);
+    const sig = JSON.stringify([items, goingId, qs.editing]);
     if (sig === qs.sig) return;
     qs.sig = sig;
     // Fokus in der Liste merken (gleicher Knopf derselben Nachricht, sonst der Nachbar)
@@ -3684,6 +3693,28 @@
     items.forEach((it, k) => {
       const one = it.text.replace(/\s+/g, ' ').trim() || (it.pics ? HL.bildText(it.pics) : '…');
       const short = (one.length > 60 ? one.slice(0, 59) + '…' : one) + (it.pics && it.text.trim() ? ' (' + HL.bildText(it.pics) + ')' : '');
+      if (it.id === qs.editing) {   // Bearbeiten-Modus: Textfeld statt Knoepfe; wird nicht von selbst gesendet
+        const eli = h('li', 'q-item q-editing');
+        eli.dataset.qid = it.id;
+        eli.append(h('span', 'q-num', String(k + 1)));
+        const inp = h('input', 'q-edit');
+        inp.type = 'text';
+        inp.value = qs.editValue;
+        inp.setAttribute('aria-label', 'Wartende Nachricht bearbeiten – Enter sendet, Esc bricht ab');
+        inp.addEventListener('input', () => { qs.editValue = inp.value; });
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitQueueEdit(it.id); }
+          else if (e.key === 'Escape') { e.preventDefault(); cancelQueueEdit(it.id); }
+        });
+        const ok = h('button', 'q-btn q-send', 'Senden');
+        ok.type = 'button'; ok.dataset.qact = 'commit'; ok.title = 'Jetzt senden (Enter)';
+        const cancel = h('button', 'q-btn q-del');
+        cancel.type = 'button'; cancel.dataset.qact = 'cancel'; cancel.title = 'Abbrechen (Esc)';
+        cancel.append(icon('x'));
+        eli.append(inp, ok, cancel);
+        qList.append(eli);
+        return;
+      }
       const going = it.id === goingId;
       const li = h('li', 'q-item' + (going ? ' going' : ''));
       li.dataset.qid = it.id;
@@ -3713,10 +3744,25 @@
         del.append(icon('x'));
         del.title = 'Entfernen – wird nicht gesendet';
         del.setAttribute('aria-label', 'Entfernen: ' + short);
-        li.append(now, del);
+        const edit = h('button', 'q-btn q-edit-btn');
+        edit.type = 'button';
+        edit.dataset.qact = 'edit';
+        edit.append(icon('pencil'));
+        edit.title = 'Bearbeiten – hält die Nachricht an, du änderst sie in Ruhe und sendest mit Enter';
+        edit.setAttribute('aria-label', 'Bearbeiten: ' + short);
+        if (it.pics) li.append(now, del);        // mit Bildern: nur reiner Text waere editierbar -> kein Stift
+        else li.append(now, edit, del);
       }
       qList.append(li);
     });
+    if (qs.editing != null) {   // beim Start der Bearbeitung ins Feld springen (Cursor ans Ende)
+      const inp = qList.querySelector('.q-editing .q-edit');
+      if (inp && document.activeElement !== inp) {
+        inp.focus();
+        const n = inp.value.length;
+        try { inp.setSelectionRange(n, n); } catch (e) { /* egal */ }
+      }
+    }
     byId('q-title').textContent = 'Wartet (' + items.length + ')';
     qClear.hidden = items.length < 2;
     qBox.hidden = !items.length; // der Chat bleibt unten (ResizeObserver am Chat)
@@ -3753,6 +3799,40 @@
     } else if (action !== 'now') for (const x of ids) ownKeys.delete(x); // bewusst entfernt
   }
 
+  // Wartende Nachricht bearbeiten: anhalten ("held" = wird nicht von selbst abgeschickt), in Ruhe
+  // aendern, und erst mit Enter ("Senden") frisch abschicken (doppelte Bestaetigung).
+  const _qid = (id) => (Number.isFinite(Number(id)) ? Number(id) : id);
+
+  async function startQueueEdit(id, text) {
+    qs.editing = id;
+    qs.editValue = text || '';
+    qs.sig = '';
+    renderQueue();                               // Feld sofort zeigen (noch vor der Server-Antwort)
+    const r = await post('/api/queue', { action: 'hold', id: _qid(id) });
+    if (!r.ok) {
+      qs.editing = null; qs.editValue = ''; qs.sig = '';
+      renderQueue();
+      toast(r.error || 'Das hat nicht geklappt.', 'error');
+    }
+  }
+
+  async function commitQueueEdit(id) {
+    const v = (qs.editValue || '').trim();
+    if (!v) return cancelQueueEdit(id);          // leer = wie Abbrechen (Nachricht bleibt, nicht mehr gehalten)
+    qs.editing = null; qs.editValue = '';
+    qs.removing.add(id);                          // die gehaltene Fassung verschwindet gleich
+    qs.sig = '';
+    renderQueue();
+    await post('/api/queue', { action: 'remove', id: _qid(id) });
+    send(v);                                      // frisch senden: wartet wieder, wenn Nova noch arbeitet
+  }
+
+  async function cancelQueueEdit(id) {
+    qs.editing = null; qs.editValue = ''; qs.sig = '';
+    renderQueue();
+    await post('/api/queue', { action: 'unhold', id: _qid(id) });
+  }
+
   /** Kommt diese (vorne wartende) Nachricht wirklich gleich? Hat nach dem "Jetzt"/Strg+Enter (oder
    *  kurz davor) eine ANDERE Nachricht angefangen und diese wartet danach immer noch, kommt sie erst
    *  nach jener dran (z.B. zweimal schnell Strg+Enter) – dann wieder "Jetzt"/"✕" anbieten. */
@@ -3775,7 +3855,13 @@
   qList.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-qact]');
     const li = b && b.closest('[data-qid]');
-    if (li) queueAct(b.dataset.qact, li.dataset.qid);
+    if (!li) return;
+    const act = b.dataset.qact;
+    const id = li.dataset.qid;
+    if (act === 'edit') { const it = queueAll().find((x) => x.id === id); return startQueueEdit(id, it ? it.text : ''); }
+    if (act === 'commit') return commitQueueEdit(id);
+    if (act === 'cancel') return cancelQueueEdit(id);
+    queueAct(act, id);
   });
   qClear.addEventListener('click', () => queueAct('clear'));
 

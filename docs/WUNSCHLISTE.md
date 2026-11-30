@@ -19,6 +19,12 @@ Paket-Signaturprüfung, harte Geheimnis-Sperre) ist solide; eine Härtung offen 
   Start mit 2 Spuren, der Ein-Spur-Standard bleibt unverändert. Risiken: doppelte Tokenkosten (hart auf 2
   deckeln), globale Werkzeuge (AFK/Live-Sehen/Spiel) genau einer Spur zuordnen, sauberes Herunterfahren beider.
   (Anfrage 25)
+- **Z2) Wartende Nachricht bearbeiten + „Halten bis Enter" (doppelte Bestätigung):** Tippt man etwas,
+  während Nova noch arbeitet, landet es in der Warteschlange. Diese wartende Nachricht soll **editierbar**
+  sein. Wird Nova fertig, die Nachricht aber gerade bearbeitet, wird sie **nicht automatisch abgeschickt**,
+  sondern gehalten – erst ein ausdrückliches **Enter** sendet sie. So hat man Zeit, Fehler zu korrigieren.
+  Betrifft `controller._queue`/Sende-Pfad + `app.js` (Warteschlangen-Chips editierbar, „halten"-Zustand).
+  Erster, auslieferbarer Baustein der In-flight-Kontrolle (Basis für Z). (Anfrage 26)
 
 **Update 1 — Schnellfixe & Härtung (klein, schnell)**
 1. **A2 Shell-Pfadsperre:** Geheimnis-Pfade (`privat.pem`, `.nova-premium`, …) auch in Shell-Befehlen

@@ -175,6 +175,42 @@ def test_second_message_waits_in_the_queue(app):
     assert _req(server, "/api/state")[1]["queue"] == []
 
 
+def test_a_queued_message_can_be_edited_before_it_runs(app):
+    server = app(_slow_script(), safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "eins"})
+    _events_until(server, "tool")
+    _req(server, "/api/send", {"text": "zwi"})   # Tippfehler in der wartenden Nachricht
+    qid = _req(server, "/api/state")[1]["queue"][0]["id"]
+    r = _req(server, "/api/queue", {"action": "edit", "id": qid, "text": "zwei korrigiert"})[1]
+    assert r["ok"] and r.get("shown") == "zwei korrigiert"
+    assert [q["text"] for q in _req(server, "/api/state")[1]["queue"]] == ["zwei korrigiert"]
+    events = _events_until(server, "done")   # "eins" fertig ...
+    events += _events_until(server, "done")  # ... dann die KORRIGIERTE Fassung
+    assert "zwei korrigiert" in _user_texts(events)
+
+
+def test_a_held_queued_message_is_not_sent_on_its_own(app):
+    server = app(_slow_script(), safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "eins"})
+    _events_until(server, "tool")
+    _req(server, "/api/send", {"text": "zwei"})
+    qid = _req(server, "/api/state")[1]["queue"][0]["id"]
+    assert _req(server, "/api/queue", {"action": "hold", "id": qid})[1]["ok"]
+    assert _req(server, "/api/state")[1]["queue"][0]["held"] is True
+    _events_until(server, "done")   # "eins" wird fertig ...
+    for _ in range(60):             # ... warten, bis Nova frei ist
+        state = _req(server, "/api/state")[1]
+        if not state["busy"]:
+            break
+        time.sleep(0.05)
+    assert not state["busy"]
+    assert [q["text"] for q in state["queue"]] == ["zwei"]   # gehalten -> NICHT von selbst gesendet
+    # Enter-Fluss: raus aus der Warteschlange + frisch senden
+    _req(server, "/api/queue", {"action": "remove", "id": qid})
+    _req(server, "/api/send", {"text": "zwei jetzt"})
+    assert "zwei jetzt" in _user_texts(_events_until(server, "done"))
+
+
 def test_interrupt_answers_the_new_message_right_away(app):
     server = app(_slow_script(5), safe_mode=False, auto_confirm=True)
     _req(server, "/api/send", {"text": "eins"})

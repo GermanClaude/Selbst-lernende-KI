@@ -503,7 +503,8 @@ class AppServer:
                 if url.path == "/api/bilder/einstellen":
                     return self._json(ctl.bilder_einstellen(body))
                 if url.path == "/api/queue":
-                    return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id")))
+                    return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id"),
+                                                       body.get("text")))
                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
