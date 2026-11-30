@@ -3,6 +3,46 @@
 Gesammelte Wünsche des Besitzers. **Nichts hier geht verloren, auch wenn ein Chat verschwindet.**
 Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 
+## Aktuelle Roadmap (gebündelt, Stand 2026-11-30 · aktuell 1.19.0)
+
+**Diese Sitzung schon ausgeliefert:** 1.17.0 Dauer-Autospeichern (= S) · 1.18.0 stabiler Entpack-Ordner
+`%LOCALAPPDATA%\Nova\laufzeit` gegen den `base_library.zip`/Temp-Lösch-Fehler · 1.19.0 Kokoro/Piper-Install
+griff in der .exe nicht mehr zur App-Neustart-Schleife (Ursache fürs Total-Aussperren). Owner-Keys: **beide
+widerrufen** (0 aktiv, serverseitig bestätigt). Generator 1.26.0: gleicher Temp-Fix im Code – **braucht lokalen
+Rebuild + `.enc`** (Generator-Passwort nötig). Mini-Audit: Kern (signierte, gerätegebundene Codes,
+Paket-Signaturprüfung, harte Geheimnis-Sperre) ist solide; eine Härtung offen → Update 1 Punkt 1.
+
+**Oberste Priorität**
+- **Z) Parallele Chat-Spuren:** Arbeits-Spur (lange Tasks laufen weiter) **und** Schnell-Spur (Fragen/Suchen)
+  gleichzeitig in EINEM Fenster – kein Abbrechen, kein Neu-Anfangen. Bauplan: mehrere `AppController`-Spuren in
+  einem `AppServer`, Events pro Spur getaggt, Spur-Umschalter im UI, Persistenz je Spur über `gespraeche.py`;
+  Start mit 2 Spuren, der Ein-Spur-Standard bleibt unverändert. Risiken: doppelte Tokenkosten (hart auf 2
+  deckeln), globale Werkzeuge (AFK/Live-Sehen/Spiel) genau einer Spur zuordnen, sauberes Herunterfahren beider.
+  (Anfrage 25)
+
+**Update 1 — Schnellfixe & Härtung (klein, schnell)**
+1. **A2 Shell-Pfadsperre:** Geheimnis-Pfade (`privat.pem`, `.nova-premium`, …) auch in Shell-Befehlen
+   deterministisch blocken – auch bei vollem Zugriff (heute nur in `resolve_path`, nicht in der Shell).
+2. **Freie Stimme stabil:** pyttsx3 „run loop already started" abfangen, damit „Anhören" nicht still scheitert.
+3. **„Failed to remove temporary directory"**-Warnung beim Update sauber abfangen.
+4. **Browser-Ersatz freundlich:** verständliche „Bitte neu starten"-Seite statt `{"ok":false,"error":"nicht erlaubt"}`.
+5. **Freie Stimme in der .exe prüfen** (pywin32 nach dem 1.18-Temp-Fix) + Mini-Fix, falls nötig.
+
+**Update 2 — Spracheingabe besser & lernfähig (mittel) [= K]**
+Genauer (Deutsch-Bias, `initial_prompt`, passende Modellgröße) · **Mitlernen** (deine Korrekturen → Hotwords/
+Ersetzungen auf künftige Transkripte) · Pegel-/Rauschkalibrierung · Korrigier-Knopf an jeder Eingabe · Test+Doku.
+
+**Update 3 — Realistische Stimme direkt in der .exe (mittel-schwer, Build)**
+kokoro-onnx + soundfile mitbundeln (onnxruntime schon dabei) · Install-Fluss in der .exe nur Modell-Download
+statt pip · Ein-Klick „Herunterladen & einrichten" im Stimmen-Panel · „Anhören" ehrlich (noch-nicht-eingerichtet) ·
+(optional) Piper (größere Build-Hürde: espeak-Daten).
+
+**Separat / lokal:** Generator 1.26.0 (Temp-Fix) bauen + verschlüsseln + `.enc` ausliefern – braucht dein
+Generator-Passwort. [Teil von M]
+
+**Große Brocken (später, je einzeln):** W) ECC Developer-Mode · X) Crowd-Bug-Sammlung · J) Aktivitäts-Log-Reiter ·
+L) Webcrawler · plus die offenen Punkte unten.
+
 ## Gerade ausgeliefert (1.8.0)
 - Neue Stile „Retro 2000er" & „Kali/Hacker"; Standard weg von „Cockpit" auf „Klassisch".
 - Terminal-Version im Kali-Look. AFK bis 12 Std + „Unbegrenzt".
