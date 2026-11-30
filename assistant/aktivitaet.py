@@ -75,7 +75,12 @@ def lesen(root, typen=None, seit=None, limit: int = 300) -> list:
     if root is None:
         return []
     eintraege = _laden(root)
-    erlaubt = set(typen) if typen else None
+    if isinstance(typen, str):          # ein einzelner Typ als Text -> nicht in Buchstaben zerlegen
+        typen = [typen]
+    try:
+        erlaubt = set(typen) if typen else None
+    except TypeError:                   # etwas Unerwartetes (kein iterierbarer Typenfilter) -> kein Filter
+        erlaubt = None
     try:
         seit_f = float(seit) if seit not in (None, "") else None
     except (TypeError, ValueError):

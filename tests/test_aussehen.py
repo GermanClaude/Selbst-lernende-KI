@@ -39,9 +39,16 @@ def test_blasenfarbe_nur_hex(tmp_path):
         aussehen.save(root, {"blase_ich": "rot"})
 
 
+def test_blasenfarbe_dreistelliges_hex(tmp_path):
+    root = _cfg(tmp_path)
+    aussehen.save(root, {"blase_ich": "#abc"})   # Kurzform muss auch gehen
+    assert "#abc" in aussehen.generated_css(root)
+
+
 def test_kontrast_text():
     assert aussehen._kontrast_text("#000000") == "#ffffff"
     assert aussehen._kontrast_text("#ffffff") == "#0b0d12"
+    assert aussehen._kontrast_text("#fff") == "#0b0d12"      # Kurzform
     assert aussehen._kontrast_text("#kaputt") == "#ffffff"   # faellt sicher auf weiss zurueck
 
 

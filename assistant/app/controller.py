@@ -3306,8 +3306,10 @@ class AppController(CLI):
         Leerer Wert = diese Farbe zuruecksetzen. Danach lädt die App ihr Aussehen frisch."""
         from .. import aussehen
 
+        if not isinstance(body, dict):
+            return {"ok": False, "error": "Keine gueltige Eingabe."}
         erlaubt = ("blase_ich", "blase_nova", "chat_hintergrund", "akzentfarbe")
-        aenderungen = {k: ((body or {}).get(k) or None) for k in erlaubt if k in (body or {})}
+        aenderungen = {k: (body.get(k) or None) for k in erlaubt if k in body}
         if not aenderungen:
             return {"ok": False, "error": "Keine Farbe angegeben."}
         try:
