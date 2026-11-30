@@ -135,8 +135,9 @@ def _importable(name: str) -> bool:
 class VoiceCapture:
     """Nimmt vom Mikrofon auf, bis stop() kommt, und wandelt das Gesagte in Text."""
 
-    def __init__(self, settings):
+    def __init__(self, settings, root=None):
         self.settings = settings
+        self._root = root     # Projektordner fuer die gelernten Sprach-Korrekturen (optional)
         self._stream = None
         self._frames: list[bytes] = []
         self._whisper = None
@@ -245,10 +246,23 @@ class VoiceCapture:
     def transcribe(self, pcm: bytes) -> str:
         backend = self.backend()
         if backend == "whisper":
-            return self._transcribe_whisper(pcm)
-        if backend == "google":
-            return self._transcribe_google(pcm)
-        raise VoiceError(self.problem() or "Keine Spracherkennung verfuegbar.")
+            text = self._transcribe_whisper(pcm)
+        elif backend == "google":
+            text = self._transcribe_google(pcm)
+        else:
+            raise VoiceError(self.problem() or "Keine Spracherkennung verfuegbar.")
+        return self._korrigieren(text)
+
+    def _korrigieren(self, text: str) -> str:
+        """Gelernte Sprach-Korrekturen anwenden (falls ein Projektordner bekannt ist)."""
+        root = getattr(self, "_root", None)
+        if not root or not text:
+            return text
+        try:
+            from . import sprachkorrektur
+            return sprachkorrektur.anwenden(root, text)
+        except Exception:  # noqa: BLE001 - Korrektur darf die Erkennung nie stoppen
+            return text
 
     def _transcribe_whisper(self, pcm: bytes) -> str:
         if self._whisper is None:
@@ -256,8 +270,17 @@ class VoiceCapture:
 
             # Beim allerersten Mal wird das Modell heruntergeladen (einige 100 MB).
             self._whisper = WhisperModel(self.settings.whisper_modell or "small", device="cpu", compute_type="int8")
+        prompt = None
+        root = getattr(self, "_root", None)
+        if root:
+            try:
+                from . import sprachkorrektur
+                prompt = sprachkorrektur.vokabular(root) or None   # gelernte Begriffe als Whisper-Bias
+            except Exception:  # noqa: BLE001
+                prompt = None
         segments, _info = self._whisper.transcribe(
-            pcm_als_float(pcm), language=self.settings.sprache or "de", vad_filter=True
+            pcm_als_float(pcm), language=self.settings.sprache or "de", vad_filter=True,
+            initial_prompt=prompt,
         )
         return " ".join(s.text.strip() for s in segments).strip()
 

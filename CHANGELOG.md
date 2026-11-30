@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.23.0 – 2026-11-30
+
+- **Spracheingabe lernt mit.** Du kannst Nova Wörter beibringen, die sie beim Zuhören oft falsch versteht: `/sprache lernen Klaut = Claude`. Ab dann **ersetzt Nova das in jedem Transkript automatisch** – und gibt die gelernten Begriffe zusätzlich als Hinweis an die Erkennung (Whisper), damit sie sie eher richtig hört. Alles bleibt lokal (`data/sprachkorrektur.json`). `/sprache lernen` zeigt die Liste, `/sprache vergessen X` entfernt eine Korrektur. (Automatisches Lernen aus deinen Korrekturen beim Tippen ist vorbereitet und folgt.)
+
 ## 1.22.0 – 2026-11-30
 
 - **Freie Computerstimme repariert.** Das „Anhören" / Vorlesen scheiterte in der .exe manchmal still („run loop already started"), weil zwei Stimmen gleichzeitig loslegten – jetzt spricht immer nur eine zur Zeit. Zusätzlich wird die Windows-Sprachkomponente (SAPI/pywin32) **ausdrücklich mitgeliefert**, damit die Stimme in der .exe zuverlässig da ist.

@@ -11,6 +11,7 @@ Sonderbefehle (mit '/' beginnen):
   /sprache einrichten - Spracheingabe installieren
   /sprache vorlesen   - Antworten vorlesen an/aus
   /sprache schnell|genau - Transkription schneller (base) oder genauer (small)
+  /sprache lernen X = Y - Korrektur merken (die Spracheingabe lernt mit); /sprache vergessen X
   /stimme [frei|kokoro|piper|openai|elevenlabs] - Stimme waehlen (kokoro/piper = lokal & gratis)
   /transkript [start system|start mikrofon|stop|name N Name|zusammenfassung] - Ton lokal mitschreiben
   /protokoll [an|aus|zeigen] - Aktivitaets-Protokoll: welche Apps/Fenster (kein Keylogger)
@@ -290,7 +291,7 @@ class CLI:
         self.tool_ctx.extra["mitschnitt_status"] = self._mitschnitt_status
         self.voice_in = VoiceInput(config.voice.enabled)
         self.voice_mode = config.voice.enabled and self.voice_in.available()
-        self.voice_capture = VoiceCapture(config.voice)
+        self.voice_capture = VoiceCapture(config.voice, config.project_root)  # root: gelernte Sprach-Korrekturen
         self.reader = VoiceLineReader(self.voice_capture, enabled=config.voice.f2_aufnahme)
         self.reader.autosend = lambda: bool(self.config.voice.sofort_senden)
         self.reader.warm_up()
@@ -3575,6 +3576,36 @@ class CLI:
                      "Gilt ab der naechsten Aufnahme (beim ersten Mal wird das Modell kurz geladen).", CYAN))
         elif sub in ("an", "aus"):
             self._toggle_voice()
+        elif sub in ("lernen", "lerne", "merke", "korrektur"):
+            from .. import sprachkorrektur
+            root = self.config.project_root
+            rest = " ".join(args[1:]).strip()
+            if not rest:   # ohne Angabe: gelernte Korrekturen zeigen
+                eintraege = sprachkorrektur.laden(root).get("ersetzungen") or {}
+                if not eintraege:
+                    print(_c("Die Spracheingabe lernt mit. Beispiel: /sprache lernen Klaut = Claude", CYAN))
+                else:
+                    print(_c(f"Gelernte Sprach-Korrekturen ({len(eintraege)}):", CYAN))
+                    for falsch, richtig in list(eintraege.items())[:40]:
+                        print(_c(f"   {falsch}  ->  {richtig}", GREY))
+                return
+            if "=" in rest:
+                falsch, richtig = rest.split("=", 1)
+            else:
+                teile = rest.rsplit(" ", 1)
+                falsch, richtig = (teile[0], teile[1]) if len(teile) == 2 else (rest, "")
+            if sprachkorrektur.lernen(root, falsch, richtig):
+                print(_c(f"Gemerkt: hoere ich '{falsch.strip()}', schreibe ich '{richtig.strip()}'. "
+                         "Gilt ab der naechsten Aufnahme.", CYAN))
+            else:
+                print(_c("Bitte so: /sprache lernen <falsch gehoert> = <richtig>", YELLOW))
+        elif sub in ("vergessen", "vergiss"):
+            from .. import sprachkorrektur
+            rest = " ".join(args[1:]).strip()
+            if rest and sprachkorrektur.vergessen(self.config.project_root, rest):
+                print(_c(f"Korrektur zu '{rest}' vergessen.", CYAN))
+            else:
+                print(_c("Dazu war nichts gemerkt.", YELLOW))
         else:
             problem = self.voice_capture.problem()
             if not self.config.voice.f2_aufnahme:
