@@ -17,6 +17,7 @@ Sonderbefehle (mit '/' beginnen):
   /status             - aktuelle Einstellungen & Sicherheitslage zeigen
   /gedaechtnis        - zeigen, was die KI gelernt hat
   /kosten             - Token-Verbrauch & geschaetzte Kosten dieser Sitzung
+  /statistik          - Gesamt-Verbrauch pro Modell (Tag/Woche/Monat/Jahr/gesamt) + Kosten
   /update             - jetzt nach einer neuen Version schauen
   /rechtliches        - Nutzungsbedingungen, Lizenzvertrag & Datenschutz anzeigen
   /lizenz             - Endbenutzer-Lizenzvertrag (EULA) anzeigen
@@ -3152,6 +3153,9 @@ class CLI:
             self._print_memory()
         elif base in ("/kosten", "/cost"):
             self._print_cost_detail()
+        elif base in ("/statistik", "/stats", "/verbrauch"):
+            from .. import verbrauch
+            print(_c(verbrauch.text(self.config.project_root, self.config.prices.usd_zu_eur), CYAN))
         elif base == "/sprache":
             self._voice_command(cmd.split()[1:])
         elif base in ("/stimme", "/voice"):

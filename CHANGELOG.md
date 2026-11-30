@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.12.0 – 2026-11-30
+
+- **Verbrauchs-Statistik (`/statistik`):** Nova merkt sich jetzt dauerhaft und **nur lokal**, wie viele Token du **pro Modell** verbrauchst – aufgeschluesselt nach **Heute, 7 Tagen, Monat, Jahr und gesamt**, pro Modell und ueber alle Modelle zusammen, inkl. **geschaetzter Kosten in Euro**. Einfach `/statistik` eingeben. (Lokale Modelle wie Ollama kosten nichts.)
+
 ## 1.11.0 – 2026-11-30
 
 - **Owner-Stufe (nur fuer den Besitzer):** Nova erkennt jetzt einen **Owner-Key** als persoenliche Hoechststufe – volle Zugriffsrechte wie der Entwicklermodus, plus eine klare Owner-Identitaet. Die **Schutzmechanismen bleiben** dabei unveraendert: Premium-Inhalte, Codes/Schluessel und der interne Aufbau werden auch dem Owner gegenueber nicht herausgegeben. Owner-Keys erzeugt der Entwickler im Codegenerator (deutlich laengerer Key, hoechstens **2 gleichzeitig aktiv** – einer plus Ersatz).

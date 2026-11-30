@@ -399,6 +399,13 @@ class LLMProvider(ABC):
         usd, _eur = self.config.cost_estimate(input_full, cache_hit, output, provider=self.name,
                                               model=model, per_request=True)
         self.usage.add(input_full=input_full, cache_hit=cache_hit, output=output, usd=usd, bepreist=True)
+        try:   # dauerhafter Verbrauch pro Modell/Tag (fuer /statistik); darf eine Antwort nie stoeren
+            from .. import verbrauch
+            verbrauch.erfassen(getattr(self.config, 'project_root', None), self.name,
+                               model or self.config.model_of(self.name),
+                               input_full, cache_hit, output, usd)
+        except Exception:  # noqa: BLE001
+            pass
 
     def cost(self) -> tuple[float, float]:
         """Geschaetzte Kosten dieser Sitzung in (USD, EUR)."""

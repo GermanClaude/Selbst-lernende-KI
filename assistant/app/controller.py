@@ -57,6 +57,7 @@ COMMANDS = [
     ("/proaktiv", "proaktive Meldungen an/aus (Premium)"),
     ("/gedaechtnis", "was die KI gelernt hat"),
     ("/kosten", "Token-Verbrauch & Kosten"),
+    ("/statistik", "Verbrauch pro Modell (Tag/Woche/Monat/Jahr) + Kosten"),
     ("/update", "nach einer neuen Version schauen"),
     ("/versionen", "gesicherte alte Versionen"),
     ("/zurueck", "zu einer alten Version zurueck (Nr.)"),
