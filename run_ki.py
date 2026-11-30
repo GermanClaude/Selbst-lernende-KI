@@ -44,6 +44,30 @@ def _ensure_runtime_dir() -> None:
     os.chdir(root)
 
 
+def _alte_laufzeit_aufraeumen() -> None:
+    """Die Einzeldatei-exe entpackt sich beim Start in einen _MEI...-Ordner (jetzt im festen Ordner
+    %LOCALAPPDATA%\\Nova\\laufzeit statt im fluechtigen %TEMP%) und raeumt ihn beim sauberen Beenden
+    wieder weg. Nach einem Absturz bleibt er liegen. Hier raeumen wir solche Reste vom letzten Mal weg.
+    Eine noch laufende Instanz haelt ihre Dateien offen - deren Ordner laesst sich nicht umbenennen
+    und wird uebersprungen (nie ein halb geloeschter Ordner einer laufenden Instanz)."""
+    mei = getattr(sys, "_MEIPASS", None)
+    if not mei:
+        return
+    aktuell = Path(mei)
+    eltern = aktuell.parent
+    if eltern.name.lower() != "laufzeit":   # nur unseren festen Ordner anfassen, nie den System-Temp
+        return
+    for d in eltern.glob("_MEI*"):
+        if d == aktuell or not d.is_dir():
+            continue
+        ersatz = d.with_name(d.name + ".alt")
+        try:
+            d.rename(ersatz)   # faellt bei laufender Instanz aus (offene Dateien) -> ueberspringen
+        except OSError:
+            continue
+        shutil.rmtree(ersatz, ignore_errors=True)
+
+
 _WINDOWED = sys.stdout is None and sys.stdin is None  # beim Start gemerkt: Programm ohne Konsole
 
 
@@ -181,6 +205,10 @@ def main() -> int:
 
     safe_streams()  # ohne Konsole: kein Absturz bei print()/isatty()
     _crash_log()
+    try:
+        _alte_laufzeit_aufraeumen()  # liegengebliebene Entpack-Ordner von Abstuerzen wegraeumen
+    except Exception:  # noqa: BLE001 - Aufraeumen darf den Start nie stoppen
+        pass
     try:
         _ensure_runtime_dir()
         _after_start()

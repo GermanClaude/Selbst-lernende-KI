@@ -188,7 +188,11 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    runtime_tmpdir=None,
+    # Fester, stabiler Entpack-Ordner statt des fluechtigen %TEMP%: Windows (Datentraeger-
+    # bereinigung/Storage Sense) raeumt %TEMP% auch mitten im Lauf auf und loescht dann die
+    # entpackten Programm-Dateien - das fuehrte zu "base_library.zip nicht gefunden". PyInstaller
+    # ersetzt %VARNAME% hier zur Laufzeit. Alte Reste raeumt run_ki.py beim Start weg.
+    runtime_tmpdir=r"%LOCALAPPDATA%\Nova\laufzeit",
     console=True,  # Konsolenfenster (die KI redet dort mit dir)
     disable_windowed_traceback=False,
     icon=icon,
@@ -207,7 +211,7 @@ app_exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    runtime_tmpdir=None,
+    runtime_tmpdir=r"%LOCALAPPDATA%\Nova\laufzeit",  # stabiler Entpack-Ordner (siehe oben bei KI)
     console=False,  # eigenes Programmfenster, keine Konsole
     disable_windowed_traceback=False,
     icon=icon,

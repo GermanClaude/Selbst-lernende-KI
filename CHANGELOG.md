@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.18.0 – 2026-11-30
+
+- **Der `base_library.zip`-Fehler kann jetzt gar nicht mehr auftreten.** Nova (Einzeldatei-EXE) entpackt sich beim Start in einen Arbeitsordner. Bisher lag der im Windows-Temp-Ordner – und wenn die **Datenträgerbereinigung / „Storage Sense"** oder ein Virenscanner den Temp-Ordner *während* Nova lief aufräumte, verschwanden ihre Programm-Dateien und sie konnte Teile von sich nicht mehr laden. Ab jetzt entpackt sie sich in einen **festen, geschützten Ordner** (`AppData\Local\Nova`), den Windows nicht automatisch leert. Reste von früheren Abstürzen räumt Nova beim Start selbst weg. (Wirkt ab diesem Update – deine laufende Version muss dafür einmal aktualisiert werden.)
+
 ## 1.17.0 – 2026-11-30
 
 - **Dauer-Autospeichern: dein Gespräch wird jetzt alle paar Sekunden gesichert.** Bisher wurde ein Gespräch erst nach einer fertigen Antwort bzw. beim Wechseln gespeichert – stürzte Nova mitten im Tippen oder Arbeiten ab, war der letzte Stand weg. Jetzt läuft im Hintergrund ein Auto-Speichern, das den aktiven Faden alle paar Sekunden sichert, sobald sich etwas geändert hat. Nach einem Absturz ist der Stand von vor wenigen Sekunden da statt „von gestern“. (Schreibt nur bei echten Änderungen, belastet die Platte also nicht unnötig.)
