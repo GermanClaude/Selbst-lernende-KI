@@ -323,6 +323,14 @@ class AppServer:
                     return self._json(ctl.state())
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
                     return self._json(ctl.einstellungen_lesen())
+                if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen
+                    typen = [t for t in (query.get("typ") or []) if t]
+                    seit = (query.get("seit") or [""])[0]
+                    limit = (query.get("limit") or [""])[0]
+                    return self._json(ctl.aktivitaet_lesen(
+                        typen=typen or None,
+                        seit=(seit or None),
+                        limit=int(limit) if limit.isdigit() else 300))
                 if url.path == "/api/system":          # Status-Deck: CPU/RAM/Akku (billig, zwischengespeichert)
                     from ..systemstatus import messen
 
@@ -607,6 +615,8 @@ class AppServer:
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
                     return self._json(ctl.einstellungen_setzen(body))
+                if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
+                    return self._json(ctl.aktivitaet_leeren())
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
                     return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":

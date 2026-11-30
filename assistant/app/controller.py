@@ -243,6 +243,37 @@ class AppController(CLI):
             self.broadcast(event)
         except Exception as exc:  # noqa: BLE001
             logger.info("Ereignis nicht gesendet: %s", exc)
+        self._aktivitaet_merken(event)   # ausgewaehlte Ereignisse dauerhaft fuers Aktivitaets-Protokoll
+
+    def _aktivitaet_merken(self, event: dict) -> None:
+        """Werkzeug-, Agenten- und Hinweis-Ereignisse ins Aktivitaets-Protokoll schreiben (fuer den
+        Aktivitaets-Reiter). Haeufige Ereignisse (Mikrofonpegel, Text-Haeppchen, Zustand) werden vorab
+        ausgefiltert; das Protokoll darf eine Antwort nie stoeren."""
+        try:
+            typ = event.get("type")
+            if typ not in ("tool", "agent", "notice"):
+                return
+            root = getattr(self.config, "project_root", None)
+            if root is None:
+                return
+            from .. import aktivitaet
+            if typ == "tool":
+                name = event.get("name") or ""
+                detail = event.get("detail") or ""
+                agent = event.get("agent")
+                if agent:
+                    detail = (f"[{agent}] " + detail).strip()
+                aktivitaet.erfassen(root, "werkzeug", detail or name, name=name)
+            elif typ == "agent":
+                if event.get("phase") != "start":
+                    return
+                aktivitaet.erfassen(root, "agent", event.get("task") or "", name=event.get("role") or "")
+            elif typ == "notice":
+                if event.get("level") == "afk":   # AFK-Rauschen nicht protokollieren
+                    return
+                aktivitaet.erfassen(root, "hinweis", event.get("text") or "")
+        except Exception:  # noqa: BLE001
+            pass
 
     def _notice(self, text: str, level: str = "info") -> None:
         if not text.strip():
@@ -1088,6 +1119,16 @@ class AppController(CLI):
         if images and _mask_key(text)[0].startswith("/"):
             return {"ok": False, "error": schoen("Befehle (mit / am Anfang) und Schluessel bitte ohne Bilder "
                                                  "schicken.")}
+        try:   # die Nachricht ins Aktivitaets-Protokoll (nach den Schluessel-/Befehls-Pruefungen oben,
+            from .. import aktivitaet as _akt   # damit nie ein Schluessel oder Generator-Passwort protokolliert wird)
+            root = getattr(self.config, "project_root", None)
+            if root is not None and text:
+                if text.startswith("/"):
+                    _akt.erfassen(root, "nachricht", text.split()[0])   # nur der Befehlsname, keine Argumente
+                else:
+                    _akt.erfassen(root, "nachricht", _mask_key(text)[0])
+        except Exception:  # noqa: BLE001
+            pass
         try:
             bilder, anzeigen = self._bilder_annehmen(images)
         except BildFehler as exc:
@@ -3364,6 +3405,21 @@ class AppController(CLI):
         if r.get("ok"):
             self._state_changed()
         return r
+
+    def aktivitaet_lesen(self, typen=None, seit=None, limit: int = 300) -> dict:
+        """Aktivitaets-Reiter: den Taetigkeits-Verlauf gefiltert lesen (neueste zuerst)."""
+        from .. import aktivitaet
+        root = getattr(self.config, "project_root", None)
+        eintraege = aktivitaet.lesen(root, typen=typen, seit=seit, limit=limit) if root else []
+        return {"ok": True, "eintraege": eintraege, "typen": list(aktivitaet.TYPEN)}
+
+    def aktivitaet_leeren(self) -> dict:
+        """Aktivitaets-Reiter: den Verlauf leeren (nur auf ausdruecklichen Klick des Nutzers)."""
+        from .. import aktivitaet
+        root = getattr(self.config, "project_root", None)
+        if root:
+            aktivitaet.leeren(root)
+        return {"ok": True}
 
     # -- Schalter -----------------------------------------------------------------
     def toggle(self, name: str, value: bool) -> None:

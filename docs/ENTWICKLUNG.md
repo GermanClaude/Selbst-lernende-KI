@@ -16,7 +16,9 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nacht 2026-11-30 → 01, autonom ausgeliefert (1.17.0–1.26.0):**
+- **Nacht 2026-11-30 → 01, autonom ausgeliefert (1.17.0–1.32.0):**
+  - **1.32.0:** Aktivitäts-Reiter (Roadmap **J**) – `assistant/aktivitaet.py` (lokales, gekapptes Taetigkeits-Protokoll `data/aktivitaet.json`: `erfassen`/`lesen`/`leeren`, Typen nachricht/werkzeug/agent/hinweis); Erfassung in `controller._event` (`_aktivitaet_merken` für tool/agent/notice) + in `submit()` (Nachricht, Befehle nur als Name, Schlüssel maskiert); `aktivitaet_lesen`/`aktivitaet_leeren` + `/api/aktivitaet` (GET gefiltert, POST leeren); Reiter „Aktivität" in `app.js` (`renderAktivitaet`, Zeit-/Typ-Filter), `index.html`, `app.css`.
+  - **1.31.0:** Einstellungen-Panel (Roadmap **V**) – `assistant/einstellungen.py` (kuratiertes Schema), `einstellungen_lesen/_setzen` + `/api/einstellungen`, Reiter „Einstellungen".
   - **1.26.0:** Werkzeug `mein_status` (`tools/mein_status.py`) – eigene Kennung/Premium/Version; `personality.py`: bei Selbst-Status-Fragen dieses Werkzeug nutzen statt im Code zu suchen (Roadmap **Y** erledigt).
   - **1.25.0:** Lokaler MIDI-Komponist – `assistant/midi.py` (Stdlib-MIDI-Schreiber) + `musik.py` `noten_parsen()`/`komponieren()` + Werkzeug `musik_komponieren`: echte abspielbare Stücke, offline/gratis (Roadmap **AA**). Spur-Limit `MAX_SPUREN=3`.
   - **1.24.0:** Spracheingabe lernt **automatisch** aus Korrekturen (`controller._aus_sprache_lernen`, `_letzte_erkennung` beim Sprach-Stop → in `submit()` konsumiert).

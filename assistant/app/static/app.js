@@ -1654,6 +1654,96 @@
       });
     }
 
+    const AKT_TYPEN = [
+      ['nachricht', 'Nachrichten'],
+      ['werkzeug', 'Werkzeuge'],
+      ['agent', 'Agenten'],
+      ['hinweis', 'Hinweise'],
+    ];
+    const AKT_ZEIT = [
+      ['0', 'Alles'],
+      ['3600', 'Letzte Stunde'],
+      ['86400', 'Letzte 24 Stunden'],
+      ['604800', 'Letzte 7 Tage'],
+    ];
+
+    function renderAktivitaet(body) {
+      const s = sektion(body, 'Aktivitäts-Verlauf');
+      absatz(s, 'Ein durchsuchbarer Verlauf dessen, was Nova tut – Nachrichten, genutzte Werkzeuge, '
+        + 'Agenten und Hinweise. Alles bleibt lokal auf deinem PC. Mit den Filtern lässt sich der '
+        + 'Zeitraum und die Art der Einträge eingrenzen.');
+
+      const filter = { typen: AKT_TYPEN.map((t) => t[0]), seit: '0' };
+
+      const steuer = h('div', 'akt-steuer');
+      const zeitWahl = h('select', 'akt-zeit');
+      for (const [val, label] of AKT_ZEIT) { const o = document.createElement('option'); o.value = val; o.textContent = label; zeitWahl.appendChild(o); }
+      zeitWahl.value = filter.seit;
+      zeitWahl.addEventListener('change', () => { filter.seit = zeitWahl.value; laden(); });
+      steuer.appendChild(zeitWahl);
+
+      const chips = h('div', 'akt-chips');
+      for (const [val, label] of AKT_TYPEN) {
+        const chip = h('label', 'akt-chip');
+        const cb = h('input'); cb.type = 'checkbox'; cb.checked = true; cb.value = val;
+        cb.addEventListener('change', () => {
+          filter.typen = Array.from(chips.querySelectorAll('input:checked')).map((i) => i.value);
+          laden();
+        });
+        chip.appendChild(cb); chip.appendChild(h('span', '', label));
+        chips.appendChild(chip);
+      }
+      steuer.appendChild(chips);
+      s.appendChild(steuer);
+
+      const btns = h('div', 'wz-btns');
+      knopf(btns, 'Aktualisieren', 'secondary', 'refresh', () => laden());
+      knopf(btns, 'Verlauf leeren', 'secondary', 'trash', async () => {
+        const r = await post('/api/aktivitaet/leeren', {});
+        if (!r || !r.ok) toast((r && r.error) || 'Konnte nicht leeren.', 'error');
+        else { toast('Verlauf geleert.', 'ok'); laden(); }
+      });
+      s.appendChild(btns);
+
+      const liste = h('div', 'akt-liste');
+      liste.textContent = 'Lade …';
+      s.appendChild(liste);
+
+      function laden() {
+        liste.textContent = 'Lade …';
+        const p = new URLSearchParams();
+        for (const t of filter.typen) p.append('typ', t);
+        if (filter.seit && filter.seit !== '0') p.set('seit', String(Math.floor(Date.now() / 1000) - Number(filter.seit)));
+        p.set('limit', '300');
+        getJson('/api/aktivitaet?' + p.toString()).then((r) => {
+          liste.replaceChildren();
+          if (!r || !Array.isArray(r.eintraege)) { liste.textContent = 'Der Verlauf konnte nicht geladen werden.'; return; }
+          if (!filter.typen.length) { liste.textContent = 'Keine Art ausgewählt – bitte oben mindestens eine anhaken.'; return; }
+          if (!r.eintraege.length) { liste.textContent = 'Keine Einträge für diesen Filter.'; return; }
+          for (const e of r.eintraege) {
+            const zeile = h('div', 'akt-zeile akt-' + (e.typ || 'hinweis'));
+            const kopf = h('div', 'akt-kopf');
+            kopf.appendChild(h('span', 'akt-typ', aktTypName(e.typ)));
+            if (e.name) kopf.appendChild(h('span', 'akt-name', e.name));
+            kopf.appendChild(h('span', 'akt-zeit-l', aktZeit(e.t)));
+            zeile.appendChild(kopf);
+            if (e.text) zeile.appendChild(h('div', 'akt-text', e.text));
+            liste.appendChild(zeile);
+          }
+        });
+      }
+      laden();
+    }
+
+    function aktTypName(typ) {
+      const m = { nachricht: 'Nachricht', werkzeug: 'Werkzeug', agent: 'Agent', hinweis: 'Hinweis' };
+      return m[typ] || (typ || 'Hinweis');
+    }
+    function aktZeit(t) {
+      try { return new Date(Number(t) * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      catch (e) { return ''; }
+    }
+
     const MODI = {
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
@@ -1661,6 +1751,7 @@
       musik: { icon: 'music', titel: 'Musik-Werkzeug', sub: 'Songtext, Aufbau und Akkorde schreiben', render: renderMusik },
       mitschnitt: { icon: 'mic', titel: 'Mitschnitt / Transkription', sub: 'Ton lokal mitschreiben – keine Token', render: renderMitschnitt },
       einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
+      aktivitaet: { icon: 'activity', titel: 'Aktivität', sub: 'Verlauf dessen, was Nova tut – lokal', render: renderAktivitaet },
     };
 
     function render() {

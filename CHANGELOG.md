@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.32.0 – 2026-12-01
+
+- **Aktivitäts-Reiter: ein Verlauf dessen, was Nova tut.** Neuer Reiter **„Aktivität"** in der Seitenleiste – dort siehst du einen durchsuchbaren Verlauf: deine **Nachrichten**, die genutzten **Werkzeuge**, gestartete **Agenten** und **Hinweise**. Mit Filtern lässt sich das eingrenzen – nach **Zeitraum** (letzte Stunde / 24 Stunden / 7 Tage / alles) und nach **Art** (zum Aus-/Anhaken). Alles bleibt **lokal auf deinem PC** (`data/aktivitaet.json`, auf die neuesten Einträge begrenzt); nichts wird verschickt. Du kannst den Verlauf jederzeit mit einem Klick leeren. Damit nie etwas Heikles mitgeschrieben wird, werden Schlüssel/Passwörter und die Argumente von Befehlen bewusst **nicht** protokolliert.
+
 ## 1.31.0 – 2026-12-01
 
 - **Einstellungen-Panel: die wichtigsten Einstellungen direkt umstellen.** Neuer Reiter **„Einstellungen"** in der Seitenleiste – dort kannst du die nützlichsten Optionen direkt ein-/ausschalten und ändern (z. B. Spracheingabe, Transkriptions-Modell, „Gesprochenes sofort senden", Verlauf-Zusammenfassung, max. Werkzeug-Schritte). Änderungen **wirken sofort** und bleiben gespeichert (`config/settings.toml`, deine Kommentare bleiben erhalten). Sicherheitskritische Schalter (Vollzugriff / Safe Mode) bleiben bewusst an ihrer eigenen, gewarnten Stelle.
