@@ -54,6 +54,14 @@ def erfassen(root, typ: str, text: str, name: str = "") -> None:
         name = (name or "").strip()
         if not text and not name:
             return
+        # Verteidigung in der Tiefe: egal welcher Aufrufer - ein ganzer API-Schluessel landet nie
+        # im Protokoll (wird gekuerzt). Faellt der Import aus, bleibt der Text unveraendert.
+        try:
+            from .schluessel import maskiere_alle
+            text = maskiere_alle(text)
+            name = maskiere_alle(name)
+        except Exception:  # noqa: BLE001
+            pass
         if len(text) > _MAX_TEXT:
             text = text[:_MAX_TEXT - 1] + "…"
         eintrag = {"t": int(time.time()), "typ": typ, "text": text}

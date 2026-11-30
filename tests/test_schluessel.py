@@ -171,3 +171,16 @@ def test_cloudflare_token_in_chat_is_caught_but_normal_text_is_not():
     # 40 Zeichen in einem normalen Satz (z.B. Commit-Hash) ohne Hinweis: kein Fehlalarm
     assert find_cloudflare_token(f"schau dir mal {token} an, was meinst du") is None
     assert find_cloudflare_token("a" * 40) is None  # nur Buchstaben: kein Token
+
+
+def test_maskiere_alle_kuerzt_schluessel_laesst_text():
+    from assistant.schluessel import maskiere_alle
+
+    k1 = "sk-" + "a" * 40
+    k2 = "gsk_" + "b" * 30
+    assert maskiere_alle("") == ""
+    assert maskiere_alle("ganz normaler Satz") == "ganz normaler Satz"
+    out = maskiere_alle(f"erst {k1} dann {k2} ende")
+    assert k1 not in out and k2 not in out       # keiner mehr vollstaendig
+    assert out.startswith("erst ") and out.endswith(" ende")  # Resttext unveraendert
+    assert "…" in out                        # gekuerzt mit …

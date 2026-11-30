@@ -141,6 +141,12 @@ def mask(key: str) -> str:
     return f"{key[:6]}…{key[-4:]}" if len(key) > 12 else "…"
 
 
+def maskiere_alle(text: str) -> str:
+    """Alle erkannten API-Schluessel in einem Text durch ihre gekuerzte Form ersetzen. Fuer Stellen,
+    an denen Text gespeichert/angezeigt wird und nie ein ganzer Schluessel auftauchen soll."""
+    return _KEY.sub(lambda m: mask(m.group(1)), text or "")
+
+
 def key_of(config, provider: str) -> str | None:
     if provider == "ollama":
         return None  # kein Schluessel noetig

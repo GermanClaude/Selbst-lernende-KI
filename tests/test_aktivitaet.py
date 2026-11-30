@@ -81,6 +81,17 @@ def test_root_none_ist_sicher(tmp_path):
     assert aktivitaet.lesen(None) == []
 
 
+def test_schluessel_wird_in_der_speicherschicht_maskiert(tmp_path):
+    """Verteidigung in der Tiefe: egal welcher Aufrufer - ein ganzer API-Schluessel landet nie
+    im Protokoll, auch nicht ueber Werkzeug-Details oder den Namen."""
+    key = "sk-" + "b" * 40
+    aktivitaet.erfassen(tmp_path, "werkzeug", "ruft an mit " + key, name=key)
+    e = aktivitaet.lesen(tmp_path)[0]
+    assert key not in e["text"] and key not in e.get("name", "")
+    assert "sk-" in e["text"]        # die gekuerzte Form bleibt sichtbar
+    assert "…" in e["text"]     # … als Zeichen der Kuerzung
+
+
 def test_leeren(tmp_path):
     aktivitaet.erfassen(tmp_path, "nachricht", "a")
     aktivitaet.erfassen(tmp_path, "nachricht", "b")
