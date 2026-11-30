@@ -617,6 +617,8 @@ class AppServer:
                     return self._json(ctl.einstellungen_setzen(body))
                 if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
                     return self._json(ctl.aktivitaet_leeren())
+                if url.path == "/api/appearance":      # Farben-Panel: Nachrichten-Farben direkt setzen
+                    return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
                     return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":

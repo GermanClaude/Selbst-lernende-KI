@@ -3299,6 +3299,22 @@ class AppController(CLI):
         return {"settings": aussehen.load(self.config.project_root),
                 "has_css": bool(aussehen.css(self.config.project_root))}
 
+    def appearance_setzen(self, body: dict) -> dict:
+        """Direkte UI-Auswahl der Nachrichten-Farben (eigene Blase / Nova-Blase / Chat-Hintergrund).
+        Leerer Wert = diese Farbe zuruecksetzen. Danach lädt die App ihr Aussehen frisch."""
+        from .. import aussehen
+
+        erlaubt = ("blase_ich", "blase_nova", "chat_hintergrund", "akzentfarbe")
+        aenderungen = {k: ((body or {}).get(k) or None) for k in erlaubt if k in (body or {})}
+        if not aenderungen:
+            return {"ok": False, "error": "Keine Farbe angegeben."}
+        try:
+            aussehen.save(self.config.project_root, aenderungen)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._event({"type": "appearance"})   # die App lädt /custom.css + Aussehen neu
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
     def custom_css(self) -> str:
         from .. import aussehen
 

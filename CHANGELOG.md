@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.33.0 – 2026-12-01
+
+- **Nachrichten-Farben selbst einstellen (ohne Nova fragen zu müssen).** Neuer Reiter **„Nachrichten-Farben"** in der Seitenleiste: dort wählst du mit einem Klick die **Farbe deiner eigenen Nachrichten-Blasen**, die **Farbe von Novas Blasen** und den **Chat-Hintergrund** direkt aus (Farbwähler je Zeile, „Zurücksetzen" pro Farbe). Die **Textfarbe wird automatisch** passend hell oder dunkel gewählt, damit alles gut lesbar bleibt. Änderungen **wirken sofort** und bleiben gespeichert – und ein Update überschreibt dein Aussehen nie. (Für ein ganzes Hintergrundbild oder eine fertige Design-Vorlage wie „Dracula" sag es weiterhin einfach Nova.)
+
 ## 1.32.0 – 2026-12-01
 
 - **Aktivitäts-Reiter: ein Verlauf dessen, was Nova tut.** Neuer Reiter **„Aktivität"** in der Seitenleiste – dort siehst du einen durchsuchbaren Verlauf: deine **Nachrichten**, die genutzten **Werkzeuge**, gestartete **Agenten** und **Hinweise**. Mit Filtern lässt sich das eingrenzen – nach **Zeitraum** (letzte Stunde / 24 Stunden / 7 Tage / alles) und nach **Art** (zum Aus-/Anhaken). Alles bleibt **lokal auf deinem PC** (`data/aktivitaet.json`, auf die neuesten Einträge begrenzt); nichts wird verschickt. Du kannst den Verlauf jederzeit mit einem Klick leeren. Damit nie etwas Heikles mitgeschrieben wird, werden Schlüssel/Passwörter und die Argumente von Befehlen bewusst **nicht** protokolliert.

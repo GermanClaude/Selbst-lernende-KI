@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nacht 2026-11-30 → 01, autonom ausgeliefert (1.17.0–1.32.0):**
+- **Nacht 2026-11-30 → 01, autonom ausgeliefert (1.17.0–1.33.0):**
+  - **1.33.0:** Nachrichten-Farben-Panel (Roadmap **U**) – `aussehen.py`: neue Hex-Keys `blase_ich`/`blase_nova`/`chat_hintergrund` (in `validate`), `_blasen_css` (gezielte `!important`-Regeln, auto-Kontrast-Textfarbe via `_kontrast_text`) in `generated_css`; `controller.appearance_setzen` + POST `/api/appearance` (feuert `appearance`-Event → App lädt `/custom.css` neu); Reiter „Nachrichten-Farben" in `app.js` (`renderFarben`, Farbwähler + Zurücksetzen), `index.html`, `app.css`. Backend-Teil war schon da (Akzentfarbe/Hintergrundbild/eigenes CSS) – es fehlte die direkte UI-Auswahl.
   - **1.32.0:** Aktivitäts-Reiter (Roadmap **J**) – `assistant/aktivitaet.py` (lokales, gekapptes Taetigkeits-Protokoll `data/aktivitaet.json`: `erfassen`/`lesen`/`leeren`, Typen nachricht/werkzeug/agent/hinweis); Erfassung in `controller._event` (`_aktivitaet_merken` für tool/agent/notice) + in `submit()` (Nachricht, Befehle nur als Name, Schlüssel maskiert); `aktivitaet_lesen`/`aktivitaet_leeren` + `/api/aktivitaet` (GET gefiltert, POST leeren); Reiter „Aktivität" in `app.js` (`renderAktivitaet`, Zeit-/Typ-Filter), `index.html`, `app.css`.
   - **1.31.0:** Einstellungen-Panel (Roadmap **V**) – `assistant/einstellungen.py` (kuratiertes Schema), `einstellungen_lesen/_setzen` + `/api/einstellungen`, Reiter „Einstellungen".
   - **1.26.0:** Werkzeug `mein_status` (`tools/mein_status.py`) – eigene Kennung/Premium/Version; `personality.py`: bei Selbst-Status-Fragen dieses Werkzeug nutzen statt im Code zu suchen (Roadmap **Y** erledigt).

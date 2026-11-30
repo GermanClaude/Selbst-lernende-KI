@@ -13,6 +13,38 @@ def _cfg(tmp_path):
     return tmp_path
 
 
+def test_blasenfarben_erzeugen_css(tmp_path):
+    root = _cfg(tmp_path)
+    aussehen.save(root, {"blase_ich": "#112233", "blase_nova": "#abcdef", "chat_hintergrund": "#000000"})
+    css = aussehen.generated_css(root)
+    assert ".msg.user:not(.cmd) .bubble{background:#112233 !important" in css
+    assert ".msg.ai .bubble{background:#abcdef !important" in css
+    assert ".chat-scroll{background:#000000 !important}" in css
+    # dunkle eigene Blase -> weisser Text; helle Nova-Blase -> dunkler Text
+    assert "color:#ffffff !important}" in css  # von #112233 (dunkel)
+    assert "color:#0b0d12 !important" in css   # von #abcdef (hell)
+
+
+def test_blasenfarbe_zuruecksetzen(tmp_path):
+    root = _cfg(tmp_path)
+    aussehen.save(root, {"blase_ich": "#112233"})
+    assert "#112233" in aussehen.generated_css(root)
+    aussehen.save(root, {"blase_ich": ""})   # leer = zuruecksetzen
+    assert aussehen.generated_css(root) == ""
+
+
+def test_blasenfarbe_nur_hex(tmp_path):
+    root = _cfg(tmp_path)
+    with pytest.raises(ValueError):
+        aussehen.save(root, {"blase_ich": "rot"})
+
+
+def test_kontrast_text():
+    assert aussehen._kontrast_text("#000000") == "#ffffff"
+    assert aussehen._kontrast_text("#ffffff") == "#0b0d12"
+    assert aussehen._kontrast_text("#kaputt") == "#ffffff"   # faellt sicher auf weiss zurueck
+
+
 def test_vorlage_setzen_und_entfernen(tmp_path):
     root = _cfg(tmp_path)
     data = aussehen.set_thema(root, "Hacker")  # Gross-/Kleinschreibung egal

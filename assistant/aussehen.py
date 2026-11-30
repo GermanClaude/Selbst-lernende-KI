@@ -105,7 +105,7 @@ def validate(changes: dict) -> dict:
         if value is None or value == "":
             clean[key] = None  # = zuruecksetzen
             continue
-        if key in ("akzentfarbe", "sphaere_farbe"):
+        if key in ("akzentfarbe", "sphaere_farbe", "blase_ich", "blase_nova", "chat_hintergrund"):
             if not _HEX.match(str(value)):
                 raise ValueError(f"{key} bitte als Hex-Farbe, z.B. #22c55e")
             clean[key] = str(value)
@@ -261,11 +261,50 @@ def _hintergrund_css(root: Path) -> str:
             "#app,#chat-scroll,#messages{background:transparent !important}")
 
 
+# -- Nachrichten-Farben (eigene Blase / Nova-Blase / Chat-Hintergrund) ----------------
+def _kontrast_text(hex_bg: str) -> str:
+    """Schwarz oder Weiss - je nachdem, was auf der gewaehlten Farbe besser lesbar ist."""
+    try:
+        s = hex_bg.lstrip("#")
+        if len(s) == 3:
+            s = "".join(c * 2 for c in s)
+        r, g, b = (int(s[i:i + 2], 16) for i in (0, 2, 4))
+    except (ValueError, IndexError):
+        return "#ffffff"
+
+    def _f(v: float) -> float:
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    lum = 0.2126 * _f(r) + 0.7152 * _f(g) + 0.0722 * _f(b)
+    # Kontrast zu Weiss: (1.0 + 0.05) / (lum + 0.05). Ab ~2.9 ist weisser Text gut lesbar.
+    return "#ffffff" if (1.05 / (lum + 0.05)) >= 2.9 else "#0b0d12"
+
+
+def _blasen_css(root: Path) -> str:
+    """CSS fuer selbst gewaehlte Nachrichten-Farben. Gezielte Regeln mit !important, damit die
+    Wahl des Nutzers auch ueber Design-Vorlagen/Stile gewinnt (Befehls-Blasen bleiben unberuehrt)."""
+    data = load(root)
+    regeln = []
+    ich = data.get("blase_ich")
+    if isinstance(ich, str) and _HEX.match(ich):
+        regeln.append(f".msg.user:not(.cmd) .bubble{{background:{ich} !important;"
+                      f"color:{_kontrast_text(ich)} !important}}")
+    nova = data.get("blase_nova")
+    if isinstance(nova, str) and _HEX.match(nova):
+        regeln.append(f".msg.ai .bubble{{background:{nova} !important;"
+                      f"color:{_kontrast_text(nova)} !important;border-color:{nova} !important}}")
+    chat = data.get("chat_hintergrund")
+    if isinstance(chat, str) and _HEX.match(chat):
+        regeln.append(f".chat-scroll{{background:{chat} !important}}")
+    return "".join(regeln)
+
+
 def generated_css(root: Path) -> str:
-    """Von Nova erzeugtes CSS (Design-Vorlage + Hintergrundbild). Kommt VOR dem eigenen CSS des
-    Nutzers, damit sein handgeschriebenes CSS gewinnt."""
+    """Von Nova erzeugtes CSS (Design-Vorlage + Hintergrundbild + Nachrichten-Farben). Kommt VOR dem
+    eigenen CSS des Nutzers, damit sein handgeschriebenes CSS gewinnt."""
     thema = str(load(root).get("thema") or "")
-    return "\n".join(t for t in (_thema_css(thema), _hintergrund_css(root)) if t)
+    return "\n".join(t for t in (_thema_css(thema), _hintergrund_css(root), _blasen_css(root)) if t)
 
 
 def describe(root: Path) -> str:

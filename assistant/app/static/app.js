@@ -1744,6 +1744,48 @@
       catch (e) { return ''; }
     }
 
+    const FARB_FELDER = [
+      ['blase_ich', 'Meine Nachrichten (Blasenfarbe)', '#4f46e5'],
+      ['blase_nova', 'Novas Nachrichten (Blasenfarbe)', '#1a2230'],
+      ['chat_hintergrund', 'Chat-Hintergrund', '#101217'],
+    ];
+
+    function renderFarben(body) {
+      const s = sektion(body, 'Nachrichten-Farben');
+      absatz(s, 'Stell die Farben deiner Nachrichten-Blasen und des Chat-Hintergrunds direkt ein. '
+        + 'Die Textfarbe wird automatisch so gewählt, dass sie gut lesbar bleibt. Änderungen wirken '
+        + 'sofort und bleiben gespeichert – ein Update überschreibt dein Aussehen nie.');
+      const liste = h('div', 'einst-liste');
+      liste.textContent = 'Lade …';
+      s.appendChild(liste);
+
+      async function setzen(key, wert) {
+        const r = await post('/api/appearance', { [key]: wert });
+        if (!r || !r.ok) toast((r && r.error) || 'Konnte nicht speichern.', 'error');
+      }
+      getJson('/api/appearance').then((r) => {
+        liste.replaceChildren();
+        const werte = (r && r.settings) || {};
+        for (const [key, label, fallback] of FARB_FELDER) {
+          const zeile = h('div', 'einst-zeile');
+          zeile.appendChild(h('span', 'einst-label', label));
+          const wrap = h('div', 'farb-wrap');
+          const akt = (typeof werte[key] === 'string' && /^#(?:[0-9a-f]{3}){1,2}$/i.test(werte[key].trim())) ? werte[key].trim() : '';
+          const farbe = h('input', 'farb-pick'); farbe.type = 'color';
+          farbe.value = akt || fallback;
+          farbe.addEventListener('change', () => setzen(key, farbe.value));
+          wrap.appendChild(farbe);
+          const weg = h('button', 'farb-weg'); weg.type = 'button'; weg.textContent = 'Zurücksetzen';
+          weg.addEventListener('click', () => { farbe.value = fallback; setzen(key, ''); });
+          wrap.appendChild(weg);
+          zeile.appendChild(wrap);
+          liste.appendChild(zeile);
+        }
+      });
+      notiz(body, 'Für ein Hintergrundbild oder eine komplette Design-Vorlage sag es Nova einfach '
+        + '(z. B. „stell das Design auf Dracula").');
+    }
+
     const MODI = {
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
@@ -1752,6 +1794,7 @@
       mitschnitt: { icon: 'mic', titel: 'Mitschnitt / Transkription', sub: 'Ton lokal mitschreiben – keine Token', render: renderMitschnitt },
       einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
       aktivitaet: { icon: 'activity', titel: 'Aktivität', sub: 'Verlauf dessen, was Nova tut – lokal', render: renderAktivitaet },
+      farben: { icon: 'palette', titel: 'Nachrichten-Farben', sub: 'Blasenfarben & Chat-Hintergrund', render: renderFarben },
     };
 
     function render() {
