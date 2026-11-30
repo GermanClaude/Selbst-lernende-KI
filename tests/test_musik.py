@@ -23,7 +23,7 @@ def test_prompt_block_aktiv_erklaert_songwriting(tmp_path):
     block = musik.prompt_block(tmp_path)
     assert "MUSIK-MODUS AKTIV" in block
     assert "Refrain" in block and "Akkordfolge" in block
-    assert "nicht eingebaut" in block        # ehrlich: keine fertige Audio-Erzeugung
+    assert "musik_komponieren" in block and "MIDI" in block   # kann jetzt echte abspielbare Stuecke erzeugen
 
 
 def test_modus_landet_im_systemprompt(tmp_path):

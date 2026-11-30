@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.25.0 – 2026-11-30
+
+- **Musik: Nova komponiert jetzt echte, abspielbare Stücke – kostenlos und offline.** Bisher hat Nova im Musik-Modus nur Texte, Akkorde und Ideen geschrieben. Jetzt kann sie ein kurzes, vollständiges Musikstück (Melodie + Akkorde) als **MIDI-Datei** komponieren, die du mit jedem Media-Player oder Musikprogramm abspielst – **ohne Internet, ohne Kosten, alles lokal**. Sag ihr einfach, was für eine Melodie oder ein Lied du möchtest (Stimmung/Stil). Die Datei landet im Arbeitsordner unter `musik/`.
+- **Parallele Spuren: höchstens 3 gleichzeitig** (Haupt + 2). Verhindert, dass versehentlich beliebig viele Spuren (und damit Speicher/Kosten) entstehen; die vierte meldet freundlich „erst eine schließen".
+
 ## 1.24.0 – 2026-11-30
 
 - **Spracheingabe lernt jetzt automatisch aus deinen Korrekturen.** Korrigierst du ein gerade gesprochenes Wort, bevor du die Nachricht absendest, merkt sich Nova das **von selbst** – vorsichtig, nur bei klaren 1:1-Korrekturen gleicher Länge – und schreibt es künftig richtig. Ergänzt das manuelle `/sprache lernen` aus 1.23.
