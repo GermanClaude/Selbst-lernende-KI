@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.11.0 – 2026-11-30
+
+- **Owner-Stufe (nur fuer den Besitzer):** Nova erkennt jetzt einen **Owner-Key** als persoenliche Hoechststufe – volle Zugriffsrechte wie der Entwicklermodus, plus eine klare Owner-Identitaet. Die **Schutzmechanismen bleiben** dabei unveraendert: Premium-Inhalte, Codes/Schluessel und der interne Aufbau werden auch dem Owner gegenueber nicht herausgegeben. Owner-Keys erzeugt der Entwickler im Codegenerator (deutlich laengerer Key, hoechstens **2 gleichzeitig aktiv** – einer plus Ersatz).
+
 ## 1.10.2 – 2026-11-30
 
 - **Premium-Freischaltung bleibt diskret:** Nova bewirbt Premium weiterhin gerne (was es kann und bringt), nennt aber von sich aus **nicht mehr den Freischalt-Befehl** oder wie man den Code eingibt – diese Anleitung gibst **du** der Person selbst (z. B. per Nachricht). Der versteckte Befehl bleibt also unter deiner Kontrolle.

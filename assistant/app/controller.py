@@ -1778,7 +1778,7 @@ class AppController(CLI):
         from ..sehen.dienst import ist_still
 
         root = self.config.project_root
-        if PM.stufe(root) not in ("premium", "max", "allrounder", "dev"):      # Proaktiv ist ein Premium-Feature
+        if PM.stufe(root) not in ("premium", "max", "allrounder", "dev", "owner"):      # Proaktiv ist ein Premium-Feature
             return False
         with self._lock:
             if self.busy:
@@ -3466,7 +3466,7 @@ class AppController(CLI):
         def erlaubt() -> bool:
             from .. import premium as PM
 
-            return agenten.aktiv() is None and PM.stufe(self.config.project_root) in ("max", "allrounder", "dev")
+            return agenten.aktiv() is None and PM.stufe(self.config.project_root) in ("max", "allrounder", "dev", "owner")
 
         root = lambda: self.config.project_root
         stufe = lambda: __import__("assistant.premium", fromlist=["x"]).stufe(self.config.project_root)

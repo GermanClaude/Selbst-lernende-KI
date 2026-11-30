@@ -33,7 +33,7 @@ def max_pro_tag(root) -> int:
     try:
         from . import premium
 
-        if premium.stufe(root) in ("max", "allrounder", "dev"):
+        if premium.stufe(root) in ("max", "allrounder", "dev", "owner"):
             return MAX_PRO_TAG_PREMIUM
     except Exception:  # noqa: BLE001
         pass

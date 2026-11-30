@@ -70,3 +70,12 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
   Schlüssel, Code-Signatur – nur mit Sorgfalt, nicht nebenbei. (Anfrage 14)
   Bereits erledigt: Selbst-Update-404 behoben (1.22.0, holt jetzt die verschlüsselte `.enc`).
 - **O) Broadcast an alle Nutzer:** Der Entwickler kann eine Nachricht an ALLE Nova-Installationen senden. Technisch wie Sperr-/Freischaltliste: eine mit dem privaten Schluessel SIGNIERTE `broadcast.json` (privates Repo / Lizenzserver), die jede Nova beim Start holt, mit dem oeffentlichen Schluessel prueft und einmal anzeigt (gesehene IDs lokal merken); im Generator eine Oberflaeche zum Verfassen+Signieren+Hochladen. Sicherheitskritisch (nur signiert) - sorgfaeltig bauen. (Anfrage 15)
+- **P) Generator „Laden“ zeigt die /mitteilen-Eckdaten nicht:** Im Codegenerator passiert beim Klick auf „Laden“ nichts - die freiwillig geteilten Nutzer-Eckdaten (Geraete-Kennung, Name, Stufe, Nutzungszeit, Version/OS) erscheinen nicht. Fehler im Lade-/Anzeige-Pfad des Generators finden und beheben. (Anfrage 16)
+- **Q) Sichtbare Token-Statistiken pro Nutzer:** Jede Nova zeigt dem Nutzer seinen Verbrauch - **pro Modell** und gesamt - fuer **Tag (z. B. 30.09.), Woche, Monat, Jahr und all-time**, plus **Kosten-Aequivalent** (ausgegebenes Geld pro Modell/API). Als Statistik-Ansicht. Grundlage ist die vorhandene Verbrauchszaehlung (`_track_usage`/`_count`). (Anfrage 17)
+
+**Owner-Key (Status 2026-11-30):** GEBAUT - Stufe owner (wie dev + Owner-Identitaet), max 2 aktiv, ~729-Zeichen-Key, `/kickOwner`/`/kickDev` (owner_kicken/entwickler_kicken). NICHT gebaut (harte Grenze): Protokoll-Abschalt-Schalter. OFFEN/als naechstes: Generator mit doppeltem Passwort schuetzen; Kopierknopf/Kick-Buttons im Generator-GUI.
+- **R) Signierte „Notiz für Nova" beim Code-Erzeugen:** Beim Erzeugen eines Codes ein Feld, dessen Text
+  (mit-)signiert mit dem Key an Nova geht (nicht als Klartext im Key sichtbar). BENIGNE Version baubar:
+  vertrauenswürdiger Kontext/Begrüßung vom Entwickler, den Nova als echt erkennt. NICHT baubar (harte
+  Grenze, wie der Protokoll-Schalter): eine Notiz, die Nova anweist, Schutz abzuschalten oder sensible
+  Daten/Geheimnisse herauszugeben – auch wenn sie signiert ist. (Anfrage 18)

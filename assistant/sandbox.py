@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-GRENZEN = {None: 1, "premium": 10, "max": 9999, "dev": 9999}   # gleichzeitig offene Sandboxen je Stufe
+GRENZEN = {None: 1, "premium": 10, "max": 9999, "allrounder": 9999, "dev": 9999, "owner": 9999}   # gleichzeitig offene Sandboxen je Stufe
 _CPUS = ["AMD Ryzen 5 5600X", "AMD Ryzen 7 7800X3D", "Intel Core i5-12400F", "Intel Core i7-13700K",
          "Intel Core i9-14900K", "AMD Ryzen 9 7950X", "Apple M2", "Intel Core i3-10100"]
 _GPUS = ["NVIDIA GeForce RTX 3060", "NVIDIA GeForce RTX 4070", "AMD Radeon RX 6700 XT", "Intel Arc A750",
