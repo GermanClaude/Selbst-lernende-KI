@@ -49,6 +49,12 @@ Generator-Passwort. [Teil von M]
 **Große Brocken (später, je einzeln):** W) ECC Developer-Mode · X) Crowd-Bug-Sammlung · J) Aktivitäts-Log-Reiter ·
 L) Webcrawler · plus die offenen Punkte unten.
 
+**Weitere Wünsche (noch einzuplanen):**
+- **AA) Musik: komplette Stücke komponieren (am besten kostenlos).** Beim Musik-Modus sollen vollständige
+  Musikstücke/Songs entstehen (nicht nur kurze Schnipsel), möglichst über eine **kostenlose** Quelle.
+  Prüfen: freie/offene Modelle oder Dienste (z. B. MusicGen/AudioCraft lokal, oder ein Gratis-Kontingent).
+  (Anfrage 27)
+
 ## Gerade ausgeliefert (1.8.0)
 - Neue Stile „Retro 2000er" & „Kali/Hacker"; Standard weg von „Cockpit" auf „Klassisch".
 - Terminal-Version im Kali-Look. AFK bis 12 Std + „Unbegrenzt".

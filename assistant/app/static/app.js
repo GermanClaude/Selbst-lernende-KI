@@ -1075,6 +1075,15 @@
   // Zustand & Seitenleiste
   // =====================================================================
   let state = {};
+  // -- Parallele Chat-Spuren: die aktive Spur ist im Fenster sichtbar; andere laufen im Hintergrund
+  //    weiter und melden sich ueber ihren Reiter (busy/neu). "haupt" = die urspruengliche Spur.
+  let aktiveSpur = 'haupt';
+  const spuren = new Map([['haupt', { id: 'haupt', name: 'Haupt', busy: false, unread: false }]]);
+  function mitSpur(path) {   // GET-Adresse um ?spur=... ergaenzen (nur fuer Neben-Spuren)
+    return aktiveSpur !== 'haupt'
+      ? path + (path.includes('?') ? '&' : '?') + 'spur=' + encodeURIComponent(aktiveSpur) : path;
+  }
+  function spurBody(b) { b = b || {}; if (aktiveSpur !== 'haupt') b.spur = aktiveSpur; return b; }
   let busy = false;
   let connected = false;
   let everConnected = false;
@@ -3488,7 +3497,7 @@
     }
     if (tray && imgs.length) tray.clear();
     if (row) toBottom(true);
-    const body = { text, interrupt: !!interrupt, client_id: cid };
+    const body = spurBody({ text, interrupt: !!interrupt, client_id: cid });   // an die aktive Spur
     if (imgs.length) body.images = imgs.map((b) => ({ name: b.name, data: b.data }));
     const r = await post('/api/send', body);
     if (!r.ok) {
@@ -3594,7 +3603,7 @@
 
   async function stop() {
     const keyIds = queueAll().map((it) => it.id).filter((id) => ownKeys.has(id));
-    const r = await post('/api/stop', {});
+    const r = await post('/api/stop', spurBody({}));   // die aktive Spur anhalten
     if (!r.ok) { toast(r.error || 'Anhalten hat nicht geklappt.', 'error'); return; }
     // wartende Schluessel kommen vom Server nicht zurueck: kurz auf das Echo warten (war er schon dran?),
     // sonst lokal wieder ins Feld
@@ -3789,7 +3798,7 @@
       else qs.removing.add(x);
     }
     renderQueue();
-    const body = action === 'clear' ? { action } : { action, id: Number.isFinite(Number(id)) ? Number(id) : id };
+    const body = spurBody(action === 'clear' ? { action } : { action, id: Number.isFinite(Number(id)) ? Number(id) : id });
     const r = await post('/api/queue', body);
     if (!r.ok) {
       for (const x of ids) (action === 'now' ? qs.now : qs.removing).delete(x);
@@ -3808,7 +3817,7 @@
     qs.editValue = text || '';
     qs.sig = '';
     renderQueue();                               // Feld sofort zeigen (noch vor der Server-Antwort)
-    const r = await post('/api/queue', { action: 'hold', id: _qid(id) });
+    const r = await post('/api/queue', spurBody({ action: 'hold', id: _qid(id) }));
     if (!r.ok) {
       qs.editing = null; qs.editValue = ''; qs.sig = '';
       renderQueue();
@@ -3823,14 +3832,14 @@
     qs.removing.add(id);                          // die gehaltene Fassung verschwindet gleich
     qs.sig = '';
     renderQueue();
-    await post('/api/queue', { action: 'remove', id: _qid(id) });
+    await post('/api/queue', spurBody({ action: 'remove', id: _qid(id) }));
     send(v);                                      // frisch senden: wartet wieder, wenn Nova noch arbeitet
   }
 
   async function cancelQueueEdit(id) {
     qs.editing = null; qs.editValue = ''; qs.sig = '';
     renderQueue();
-    await post('/api/queue', { action: 'unhold', id: _qid(id) });
+    await post('/api/queue', spurBody({ action: 'unhold', id: _qid(id) }));
   }
 
   /** Kommt diese (vorne wartende) Nachricht wirklich gleich? Hat nach dem "Jetzt"/Strg+Enter (oder
@@ -10271,6 +10280,99 @@
     };
   }
 
+  // -- Parallele Chat-Spuren (Oberflaeche) -------------------------------------------------
+  function spurHintergrund(spur, ev) {   // Ereignis einer nicht sichtbaren Spur: nur ihren Reiter merken
+    let s = spuren.get(spur);
+    if (!s) { s = { id: spur, name: spur, busy: false, unread: false }; spuren.set(spur, s); }
+    if (ev.type === 'start' || ev.type === 'user') s.busy = true;
+    else if (ev.type === 'done' || ev.type === 'stopped' || ev.type === 'error') { s.busy = false; s.unread = true; }
+    renderSpurLeiste();
+  }
+
+  function renderSpurLeiste() {
+    const bar = byId('spur-leiste');
+    if (!bar) return;
+    const list = [...spuren.values()];
+    bar.hidden = list.length < 2;   // sicher-als-Standard: nur bei mehr als einer Spur sichtbar
+    if (bar.hidden) { bar.replaceChildren(); return; }
+    bar.replaceChildren();
+    for (const s of list) {
+      const tab = h('button', 'spur-tab' + (s.id === aktiveSpur ? ' aktiv' : ''));
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', s.id === aktiveSpur ? 'true' : 'false');
+      tab.append(h('span', 'spur-name', s.name || s.id));
+      if (s.busy) { const d = h('span', 'spur-dot busy'); d.title = 'arbeitet'; tab.append(d); }
+      else if (s.unread && s.id !== aktiveSpur) { const d = h('span', 'spur-dot neu'); d.title = 'Neues'; tab.append(d); }
+      tab.addEventListener('click', () => spurWechseln(s.id));
+      if (s.id !== 'haupt') {
+        const x = h('button', 'spur-x');
+        x.type = 'button'; x.title = 'Spur schließen';
+        x.setAttribute('aria-label', 'Spur „' + (s.name || s.id) + '“ schließen');
+        x.append(icon('x'));
+        x.addEventListener('click', (e) => { e.stopPropagation(); spurSchliessen(s.id); });
+        tab.append(x);
+      }
+      bar.append(tab);
+    }
+    const add = h('button', 'spur-add');
+    add.type = 'button'; add.title = 'Neue Spur (läuft parallel)'; add.setAttribute('aria-label', 'Neue Spur');
+    add.textContent = '+';
+    add.addEventListener('click', spurNeu);
+    bar.append(add);
+  }
+
+  async function spurLaden() {   // die Spurenliste vom Server holen und die Leiste aktualisieren
+    const r = await post('/api/spur', { action: 'liste' });
+    if (!r || !r.ok || !Array.isArray(r.spuren)) return;
+    const ids = new Set(r.spuren.map((x) => x.id));
+    for (const x of r.spuren) {
+      const s = spuren.get(x.id) || { id: x.id, unread: false };
+      s.name = x.name || x.id; s.busy = !!x.busy; spuren.set(x.id, s);
+    }
+    for (const id of [...spuren.keys()]) if (id !== aktiveSpur && !ids.has(id)) spuren.delete(id);
+    renderSpurLeiste();
+  }
+
+  async function spurReSync() {   // Zustand + Verlauf der aktiven Spur frisch laden
+    const st = await getJson(mitSpur('/api/state'));
+    if (st) applyState(st);
+    loadHistory();
+  }
+
+  async function spurWechseln(id) {
+    if (id === aktiveSpur || !spuren.has(id)) return;
+    aktiveSpur = id;
+    const s = spuren.get(id); if (s) s.unread = false;
+    renderSpurLeiste();
+    clearChat();
+    await spurReSync();
+  }
+
+  async function spurNeu() {
+    const name = 'Spur ' + (spuren.size + 1);
+    const r = await post('/api/spur', { action: 'neu', name });
+    if (r && r.ok && r.spur) {
+      spuren.set(r.spur, { id: r.spur, name, busy: false, unread: false });
+      renderSpurLeiste();
+      spurWechseln(r.spur);
+    } else if (r && r.error) {
+      toast(r.error, 'error');
+    }
+  }
+
+  async function spurSchliessen(id) {
+    if (id === 'haupt') return;
+    const r = await post('/api/spur', { action: 'schliessen', spur: id });
+    if (r && r.ok) {
+      spuren.delete(id);
+      if (aktiveSpur === id) { aktiveSpur = 'haupt'; renderSpurLeiste(); clearChat(); spurReSync(); }
+      else renderSpurLeiste();
+    } else if (r && r.error) {
+      toast(r.error, 'error');
+    }
+  }
+
   /** Chat leeren (neues Gespraech oder Neuaufbau aus dem Verlauf). */
   function clearChat() {
     if (reply) { reply.dispose(); reply = null; }
@@ -10325,7 +10427,7 @@
     resyncWait = false;
     loadingHistory = true;
     buffered = [];
-    const data = await getJson('/api/history');
+    const data = await getJson(mitSpur('/api/history'));
     if (gen !== histGen || ended) return; // eine neuere Ladung laeuft schon
     const later = buffered;
     buffered = [];
@@ -10429,6 +10531,13 @@
   });
 
   function handleEvent(ev) {
+    // Gehoert das Ereignis zu einer ANDEREN Spur (nicht der sichtbaren)? Dann nur deren Reiter
+    // aktualisieren und die Hauptansicht in Ruhe lassen. Ungetaggte Ereignisse = Haupt-Spur.
+    const evSpur = ev.spur || 'haupt';
+    if (evSpur !== aktiveSpur && (FLOW.has(ev.type) || ev.type === 'state')) {
+      spurHintergrund(evSpur, ev);
+      return;
+    }
     if (loadingHistory && FLOW.has(ev.type)) { buffered.push(ev); return; }
     switch (ev.type) {
       case 'hello':
@@ -10440,8 +10549,9 @@
         // getrennt gewesen: evtl. "off" verpasst – laeuft Jarvis nicht mehr, nichts mehr ignorieren
         if (jv.left && ev.state && ev.state.jarvis !== true) { jv.left = false; endClosing(); }
         updHello();
-        applyState(ev.state);
-        loadHistory();
+        spurLaden();   // Spuren-Leiste nach (Neu-)Verbinden aktualisieren
+        if (aktiveSpur === 'haupt') { applyState(ev.state); loadHistory(); }
+        else { spurReSync(); }   // eine Neben-Spur ist sichtbar: deren Stand frisch holen
         if (helloCount++ > 0) loadAppearance(true); // nach dem Neuverbinden: evtl. verpasste Aenderungen
         break;
       case 'state':

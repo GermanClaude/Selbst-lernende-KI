@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.21.0 – 2026-11-30
+
+- **Parallele Chat-Spuren: mehrere Unterhaltungen gleichzeitig.** Oben im Chat kannst du jetzt mit **„+"** eine zweite Spur öffnen – z. B. eine „Schnell"-Spur für kurze Fragen, **während** die Haupt-Spur an einer langen Aufgabe weiterarbeitet. Jede Spur läuft **unabhängig und parallel** (eigenes Gehirn, eigene Warteschlange); du wechselst per Reiter, ohne die andere zu unterbrechen. Eine arbeitende Spur zeigt einen **pulsierenden Punkt**, eine mit neuem Ergebnis einen Marker. Solange du nur eine Spur hast, ändert sich nichts. (Globale Dinge wie AFK, Live-Sehen und geplante Aufgaben laufen weiter nur in der Haupt-Spur; Gesprächsverwaltung pro Neben-Spur folgt.)
+
 ## 1.20.0 – 2026-11-30
 
 - **Wartende Nachrichten bearbeiten – „Halten bis Enter".** Tippst du etwas, während Nova noch arbeitet, wartet es in der Warteschlange. Diese wartende Nachricht kannst du jetzt mit dem **Stift-Knopf bearbeiten** (z. B. einen Tippfehler korrigieren). Solange du sie bearbeitest, wird sie **angehalten**: Wird Nova in der Zwischenzeit fertig, schickt sie die Nachricht **nicht** von selbst ab – erst mit **Enter** (bzw. „Senden") geht sie raus. So hast du in Ruhe Zeit, Fehler zu korrigieren. (Erster Baustein der geplanten parallelen Chat-Spuren.)
