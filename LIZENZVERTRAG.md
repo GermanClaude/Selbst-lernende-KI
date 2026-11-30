@@ -150,5 +150,5 @@ sondern nur ein **begrenztes Nutzungsrecht**.
 
 ---
 
-*Siehe auch:* [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
+*Siehe auch:* [Impressum](IMPRESSUM.md) · [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
 [Datenschutzerklärung](DATENSCHUTZ.md)

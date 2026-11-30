@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.10.1 – 2026-11-30
+
+- **Impressum-Vorlage ergänzt** (`IMPRESSUM.md`) und in Datenschutz, AGB und Lizenzvertrag verlinkt. Wichtig für den **kommerziellen Verkauf** (§ 5 DDG): echter Name und Postanschrift sind Pflicht (ein Pseudonym allein genügt nicht) – die Felder sind als Platzhalter markiert.
+
 ## 1.10.0 – 2026-11-30
 
 - **Neues Gehirn: OpenRouter.** Ein einziger Schlüssel gibt dir Zugang zu hunderten Modellen (DeepSeek, Llama, Gemini, Claude u.v.m.) über einen Anbieter. Einrichten unter „Gehirn & Schlüssel“ → OpenRouter (Schlüssel von openrouter.ai/keys, beginnt mit „sk-or-“).

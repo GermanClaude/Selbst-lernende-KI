@@ -139,3 +139,7 @@ erlaubt ist, als nicht gestattet. Bei Verstößen behält sich der Urheber alle 
 
 Hinweis zur Einordnung: Das Urheberrecht schützt die konkrete Umsetzung (Code, Texte, Gestaltung). Die
 Pflichten oben gelten zusätzlich als Vereinbarung mit jedem, der Nova installiert oder nutzt.
+
+---
+
+*Siehe auch:* [Impressum](IMPRESSUM.md) · [Datenschutzerklärung](DATENSCHUTZ.md) · [Lizenzvertrag (EULA)](LIZENZVERTRAG.md)

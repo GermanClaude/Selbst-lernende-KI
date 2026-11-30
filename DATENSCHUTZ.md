@@ -280,5 +280,5 @@ gilt die zum Zeitpunkt der Nutzung veröffentlichte Fassung (siehe „Stand" obe
 
 ---
 
-*Siehe auch:* [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
+*Siehe auch:* [Impressum](IMPRESSUM.md) · [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
 [Lizenzvertrag (EULA)](LIZENZVERTRAG.md)
