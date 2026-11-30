@@ -87,3 +87,7 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 - **U) Nachrichten-Aussehen anpassen:** Blasen-/Nachrichten-Farbe UND Chat-Hintergrund frei waehlbar
   (WhatsApp-Stil, inkl. eigenem Hintergrundbild). Teils vorhanden (aussehen.py: Akzentfarbe, Hintergrundbild,
   eigenes CSS) - fehlt eine direkte UI-Auswahl fuer Blasenfarbe + Hintergrund. (Anfrage 20)
+- **V) Einstellungen-Verwaltungsfenster:** Versteckte Befehle (z. B. /novaaiupdate) bleiben per "/" erreichbar
+  (nicht in der sichtbaren Liste), ABER zusaetzlich ein Seiten-Panel "Einstellungen verwalten", in dem man
+  WIRKLICH jede Einstellung ein-/ausschalten oder bearbeiten kann (aus config/settings.toml + Oberflaechen-
+  Optionen, uebersichtlich gruppiert). (Anfrage 21)

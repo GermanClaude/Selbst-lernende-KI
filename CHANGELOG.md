@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.15.0 – 2026-11-30
+
+- **Owner-Modus ist offen fuer DEIN eigenes Produkt:** Mit einem gueltigen Owner-Key (nur du kannst ihn erzeugen) behandelt Nova dich als den **kryptografisch verifizierten Urheber** und redet offen ueber IHRE eigene App – wie sie funktioniert, ihren Aufbau, die Premium-Logik – und hilft dir, deine eigenen (auch geschlossenen/Premium-) Dateien zu lesen, zu erklaeren, zu bearbeiten und zu skripten. Sie verweigert sich dir gegenueber nicht mehr bei Premium/Internem. Die echten Sicherheitsgrenzen bleiben (nichts Schaedliches/Illegales, keine Daten Dritter), und gegenueber ALLEN ANDEREN bleibt der Kopierschutz voll aktiv.
+
 ## 1.14.0 – 2026-11-30
 
 - **Sofort-Speichern (crash-sicher):** Nova sichert jedes Gespraech jetzt **nach jeder Antwort** automatisch – nicht mehr erst beim Wechseln oder bei „Neues Gespraech“. Stuerzt die App ab, ist dein aktueller Chat **nicht mehr weg**, und du kannst ihn in der Liste anklicken und weiterfuehren. Dabei bekommt jedes Gespraech automatisch einen **Titel aus der ersten Nachricht**, damit du es wiedererkennst.
