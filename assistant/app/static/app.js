@@ -1612,12 +1612,55 @@
       notiz(body, 'Bitte nur mitschneiden, wenn alle Beteiligten einverstanden sind.');
     }
 
+    function renderEinstellungen(body) {
+      const s = sektion(body, 'Einstellungen verwalten');
+      absatz(s, 'Die wichtigsten Einstellungen zum direkten Umstellen – Änderungen wirken sofort und bleiben '
+        + 'gespeichert. (Vollzugriff und Sicherheit haben bewusst ihre eigene, gewarnte Stelle.)');
+      const liste = h('div', 'einst-liste');
+      liste.textContent = 'Lade …';
+      s.appendChild(liste);
+      async function setzen(e, wert) {
+        const r = await post('/api/einstellungen', { section: e.section, key: e.key, wert });
+        if (!r || !r.ok) toast((r && r.error) || 'Konnte nicht speichern.', 'error');
+        else e.wert = r.wert;
+      }
+      getJson('/api/einstellungen').then((r) => {
+        liste.replaceChildren();
+        if (!r || !Array.isArray(r.einstellungen)) { liste.textContent = 'Die Einstellungen konnten nicht geladen werden.'; return; }
+        for (const e of r.einstellungen) {
+          const zeile = h('label', 'einst-zeile');
+          zeile.appendChild(h('span', 'einst-label', e.label));
+          let feld;
+          if (e.typ === 'bool') {
+            feld = h('input', 'einst-check'); feld.type = 'checkbox'; feld.checked = !!e.wert;
+            feld.addEventListener('change', () => setzen(e, feld.checked));
+          } else if (e.typ === 'choice') {
+            feld = h('select', 'einst-select');
+            for (const opt of (e.optionen || [])) { const o = document.createElement('option'); o.value = opt; o.textContent = opt; feld.appendChild(o); }
+            feld.value = e.wert != null ? String(e.wert) : '';
+            feld.addEventListener('change', () => setzen(e, feld.value));
+          } else if (e.typ === 'int') {
+            feld = h('input', 'einst-num'); feld.type = 'number'; feld.min = '0';
+            feld.value = e.wert != null ? String(e.wert) : '0';
+            feld.addEventListener('change', () => setzen(e, feld.value));
+          } else {
+            feld = h('input', 'einst-text'); feld.type = 'text';
+            feld.value = e.wert != null ? String(e.wert) : '';
+            feld.addEventListener('change', () => setzen(e, feld.value));
+          }
+          zeile.appendChild(feld);
+          liste.appendChild(zeile);
+        }
+      });
+    }
+
     const MODI = {
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
       musik: { icon: 'music', titel: 'Musik-Werkzeug', sub: 'Songtext, Aufbau und Akkorde schreiben', render: renderMusik },
       mitschnitt: { icon: 'mic', titel: 'Mitschnitt / Transkription', sub: 'Ton lokal mitschreiben – keine Token', render: renderMitschnitt },
+      einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
     };
 
     function render() {

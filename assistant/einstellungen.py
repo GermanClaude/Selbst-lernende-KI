@@ -1,0 +1,72 @@
+"""Einstellungen-Panel: eine kuratierte, SICHERE Auswahl der nuetzlichsten Einstellungen zum Ansehen
+und Umschalten direkt in der App.
+
+- Schreiben geht ueber config.save_setting (behaelt Kommentare, schreibt nach config/settings.toml).
+- Nur Einstellungen aus diesem Schema sind erreichbar (keine beliebigen/internen Felder).
+- Gefaehrliche Schalter (Vollzugriff / Safe Mode) sind BEWUSST nicht hier - die haben ihre eigene,
+  gewarnte Stelle in der Oberflaeche.
+Der Abschnitt (section) ist zugleich der TOML-Abschnitt UND das Config-Attribut (z.B. [voice] <-> config.voice).
+"""
+from __future__ import annotations
+
+# (section, key, label, typ, optionen)
+SCHEMA = [
+    ("voice", "sofort_senden", "Gesprochenes sofort senden (nach F2)", "bool", None),
+    ("voice", "f2_aufnahme", "Sprechtaste F2 aktiv", "bool", None),
+    ("voice", "live_mitschrift", "Live-Mitschrift im Sprachmodus", "bool", None),
+    ("voice", "live_genau", "Live-Mitschrift genauer (etwas langsamer)", "bool", None),
+    ("voice", "unterbrechen", "Dazwischenreden stoppt Nova", "bool", None),
+    ("voice", "erkennung", "Spracherkennung", "choice", ["auto", "whisper", "google"]),
+    ("voice", "whisper_modell", "Transkriptions-Modell (offline)", "choice", ["tiny", "base", "small", "medium"]),
+    ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
+    ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
+    ("conversation", "max_werkzeug_runden", "Max. Werkzeug-Schritte pro Nachricht (0 = unbegrenzt)", "int", None),
+    ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
+]
+
+
+def _wert(config, section: str, key: str):
+    try:
+        return getattr(getattr(config, section), key)
+    except AttributeError:
+        return None
+
+
+def lesen(config) -> list[dict]:
+    """Aktuelle Werte aller Panel-Einstellungen (fuer die Anzeige)."""
+    return [{"section": s, "key": k, "label": label, "typ": typ, "optionen": optionen,
+             "wert": _wert(config, s, k)}
+            for (s, k, label, typ, optionen) in SCHEMA]
+
+
+def schreiben(root, config, section: str, key: str, wert) -> dict:
+    """Eine Einstellung sicher setzen - NUR aus dem Schema. Gibt {ok, wert} oder {ok:False, error}."""
+    from .config import save_setting, toml_string
+
+    passend = next((s for s in SCHEMA if s[0] == section and s[1] == key), None)
+    if passend is None:
+        return {"ok": False, "error": "Unbekannte Einstellung."}
+    typ, optionen = passend[3], passend[4]
+    if typ == "bool":
+        neu = wert if isinstance(wert, bool) else str(wert).strip().lower() in ("1", "true", "wahr", "an", "ja", "on")
+        toml = "true" if neu else "false"
+    elif typ == "int":
+        try:
+            neu = max(0, min(1_000_000, int(wert)))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Bitte eine ganze Zahl."}
+        toml = str(neu)
+    elif typ == "choice":
+        neu = str(wert).strip()
+        if optionen and neu not in optionen:
+            return {"ok": False, "error": f"Erlaubt: {', '.join(optionen)}."}
+        toml = toml_string(neu)
+    else:  # text
+        neu = str(wert).strip()[:200]
+        toml = toml_string(neu)
+    try:
+        save_setting(root, section, key, toml)
+        setattr(getattr(config, section), key, neu)   # sofort wirksam, ohne Neustart
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+    return {"ok": True, "wert": neu}

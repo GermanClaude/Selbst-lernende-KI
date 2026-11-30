@@ -3351,6 +3351,20 @@ class AppController(CLI):
         return {"ok": True, "state": self.state(), "fehlt_schluessel": result["fehlt_schluessel"],
                 "fehlt_modell": result.get("fehlt_modell", False)}
 
+    # -- Einstellungen-Panel ------------------------------------------------------
+    def einstellungen_lesen(self) -> dict:
+        from .. import einstellungen
+        return {"ok": True, "einstellungen": einstellungen.lesen(self.config)}
+
+    def einstellungen_setzen(self, body: dict) -> dict:
+        from .. import einstellungen
+        r = einstellungen.schreiben(self.config.project_root, self.config,
+                                    str((body or {}).get("section") or ""),
+                                    str((body or {}).get("key") or ""), (body or {}).get("wert"))
+        if r.get("ok"):
+            self._state_changed()
+        return r
+
     # -- Schalter -----------------------------------------------------------------
     def toggle(self, name: str, value: bool) -> None:
         if name == "stuetzraeder":  # die Oberflaeche hat beim Abschalten schon gewarnt

@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.31.0 – 2026-12-01
+
+- **Einstellungen-Panel: die wichtigsten Einstellungen direkt umstellen.** Neuer Reiter **„Einstellungen"** in der Seitenleiste – dort kannst du die nützlichsten Optionen direkt ein-/ausschalten und ändern (z. B. Spracheingabe, Transkriptions-Modell, „Gesprochenes sofort senden", Verlauf-Zusammenfassung, max. Werkzeug-Schritte). Änderungen **wirken sofort** und bleiben gespeichert (`config/settings.toml`, deine Kommentare bleiben erhalten). Sicherheitskritische Schalter (Vollzugriff / Safe Mode) bleiben bewusst an ihrer eigenen, gewarnten Stelle.
+
 ## 1.30.0 – 2026-12-01
 
 - **`/show` – Nova führt dir live vor, was sie alles kann (als Simulation).** Tipp `/show`, und Nova macht eine kleine Bühnenshow: sie geht ihre Fähigkeiten lebendig durch und zeigt für die spannendsten ein konkretes Beispiel („Stell dir vor, du sagst: kopiere den Desktop und schick ihn an Max auf Discord – dann würde ich: 1) ein Bildschirmfoto machen, 2) Discord öffnen …"). **Wichtig: Das ist eine reine Simulation** – sie führt dabei **nichts wirklich aus** und sendet/öffnet/klickt nichts in echt. `/kann` bleibt die schnelle, vollständige Liste. (Live-Erzählung übers Telefon und eine eigene Animations-Show sind als Erweiterung geplant.)

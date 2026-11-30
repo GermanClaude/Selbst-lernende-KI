@@ -321,6 +321,8 @@ class AppServer:
                     return self._json({"ok": True, "auftrag": KANAL.abholen(info)})
                 if url.path == "/api/state":
                     return self._json(ctl.state())
+                if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
+                    return self._json(ctl.einstellungen_lesen())
                 if url.path == "/api/system":          # Status-Deck: CPU/RAM/Akku (billig, zwischengespeichert)
                     from ..systemstatus import messen
 
@@ -603,6 +605,8 @@ class AppServer:
                                                        body.get("text")))
                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
                     return self._json(ctl.gespraeche_aktion(body))
+                if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
+                    return self._json(ctl.einstellungen_setzen(body))
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
                     return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":
