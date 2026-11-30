@@ -7,6 +7,7 @@ Sprechen (bei leerer Eingabezeile): F2 gedrueckt HALTEN und sprechen, loslassen 
 Sonderbefehle (mit '/' beginnen):
   /hilfe              - Hilfe anzeigen
   /kann               - zeigt ALLE Werkzeuge/Faehigkeiten (und was neu ist)
+  /show               - LIVE-Vorfuehrung aller Faehigkeiten (Simulation - fuehrt nichts wirklich aus)
   /sprache            - Stand der Spracheingabe (F2) anzeigen
   /sprache einrichten - Spracheingabe installieren
   /sprache vorlesen   - Antworten vorlesen an/aus

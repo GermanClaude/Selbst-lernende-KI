@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.30.0 – 2026-12-01
+
+- **`/show` – Nova führt dir live vor, was sie alles kann (als Simulation).** Tipp `/show`, und Nova macht eine kleine Bühnenshow: sie geht ihre Fähigkeiten lebendig durch und zeigt für die spannendsten ein konkretes Beispiel („Stell dir vor, du sagst: kopiere den Desktop und schick ihn an Max auf Discord – dann würde ich: 1) ein Bildschirmfoto machen, 2) Discord öffnen …"). **Wichtig: Das ist eine reine Simulation** – sie führt dabei **nichts wirklich aus** und sendet/öffnet/klickt nichts in echt. `/kann` bleibt die schnelle, vollständige Liste. (Live-Erzählung übers Telefon und eine eigene Animations-Show sind als Erweiterung geplant.)
+
 ## 1.29.0 – 2026-12-01
 
 - **Neues Gehirn: Groq – gratis und extrem schnell.** Ein neues kostenloses Gehirn, das **sehr schnell** antwortet (damit Nova zügiger arbeitet – auch bei PC-Steuerung/Werkzeug-Schritten) und **Werkzeuge** nutzt. Hol dir einen kostenlosen Schlüssel auf **console.groq.com/keys** (beginnt mit „gsk_"), füg ihn unter „Gehirn & Schlüssel" ein und wähl **Groq**. Modelle: Llama 3.3 70B (Standard, werkzeugfähig), GPT-OSS 120B, Llama 3.1 8B (blitzschnell). Alles OpenAI-kompatibel wie die anderen Gehirne.

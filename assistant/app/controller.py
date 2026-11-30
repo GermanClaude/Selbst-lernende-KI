@@ -1050,6 +1050,13 @@ class AppController(CLI):
         from ..bilder import BildFehler
 
         text = (text or "").strip()
+        if text.lower() == "/show":   # Live-Faehigkeiten-Show: Nova fuehrt sie vor (Simulation) statt nur zu listen
+            try:
+                from .. import __version__
+                from ..tools import vorstellung
+                text = vorstellung.show_auftrag(self.registry, __version__, self.config.project_root)
+            except Exception:  # noqa: BLE001
+                pass
         self._nutzer_start()
         if getattr(self, "_gesperrt", False):
             self._notice(self._SPERR_TEXT, "error")

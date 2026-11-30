@@ -91,6 +91,31 @@ def uebersicht(registry, version: str = "", root: Path | None = None, mit_neu: b
     return "\n".join(zeilen)
 
 
+def show_auftrag(registry, version: str = "", root: Path | None = None) -> str:
+    """Auftrag an Nova fuer eine LIVE-Faehigkeiten-Show (/show): vorfuehren statt auflisten - und ALLES
+    nur simulieren, nichts wirklich ausfuehren. Enthaelt die echte Faehigkeiten-Liste als Grundlage."""
+    liste = uebersicht(registry, version=version, root=root, mit_neu=False)
+    return (
+        "[SHOW-MODUS] Dein Mensch hat /show eingegeben und moechte eine LIVE-VORFUEHRUNG all deiner "
+        "Faehigkeiten sehen - wie eine kleine Buehnenshow. Fuehre sie JETZT auf, lebendig und mit Schwung.\n\n"
+        "SO machst du es:\n"
+        "- Sag ZUERST einen Satz: 'Ich zeige dir jetzt als SIMULATION, was ich alles kann - keine Sorge, "
+        "nichts davon passiert wirklich.'\n"
+        "- Geh dann deine Faehigkeiten in kurzen, lebendigen Abschnitten durch (z.B. PC steuern & sehen, "
+        "Web & Recherche, Dateien & Ordner, Erinnern & Planen, Telefon & Handy, Bilder/Musik/Video, "
+        "Premium). Kein trockenes Auflisten - erzaehl es wie eine Vorfuehrung.\n"
+        "- Zeig fuer die spannendsten ein kurzes, konkretes BEISPIEL, als wuerdest du es gerade tun - z.B. "
+        "'Stell dir vor, du sagst: Kopiere den Desktop und schick ihn Max auf Discord. Dann wuerde ich: "
+        "1) ein Bildschirmfoto machen, 2) Discord oeffnen, 3) den Chat mit Max waehlen, 4) das Bild "
+        "anhaengen und abschicken.' - aber beschreibe es nur, fuehr es NICHT aus.\n"
+        "- GANZ WICHTIG (Sicherheit): Das ist eine reine SIMULATION. Rufe dabei KEINE Werkzeuge wirklich "
+        "auf, oeffne/sende/klicke/steuere NICHTS in echt, aendere nichts. Du spielst nur vor, was du "
+        "KOENNTEST. Nichts davon darf tatsaechlich passieren.\n"
+        "- Zum Schluss: 'Wenn du mir vollen Zugriff gibst, mache ich all das wirklich fuer dich.'\n\n"
+        "Deine aktuellen Faehigkeiten (Grundlage fuer die Show, nicht 1:1 abtippen):\n" + liste
+    )
+
+
 class FaehigkeitenTool(Tool):
     name = "faehigkeiten"
     description = (
