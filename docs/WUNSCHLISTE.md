@@ -3,7 +3,39 @@
 Gesammelte Wünsche des Besitzers. **Nichts hier geht verloren, auch wenn ein Chat verschwindet.**
 Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 
-## Aktuelle Roadmap (gebündelt, Stand 2026-11-30 · aktuell 1.19.0)
+## Umsetzungsstand (Stand 2026-12-01 · aktuell **1.34.0**)
+
+**✅ Erledigt / ausgeliefert:**
+- **S) Sofort-/Live-Speicher** – 1.17.0 (Dauer-Autospeichern).
+- **base_library/Temp-Lösch-Fehler** – 1.18.0 (stabiler Entpack-Ordner); **Total-Aussperren** – 1.19.0 (Kokoro/Piper-Install ohne Neustart-Schleife).
+- **Z2) Wartende Nachricht bearbeiten + „Halten bis Enter"** – 1.20.0.
+- **Z) Parallele Chat-Spuren** – 1.21.0 (Oberfläche) + Backend; robuster in 1.27.0.
+- **Update 1 (A2 Shell-Pfadsperre, freie Stimme/pyttsx3, Browser-Ersatz)** – 1.22.0.
+- **Update 2 / K) Spracheingabe lernfähig + Mitlernen** – 1.23.0 / 1.24.0.
+- **AA) Musik: echte Stücke (lokaler MIDI-Komponist, gratis/offline)** – 1.25.0.
+- **Y) Selbst-Status ohne Code-Spelunking** – 1.26.0.
+- **Video verstehen (ganzes Video, Scam-Check, jedes Gehirn via Gemini)** – 1.28.0 (`video_ansehen`).
+- **Groq als Gehirn (gratis, sehr schnell, werkzeugfähig)** – 1.29.0.
+- **/show (Live-Fähigkeiten-Show als Simulation)** – 1.30.0.
+- **V) Einstellungen-Panel** – 1.31.0.
+- **J) Aktivitäts-Reiter** – 1.32.0.
+- **U) Nachrichten-Farben (Blasen + Chat-Hintergrund, direkte UI-Auswahl)** – 1.33.0.
+- **I) Zeitstempel an Chat-Nachrichten (auch nach Neuladen)** – 1.34.0.
+- **D) OpenRouter** und **Q) Sichtbare Token-Statistiken** – beim Prüfen bereits vorhanden (OpenRouter-Provider; `verbrauch.py`/Statistik), daher kein neuer Bump.
+- **Owner-Keys:** beide widerrufen (0 aktiv, serverseitig bestätigt).
+
+**⏳ Offen – bewusst mit dem Besitzer (nicht nebenbei nachts):**
+- **H) Tempo + sichtbarer Langsam-Modus** (berührt PC-Steuerung, will beaufsichtigt getestet werden).
+- **W) ECC Developer-Mode** – blockiert: **Repo-Ort nötig** (Link/Pfad/Name). **Entwurf/Plan liegt bereit:** `docs/ECC-DEVELOPER-MODE-ENTWURF.md` (nur Plan, nichts gebaut).
+- **X) Crowd-Bug-Sammlung** (lädt Nutzerdaten hoch – Datenschutz/Server, sensibel).
+- **L) Webcrawler-Baukasten** (großer eigener Brocken).
+- **M/O/P) Generator-Themen** (privater Schlüssel/Signatur; brauchen **Generator-Passwort** + lokalen **Build**).
+- **Update 3 (echte Stimme in der .exe)** – braucht einen **Build**.
+- **G) Kamera-Studio**, **C) Selbstbau-Werkzeuge/Marktplatz**, **E) Rechnungs-/Termin-Assistenz**, **R) signierte Notiz (benigne)**, **U-Erweiterung: Hintergrundbild-UI** – je eigener Schritt.
+
+(Die Einzel-Beschreibungen unten bleiben als Referenz vollständig erhalten.)
+
+## Aktuelle Roadmap (gebündelt, Stand 2026-11-30 · aktuell 1.34.0)
 
 **Diese Sitzung schon ausgeliefert:** 1.17.0 Dauer-Autospeichern (= S) · 1.18.0 stabiler Entpack-Ordner
 `%LOCALAPPDATA%\Nova\laufzeit` gegen den `base_library.zip`/Temp-Lösch-Fehler · 1.19.0 Kokoro/Piper-Install
