@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.14.0 – 2026-11-30
+
+- **Sofort-Speichern (crash-sicher):** Nova sichert jedes Gespraech jetzt **nach jeder Antwort** automatisch – nicht mehr erst beim Wechseln oder bei „Neues Gespraech“. Stuerzt die App ab, ist dein aktueller Chat **nicht mehr weg**, und du kannst ihn in der Liste anklicken und weiterfuehren. Dabei bekommt jedes Gespraech automatisch einen **Titel aus der ersten Nachricht**, damit du es wiedererkennst.
+
 ## 1.13.0 – 2026-11-30
 
 - **Schnellere Spracheingabe:** Die Offline-Transkription nutzt jetzt standardmaessig das **schnellere Modell „base“** statt „small“ – deutlich flotter, gerade bei laengeren Aufnahmen. Mit **`/sprache schnell`** bzw. **`/sprache genau`** kannst du jederzeit zwischen *schnell* (base) und *genau* (small) umschalten; `/sprache tempo` zeigt den Stand. (Google-Online-Erkennung bleibt wie gehabt die erste Wahl, wenn verfuegbar.)

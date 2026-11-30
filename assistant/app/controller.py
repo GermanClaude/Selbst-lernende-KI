@@ -1280,6 +1280,7 @@ class AppController(CLI):
             job = self._next_job_locked()
             if job is None:
                 self.busy = False
+                self._gespraech_sichern_locked()   # Sofort-Speichern nach jeder Antwort (Crash-Sicherheit, Auto-Titel)
         self._afk_dropped_notice()
         self._state_changed()
         if job is not None:

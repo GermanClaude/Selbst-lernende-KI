@@ -84,3 +84,6 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
   kostet und sie genau dort weitermacht (Wiederaufnahme nach Absturz). Pruefen, wann aktuell persistiert wird
   (gespraeche.py / Provider-messages) und einen Auto-Save-Hook nach Nachricht + nach Tool-Runde einbauen,
   robust und guenstig (nur bei Aenderung schreiben). (Anfrage 19)
+- **U) Nachrichten-Aussehen anpassen:** Blasen-/Nachrichten-Farbe UND Chat-Hintergrund frei waehlbar
+  (WhatsApp-Stil, inkl. eigenem Hintergrundbild). Teils vorhanden (aussehen.py: Akzentfarbe, Hintergrundbild,
+  eigenes CSS) - fehlt eine direkte UI-Auswahl fuer Blasenfarbe + Hintergrund. (Anfrage 20)
