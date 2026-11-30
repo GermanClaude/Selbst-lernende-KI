@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.29.0 – 2026-12-01
+
+- **Neues Gehirn: Groq – gratis und extrem schnell.** Ein neues kostenloses Gehirn, das **sehr schnell** antwortet (damit Nova zügiger arbeitet – auch bei PC-Steuerung/Werkzeug-Schritten) und **Werkzeuge** nutzt. Hol dir einen kostenlosen Schlüssel auf **console.groq.com/keys** (beginnt mit „gsk_"), füg ihn unter „Gehirn & Schlüssel" ein und wähl **Groq**. Modelle: Llama 3.3 70B (Standard, werkzeugfähig), GPT-OSS 120B, Llama 3.1 8B (blitzschnell). Alles OpenAI-kompatibel wie die anderen Gehirne.
+
 ## 1.28.0 – 2026-12-01
 
 - **Nova kann jetzt Videos ansehen – als Ganzes, nicht Bild für Bild.** Schick ihr einen **YouTube-Link** (oder den Pfad zu einem kurzen Video, < ~19 MB) und eine Aufgabe – z. B. „schau dir das an und sag mir, ob das ein Scam ist" oder „fasse das Video zusammen". Nova versteht das Video **komplett** (über Gemini, das Video nativ sieht) und arbeitet mit dem Inhalt weiter. Funktioniert mit **jedem** Gehirn (Claude/DeepSeek/…), solange ein **kostenloser Gemini-Schlüssel** eingetragen ist; YouTube-Links brauchen keinen Download. Werkzeug: `video_ansehen`.

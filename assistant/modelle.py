@@ -133,6 +133,19 @@ OPENROUTER_MODELLE = [
      "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
 ]
 
+# Groq: gratis und sehr schnell (OpenAI-kompatibel). Werkzeugfaehige Modelle. Jede erreichbare ID ist erlaubt.
+GROQ_MODELLE = [
+    {"id": "llama-3.3-70b-versatile", "name": "Llama 3.3 70B (Groq, gratis)", "kurz": "groqllama",
+     "info": "gratis ueber Groq, sehr schnell, nutzt Werkzeuge - der Standard", "tempo": "sehr schnell",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    {"id": "openai/gpt-oss-120b", "name": "GPT-OSS 120B (Groq, gratis)", "kurz": "groqoss",
+     "info": "gratis ueber Groq, gross und schnell", "tempo": "sehr schnell",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    {"id": "llama-3.1-8b-instant", "name": "Llama 3.1 8B (Groq, blitzschnell)", "kurz": "groqinstant",
+     "info": "gratis ueber Groq, extrem schnell fuer einfache Aufgaben", "tempo": "sehr schnell",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+]
+
 # DeepSeek-Modell, das Bilder ansieht: beschreibt sie fuer Modelle ohne Augen (V4 Pro).
 DEEPSEEK_SEHMODELL = "deepseek-flash"
 
@@ -150,7 +163,8 @@ OLLAMA_MODELLE = _ollama_modelle()
 
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
-           "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "ollama": OLLAMA_MODELLE}
+           "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "groq": GROQ_MODELLE,
+           "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
 DENKTIEFEN = {
@@ -193,6 +207,9 @@ DENKTIEFEN = {
     ],
     "openrouter": [
         ("aus", "schnell", "antwortet direkt - viele OpenRouter-Modelle denken nicht extra nach"),
+    ],
+    "groq": [
+        ("aus", "schnell", "antwortet direkt - Groq-Modelle sind auf Tempo ausgelegt"),
     ],
 }
 
@@ -610,7 +627,27 @@ def normalisiere_openrouter(orr) -> None:
         orr.temperature = 0.7
 
 
-_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter"}
+def normalisiere_groq(g) -> None:
+    """Unsinnige Werte aus [groq] abfangen (Modell-IDs duerfen "/" enthalten, z.B. openai/gpt-oss-120b)."""
+    from .config import DEFAULT_GROQ_MODEL, GROQ_BASE_URL
+
+    if not isinstance(g.model, str) or not g.model.strip():
+        g.model = DEFAULT_GROQ_MODEL
+    g.model = g.model.strip()
+    g.denken = "aus"
+    if not isinstance(g.base_url, str) or not g.base_url.startswith("https://"):
+        g.base_url = GROQ_BASE_URL
+    try:
+        g.max_tokens = min(32768, max(512, int(g.max_tokens)))
+    except (TypeError, ValueError):
+        g.max_tokens = 8192
+    try:
+        g.temperature = min(2.0, max(0.0, float(g.temperature)))
+    except (TypeError, ValueError):
+        g.temperature = 0.7
+
+
+_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter", "groq"}
 
 
 def _gueltige_modell_id(model: str) -> bool:

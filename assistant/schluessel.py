@@ -75,6 +75,13 @@ PROVIDERS = {
         "url": "https://openrouter.ai/keys",
         "prefix": "sk-or-",
     },
+    "groq": {
+        "name": "Groq",
+        "env": "GROQ_API_KEY",
+        "info": "gratis und sehr schnell; nutzt Werkzeuge (OpenAI-kompatibel)",
+        "url": "https://console.groq.com/keys",
+        "prefix": "gsk_",
+    },
     "ollama": {
         "name": "Ollama (kostenlos, auf deinem PC)",
         "env": "",
@@ -85,7 +92,7 @@ PROVIDERS = {
     },
 }
 
-_KEY = re.compile(r"(?<![A-Za-z0-9_\-])(sk-[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ak_[A-Za-z0-9_\-]{20,})(?![A-Za-z0-9_\-])")
+_KEY = re.compile(r"(?<![A-Za-z0-9_\-])(sk-[A-Za-z0-9_\-]{20,}|gsk_[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ak_[A-Za-z0-9_\-]{20,})(?![A-Za-z0-9_\-])")
 
 
 def find_key(text: str) -> str | None:
@@ -149,6 +156,8 @@ def key_of(config, provider: str) -> str | None:
         return config.nanogpt_api_key
     if provider == "openrouter":
         return config.openrouter_api_key
+    if provider == "groq":
+        return config.groq_api_key
     return config.deepseek_api_key if provider == "deepseek" else config.anthropic_api_key
 
 
@@ -190,7 +199,8 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                  "abliteration": "abliteration.ai (Guthaben aufladen)",
                  "venice": "venice.ai (Guthaben/VCU aufladen)",
                  "nanogpt": "nano-gpt.com (Guthaben per Karte oder Krypto aufladen)",
-                 "openrouter": "openrouter.ai (Gratis-Modelle begrenzt; 10 $ einmalig = mehr Anfragen/Tag)"}.get(
+                 "openrouter": "openrouter.ai (Gratis-Modelle begrenzt; 10 $ einmalig = mehr Anfragen/Tag)",
+                 "groq": "console.groq.com (Gratis-Stufe; fuer mehr die Developer-Stufe)"}.get(
             provider, "console.anthropic.com unter \u201eBilling\u201c")
         return "balance", (f"Der Schluessel stimmt, aber dein {name}-Guthaben ist leer. Lade auf {where} "
                            "etwas auf - dann geht es sofort weiter.")
@@ -287,6 +297,13 @@ def test_key(config, provider: str, key: str) -> tuple[bool, str, str]:
                             default_headers={"X-Title": "Nova"})
             client.chat.completions.create(model=config.openrouter.model, max_tokens=1,
                                            messages=[{"role": "user", "content": "Hi"}])
+        elif provider == "groq":
+            from openai import OpenAI, Timeout
+
+            client = OpenAI(api_key=key, base_url=config.groq.base_url,
+                            timeout=Timeout(25.0, connect=10.0), max_retries=0)
+            client.chat.completions.create(model=config.groq.model, max_tokens=1,
+                                           messages=[{"role": "user", "content": "Hi"}])
         else:
             import anthropic
 
@@ -319,6 +336,8 @@ def save_key(config, provider: str, key: str) -> Path:
         config.nanogpt_api_key = key
     elif provider == "openrouter":
         config.openrouter_api_key = key
+    elif provider == "groq":
+        config.groq_api_key = key
     else:
         config.anthropic_api_key = key
     return path

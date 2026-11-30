@@ -37,6 +37,8 @@ DEFAULT_NANOGPT_MODEL = "z-ai/glm-5.3-uncensored"
 NANOGPT_BASE_URL = "https://api.nano-gpt.com/api/v1"
 DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 DEFAULT_OLLAMA_ADRESSE = "http://localhost:11434"
 
@@ -202,6 +204,16 @@ class OpenrouterSettings:
 
 
 @dataclass
+class GroqSettings:
+    # Groq: gratis und sehr schnell (OpenAI-kompatibel). Werkzeugfaehige Modelle, z.B. llama-3.3-70b-versatile.
+    model: str = DEFAULT_GROQ_MODEL
+    base_url: str = GROQ_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
 class OllamaSettings:
     # Ollama: kostenlose Modelle auf deinem PC (https://ollama.com). Kein Schluessel noetig.
     # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio).
@@ -284,6 +296,10 @@ class PriceSettings:
     openrouter_input: float = 0.0
     openrouter_cache_hit: float = 0.0
     openrouter_output: float = 0.0
+    # Groq: Gratis-Stufe kostenlos (grobe Schaetzung 0).
+    groq_input: float = 0.0
+    groq_cache_hit: float = 0.0
+    groq_output: float = 0.0
     usd_zu_eur: float = 0.92
 
     def for_provider(self, provider: str) -> tuple[float, float, float]:
@@ -304,6 +320,8 @@ class PriceSettings:
             return (self.nanogpt_input, self.nanogpt_cache_hit, self.nanogpt_output)
         if provider == "openrouter":
             return (self.openrouter_input, self.openrouter_cache_hit, self.openrouter_output)
+        if provider == "groq":
+            return (self.groq_input, self.groq_cache_hit, self.groq_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
 
 
@@ -527,6 +545,8 @@ class Config:
     nanogpt_api_key: str | None = None
     openrouter: OpenrouterSettings = field(default_factory=OpenrouterSettings)
     openrouter_api_key: str | None = None
+    groq: GroqSettings = field(default_factory=GroqSettings)
+    groq_api_key: str | None = None
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -558,6 +578,8 @@ class Config:
             return self.nanogpt.model
         if provider == "openrouter":
             return self.openrouter.model
+        if provider == "groq":
+            return self.groq.model
         return self.claude.model
 
     @property
@@ -577,6 +599,8 @@ class Config:
             return self.nanogpt_api_key
         if self.active_provider == "openrouter":
             return self.openrouter_api_key
+        if self.active_provider == "groq":
+            return self.groq_api_key
         return self.deepseek_api_key if self.active_provider == "deepseek" else self.anthropic_api_key
 
     @property
@@ -780,6 +804,7 @@ def load_config(project_root: Path | None = None) -> Config:
     venice = _merge(VeniceSettings(), raw.get("venice", {}))
     nanogpt = _merge(NanogptSettings(), raw.get("nanogpt", {}))
     openrouter = _merge(OpenrouterSettings(), raw.get("openrouter", {}))
+    groq = _merge(GroqSettings(), raw.get("groq", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
         if wanted == "deepseek":
@@ -798,12 +823,14 @@ def load_config(project_root: Path | None = None) -> Config:
             nanogpt.model = os.environ["KI_MODEL"]
         elif wanted == "openrouter":
             openrouter.model = os.environ["KI_MODEL"]
+        elif wanted == "groq":
+            groq.model = os.environ["KI_MODEL"]
         else:
             claude.model = os.environ["KI_MODEL"]
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
-                          normalisiere_gemini, normalisiere_nanogpt, normalisiere_openai, normalisiere_openrouter, normalisiere_ollama,
-                          normalisiere_venice)
+                          normalisiere_gemini, normalisiere_groq, normalisiere_nanogpt, normalisiere_openai,
+                          normalisiere_openrouter, normalisiere_ollama, normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
     normalisiere_claude(claude)
@@ -814,6 +841,7 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_venice(venice)
     normalisiere_nanogpt(nanogpt)
     normalisiere_openrouter(openrouter)
+    normalisiere_groq(groq)
 
     cfg = Config(
         provider=provider,
@@ -855,6 +883,8 @@ def load_config(project_root: Path | None = None) -> Config:
         nanogpt_api_key=os.environ.get("NANOGPT_API_KEY") or None,
         openrouter=openrouter,
         openrouter_api_key=os.environ.get("OPENROUTER_API_KEY") or None,
+        groq=groq,
+        groq_api_key=os.environ.get("GROQ_API_KEY") or None,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
@@ -865,7 +895,7 @@ def load_config(project_root: Path | None = None) -> Config:
     keys = {"claude": cfg.anthropic_api_key, "deepseek": cfg.deepseek_api_key, "gemini": cfg.gemini_api_key,
             "openai": cfg.openai_api_key, "abliteration": cfg.abliteration_api_key,
             "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
-            "openrouter": cfg.openrouter_api_key}
+            "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key}
     active = cfg.active_provider
     if active != "ollama" and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)
