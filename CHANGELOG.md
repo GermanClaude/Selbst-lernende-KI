@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.17.0 – 2026-11-30
+
+- **Dauer-Autospeichern: dein Gespräch wird jetzt alle paar Sekunden gesichert.** Bisher wurde ein Gespräch erst nach einer fertigen Antwort bzw. beim Wechseln gespeichert – stürzte Nova mitten im Tippen oder Arbeiten ab, war der letzte Stand weg. Jetzt läuft im Hintergrund ein Auto-Speichern, das den aktiven Faden alle paar Sekunden sichert, sobald sich etwas geändert hat. Nach einem Absturz ist der Stand von vor wenigen Sekunden da statt „von gestern“. (Schreibt nur bei echten Änderungen, belastet die Platte also nicht unnötig.)
+
+- **Klarere Meldung, wenn Windows Novas Temp-Dateien löscht.** Wenn die Datenträgerbereinigung (Storage Sense) oder ein Virenscanner Novas entpackte Programm-Dateien im Temp-Ordner entfernt, während sie läuft, scheiterte die Update-Prüfung mit einer kryptischen `base_library.zip`-Meldung (fälschlich als „keine Internetverbindung“). Jetzt erklärt Nova verständlich, was los ist, und dass ein Neustart hilft.
+
 ## 1.16.0 – 2026-11-30
 
 - **Schutz: interne/Premium-Aktivitaet wird im Chat verdeckt.** Fasst Nova Dateien oder Befehle an, die ihr **Premium oder ihren internen Code** betreffen, zeigt der aufklappbare Werkzeug-Chip jetzt nur noch „(geschützter Bereich)“ statt des genauen Pfads/Befehls – so lässt sich am Verlauf nicht ihr innerer Aufbau ablesen. Normale Dateien/Befehle werden wie gewohnt angezeigt.

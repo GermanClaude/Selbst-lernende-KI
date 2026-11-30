@@ -756,6 +756,14 @@ def friendly_check_error(exc: Exception) -> str:
         return "Die Update-Quelle wurde nicht gefunden (Repo oder Branch falsch eingestellt?)."
     if "timed out" in text or "timeout" in text:
         return "GitHub hat nicht rechtzeitig geantwortet - spaeter nochmal versuchen."
+    if "base_library.zip" in text or "_mei" in text:
+        # Kein Netzfehler: Windows hat die entpackten Programm-Dateien im Temp-Ordner geloescht,
+        # waehrend Nova lief (Datentraegerbereinigung/Storage Sense oder ein Virenscanner). Nach
+        # einem Neustart entpackt sie sich neu und alles geht wieder.
+        return ("Windows hat Novas Programm-Dateien im Temp-Ordner geloescht, waehrend sie lief "
+                "(meist die Datentraegerbereinigung/Storage Sense oder ein Virenscanner). Bitte Nova "
+                "einmal ganz schliessen und neu starten - dann geht es wieder. Dauerhaft hilft: den "
+                "Temp-Ordner nicht automatisch leeren lassen oder Nova beim Virenscanner ausnehmen.")
     if any(word in text for word in ("getaddrinfo", "name or service", "errno -3", "errno 11001",
                                      "network is unreachable", "connection refused", "urlopen error")):
         return "Keine Internetverbindung - bitte pruefen und nochmal versuchen."

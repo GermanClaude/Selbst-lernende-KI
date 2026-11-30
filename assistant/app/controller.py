@@ -1772,6 +1772,43 @@ class AppController(CLI):
         self._proaktiv_thread = threading.Thread(target=schleife, name="proaktiv", daemon=True)
         self._proaktiv_thread.start()
 
+    # -- Dauer-Autospeichern: der aktive Faden wird alle paar Sekunden auf die Platte geschrieben,
+    #    sobald sich etwas geaendert hat. So kostet auch ein Absturz mitten im Tippen/Arbeiten fast
+    #    nichts - beim naechsten Start ist der Stand von vor wenigen Sekunden da, nicht der von gestern.
+    def _autosave_starten(self) -> None:
+        if self.__dict__.get("_autosave_thread") is not None:
+            return
+        stop = self._stop_watch
+
+        def signatur() -> tuple:
+            # Billiger Fingerabdruck des Standes - nur speichern, wenn er sich geaendert hat.
+            try:
+                msgs = getattr(self.brain.provider, "messages", []) or []
+                hist = self.history
+                letzte = hist[-1] if hist else None
+                return (self._gespraech_aktiv, len(msgs), len(hist),
+                        len(repr(letzte)) if letzte is not None else 0)
+            except Exception:  # noqa: BLE001
+                return ()
+
+        def schleife() -> None:
+            letzte_sig: tuple | None = None
+            while not stop.wait(3.0):
+                try:
+                    if not self._gespraech_aktiv:
+                        continue
+                    sig = signatur()
+                    if not sig or sig == letzte_sig:
+                        continue
+                    with self._lock:
+                        self._gespraech_sichern_locked()
+                    letzte_sig = sig
+                except Exception:  # noqa: BLE001 - Autospeichern darf Nova nie stoppen
+                    logger.exception("Autospeichern")
+
+        self._autosave_thread = threading.Thread(target=schleife, name="autosave", daemon=True)
+        self._autosave_thread.start()
+
     def _proaktiv_pruefen(self) -> bool:
         """Einmal fragen, ob es etwas zu sagen gibt (sonst [still]); nur mit gueltigem Premium. Gibt True
         zurueck, wenn tatsaechlich etwas gemeldet wurde."""
@@ -3499,6 +3536,7 @@ class AppController(CLI):
         self._premium_laden()     # Nova Premium (geschlossen), falls freigeschaltet
         self._zeitplan_starten()  # geplante Aufgaben (auch ohne dass jemand die App offen hat)
         self._proaktiv_starten()  # proaktive Meldungen (nur wenn eingeschaltet + Premium)
+        self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)
         threading.Thread(target=self._wachwort_beim_start, name="wachwort", daemon=True).start()
