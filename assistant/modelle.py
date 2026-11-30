@@ -121,6 +121,18 @@ NANOGPT_MODELLE = [
      "preis": (1.0, 0.1, 3.0), "sieht_bilder": True, "denkt": False},
 ]
 
+# OpenRouter: ein Schluessel -> hunderte Modelle (OpenAI-kompatibel). Gratis-Modelle (":free") sind
+# nach ANFRAGEN begrenzt (50/Tag, 1000/Tag nach einmaligem 10-$-Kauf), nicht nach Token. Modell-IDs
+# mit "/". Jede erreichbare ID ist erlaubt - Liste nur Vorschlag. Stand 2026, regelmaessig pruefen.
+OPENROUTER_MODELLE = [
+    {"id": "deepseek/deepseek-chat-v3-0324:free", "name": "DeepSeek V3 (gratis)", "kurz": "ordeepseek",
+     "info": "gratis ueber OpenRouter, nutzt Werkzeuge - der Standard", "tempo": "mittel",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    {"id": "meta-llama/llama-3.3-70b-instruct:free", "name": "Llama 3.3 70B (gratis)", "kurz": "orllama",
+     "info": "gratis ueber OpenRouter", "tempo": "mittel",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+]
+
 # DeepSeek-Modell, das Bilder ansieht: beschreibt sie fuer Modelle ohne Augen (V4 Pro).
 DEEPSEEK_SEHMODELL = "deepseek-flash"
 
@@ -138,7 +150,7 @@ OLLAMA_MODELLE = _ollama_modelle()
 
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
-           "nanogpt": NANOGPT_MODELLE, "ollama": OLLAMA_MODELLE}
+           "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
 DENKTIEFEN = {
@@ -179,6 +191,9 @@ DENKTIEFEN = {
     "nanogpt": [
         ("aus", "schnell", "antwortet direkt - dieses Modell denkt nicht extra nach"),
     ],
+    "openrouter": [
+        ("aus", "schnell", "antwortet direkt - viele OpenRouter-Modelle denken nicht extra nach"),
+    ],
 }
 
 # Fruehere DeepSeek-Namen (am 24.07.2026 abgeschaltet) -> (neues Modell, Denk-Tiefe)
@@ -217,7 +232,7 @@ def sieht_bilder(provider: str, model_id: str) -> bool:
     if info is not None:
         return bool(info.get("sieht_bilder", False))
     # Unbekannte Claude-, Gemini-, OpenAI-, Venice- und NanoGPT-Modelle: ja. Ollama: fragt der Provider selbst.
-    return provider in ("claude", "gemini", "openai", "venice", "nanogpt")
+    return provider in ("claude", "gemini", "openai", "venice", "nanogpt", "openrouter")
 
 
 def modell_name(provider: str, model_id: str) -> str:
@@ -575,7 +590,27 @@ ALTE_OPENAI_NAMEN = {
 
 # Diese (OpenAI-kompatiblen) Cloud-Gehirne akzeptieren jede Modell-ID, die der Schluessel erreicht.
 # Claude nimmt seine vollen IDs ohnehin ueber die Liste an; Ollama hat eigene (heruntergeladene) Modelle.
-_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt"}
+def normalisiere_openrouter(orr) -> None:
+    """Unsinnige Werte aus [openrouter] nicht abstuerzen lassen (Modell-IDs duerfen "/" und ":free")."""
+    from .config import DEFAULT_OPENROUTER_MODEL, OPENROUTER_BASE_URL
+
+    if not isinstance(orr.model, str) or not orr.model.strip():
+        orr.model = DEFAULT_OPENROUTER_MODEL
+    orr.model = orr.model.strip()
+    orr.denken = "aus"
+    if not isinstance(orr.base_url, str) or not orr.base_url.startswith("https://"):
+        orr.base_url = OPENROUTER_BASE_URL
+    try:
+        orr.max_tokens = min(65536, max(512, int(orr.max_tokens)))
+    except (TypeError, ValueError):
+        orr.max_tokens = 16384
+    try:
+        orr.temperature = min(2.0, max(0.0, float(orr.temperature)))
+    except (TypeError, ValueError):
+        orr.temperature = 0.7
+
+
+_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter"}
 
 
 def _gueltige_modell_id(model: str) -> bool:
@@ -586,7 +621,7 @@ def _gueltige_modell_id(model: str) -> bool:
 
 def fremdes_modell(wanted: str) -> str | None:
     """Gehoert der Name zu einem anderen Gehirn (Claude, DeepSeek, Gemini, OpenAI, Abliteration)? -> dieses (sonst None)."""
-    for other in ("claude", "deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt"):
+    for other in ("claude", "deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter"):
         if _finde_modell(other, wanted):
             return other
     return None
@@ -688,7 +723,7 @@ def waehle(config, provider: str | None = None, model: str | None = None,
 
 _GEHIRN_NAME = {"claude": "Claude", "deepseek": "DeepSeek", "gemini": "Gemini", "openai": "ChatGPT",
                 "abliteration": "Abliteration AI", "venice": "Venice AI", "nanogpt": "NanoGPT",
-                "ollama": "Ollama"}
+                "openrouter": "OpenRouter", "ollama": "Ollama"}
 
 
 def _ollama_fehlt(config, modell: str, http=None) -> str:

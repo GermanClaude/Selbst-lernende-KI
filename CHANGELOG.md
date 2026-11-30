@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.10.0 – 2026-11-30
+
+- **Neues Gehirn: OpenRouter.** Ein einziger Schlüssel gibt dir Zugang zu hunderten Modellen (DeepSeek, Llama, Gemini, Claude u.v.m.) über einen Anbieter. Einrichten unter „Gehirn & Schlüssel“ → OpenRouter (Schlüssel von openrouter.ai/keys, beginnt mit „sk-or-“).
+- **Ehrlich zu den Gratis-Grenzen:** OpenRouters kostenlose Modelle (Endung „:free“) sind nach **Anfragen pro Tag** begrenzt – 50/Tag, bzw. 1.000/Tag, nachdem man einmalig 10 $ Guthaben gekauft hat (gilt dann dauerhaft). Es gibt **keinen** festen Gratis-Token-Vorrat. Für eine Assistentin, die pro Aufgabe viele Schritte macht, ist das Gratis-Kontingent schnell aufgebraucht – für Dauerbetrieb lohnt sich etwas Guthaben oder ein bezahltes Modell.
+
 ## 1.9.0 – 2026-11-30
 
 - **„Was kannst du?" / „Was ist neu?" – die große Show:** Frag Nova einfach, was sie alles kann –

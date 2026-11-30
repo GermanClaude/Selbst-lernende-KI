@@ -35,6 +35,8 @@ DEFAULT_VENICE_MODEL = "venice-uncensored-1-2"
 VENICE_BASE_URL = "https://api.venice.ai/api/v1"
 DEFAULT_NANOGPT_MODEL = "z-ai/glm-5.3-uncensored"
 NANOGPT_BASE_URL = "https://api.nano-gpt.com/api/v1"
+DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 DEFAULT_OLLAMA_ADRESSE = "http://localhost:11434"
 
@@ -189,6 +191,17 @@ class NanogptSettings:
 
 
 @dataclass
+class OpenrouterSettings:
+    # OpenRouter (ein Schluessel -> hunderte Modelle, OpenAI-kompatibel). Gratis-Modelle (":free")
+    # sind nach ANFRAGEN begrenzt (50/Tag, 1000/Tag nach einmaligem 10-$-Kauf), nicht nach Token.
+    model: str = DEFAULT_OPENROUTER_MODEL
+    base_url: str = OPENROUTER_BASE_URL
+    max_tokens: int = 16384
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
 class OllamaSettings:
     # Ollama: kostenlose Modelle auf deinem PC (https://ollama.com). Kein Schluessel noetig.
     # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio).
@@ -267,6 +280,10 @@ class PriceSettings:
     nanogpt_input: float = 0.50
     nanogpt_cache_hit: float = 0.05
     nanogpt_output: float = 1.50
+    # OpenRouter: Gratis-Modelle kosten nichts; bezahlte je Modell unterschiedlich (grobe Schaetzung).
+    openrouter_input: float = 0.0
+    openrouter_cache_hit: float = 0.0
+    openrouter_output: float = 0.0
     usd_zu_eur: float = 0.92
 
     def for_provider(self, provider: str) -> tuple[float, float, float]:
@@ -285,6 +302,8 @@ class PriceSettings:
             return (self.venice_input, self.venice_cache_hit, self.venice_output)
         if provider == "nanogpt":
             return (self.nanogpt_input, self.nanogpt_cache_hit, self.nanogpt_output)
+        if provider == "openrouter":
+            return (self.openrouter_input, self.openrouter_cache_hit, self.openrouter_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
 
 
@@ -504,6 +523,8 @@ class Config:
     venice_api_key: str | None = None
     nanogpt: NanogptSettings = field(default_factory=NanogptSettings)
     nanogpt_api_key: str | None = None
+    openrouter: OpenrouterSettings = field(default_factory=OpenrouterSettings)
+    openrouter_api_key: str | None = None
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -533,6 +554,8 @@ class Config:
             return self.venice.model
         if provider == "nanogpt":
             return self.nanogpt.model
+        if provider == "openrouter":
+            return self.openrouter.model
         return self.claude.model
 
     @property
@@ -550,6 +573,8 @@ class Config:
             return self.venice_api_key
         if self.active_provider == "nanogpt":
             return self.nanogpt_api_key
+        if self.active_provider == "openrouter":
+            return self.openrouter_api_key
         return self.deepseek_api_key if self.active_provider == "deepseek" else self.anthropic_api_key
 
     @property
@@ -752,6 +777,7 @@ def load_config(project_root: Path | None = None) -> Config:
     abliteration = _merge(AbliterationSettings(), raw.get("abliteration", {}))
     venice = _merge(VeniceSettings(), raw.get("venice", {}))
     nanogpt = _merge(NanogptSettings(), raw.get("nanogpt", {}))
+    openrouter = _merge(OpenrouterSettings(), raw.get("openrouter", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
         if wanted == "deepseek":
@@ -768,11 +794,13 @@ def load_config(project_root: Path | None = None) -> Config:
             venice.model = os.environ["KI_MODEL"]
         elif wanted == "nanogpt":
             nanogpt.model = os.environ["KI_MODEL"]
+        elif wanted == "openrouter":
+            openrouter.model = os.environ["KI_MODEL"]
         else:
             claude.model = os.environ["KI_MODEL"]
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
-                          normalisiere_gemini, normalisiere_nanogpt, normalisiere_openai, normalisiere_ollama,
+                          normalisiere_gemini, normalisiere_nanogpt, normalisiere_openai, normalisiere_openrouter, normalisiere_ollama,
                           normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
@@ -783,6 +811,7 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_abliteration(abliteration)
     normalisiere_venice(venice)
     normalisiere_nanogpt(nanogpt)
+    normalisiere_openrouter(openrouter)
 
     cfg = Config(
         provider=provider,
@@ -822,6 +851,8 @@ def load_config(project_root: Path | None = None) -> Config:
         venice_api_key=os.environ.get("VENICE_API_KEY") or None,
         nanogpt=nanogpt,
         nanogpt_api_key=os.environ.get("NANOGPT_API_KEY") or None,
+        openrouter=openrouter,
+        openrouter_api_key=os.environ.get("OPENROUTER_API_KEY") or None,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
@@ -831,7 +862,8 @@ def load_config(project_root: Path | None = None) -> Config:
     # Ollama braucht keinen Schluessel - es wird nur genommen, wenn du es selbst gewaehlt hast.
     keys = {"claude": cfg.anthropic_api_key, "deepseek": cfg.deepseek_api_key, "gemini": cfg.gemini_api_key,
             "openai": cfg.openai_api_key, "abliteration": cfg.abliteration_api_key,
-            "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key}
+            "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
+            "openrouter": cfg.openrouter_api_key}
     active = cfg.active_provider
     if active != "ollama" and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)

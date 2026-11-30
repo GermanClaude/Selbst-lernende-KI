@@ -8,7 +8,7 @@
 > Anwalt prüfen und an dein Land anpassen. 
 
 Betreiber/Herausgeber dieser Software („Nova", „die KI", „die App"): **der Urheber von Nova** (Kontakt über die Feedback-Funktion der App).
-Stand: **26.11.2026** (ab Version 0.44.0).
+Stand: **30.11.2026** (ab Version 1.10.0).
 
 Mit der Installation oder Nutzung der Software erklärst du dich mit diesen Bedingungen einverstanden.
 Wenn du nicht einverstanden bist, nutze die Software nicht.
@@ -27,6 +27,7 @@ Nova kann auf deinen ausdrücklichen Wunsch und je nach den von **dir** gewählt
 
 - Dateien **anlegen, ändern, überschreiben oder löschen**;
 - **Programme und Shell-Befehle ausführen**;
+- **den PC herunterfahren, neu starten oder dies zeitgesteuert planen** (nur auf deine ausdrückliche Anweisung; ungespeicherte Arbeit und laufende Programme können dabei verloren gehen);
 - den **PC steuern** (Maus, Tastatur, Fenster), auch in anderen Programmen;
 - **Nachrichten senden** oder Inhalte posten;
 - über von dir hinterlegte Zahlungsmittel/Schlüssel **Kosten verursachen** (API-/Token-Gebühren,

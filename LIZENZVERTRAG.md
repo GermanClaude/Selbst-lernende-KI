@@ -6,7 +6,7 @@
 > **Preise** – musst du selbst festlegen, bevor du Premium anbietest. Für eine ernsthafte oder
 > kommerzielle Nutzung lass diesen Vertrag von einer Anwältin/einem Anwalt prüfen.
 
-Stand: **28.11.2026** (ab Version 0.77.0).
+Stand: **30.11.2026** (ab Version 1.10.0).
 
 Dieser Endbenutzer-Lizenzvertrag („Vertrag") gilt **zusätzlich** zu den
 [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) und der

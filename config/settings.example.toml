@@ -126,6 +126,21 @@ temperature = 0.7
 
 
 # ----------------------------------------------------------------------------
+#  OPENROUTER - EIN Schluessel, Zugang zu hunderten Modellen (OpenAI-kompatibel).
+#  Schluessel: https://openrouter.ai/keys  (OPENROUTER_API_KEY in die .env).
+#  WICHTIG: Gratis-Modelle (":free") sind nach ANFRAGEN begrenzt, NICHT nach Token -
+#  50 Anfragen/Tag, bzw. 1000/Tag nach einmaligem Kauf von 10 $ Guthaben (gilt lebenslang).
+# ----------------------------------------------------------------------------
+[openrouter]
+# Modell (auch mit /modell): z.B. "deepseek/deepseek-chat-v3-0324:free" (gratis, Standard),
+# "meta-llama/llama-3.3-70b-instruct:free". Bezahlte Modelle ohne ":free". Liste: openrouter.ai/models
+model = "deepseek/deepseek-chat-v3-0324:free"
+base_url = "https://openrouter.ai/api/v1"
+max_tokens = 16384
+temperature = 0.7
+
+
+# ----------------------------------------------------------------------------
 #  OLLAMA - kostenlos, die Modelle laufen auf deinem PC (kein Schluessel, kein Internet).
 #  Ollama installieren: https://ollama.com/download (oder: winget install Ollama.Ollama)
 #  Modelle herunterladen: in der App unter "Gehirn & Schluessel" oder mit /ollama laden <modell>

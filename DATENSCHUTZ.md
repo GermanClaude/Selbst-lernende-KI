@@ -6,7 +6,7 @@
 > kommerzielle Nutzung lass diese Erklärung von einer Anwältin/einem Anwalt prüfen und an deinen Fall
 > anpassen. Diese Vorlage orientiert sich an der DSGVO.
 
-Stand: **28.11.2026** (ab Version 0.83.0 - mit vollständiger Funktionsübersicht, Abschnitt 3.8).
+Stand: **30.11.2026** (ab Version 1.10.0 – u. a. neuer Anbieter OpenRouter, zeitgesteuertes Herunterfahren; vollständige Funktionsübersicht in Abschnitt 3.8).
 
 ---
 
@@ -63,8 +63,14 @@ Zusammenhang aus dem Gedächtnis, ggf. Bilder, Bildschirminhalte, Audio/Transkri
 Server** übertragen, damit er eine Antwort erzeugen kann. Mögliche Anbieter sind u. a.:
 
 - **Anthropic (Claude)**, **OpenAI (ChatGPT)**, **DeepSeek**, **Google (Gemini)**,
-  **Abliteration AI**, **Venice AI**, **NanoGPT**, **ElevenLabs** (Sprache), sowie
+  **Abliteration AI**, **Venice AI**, **NanoGPT**, **OpenRouter**, **ElevenLabs** (Sprache), sowie
   **Bildgeneratoren**.
+
+> **Besonderheit OpenRouter:** OpenRouter ist ein **Vermittler**, der deine Eingaben an den
+> tatsächlichen Modellanbieter weiterleitet. Bei **kostenlosen** Modellen (Endung „:free“)
+> können deine Eingaben nach den Bedingungen von OpenRouter zur **Modell-Verbesserung/zum
+> Training** genutzt werden, sofern du das nicht in deinen OpenRouter-Kontoeinstellungen
+> deaktivierst. Für sensible Inhalte lieber ein lokales oder ein bezahltes Modell nutzen.
 
 Für diese Anbieter gelten **deren eigene Datenschutzbestimmungen und Serverstandorte** (teils außerhalb
 der EU, z. B. in den USA). Der Herausgeber von Nova hat darauf **keinen Einfluss**. Deine **API-/
@@ -151,6 +157,7 @@ Funktionen, die ausdrücklich einen Online-Dienst nutzen – und nur, wenn **du*
 | Wegwerf-E-Mail / Postfach | Fremddienst | läuft über **mail.tm** (Abschnitt 3.5) |
 | Anmelde-Helfer | öffnet Webseiten | öffnet die Seite des Dienstes; **du** meldest dich an |
 | Dokumenten-Hirn | lokal | nichts (durchsucht deine eigenen Dateien) |
+| **PC herunterfahren/neustarten (auch zeitgesteuert)** | lokal | nichts; steuert nur deinen eigenen PC per Betriebssystem-Befehl, ausschließlich auf deine ausdrückliche Anweisung |
 | Konnektoren (MCP, Websuche, GitHub …) | je Dienst | die jeweilige Anfrage an den verbundenen Dienst (Abschnitt 3.6) |
 | Reiseplaner | lokal (+ optional Websuche) | bei Websuche: die Suchanfrage an die Suchmaschine |
 | Routinen, Proaktive Nova, Rollen, Chronik, Zweites Gehirn, Schreibt-wie-du, Kreativ-Studio, Projekt-Baukasten, Werkzeug-Schmiede | lokal | nichts |
