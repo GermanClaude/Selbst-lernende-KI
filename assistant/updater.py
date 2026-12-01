@@ -53,6 +53,19 @@ _CREATE_ONLY = {"config/persona.md", "config/werte.md"}
 _CODE_DIRS = ("assistant/", "tests/", "packaging/")
 
 QUELLE_REPO = "GermanClaude/Nova-Quellcode"   # privat; der oeffentliche Kanal heisst weiter wie frueher
+OEFFENTLICHES_REPO = "GermanClaude/Selbst-lernende-KI"   # sichere Rueckfall-Quelle (= Standard in config)
+
+# Quelle-Pinning: Updates NUR von Repos dieses GitHub-Kontos. Schuetzt davor, dass eine umgebogene
+# Quelle (Umgebungsvariable NOVA_QUELLE_REPO oder update.repo in der Config) ein untergeschobenes
+# "Update" liefert, das z.B. Premium freischaltet oder Code ausfuehrt. (Eine echte Signaturpruefung der
+# heruntergeladenen Dateien ist die naechste Stufe - siehe docs/SICHERHEIT-NOVA-PENTEST.md.)
+VERTRAUTER_EIGENTUEMER = "germanclaude"
+
+
+def _quelle_vertraut(repo: str) -> bool:
+    """Gehoert 'owner/name' dem vertrauten Konto? (Besitzer-Vergleich, Gross-/Kleinschreibung egal.)"""
+    besitzer = (repo or "").split("/", 1)[0].strip().lower()
+    return bool(besitzer) and besitzer == VERTRAUTER_EIGENTUEMER
 
 
 def _github_holen(url: str, token: str, timeout: float) -> bytes:
@@ -317,13 +330,29 @@ class Updater:
         token = os.environ.get("NOVA_UPDATE_TOKEN", "").strip()
         if not token:
             return None
-        return os.environ.get("NOVA_QUELLE_REPO", "").strip() or QUELLE_REPO, token
+        override = os.environ.get("NOVA_QUELLE_REPO", "").strip()
+        if override and not _quelle_vertraut(override):   # umgebogene Quelle ignorieren
+            logger.warning("NOVA_QUELLE_REPO zeigt auf eine fremde Quelle (%s) - ignoriert, nutze %s",
+                           override, QUELLE_REPO)
+            override = ""
+        return (override or QUELLE_REPO), token
+
+    def _sichere_repo(self) -> str:
+        """Die Update-Quelle aus der Config - aber nur, wenn sie dem vertrauten Konto gehoert;
+        sonst Rueckfall auf die offizielle oeffentliche Quelle (Quelle-Pinning)."""
+        repo = (self.settings.repo or "").strip()
+        if _quelle_vertraut(repo):
+            return repo
+        if repo:
+            logger.warning("update.repo zeigt auf eine fremde Quelle (%s) - ignoriert, nutze %s",
+                           repo, OEFFENTLICHES_REPO)
+        return OEFFENTLICHES_REPO
 
     def _check_source(self) -> UpdateInfo | None:
         privat = self._privat()
         if privat is not None:
             return self._check_source_privat(*privat)
-        repo = self.settings.repo.strip()
+        repo = self._sichere_repo()
         ref = self._ref() or "HEAD"  # HEAD = Standard-Branch
         base = f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/"
         remote = read_version(
@@ -363,7 +392,7 @@ class Updater:
                           download_url=f"token:{api}/zipball{zip_ref}", kind="quelle")
 
     def _check_exe(self) -> UpdateInfo | None:
-        repo = self.settings.repo.strip()
+        repo = self._sichere_repo()
         release = json.loads(self.fetch(f"https://api.github.com/repos/{repo}/releases/latest", timeout=8))
         remote = str(release.get("tag_name", "")).lstrip("vV")
         self.last_seen = remote

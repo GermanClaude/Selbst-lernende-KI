@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.36.1 – 2026-12-01
+
+- **Sicherheit: Updates kommen jetzt nachweislich nur noch von der offiziellen Quelle.** Nova lädt Aktualisierungen ab sofort ausschließlich von ihrem offiziellen Konto. Wäre die Update-Quelle (durch eine umgebogene Einstellung oder Umgebungsvariable) auf ein fremdes Konto gezeigt worden, wird sie jetzt **ignoriert** und die offizielle Quelle verwendet – so kann niemand ein gefälschtes „Update" unterschieben, das z. B. Premium freischaltet. (Nächste Stufe geplant: zusätzlich eine Signaturprüfung der Update-Dateien.)
+
 ## 1.36.0 – 2026-12-01
 
 - **Hintergrund-Modus (1. Stufe): Nova stört dein Spielen/Schreiben nicht mehr.** Neuer Schalter im Reiter **„Einstellungen"** → *„Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)"*. Ist er **an**, übernimmt Nova **nicht** mehr die echte Maus/Tastatur im Vordergrund – die Werkzeuge Mausklick/Tippen/Tastenkombi sind dann gesperrt, und Nova erledigt Aufgaben stattdessen über Dienste/APIs (z. B. Nachrichten per Telegram/Discord) oder sagt dir ehrlich, wenn eine Aufgabe zwingend den Vordergrund braucht. **Standard ist aus** – es ändert sich also nichts, bis du den Schalter umlegst. (Der bisherige Vordergrund-Modus bleibt voll erhalten. Eine echte „zweite, unabhängige Maus/Tastatur" für beliebige Apps ist als spätere Stufe geplant.)
