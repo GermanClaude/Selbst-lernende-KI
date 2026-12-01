@@ -55,7 +55,7 @@ Sonderbefehle (mit '/' beginnen):
                        mitternacht, dracula, retro, pastell, sonne), Hintergrundbild, anzeigen oder
                        zuruecksetzen. Dein Design bleibt bei Updates erhalten.
   /name <Name> [= Bedeutung] - der KI einen anderen Namen geben
-  /gehirn [deepseek|claude|gemini|openai|ollama] - Gehirn zeigen bzw. wechseln (Schluessel: einfach in den Chat einfuegen)
+  /gehirn [deepseek|claude|gemini|openai|groq|ollama] - Gehirn zeigen bzw. wechseln (Schluessel: einfach in den Chat einfuegen)
   /modell [name]      - Modell zeigen bzw. waehlen (z.B. /modell sonnet, /modell flash, /modell qwen3.5:9b)
   /ollama             - Ollama (kostenlos, auf deinem PC): laeuft es? welche Modelle sind da?
   /ollama laden <modell> - ein Modell fuer Ollama herunterladen (z.B. /ollama laden qwen3.5:4b)

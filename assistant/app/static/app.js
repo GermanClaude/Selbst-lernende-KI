@@ -1670,8 +1670,8 @@
     function renderAktivitaet(body) {
       const s = sektion(body, 'Aktivitäts-Verlauf');
       absatz(s, 'Ein durchsuchbarer Verlauf dessen, was Nova tut – Nachrichten, genutzte Werkzeuge, '
-        + 'Agenten und Hinweise. Alles bleibt lokal auf deinem PC. Mit den Filtern lässt sich der '
-        + 'Zeitraum und die Art der Einträge eingrenzen.');
+        + 'Agenten und Hinweise. Alles bleibt lokal auf deinem PC. Mit den Filtern lassen sich '
+        + 'Zeitraum und Art der Einträge eingrenzen.');
 
       const filter = { typen: AKT_TYPEN.map((t) => t[0]), seit: '0' };
 
