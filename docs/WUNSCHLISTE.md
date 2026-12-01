@@ -278,3 +278,38 @@ L) Webcrawler · plus die offenen Punkte unten.
   billiger/kostenloser VPS, oder der PC MIT öffentlicher IP + Port-25-Freigabe). OFFEN/Entscheidung des
   Besitzers: Domain + Hosting bereitstellen? Dann baue ich den Server. Stopgap bis dahin: mehrere
   Gratis-Dienste als Fallback (mail.gw/guerrilla) gegen „kein Server frei" – aber weiter Fremddienst.
+
+## Lücken-Analyse (von Nova, Stand 2026-12-01 – Ziel: mindestens „James"-Niveau)
+
+> Quelle: Novas eigene Analyse gegen die Packstart-/James-Prüfliste (Volltext lag in einer externen
+> Datei des Besitzers). Hier als Roadmap erfasst. Novas bestehender Vorsprung bleibt: echte PC-Steuerung,
+> dauerhaftes Gedächtnis, Agenten, lokale KI (Ollama), Routinen, proaktive Meldungen.
+
+**Harte Lücken (noch nicht vorhanden):**
+- **J1) macOS- und Linux-Build** (Nova läuft bisher nur auf Windows). [Build/Packaging]
+- **J2) iOS-/iPad-App** (bisher nur Android-Handy-App).
+- **J3) Anrufe Rechner ⇄ Handy** (WebRTC + Push).
+- **J4) Weitere KI-Anbieter: Grok (xAI) und IONOS.** (Muster wie Groq.)
+- **J5) Vollwertiger Mail-Client** (größte Lücke): bis 10 Postfächer, Mails zusammenfassen/entwerfen/
+  senden, Ordner, Werbung aufräumen, wichtige Mails hervorheben. (Hängt mit AL/AS Wegwerf-Mail zusammen.)
+- **J6) System-Apps: Kalender/Kontakte/Notizen/Erinnerungen** lesen/schreiben, inkl. Erkennen, wenn
+  Rechte entzogen wurden.
+- **J7) WhatsApp-Anbindung + Telegram-Sprachnachrichten.**
+- **J8) 27 ladbare Paketdateien** mit Abläufen, Prompts, Originalprüfung (signiert). [sensibel: Signatur]
+- **J9) Eigene Website mit funktionierender Kasse** (Shopify) + Impressum/AGB/Widerruf. [rechtlich]
+- **J10) 13 Sprachen** in Oberfläche und Website.
+- **J11) Bildschirm-Hilfe mit Pfeilführung** (zeigt hin, klickt erst nach „Ja"). [verwandt mit /show, H]
+- **J12) Zwei Rechner koppeln** + Umzug von Einstellungen/Gedächtnis.
+- **J13) Team-Funktion** für mehrere Personen.
+- **J14) 18 Länder** mit Steuersätzen und Fristen.
+- **J15) Desktop-Widgets.**
+- **J16) Update aus dem Programm heraus** (Ein-Klick, bisher v. a. Code-Freischaltung/Updater).
+
+**Teilweise vorhanden – auf Prüflisten-Niveau bringen:**
+- Sprachlatenz + Unterbrechen (Barge-in existiert, siehe 1.x) feinschleifen.
+- „Alles erlauben"-Sammelschalter + Papierkorb-Logik sauber.
+- Autopilot/AFK über 15 Min stabil, mit Bericht (AFK existiert).
+- Hintergrund-Web-Aufgaben müssen bei Zahlung/Passwort ANHALTEN (Sicherheits-Gate).
+- Mehrere KI-Anbieter parallel mit sichtbarer Rolle (Spuren/Agenten vorhanden – Rolle sichtbar machen).
+- Hilfe/Fehlermeldung nur mit Einverständnis (Telemetrie-Einwilligung existiert).
+- Einfache und ausführliche Ansicht (Stil/Länge teils vorhanden).
