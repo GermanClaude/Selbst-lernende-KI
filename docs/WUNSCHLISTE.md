@@ -3,7 +3,7 @@
 Gesammelte Wünsche des Besitzers. **Nichts hier geht verloren, auch wenn ein Chat verschwindet.**
 Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 
-## Umsetzungsstand (Stand 2026-12-01 · aktuell **1.34.0**)
+## Umsetzungsstand (Stand 2026-12-01 · aktuell **1.34.3**)
 
 **✅ Erledigt / ausgeliefert:**
 - **S) Sofort-/Live-Speicher** – 1.17.0 (Dauer-Autospeichern).
@@ -21,6 +21,7 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 - **J) Aktivitäts-Reiter** – 1.32.0.
 - **U) Nachrichten-Farben (Blasen + Chat-Hintergrund, direkte UI-Auswahl)** – 1.33.0.
 - **I) Zeitstempel an Chat-Nachrichten (auch nach Neuladen)** – 1.34.0.
+- **Sicherheit/Korrekturen aus dem Selbst-Review** – 1.34.1 (Schlüssel im Aktivitäts-Log maskiert), 1.34.2 (Groq-Key-Erkennung, Video-Limit, atomares Log), 1.34.3 (breitere Maskierung, auf deinen Entscheid). Dazu laufende risikoarme Politur ohne Versionssprung (Tests, Härtung, Hilfe-/README-Texte) – siehe `docs/ENTWICKLUNG.md`.
 - **D) OpenRouter** und **Q) Sichtbare Token-Statistiken** – beim Prüfen bereits vorhanden (OpenRouter-Provider; `verbrauch.py`/Statistik), daher kein neuer Bump.
 - **Owner-Keys:** beide widerrufen (0 aktiv, serverseitig bestätigt).
 
@@ -35,7 +36,7 @@ Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 
 (Die Einzel-Beschreibungen unten bleiben als Referenz vollständig erhalten.)
 
-## Aktuelle Roadmap (gebündelt, Stand 2026-11-30 · aktuell 1.34.0)
+## Aktuelle Roadmap (gebündelt, Stand 2026-11-30 · aktuell 1.34.3)
 
 **Diese Sitzung schon ausgeliefert:** 1.17.0 Dauer-Autospeichern (= S) · 1.18.0 stabiler Entpack-Ordner
 `%LOCALAPPDATA%\Nova\laufzeit` gegen den `base_library.zip`/Temp-Lösch-Fehler · 1.19.0 Kokoro/Piper-Install

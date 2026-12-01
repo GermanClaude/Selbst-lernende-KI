@@ -68,6 +68,18 @@ weitermachen willst, brauche ich für die großen Punkte deine Freigabe/Angaben:
 - **`permissions.NOVA_GEHEIM`** ist ein Substring-Block (gewollte Härtung, per Umwegen umgehbar).
   Das ist Sicherheitscode – den baue ich nicht nebenbei um, sondern nur gezielt mit dir.
 
+## Laufende Politur nach diesem Bericht (ohne Versionssprung, Stand hält an)
+Reine Qualität/Robustheit und Tests – kein neues Verhalten, kein Feature, daher keine neue Version:
+- **Tests erweitert:** Erfassungs-Logik des Aktivitäts-Reiters, End-to-End der neuen Routen
+  (`/api/aktivitaet`, `/api/appearance`), Groq-Verdrahtung + Modell-Konsistenz, Einstellungen-Schema-
+  Integrität (jeder Schalter zeigt auf ein echtes Config-Feld), Schlüssel-Maskierung.
+- **Hilfe/Doku nachgezogen:** `/show` in die Befehlsübersicht, Groq in `/gehirn` (App + Terminal),
+  README-Gehirnliste vollständig (OpenRouter + Groq), kleine Grammatik-/Textfeinheiten.
+- **Robustheit:** Video-Analyse mit verständlicher Offline-Meldung; Update-Helfer-Log versucht den
+  FileHandler bei kurzer Datei-Sperre (Virenscanner) mehrmals (zu einem flaky Testfund von Nova –
+  nicht reproduzierbar, kein Produktionsfehler, siehe `docs/ENTWICKLUNG.md`).
+- **W) ECC und H) Tempo bleiben bewusst OFFEN** – wird gemeinsam mit dir gemacht, nicht allein.
+
 ## Wo was dokumentiert ist
 - Nutzer-sichtbar: `CHANGELOG.md` (liest die App beim Update vor).
 - Technisch/Projektgedächtnis: `docs/ENTWICKLUNG.md` (auch die „ohne Versionssprung"-Härtungen).
