@@ -210,7 +210,10 @@ L) Webcrawler · plus die offenen Punkte unten.
   Nachrichten/Updates schauen und als Ziel/Aufgabe einplanen. (Anfrage 33)
 - **AH) Kali Linux / Pentest-Übung** [sicherheitssensibel]: Kali aufsetzen und Server-Penetration üben.
   HARTE GRENZE: NUR gegen EIGENE/ausdrücklich autorisierte Systeme bzw. eine Sandbox/Lab – niemals fremde
-  Server. OFFEN: welcher Zielumfang, welche Autorisierung? (Anfrage 34)
+  Server. (Anfrage 34) — ✅ TEIL ERLEDIGT: der Besitzer wollte „Nova angreifen" → autorisierter
+  Selbst-Sicherheitstest der eigenen lokalen App gebaut (`tests/test_sicherheit_server.py` +
+  `docs/SICHERHEIT-NOVA-PENTEST.md`): Traversal/Token/Host/Oversize prallen ab, keine Lücke gefunden.
+  Offen: externe Tool-Scans (nmap/nikto/ZAP) gegen die eigene Instanz bzw. ein Lab – auf Wunsch.
 - **AI) Gehirn „inkling 2-mini" (Thinking Machines)** [mittel]: als Gehirn hinzufügen (wie Groq-Muster).
   OFFEN: genauer Modellname/API-Endpoint/Schlüsselformat (OpenAI-kompatibel?) + ein Schlüssel. (Anfrage 35)
 - **AJ) Jedes Gehirn kann Werkzeuge erstellen** [groß]: Werkzeug-Selbstbau für ALLE Gehirne (nicht nur eins).
@@ -229,3 +232,14 @@ L) Webcrawler · plus die offenen Punkte unten.
 - **AP) Kopierschutz** [mittel-groß]: Kopieren der App/Inhalte verbieten/erschweren (DRM-artig). (Anfrage 42)
 - **AQ) Adblocker einbauen** [groß]: Werbung blocken (Filterlisten + DNS/Proxy bzw. Browser-Integration).
   (Anfrage 43)
+- **AR) Hintergrund-Modus: ohne echte Maus/Tastatur arbeiten** [sehr groß, beaufsichtigt]: Der aktuelle
+  Modus (Nova bewegt die echte Maus/Tastatur im Vordergrund) BLEIBT. Zusätzlich ein Modus, in dem Nova
+  Aufgaben im HINTERGRUND erledigt (z. B. jemandem schreiben), OHNE Eingabe/Fokus zu kapern – quasi eine
+  „zweite, unabhängige Maus/Tastatur", damit Spielen/Chatten nebenbei nicht gestört wird. (Anfrage 44)
+  REALISTISCHER ANSATZ (Windows): 1) Nachrichten bevorzugt über DIENST-APIs statt UI (Discord/Telegram-
+  Bot usw. – Nova hat schon Telegram-Relay/`/discord`), das ist der saubere „im Hintergrund"-Weg;
+  2) für GUI-Apps fenstergezielte Eingaben (Win32 PostMessage/SendMessage) oder UI-Automation, ohne den
+  Cursor zu bewegen; 3) ggf. eigener virtueller Desktop. GRENZEN ehrlich: eine echte zweite System-Maus
+  für BELIEBIGE Apps gibt es nicht; Spiele mit Anti-Cheat lassen sich im Hintergrund nicht steuern – dann
+  sagt Nova das und bietet den Vordergrund-Modus an. Umschalter „Vordergrund / Hintergrund" + klare
+  Rückmeldung, was im Hintergrund (nicht) geht.
