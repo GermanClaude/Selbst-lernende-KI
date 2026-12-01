@@ -260,6 +260,23 @@ def test_veraltete_adresse_zeigt_browser_eine_freundliche_seite(app):
         assert "veraltet" in exc.read().decode("utf-8", "replace").lower()
 
 
+def test_veraltete_adresse_api_client_bekommt_json_nicht_html(app):
+    # Gegenprobe zur freundlichen Browser-Seite: ein Nicht-Browser (API-Aufruf) bekommt weiter
+    # schlichtes JSON "nicht erlaubt" - nicht die HTML-Seite.
+    server = app(_slow_script(), safe_mode=False, auto_confirm=True)
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}/api/state?t=falsch",
+                                 headers={"Accept": "application/json", "X-KI-Token": "falsch"})
+    try:
+        urllib.request.urlopen(req, timeout=10)
+        assert False, "falscher Token muss abgelehnt werden"
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 403
+        ct = (exc.headers.get("Content-Type") or "").lower()
+        assert "application/json" in ct and "text/html" not in ct
+        body = exc.read().decode("utf-8", "replace")
+        assert "nicht erlaubt" in body and "veraltet" not in body.lower()
+
+
 def test_interrupt_answers_the_new_message_right_away(app):
     server = app(_slow_script(5), safe_mode=False, auto_confirm=True)
     _req(server, "/api/send", {"text": "eins"})
