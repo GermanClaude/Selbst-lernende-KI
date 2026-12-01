@@ -1982,12 +1982,48 @@
   // Schluss die ausfuehrliche Liste ALLER Werkzeuge. Abschaltbar jederzeit (Stopp / Esc).
   // =====================================================================
   const ShowModus = (() => {
-    let plan = null, laeuft = false, pausiert = false, stopFlag = false;
+    let plan = null, laeuft = false, pausiert = false, stopFlag = false, skipStation = false;
     let bar = null, restDiv = null;
     let aktIv = null, kuerzen = null;
+    let themaKeys = [];   // welche CSS-Variablen die Vorlagen-Vorschau gerade gesetzt hat (fuer sauberes Zuruecksetzen)
 
     function glowWeg() {
       for (const el of document.querySelectorAll('.show-glow')) el.classList.remove('show-glow');
+    }
+    function bannerSub(text) {
+      const e = bar && bar.querySelector('.show-bar-sub');
+      if (e) e.textContent = text || '';
+    }
+    // Eine Design-Vorlage NUR als Vorschau anwenden (Inline-Variablen auf :root) - nichts wird gespeichert.
+    function themaAnwenden(t) {
+      const root = document.documentElement;
+      themaReset();
+      try {
+        if (t.akzent) { root.style.setProperty('--accent', t.akzent); themaKeys.push('--accent'); }
+        for (const k in (t.vars || {})) { root.style.setProperty('--' + k, t.vars[k]); themaKeys.push('--' + k); }
+        if (t.schrift) document.body.dataset.showFont = t.schrift;
+        if (t.schrift) document.body.style.fontFamily = t.schrift;
+      } catch (e) { /* egal */ }
+    }
+    function themaReset() {
+      const root = document.documentElement;
+      for (const k of themaKeys) { try { root.style.removeProperty(k); } catch (e) { /* egal */ } }
+      themaKeys = [];
+      try { document.body.style.fontFamily = ''; delete document.body.dataset.showFont; } catch (e) { /* egal */ }
+    }
+    async function spieleSequenz(st) {
+      const art = st.sequenz && st.sequenz.art;
+      const items = art === 'themes' ? (plan.themes || [])
+        : art === 'gehirne' ? (plan.gehirne || []).map((n) => ({ name: n })) : [];
+      const proItem = art === 'themes' ? 2200 : 1300;
+      for (const it of items) {
+        if (stopFlag || skipStation) break;
+        if (art === 'themes') { themaAnwenden(it); bannerSub('Vorlage: ' + (it.name || it.key)); }
+        else bannerSub('Modell: ' + (it.name || ''));
+        await warte(proItem);
+      }
+      if (art === 'themes') themaReset();   // nach dem Durchspielen zurueck aufs eigene Design
+      bannerSub('');
     }
     function zielEl(ziel) {
       if (!ziel) return null;
@@ -2056,13 +2092,14 @@
         pause.textContent = pausiert ? 'Weiter' : 'Pause';
       });
       const weiter = h('button', 'show-bar-btn'); weiter.type = 'button'; weiter.textContent = 'Überspringen';
-      weiter.addEventListener('click', () => { if (kuerzen) kuerzen(); });
+      weiter.addEventListener('click', () => { skipStation = true; if (kuerzen) kuerzen(); });
       const stop = h('button', 'show-bar-btn show-bar-stop'); stop.type = 'button'; stop.textContent = 'Stopp';
       stop.addEventListener('click', () => beenden());
       kopf.appendChild(pause); kopf.appendChild(weiter); kopf.appendChild(stop);
       bar.appendChild(kopf);
       bar.appendChild(h('div', 'show-bar-titel', ''));
       bar.appendChild(h('div', 'show-bar-text', ''));
+      bar.appendChild(h('div', 'show-bar-sub', ''));
       const fort = h('div', 'show-bar-fort'); fort.appendChild(h('div', 'show-bar-fuell'));
       bar.appendChild(fort);
       document.body.appendChild(bar);
@@ -2101,15 +2138,17 @@
       let restSek = plan.stationen.reduce((a, s) => a + (s.dauer || 4), 0);
       for (let i = 0; i < total && !stopFlag; i++) {
         const st = plan.stationen[i];
+        skipStation = false;
         if (restDiv) restDiv.textContent = '≈ noch ' + Math.max(1, Math.round(restSek / 60)) + ' Min';
         restSek -= (st.dauer || 4);
-        glowWeg();
+        glowWeg(); bannerSub('');
         try { if (st.ziel && st.ziel.werkzeug) Werkzeug.open(st.ziel.werkzeug); } catch (e) { /* egal */ }
         const el = zielEl(st.ziel);
         if (el) { el.classList.add('show-glow'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* egal */ } }
         if (st.flag === 'aktion') { try { await post('/api/show', { action: 'demo' }); } catch (e) { /* egal */ } }
         bannerStand(st, i, total);
-        await warte(Math.max(1800, (st.dauer || 4) * 1000));
+        if (st.sequenz) await spieleSequenz(st);        // Stufe 2: Vorlagen live / Modelle durchspielen
+        else await warte(Math.max(1800, (st.dauer || 4) * 1000));
         glowWeg();
       }
       if (!stopFlag) await finaleZeigen();
@@ -2146,6 +2185,7 @@
       // stopFlag zuerst setzen und die laufende Wartezeit SELBST zu Ende kommen lassen (sie prueft
       // stopFlag und loest dann auf) - NICHT das Intervall hart wegraeumen, sonst haengt die Schleife.
       stopFlag = true;
+      themaReset();   // falls mitten im Vorlagen-Durchspielen gestoppt: eigenes Design zurueck
       glowWeg();
       if (bar) { bar.remove(); bar = null; }
       document.body.classList.remove('show-an');

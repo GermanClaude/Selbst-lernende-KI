@@ -173,7 +173,7 @@ _STATIONEN: list[tuple] = [
     ("Mitschnitt", "/transkript schreibt Ton lokal mit (System + Mikrofon) - ohne Token.", 5, "", {"werkzeug": "mitschnitt"}),
     ("Protokoll", "/protokoll an fuehrt ein lokales Aktivitaets-Protokoll (kein Keylogger).", 5, "", {"werkzeug": "aktivitaet"}),
     ("Skills & Regeln", "/skill: eigene Regeln, die ich einhalte - fuer alle Gehirne oder nur eins.", 5, "", {"cmd": "/skill"}),
-    ("Aussehen & Vorlagen", "/aussehen vorlage: Hacker, Mitternacht, Dracula, Retro, Pastell, Sonne - ich spiele sie gleich durch.", 8, "", {"werkzeug": "farben"}),
+    ("Aussehen & Vorlagen", "/aussehen vorlage: Hacker, Mitternacht, Dracula, Retro, Pastell, Sonne - ich spiele sie jetzt LIVE durch.", 8, "", None),
     ("Aussehen zuruecksetzen", "/aussehen zuruecksetzen bringt die App ins Original-Design zurueck.", 3, "", None),
     ("Charakter", "/charakter: wie ich mich gebe - auswaehlbar und anpassbar.", 5, "", {"cmd": "/charakter"}),
     ("Stil", "/stil: Anrede, Laenge, Humor, Emojis - ganz nach dir.", 4, "", {"cmd": "/stil"}),
@@ -226,6 +226,15 @@ _WZ_GRUPPEN = [
 ]
 
 
+# Stationen, die eine Unter-Sequenz durchspielen (Stufe 2): die Oberflaeche geht Punkt fuer Punkt
+# durch - bei "themes" wendet sie jede Design-Vorlage LIVE an (und setzt danach zurueck), bei "gehirne"
+# nennt/hebt sie die Modelle nacheinander hervor. Zugeordnet ueber den Stations-Titel.
+_SEQUENZEN = {
+    "Gehirn / Modelle": {"art": "gehirne"},
+    "Aussehen & Vorlagen": {"art": "themes"},
+}
+
+
 def _ganzer_satz(text: str) -> str:
     return " ".join((text or "").split())
 
@@ -233,7 +242,8 @@ def _ganzer_satz(text: str) -> str:
 def tour_plan(registry=None, root=None, *, version: str = "") -> dict:
     """Der vollstaendige Show-Plan: Stationen (sichtbarer Rundgang) + die ausfuehrliche Werkzeug-/
     Befehlsliste am Ende + geschaetzte Gesamtdauer. 'registry' liefert die echten Werkzeuge."""
-    stationen = [{"titel": t, "text": _ganzer_satz(txt), "dauer": int(d), "flag": flag, "ziel": ziel}
+    stationen = [{"titel": t, "text": _ganzer_satz(txt), "dauer": int(d), "flag": flag, "ziel": ziel,
+                  "sequenz": _SEQUENZEN.get(t)}
                  for (t, txt, d, flag, ziel) in _STATIONEN]
     werkzeuge: list[dict] = []
     if registry is not None:

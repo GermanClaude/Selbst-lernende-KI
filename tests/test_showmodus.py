@@ -99,6 +99,10 @@ def test_tour_plan_hat_stationen_und_werkzeuge():
     assert {"titel", "text", "dauer", "flag", "ziel"} <= set(s0)
     # genau eine echte Aktion ist markiert
     assert sum(1 for s in p["stationen"] if s["flag"] == "aktion") == 1
+    # Stufe-2-Sequenzen haengen an den richtigen Stationen
+    arten = {s["titel"]: (s.get("sequenz") or {}).get("art") for s in p["stationen"] if s.get("sequenz")}
+    assert arten.get("Gehirn / Modelle") == "gehirne"
+    assert arten.get("Aussehen & Vorlagen") == "themes"
 
 
 # -- Controller: Start/Stop schaltet Vollzugriff sicher ---------------------------
@@ -143,3 +147,9 @@ def test_controller_show_plan_route(tmp_path):
     ctl = _ctl(tmp_path)
     p = ctl.show_plan()
     assert p["ok"] and p["stationen"] and "werkzeuge" in p
+    # Stufe 2: Vorlagen (mit CSS-Variablen) + Gehirn-Namen fuer die Unter-Sequenzen
+    assert p["themes"] and all(t.get("vars") and t.get("akzent") for t in p["themes"])
+    assert any(t["key"] == "hacker" for t in p["themes"])
+    assert p["gehirne"] and "Groq" in p["gehirne"]
+    # Umlaute auch in den Vorlagen-Namen (Terminal-Gruen -> Grün)
+    assert any("ü" in t["name"] or "ä" in t["name"] or "ö" in t["name"] for t in p["themes"])

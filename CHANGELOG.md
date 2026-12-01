@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.43.0 – 2026-12-01
+
+- **Show-Modus Stufe 2: Design-Vorlagen live durchspielen + Modelle nennen.** Bei der Station „Aussehen" **wendet Nova jetzt jede Design-Vorlage wirklich live an** – Hacker, Mitternacht, Dracula, Retro, Pastell, Sonne – die ganze App färbt sich kurz um, und danach ist **automatisch wieder dein eigenes Design** da (nur Vorschau, nichts wird gespeichert). Bei der Station „Gehirn" geht sie der Reihe nach die Modelle durch (DeepSeek, Claude, Gemini, ChatGPT, Groq, Ollama). Oben zeigt ein Untertitel, welche Vorlage/welches Modell gerade dran ist; **Überspringen** springt direkt zur nächsten Station (und setzt ein angefangenes Vorlagen-Durchspielen sofort zurück), **Stopp/Esc** beendet alles und stellt dein Design wieder her.
+
 ## 1.42.0 – 2026-12-01
 
 - **Show-Modus (/show) ist jetzt eine ECHTE Live-Vorführung.** Statt nur Text zu zeigen, führt Nova dich sichtbar durch fast alles, was sie kann: Sie fragt dich **einmal** um vollen Zugriff – **nur für die Show**, danach schaltet sie ihn **garantiert wieder ab** – und geht dann Station für Station durch. Oben läuft ein Banner mit **ungefährer Dauer**, Fortschritt und den Knöpfen **Pause / Überspringen / Stopp**. Dabei hebt sie passende Reiter und Knöpfe hervor, öffnet Panels, **macht eine echte harmlose Aktion** (legt im Arbeitsordner eine Datei und ein kleines Skript an, malt ein Demo-Bild und öffnet den Ordner) und markiert, was **Premium** ist oder vorher eine **Kopplung/Anmeldung** braucht (die wird dann nur kurz beschrieben). Zum Schluss zeigt sie die **vollständige, ausführliche Liste aller Werkzeuge** – nichts gekürzt. Nur harmlose Dinge, nichts wird gelöscht oder nach außen geschickt; die harten Grenzen bleiben an, und mit **Stopp** oder **Esc** ist sofort Schluss (Zugriff wieder aus).

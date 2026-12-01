@@ -3577,6 +3577,8 @@ class AppController(CLI):
         from .. import __version__, showmodus
         from ..anzeige import schoen
 
+        from .. import aussehen
+
         plan = showmodus.tour_plan(self.registry, self.config.project_root, version=__version__)
         for s in plan.get("stationen", []):
             s["titel"] = schoen(s.get("titel", ""))
@@ -3584,6 +3586,12 @@ class AppController(CLI):
         for w in plan.get("werkzeuge", []):
             w["gruppe"] = schoen(w.get("gruppe", ""))
             w["beschreibung"] = schoen(w.get("beschreibung", ""))
+        # Stufe 2: Design-Vorlagen (werden live angewendet) + Gehirn-Namen fuer die Unter-Sequenzen.
+        plan["themes"] = [{"key": k, "name": schoen(t.get("name", k)), "akzent": t.get("akzent", ""),
+                           "vars": dict(t.get("vars", {})), "schrift": t.get("schrift", "")}
+                          for k, t in aussehen.THEMES.items()]
+        plan["gehirne"] = ["DeepSeek", "Claude (Anthropic)", "Gemini (Google)", "ChatGPT (OpenAI)",
+                           "Groq", "Ollama (lokal, kostenlos)"]
         return plan
 
     def show_start(self, dauer=None) -> dict:
