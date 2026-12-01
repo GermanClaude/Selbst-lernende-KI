@@ -330,7 +330,11 @@ L) Webcrawler · plus die offenen Punkte unten.
   (hebt Reiter/Knoepfe hervor, oeffnet Panels), EINE echte harmlose Aktion (Datei/.bat/PNG im
   Arbeitsordner + Ordner oeffnen), Premium/Kopplung werden markiert statt ausgefuehrt, zum Schluss die
   ausfuehrliche Liste ALLER Werkzeuge. `showmodus.py` + `/api/show/*` + `ShowModus` in app.js; live
-  getestet. OFFEN (Stufe 2): einzelne Gehirne/Design-Vorlagen animiert durchspielen, mehr Choreografie.
+  getestet.
+  — ✅ STUFE 2 in 1.43.0: Unter-Sequenzen - bei „Aussehen" wird jede Design-Vorlage LIVE angewendet
+  (Vorschau, danach garantiert zurueck) und bei „Gehirn" werden die Modelle nacheinander genannt;
+  Untertitel-Zeile im Banner, Ueberspringen springt die ganze Station. OFFEN (Stufe 3): echte
+  Panel-Choreografie je Gehirn, noch mehr Stationen mit Sequenzen.
 - **AU) Mail-Programme erkennen + Einmalcodes (OTP) automatisch verwenden** [groß, SEHR sicherheitssensibel]
   (Anfrage 50): Nova soll (auf Wunsch, de/aktivierbar) **E-Mail-Programme auf dem PC erkennen** (auch
   Temp-Mail-Programme), mit Erlaubnis **Zugriff** bekommen, Mails lesen und daraus **Tagesroutinen** bauen.
