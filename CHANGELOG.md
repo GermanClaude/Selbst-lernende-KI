@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.37.2 – 2026-12-01
+
+- **Behoben: die Seiten-Reiter „Einstellungen", „Aktivität", „Nachrichten-Farben" und „Wegwerf-Mail" öffneten sich nicht.** Ein Klick auf diese Knöpfe tat bisher nichts – sie hatten keinen Klick-Handler (nur Knöpfe mit einem Befehl bekamen einen). Jetzt öffnen alle diese Reiter wie vorgesehen. (Das war der eigentliche Grund, warum die Wegwerf-Mail „nicht ging".)
+
 ## 1.37.1 – 2026-12-01
 
 - **Wegwerf-Mail ist jetzt für alle nutzbar (war versehentlich gesperrt).** Der Reiter „Wegwerf-Mail" verlangte bisher Premium – war bei dir kein Premium aktiv, zeigte er nur einen Hinweis und schien „nichts zu tun". Jetzt ist die Funktion **ohne Premium** nutzbar: Reiter öffnen → „Postfach anlegen" → Adresse kopieren, Mails erscheinen beim Aktualisieren.

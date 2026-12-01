@@ -2457,8 +2457,10 @@
     b.addEventListener('click', () => toggleSetting(b.dataset.switch));
   }
 
-  // Befehls-Knoepfe
-  for (const b of document.querySelectorAll('[data-cmd]')) {
+  // Befehls-Knoepfe UND reine Modi-Knoepfe (nur data-werkzeug, ohne data-cmd - z.B. Einstellungen,
+  // Aktivitaet, Nachrichten-Farben, Wegwerf-Mail). Beide hier, damit auch Modi-Knoepfe ohne Befehl
+  // wirklich ihren Seitenreiter oeffnen.
+  for (const b of document.querySelectorAll('[data-cmd], [data-werkzeug]')) {
     b.addEventListener('click', () => {
       closeSidebar();
       if (b.dataset.werkzeug) { Werkzeug.toggle(b.dataset.werkzeug); return; }  // Modi -> Seitenreiter

@@ -212,3 +212,19 @@ def test_jeder_sidebar_reiter_hat_ein_panel():
     modi_keys = set(re.findall(r"\n      ([a-z]+): \{", block.group(1)))
     fehlend = werkzeuge - modi_keys
     assert not fehlend, f"Sidebar-Knopf ohne passendes Panel: {sorted(fehlend)}"
+
+
+def test_reine_modi_knoepfe_haben_klick_handler():
+    """Regression: Sidebar-Reiter ohne data-cmd (Einstellungen/Aktivität/Farben/Wegwerf-Mail) brauchen
+    einen Klick-Handler - der Delegations-Selektor muss [data-werkzeug] einschliessen, sonst öffnet
+    ein Klick NICHTS (genau der Wegwerf-Mail-Bug)."""
+    import re
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "assistant" / "app" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    reine = [m.group(0) for m in re.finditer(r"<button[^>]*data-werkzeug=\"[a-z]+\"[^>]*>", html)
+             if "data-cmd" not in m.group(0)]
+    assert reine, "Annahme: es gibt reine data-werkzeug-Knöpfe (ohne data-cmd)"
+    assert "querySelectorAll('[data-cmd], [data-werkzeug]')" in js, \
+        "Klick-Delegation muss auch [data-werkzeug] abdecken, sonst öffnen reine Modi-Knöpfe nichts"
