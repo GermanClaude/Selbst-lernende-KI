@@ -257,3 +257,15 @@ L) Webcrawler · plus die offenen Punkte unten.
   maus_klick/tastatur_tippen/tastenkombination gesperrt (Nova nutzt Dienst-APIs / fragt vor Vordergrund),
   `bildschirmfoto` bleibt. OFFEN (Stufe 2): echte fenstergezielte Eingaben (PostMessage/UIA) bzw. „zweite
   Maus/Tastatur", damit Nova im Hintergrund auch GUI-Apps bedient, ohne deinen Fokus zu stören.
+- **AS) Eigenes, selbst-gecodetes Wegwerf-Mail-System** [groß, Infrastruktur nötig] (Anfrage 46): Nova
+  soll ein KOMPLETT eigenes Wegwerf-Mail-System haben (kostenlos, nicht von einem Fremddienst wie mail.tm
+  abhängig). Hintergrund: der aktuelle Reiter (1.35) nutzt mail.tm und meldete „kein Server frei".
+  EHRLICHE TECHNISCHE REALITÄT: Mail EMPFANGEN von der Außenwelt geht nicht rein lokal/„von niemandem
+  gemacht" – es braucht zwingend (a) eine eigene DOMAIN mit MX-DNS-Eintrag und (b) einen öffentlich
+  erreichbaren SMTP-Server (Port 25 eingehend). Beides kann kein normaler Heim-PC ohne Weiteres (ISPs
+  blocken Port 25, kein statisches IP, keine Domain). WAS NOVA SELBST BAUEN KANN: den Empfangs-Server
+  (eigener SMTP-Empfänger via `aiosmtpd`, Postfach-Speicher, API/Reiter) – das ist dann „Novas eigener,
+  selbst gecodeter" Code. ER MUSS ABER laufen auf: einer eigenen Domain + einem erreichbaren Ort (z.B.
+  billiger/kostenloser VPS, oder der PC MIT öffentlicher IP + Port-25-Freigabe). OFFEN/Entscheidung des
+  Besitzers: Domain + Hosting bereitstellen? Dann baue ich den Server. Stopgap bis dahin: mehrere
+  Gratis-Dienste als Fallback (mail.gw/guerrilla) gegen „kein Server frei" – aber weiter Fremddienst.
