@@ -181,6 +181,17 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "(nur von kali.org laden). PC-Werkzeuge (Maus/Tastatur am PC, Live-Sehen, Spielmodus) gibt es hier nicht.\n\n"
     ) if ist_termux() else ""
 
+    hintergrund_block = (
+        "=== HINTERGRUND-MODUS IST AN ===\n"
+        "Arbeite im Hintergrund, OHNE die echte Maus/Tastatur zu uebernehmen oder den Fokus zu stehlen - "
+        "dein Mensch spielt/schreibt nebenbei. Die Werkzeuge maus_klick, tastatur_tippen und "
+        "tastenkombination sind in diesem Modus gesperrt. Erledige Aufgaben ueber DIENSTE/APIs statt per "
+        "Klick (Nachrichten z.B. ueber Telegram/Discord, Dateien/Shell direkt). 'bildschirmfoto' (nur "
+        "ansehen) bleibt erlaubt. Braucht eine Aufgabe zwingend die Vordergrund-Steuerung, sag das klar "
+        "und bitte deinen Menschen, den Hintergrund-Modus in den Einstellungen abzuschalten - uebernimm "
+        "nicht heimlich Maus/Tastatur.\n\n"
+    ) if getattr(config.conversation, "hintergrund_modus", False) else ""
+
     return (
         f"{frame}{economy}\n"
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
@@ -190,6 +201,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + skills_block
         + workspace_block
         + handy_block
+        + hintergrund_block
         + _SELBSTSCHUTZ
         + _premium_werbung()
         + _gemeinschaft_block()

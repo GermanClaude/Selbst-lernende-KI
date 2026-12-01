@@ -243,3 +243,7 @@ L) Webcrawler · plus die offenen Punkte unten.
   für BELIEBIGE Apps gibt es nicht; Spiele mit Anti-Cheat lassen sich im Hintergrund nicht steuern – dann
   sagt Nova das und bietet den Vordergrund-Modus an. Umschalter „Vordergrund / Hintergrund" + klare
   Rückmeldung, was im Hintergrund (nicht) geht.
+  — ✅ STUFE 1 in 1.36.0: Schalter `conversation.hintergrund_modus` (Einstellungen-Panel); wenn an, sind
+  maus_klick/tastatur_tippen/tastenkombination gesperrt (Nova nutzt Dienst-APIs / fragt vor Vordergrund),
+  `bildschirmfoto` bleibt. OFFEN (Stufe 2): echte fenstergezielte Eingaben (PostMessage/UIA) bzw. „zweite
+  Maus/Tastatur", damit Nova im Hintergrund auch GUI-Apps bedient, ohne deinen Fokus zu stören.

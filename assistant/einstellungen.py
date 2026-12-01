@@ -22,6 +22,7 @@ SCHEMA = [
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "max_werkzeug_runden", "Max. Werkzeug-Schritte pro Nachricht (0 = unbegrenzt)", "int", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
+    ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
 ]
 
 

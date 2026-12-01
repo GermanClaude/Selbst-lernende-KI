@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.36.0 – 2026-12-01
+
+- **Hintergrund-Modus (1. Stufe): Nova stört dein Spielen/Schreiben nicht mehr.** Neuer Schalter im Reiter **„Einstellungen"** → *„Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)"*. Ist er **an**, übernimmt Nova **nicht** mehr die echte Maus/Tastatur im Vordergrund – die Werkzeuge Mausklick/Tippen/Tastenkombi sind dann gesperrt, und Nova erledigt Aufgaben stattdessen über Dienste/APIs (z. B. Nachrichten per Telegram/Discord) oder sagt dir ehrlich, wenn eine Aufgabe zwingend den Vordergrund braucht. **Standard ist aus** – es ändert sich also nichts, bis du den Schalter umlegst. (Der bisherige Vordergrund-Modus bleibt voll erhalten. Eine echte „zweite, unabhängige Maus/Tastatur" für beliebige Apps ist als spätere Stufe geplant.)
+
 ## 1.35.0 – 2026-12-01
 
 - **Wegwerf-E-Mail – endlich wirklich eingebaut (Premium).** Neuer Reiter **„Wegwerf-Mail"** in der Seitenleiste: Nova legt dir auf Knopfdruck eine **temporäre E-Mail-Adresse** an, die du bei Anmeldungen angeben kannst, ohne deine echte Adresse herzugeben. Eingehende Mails erscheinen direkt im Reiter (Adresse kopieren, „Neues Postfach", Aktualisieren, Mail anklicken = Volltext). Läuft über einen **kostenlosen** Dienst (mail.tm), ohne eigenen Schlüssel. Hinweis: nur für Anmeldungen/Bestätigungen – das Postfach kann jederzeit ablaufen. (Diese Premium-Funktion war bisher nur angekündigt, aber nicht gebaut – jetzt funktioniert sie.)

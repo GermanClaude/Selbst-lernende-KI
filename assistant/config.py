@@ -431,6 +431,10 @@ class ConversationSettings:
     automatisch_weiter: int = 3
     # So viele Werkzeug-Schritte darf ein Agent (agent_beauftragen) machen.
     agent_runden: int = 40
+    # Hintergrund-Modus: wenn an, uebernimmt Nova NICHT die echte Maus/Tastatur im Vordergrund
+    # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
+    # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)
+    hintergrund_modus: bool = False
 
 
 @dataclass

@@ -162,6 +162,23 @@ def _ki_name(ctx: ToolContext) -> str:
         return "Nova"
 
 
+_HINTERGRUND_HINWEIS = (
+    "Hintergrund-Modus ist an - ich uebernehme die echte Maus/Tastatur NICHT (damit dein Spielen/"
+    "Schreiben nicht gestoert wird). Erledige Nachrichten ueber einen Dienst (z.B. Telegram/Discord) "
+    "oder ein API-Werkzeug. Braucht die Aufgabe zwingend die Vordergrund-Steuerung, sag es deinem "
+    "Menschen und bitte ihn, den Hintergrund-Modus in den Einstellungen abzuschalten."
+)
+
+
+def _hintergrund_aktiv(ctx: ToolContext) -> bool:
+    """Ist der Hintergrund-Modus an? Dann keine echte Maus/Tastatur-Uebernahme (Wunsch AR, Stufe 1)."""
+    try:
+        config = ctx.extra.get("config")
+        return bool(getattr(getattr(config, "conversation", None), "hintergrund_modus", False))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class MouseClickTool(Tool):
     name = "maus_klick"
     description = "Bewegt die Maus zu (x, y) und klickt. Koordinaten in Bildschirmpixeln."
@@ -176,6 +193,8 @@ class MouseClickTool(Tool):
     }
 
     def run(self, ctx: ToolContext, x: int, y: int, taste: str = "links") -> str:
+        if _hintergrund_aktiv(ctx):
+            return _HINTERGRUND_HINWEIS
         ctx.permissions.require(Risk.DANGEROUS, f"Mausklick bei ({x}, {y}) [{taste}]")
         from .. import windows_steuerung as W
 
@@ -210,6 +229,8 @@ class TypeTextTool(Tool):
     }
 
     def run(self, ctx: ToolContext, text: str) -> str:
+        if _hintergrund_aktiv(ctx):
+            return _HINTERGRUND_HINWEIS
         ctx.permissions.require(Risk.DANGEROUS, f"Text tippen: {text[:60]}")
         from .. import windows_steuerung as W
 
@@ -244,6 +265,8 @@ class HotkeyTool(Tool):
     }
 
     def run(self, ctx: ToolContext, tasten: list[str]) -> str:
+        if _hintergrund_aktiv(ctx):
+            return _HINTERGRUND_HINWEIS
         combo = "+".join(tasten)
         ctx.permissions.require(Risk.DANGEROUS, f"Tastenkombination: {combo}")
         from .. import windows_steuerung as W
