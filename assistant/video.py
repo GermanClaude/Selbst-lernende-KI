@@ -67,15 +67,18 @@ def analysiere(key: str, quelle: str, aufgabe: str, modell: str = "gemini-2.0-fl
 
 def _anfragen(url: str, body: dict, http) -> bytes:
     daten = json.dumps(body).encode("utf-8")
-    if http is not None:
-        return http(url, daten)
-    req = urllib.request.Request(url, data=daten, headers={"Content-Type": "application/json"}, method="POST")
     try:
+        if http is not None:
+            return http(url, daten)
+        req = urllib.request.Request(url, data=daten, headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=180) as r:
             return r.read()
     except urllib.error.HTTPError as exc:
         roh = exc.read()[:400].decode("utf-8", "replace")
         raise VideoFehler(f"Gemini lehnte die Video-Analyse ab (HTTP {exc.code}): {roh}") from exc
+    except urllib.error.URLError as exc:   # offline, DNS, Zeitueberschreitung: freundliche Meldung statt Rohfehler
+        raise VideoFehler("Gemini war nicht erreichbar - bist du online? "
+                          f"(Netzwerkfehler: {getattr(exc, 'reason', exc)})") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise VideoFehler(f"Keine Verbindung fuer die Video-Analyse: {exc}") from exc
 

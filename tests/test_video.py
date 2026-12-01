@@ -52,3 +52,14 @@ def test_fehlerantwort_wird_fehler():
 
     with pytest.raises(video.VideoFehler):
         video.analysiere("K", "https://youtu.be/x", "a", http=fake_http)
+
+
+def test_netzwerkfehler_wird_freundliche_meldung():
+    import urllib.error
+
+    def fake_http(url, body_bytes):
+        raise urllib.error.URLError("Name or service not known")
+
+    with pytest.raises(video.VideoFehler) as ex:
+        video.analysiere("K", "https://youtu.be/x", "a", http=fake_http)
+    assert "erreichbar" in str(ex.value)   # freundliche Offline-Meldung statt Rohfehler

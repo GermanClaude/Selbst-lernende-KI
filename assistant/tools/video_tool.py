@@ -9,7 +9,7 @@ class VideoAnsehenTool(Tool):
     description = (
         "Sieht sich ein VIDEO an und beantwortet eine Aufgabe dazu - das Video wird als GANZES verstanden "
         "(nicht Bild fuer Bild). quelle: ein YouTube-Link ODER der Pfad zu einer kleinen Videodatei "
-        "(< ~19 MB) im Arbeitsordner. aufgabe: was du herausfinden sollst, z.B. 'Fasse das Video zusammen', "
+        "(< ~14 MB) im Arbeitsordner. aufgabe: was du herausfinden sollst, z.B. 'Fasse das Video zusammen', "
         "'Was wird hier erklaert?' oder 'Ist das ein Betrug/Scam? Begruende kurz'. Braucht einen (kostenlosen) "
         "Gemini-Schluessel - der funktioniert unabhaengig davon, welches Gehirn gerade aktiv ist. Nutze es, "
         "wenn dein Mensch dir ein Video oder einen Video-Link schickt und moechte, dass du es dir ansiehst."
