@@ -350,3 +350,86 @@ L) Webcrawler · plus die offenen Punkte unten.
   `controller.rollen_zustand/rollen_setzen/rollen_aus`, `renderModi` in app.js): alle Rollen mit Beschreibung
   und Zusatzpunkten, aktive hervorgehoben, Starten/Beenden per Klick. Das Umschalten ist Premium-gated
   (`premium_rollen`); die Liste sieht jeder. Rolle ändert nur das WIE, nicht Werte/Grenzen.
+
+## Zweite Nova-Nachricht (Stand 2026-12-01): Wettbewerbs-Lücken + Lizenz (erfasst, NICHT umsetzen)
+
+> Von Nova durchgegeben als Abgleich gegen einen Wettbewerber (dessen Prüfliste: 58 Punkte auf 5
+> Plattformen). Hier verlustfrei als To-do erfasst – ausdrücklich **noch nicht bauen**. WICHTIG bei
+> späterer Umsetzung: **keine fremden Texte, Prompts, Namen oder Bilder übernehmen** – Ideen/Funktionslisten
+> sind frei, die konkrete Ausdrucksform nicht. Die 27 Modi bleiben in **eigenen Worten/Namen**.
+>
+> Hinweis zu den 27 Modi: laut Nova jetzt **12 Zusatzpunkte je Modus** (statt 6) + neue eigene Funktionen;
+> die 12 Zusatzpunkte sind bereits in `assistant/rollen.py` (committet). Vollständige Fassung liegt lt. Nova
+> auch unter `C:\Users\legen\Desktop\workspace\modi-27.txt` (außerhalb des Arbeitsordners, nicht gelesen).
+> Offen: etwaige „neuen eigenen Funktionen je Modus" abgleichen, sobald umgesetzt wird.
+
+### A) Fehlt komplett (priorisierte To-do)
+- **BA) macOS- und Linux-Build** (Nova läuft bisher nur unter Windows). [sehr groß] — vgl. J-Liste.
+- **BB) iOS-/iPad-App** (bisher nur Android-Handy-App). [sehr groß]
+- **BC) Anrufe Rechner ↔ Handy (WebRTC + Push)** – bisher nur ausgehende Telefonanrufe. [groß]
+- **BD) Grok- und IONOS-Anbindung** als KI-Anbieter. [mittel] — vgl. AI (inkling); gleiches Muster wie Groq.
+- **BE) Vollwertiger Mail-Client** (GRÖSSTE LÜCKE): 10 Postfächer, zusammenfassen, entwerfen, senden, Ordner,
+  Werbung aufräumen, wichtige Mails hervorheben. [sehr groß] — verwandt mit AL/AS (Wegwerf-Mail) und AU (OTP).
+- **BF) System-Apps lesen/pflegen**: Kalender, Kontakte, Notizen, Erinnerungen – inkl. **Rechteentzug erkennen**. [groß]
+- **BG) WhatsApp-Anbindung** + **Telegram-Sprachnachrichten** als vollwertiger Kanal. [groß]
+- **BH) 27 Pakete als ladbare Paketdateien** mit Abläufen, Prompts und **Originalprüfung** (Signatur). [groß] —
+  ACHTUNG harte Grenze: Pakete werden **signiert/geprüft** geladen, NIE ungeprüfter Fremdcode (siehe
+  `hard-boundary-no-self-jailbreak`).
+- **BI) Eigene Website mit funktionierender Kasse** + Impressum, Datenschutz, AGB, Widerruf. [sehr groß, rechtlich]
+- **BJ) 13 Sprachen** in Oberfläche und Website (Modell versteht sie, UI ist bisher deutsch). [groß]
+- **BK) Bildschirm-Hilfe mit Pfeilführung** – Klick erst nach ausdrücklichem Ja. [mittel-groß]
+- **BL) Zwei Rechner koppeln** + Umzug von Einstellungen und Gedächtnis. [groß]
+- **BM) Team-Funktion** für mehrere Personen. [groß]
+- **BN) 18 Länder** mit passenden Steuersätzen und Fristen. [groß, pflegeintensiv]
+- **BO) Desktop-Widgets**. [mittel]
+- **BP) Update aus dem Programm heraus** (bisher nur Code-Freischaltung/Updater). [mittel]
+
+### B) Halb fertig – auf Prüflisten-Niveau bringen
+- **BQ) Sprache**: Latenz, Unterbrechen, Weiterreden während der Arbeit. (Unterbrechen existiert schon.)
+- **BR) Sicherheitsmodell**: „Alles erlauben"-Sammelschalter, Papierkorb, Sichern klar dokumentieren.
+  ACHTUNG: ein Sammelschalter darf die harten Grenzen (Geheimnisse, ungeprüfter Code) NICHT aufheben.
+- **BS) Autopilot**: über 15 Min stabil, einzeln stoppbar, Nachtliste mit Bericht.
+- **BT) Web-Aufgaben im Hintergrund** müssen bei **Zahlung oder Passwort zuverlässig anhalten**. (Deckt sich
+  mit der bestehenden Grenze: Geld/Anmeldung/OTP immer dem Menschen vorlegen.)
+- **BU) Mehrere KI-Anbieter parallel** mit sichtbarer Rolle je Teilaufgabe und einem Ergebnis.
+- **BV) Hilfe/Support/Fehlermeldung** nur **mit Einverständnis** senden.
+- **BW) Zwei Ansichten**: einfach und ausführlich.
+
+### C) Schon vorne (nur Kontext, nichts nachzutragen)
+Echte PC-Steuerung (Maus/Tastatur/Fenster/Shell/Bildschirmtext), dauerhaftes Gedächtnis, Agenten/Unteragenten,
+proaktive Meldungen, Routinen, lokale KI ohne Konto, Kreativ-/Dokumentenwerkzeuge, Handy-Steuerung.
+
+### Lizenz erweitern (Wunsch) — mit ehrlichem Rechts-Hinweis
+Wunsch (Nova): die Nutzungslizenz soll nicht nur Code/Texte/Bilder/Prompts schützen, sondern auch die
+**eigenständigen Konzepte und Funktionsideen**, die nur bei Nova vorkommen – niemand dürfe eine ähnliche,
+nur bei uns eigene Idee veröffentlichen, nachbauen oder abwandeln. Als besonders schützenswert genannt:
+echte PC-Steuerung, dauerhaftes Gedächtnis mit Einzel-Löschen, dirigierbare Unteragenten-Fenster, Live-/
+Live-Coding-Fenster, die eigenen Themen-Modi (je 12 Zusatzpunkte, klare Grenzen), Prüfer-Agent, Sandbox-Nova,
+Fähigkeiten-Übersicht + Werkzeug-Schmiede, Kopplung an Discord/Telegram/Handy/SSH, Mod-/Ranglisten-Werkzeuge,
+Crawler mit Live-Fenstern. Dazu neue, in die Lizenz aufzunehmende eigene Funktionen (alle praktisch nutzbar,
+noch zu bauen):
+  a) **Klartext-Protokoll mit Zeitstrahl** + Rückabwickeln von Änderungen (teils da: Aktivitäts-Reiter);
+  b) **Selbstprüfung mit Beleg** (zweiter Durchlauf gegen die Aufgabe, Nachweis; vgl. Prüfer-Agent);
+  c) **Auftrags-Mappe** (je großem Auftrag ein Ordner mit Auftrag/Zwischenständen/Ergebnis/Belegen);
+  d) **Stillarbeits-Modus** (lautlos arbeiten, Fragen sammeln, am Ende eine Liste);
+  e) **Erklär-Modus** (jeden Schritt parallel in einfachen Worten);
+  f) **Sandkasten vor dem Ernstfall** (Änderung erst in einer Kopie zeigen, dann anwenden);
+  g) **Gedächtnis mit Quellen** (zu jedem Fakt Datum/Gespräch/Datei als Beleg);
+  h) **Widerspruchs-Wächter** (meldet, wenn neue Infos alten Einträgen widersprechen);
+  i) **Geld-Doppelblick** (bei Beträgen/Rechnungen immer eine zweite Gegenrechnung);
+  j) **Sprech-Steno** (zuhören → Aufgaben/Notizen, ohne Tippen);
+  k) **Regel-Kartei** (eigene Regeln sichtbar hinterlegt, Nova hält sie ein und meldet Verstöße);
+  l) **Nachtwache** (nachts arbeiten, morgens Bericht mit Entscheidungsvorschlägen).
+
+> **EHRLICHER RECHTS-HINWEIS (wichtig, bevor die Lizenz geändert wird):** Die konkrete **Ausdrucksform**
+> (Code, Texte, Bilder, die genaue Formulierung der 27 Modi, Prompt-Wortlaut) ist per Urheberrecht
+> geschützt; **Namen/Logo** über Markenrecht. **Reine Ideen und Funktionskonzepte lassen sich aber
+> grundsätzlich NICHT per Nutzungslizenz monopolisieren** – ein Vertrag bindet nur Vertragspartner, und
+> Funktionalität/Ideen sind nicht urheberrechtsfähig. „Niemand darf eine ähnliche Idee nachbauen" ist so
+> rechtlich **nicht durchsetzbar** (das wäre Patentrecht: teuer, langwierig, und abstrakte Ideen sind nicht
+> patentierbar). Umsetzbar und sinnvoll: (1) Expression/Namen klar als geschützt benennen (teils in
+> `NUTZUNGSBEDINGUNGEN.md` Abschnitt 9 schon da – „Kopier- und Nachahmungsverbot" gegenüber Lizenznehmern);
+> (2) die einzigartigen Funktionen **dokumentieren + datieren** (Prior Art/Nachweis der Urheberschaft);
+> (3) Lizenznehmern Reverse-Engineering/Nachbau untersagen (bindet nur sie). Der Lizenztext ist laut eigenem
+> Vorwort eine **Vorlage** und sollte vor scharfen neuen Klauseln **anwaltlich geprüft** werden. Deshalb hier
+> nur erfasst – die Lizenzdateien selbst wurden bewusst **nicht** umgeschrieben.
