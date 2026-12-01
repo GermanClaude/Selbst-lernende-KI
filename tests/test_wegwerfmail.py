@@ -83,13 +83,13 @@ def _premium_an(monkeypatch):
     monkeypatch.setattr(PM, "features", lambda root: None)   # None = alle Funktionen der Stufe
 
 
-def test_gesperrt_ohne_premium(tmp_path, monkeypatch):
+def test_frei_auch_ohne_premium(tmp_path, monkeypatch):
+    # Nicht mehr Premium-gated (Besitzerwunsch): auch ohne Premium ist die Seite nutzbar.
     from assistant import premium as PM
     monkeypatch.setattr(PM, "stufe", lambda root, *a, **k: None)
     ctl = _ctl(tmp_path)
-    assert ctl.wegwerfmail_zustand() == {"ok": True, "frei": False}
-    assert ctl.wegwerfmail_neu()["ok"] is False
-    assert ctl.wegwerfmail_lesen("m1")["ok"] is False
+    z = ctl.wegwerfmail_zustand()
+    assert z["ok"] and z["frei"] is True and z["adresse"] is None
 
 
 def test_flow_mit_premium(tmp_path, monkeypatch):

@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.37.1 – 2026-12-01
+
+- **Wegwerf-Mail ist jetzt für alle nutzbar (war versehentlich gesperrt).** Der Reiter „Wegwerf-Mail" verlangte bisher Premium – war bei dir kein Premium aktiv, zeigte er nur einen Hinweis und schien „nichts zu tun". Jetzt ist die Funktion **ohne Premium** nutzbar: Reiter öffnen → „Postfach anlegen" → Adresse kopieren, Mails erscheinen beim Aktualisieren.
+
 ## 1.37.0 – 2026-12-01
 
 - **PC-weiter Adblocker (1. Stufe).** Nova kann ab sofort Werbung/Tracker **systemweit** blocken – für ALLE Programme, nicht nur den Browser –, indem sie bekannte Werbe-, Betrugs- und Phishing-Domains über die Windows-`hosts`-Datei ins Leere leitet. Sag „schalt den Adblocker an / aus", „aktualisiere die Blockliste" oder „lass shop.de durch" (Erlaubnisliste für echte Angebote). Nova legt dabei eine Sicherung an und ändert nur ihren eigenen, klar markierten Bereich der Datei. **Wichtig:** Das Ändern braucht **Administratorrechte** (Nova als Administrator starten). Grenzen: blockt keine Werbung, die von derselben Adresse wie der Inhalt kommt (z. B. YouTube), und ein Browser mit „DNS over HTTPS" kann es umgehen. (Nächste Stufen geplant: automatische Listen-Pflege im Hintergrund + an/aus-Schalter als eigene Seite + Nova beurteilt einzelne Angebote „echt oder Betrug".)

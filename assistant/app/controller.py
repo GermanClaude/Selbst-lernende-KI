@@ -3440,12 +3440,10 @@ class AppController(CLI):
                          "frei (/novaaiupdate <Schluessel>), dann steht sie hier bereit."}
 
     def _wegwerf_frei(self) -> bool:
-        from .. import premium as PM
-        root = self.config.project_root
-        if not PM.stufe(root):
-            return False
-        f = PM.features(root)
-        return f is None or "premium_wegwerf_email" in f
+        # Auf ausdruecklichen Wunsch des Besitzers NICHT mehr an Premium gebunden - die Wegwerf-Mail
+        # soll ueberall funktionieren. (Wieder als Premium-Funktion einschraenken? Dann hier die
+        # Pruefung reaktivieren: premium.stufe(root) + "premium_wegwerf_email" in premium.features(root).)
+        return True
 
     def _wegwerf_pfad(self):
         from pathlib import Path
