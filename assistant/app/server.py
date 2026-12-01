@@ -346,6 +346,8 @@ class AppServer:
                     return self._json(ctl.einstellungen_lesen())
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
                     return self._json(ctl.wegwerfmail_zustand())
+                if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
+                    return self._json(ctl.rollen_zustand())
                 if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen
                     typen = [t for t in (query.get("typ") or []) if t]
                     seit = (query.get("seit") or [""])[0]
@@ -640,6 +642,13 @@ class AppServer:
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
                     return self._json(ctl.einstellungen_setzen(body))
+                if url.path == "/api/rollen":          # Themen-Modi: Modus setzen / abschalten
+                    akt = str((body or {}).get("action") or "")
+                    if akt == "setzen":
+                        return self._json(ctl.rollen_setzen(str((body or {}).get("schluessel") or "")))
+                    if akt == "aus":
+                        return self._json(ctl.rollen_aus())
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
                     return self._json(ctl.aktivitaet_leeren())
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail: neues Postfach / Mail im Volltext

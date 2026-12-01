@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.41.0 – 2026-12-01
+
+- **Themen-Modi zum Anklicken (neuer Reiter „Themen-Modi").** Nova kann in **Fach-Rollen** schlüpfen und dann wie ein Profi für genau dieses Thema arbeiten – z. B. **Tagesanker** (Tagesplan), **Trainingsplan**, **Postordnung** (Fristen/Beträge aus der Post ziehen), **Belegordnung**, **Lernabfrage**, **Stellenbewerbung**, **Haussteuerung**, **Druckteile** und viele mehr (über 30 Rollen). Diese Modi gab es schon „unter der Haube"; jetzt gibt es dafür einen **eigenen Seiten-Reiter**: Rolle auswählen, mit einem Klick starten, jederzeit wieder beenden. Ein Modus ändert **nur, WIE** Nova hilft – ihre Werte, Grenzen und Sicherheitsregeln bleiben unverändert. Die Liste sieht jeder; das **Umschalten ist eine Premium-Funktion**. (Du kannst einen Modus auch weiterhin einfach mit Worten starten, z. B. „sei mein Tagesplaner".)
+
 ## 1.40.0 – 2026-12-01
 
 - **Web-Crawler: Tief-Modus + mehrere parallele Crawler.** Sag „durchsuche das **tief**" – dann folgt Nova auch verwandten und weiterführenden Links **viel tiefer** und findet so öffentlich erreichbare, aber tief verschachtelte Seiten, die man normalerweise nur über viele Klicks erreicht (und die in Suchmaschinen kaum auftauchen). Du kannst die Zahl der **parallelen Crawler** wählen (z. B. 8), damit es schneller geht. Weiterhin nur **öffentliche** Seiten – kein Login-Bereich, kein Dark Web. (Ein eigener Reiter, der live zeigt, was gerade durchsucht wird, kommt als nächste Stufe.)

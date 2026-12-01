@@ -1858,7 +1858,79 @@
       notiz(body, 'Nur für Anmeldungen/Bestätigungen – nicht für Wichtiges: das Postfach kann jederzeit verschwinden.');
     }
 
+    function renderModi(body) {
+      const s = sektion(body, 'Themen-Modi');
+      absatz(s, 'Nova schlüpft auf Knopfdruck in eine Rolle und arbeitet dann wie ein Fachmann für dieses '
+        + 'Thema – Tagesplaner, Trainingsbegleiter, Post-/Fristenordner, Haushaltszahlen und viele mehr. '
+        + 'Ein Modus ändert nur, WIE Nova hilft – ihre Werte, Grenzen und Sicherheitsregeln bleiben gleich. '
+        + 'Der Modus bleibt an, bis du ihn wieder abschaltest.');
+      const box = h('div', 'modi-box');
+      box.textContent = 'Lade …';
+      s.appendChild(box);
+
+      async function laden() {
+        box.replaceChildren();
+        box.textContent = 'Lade …';
+        const r = await getJson('/api/rollen');
+        box.replaceChildren();
+        if (!r || !r.ok || !Array.isArray(r.rollen)) { box.textContent = 'Konnte die Modi nicht laden.'; return; }
+
+        statusPille(box, !!r.aktiv, 'Aktiver Modus: ' + (r.aktiv_name || r.aktiv), 'Kein Modus aktiv – Nova ist normal');
+        if (r.aktiv) {
+          const btns = h('div', 'wz-btns');
+          knopf(btns, 'Modus beenden', 'secondary', 'x', async () => {
+            const rr = await post('/api/rollen', { action: 'aus' });
+            if (!rr || !rr.ok) toast((rr && rr.error) || 'Ging gerade nicht.', 'error');
+            else { toast('Modus beendet.', 'ok'); laden(); }
+          });
+          box.appendChild(btns);
+        }
+        if (!r.frei) {
+          notiz(box, 'Themen-Modi sind eine Premium-Funktion. Mit „/novaaiupdate <Schlüssel>" freischalten, '
+            + 'dann lassen sie sich hier direkt umschalten. Die Liste siehst du vorab.');
+        }
+
+        const liste = h('div', 'modi-liste');
+        for (const m of r.rollen) {
+          const karte = h('div', 'modi-karte' + (m.schluessel === r.aktiv ? ' modi-an' : ''));
+          const kopf = h('div', 'modi-kopf');
+          kopf.appendChild(h('span', 'modi-name', m.name));
+          if (m.schluessel === r.aktiv) kopf.appendChild(h('span', 'modi-badge', 'aktiv'));
+          karte.appendChild(kopf);
+          if (m.beschreibung) karte.appendChild(h('div', 'modi-besch', m.beschreibung));
+          if (m.zusatzpunkte && m.zusatzpunkte.length) {
+            const ul = h('ul', 'modi-punkte');
+            for (const p of m.zusatzpunkte.slice(0, 6)) ul.appendChild(h('li', '', p));
+            karte.appendChild(ul);
+          }
+          if (r.frei) {
+            const btns = h('div', 'wz-btns');
+            if (m.schluessel === r.aktiv) {
+              knopf(btns, 'Beenden', 'secondary', 'x', async () => {
+                const rr = await post('/api/rollen', { action: 'aus' });
+                if (rr && rr.ok) { toast('Modus beendet.', 'ok'); laden(); }
+                else toast((rr && rr.error) || 'Ging gerade nicht.', 'error');
+              });
+            } else {
+              knopf(btns, 'Diesen Modus starten', 'primary', 'sparkles', async () => {
+                const rr = await post('/api/rollen', { action: 'setzen', schluessel: m.schluessel });
+                if (rr && rr.ok) { toast(m.name + ' ist aktiv.', 'ok'); laden(); }
+                else toast((rr && rr.error) || 'Ging gerade nicht.', 'error');
+              });
+            }
+            karte.appendChild(btns);
+          }
+          liste.appendChild(karte);
+        }
+        box.appendChild(liste);
+      }
+      laden();
+      notiz(body, 'Tipp: Du kannst einen Modus auch einfach mit Worten starten („sei mein Tagesplaner") '
+        + 'oder beenden („zurück zu normal").');
+    }
+
     const MODI = {
+      modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },

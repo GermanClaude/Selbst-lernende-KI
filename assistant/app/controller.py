@@ -3509,6 +3509,64 @@ class AppController(CLI):
             return {"ok": False, "error": str(exc)}
         return {"ok": True, "nachricht": m}
 
+    # -- Themen-Modi / Experten-Rollen (assistant/rollen.py) ---------------------
+    def _rollen_frei(self) -> bool:
+        """Darf in diesem Fenster ein Themen-Modus umgeschaltet werden? Die Rollen sind eine Premium-
+        Funktion (premium_rollen). Ohne Premium zeigt der Reiter nur die Liste und einen Hinweis."""
+        try:
+            from .. import premium as PM
+
+            root = self.config.project_root
+            if not PM.stufe(root):
+                sim = PM.lizenz(root).get("sim") or {}
+                if not (sim.get("stufe") and float(sim.get("bis") or 0) > time.time()):
+                    return False
+            f = PM.features(root)
+            return (f is None) or ("premium_rollen" in f)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def rollen_zustand(self) -> dict:
+        """Themen-Modi-Reiter: alle Rollen aus dem Katalog + die gerade aktive. 'frei' sagt der Oberflaeche,
+        ob das Umschalten freigeschaltet ist (Premium). Die Schluessel bleiben roh; nur Anzeigetexte
+        bekommen echte Umlaute (schoen)."""
+        from .. import rollen as R
+        from ..anzeige import schoen
+
+        root = self.config.project_root
+        aktiv = R.aktive(root)
+        rollen = [{"schluessel": k,
+                   "name": schoen(e.get("name") or k),
+                   "beschreibung": schoen(e.get("beschreibung") or ""),
+                   "zusatzpunkte": [schoen(p) for p in (e.get("zusatzpunkte") or [])]}
+                  for k, e in R.KATALOG.items()]
+        akt = R.KATALOG.get(aktiv) if aktiv else None
+        return {"ok": True, "frei": self._rollen_frei(),
+                "aktiv": aktiv, "aktiv_name": (schoen(akt["name"]) if akt else ""),
+                "rollen": rollen}
+
+    def rollen_setzen(self, schluessel: str) -> dict:
+        """Einen Themen-Modus einschalten (bis man ihn wieder abschaltet)."""
+        from .. import rollen as R
+
+        if not self._rollen_frei():
+            return {"ok": False, "error": "Themen-Modi sind eine Premium-Funktion - mit '/novaaiupdate "
+                                          "<Schluessel>' freischalten."}
+        try:
+            R.setzen(self.config.project_root, str(schluessel or ""))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._state_changed()
+        return self.rollen_zustand()
+
+    def rollen_aus(self) -> dict:
+        """Den aktiven Themen-Modus wieder abschalten (zurueck zu Novas normaler Art)."""
+        from .. import rollen as R
+
+        R.aus(self.config.project_root)
+        self._state_changed()
+        return self.rollen_zustand()
+
     # -- Fremd-App-Zugang (Roadmap AC, Stufe 1: nur 'fragen', read-only) ----------
     def extern_fragen(self, key, aufgabe) -> dict:
         """Eine externe App laesst Nova eine Aufgabe beantworten - OHNE Werkzeuge/PC-Steuerung

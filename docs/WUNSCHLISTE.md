@@ -324,3 +324,29 @@ L) Webcrawler · plus die offenen Punkte unten.
   HARMLOSE Demo-Aktionen (ungefährliche App öffnen, Demo-Datei im Arbeitsordner, Bild), nie zerstörerisch;
   (4) harte Grenzen (Geheimnisse/NOVA_GEHEIM) bleiben AN. KEIN stilles Vollzugriff-Einschalten ohne das Ja.
   Fehlt das Ja: die bisherige simulierte /show bleibt. (Erweitert 1.30.0.)
+- **AU) Mail-Programme erkennen + Einmalcodes (OTP) automatisch verwenden** [groß, SEHR sicherheitssensibel]
+  (Anfrage 50): Nova soll (auf Wunsch, de/aktivierbar) **E-Mail-Programme auf dem PC erkennen** (auch
+  Temp-Mail-Programme), mit Erlaubnis **Zugriff** bekommen, Mails lesen und daraus **Tagesroutinen** bauen.
+  Kernwunsch: wenn eine Mail mit einem **Einmalcode / Bestätigungscode (OTP, 2FA)** eintrifft und Nova diesen
+  Code gerade braucht, soll sie ihn **aus der Mail ablesen und direkt einsetzen**, damit der Mensch es nicht
+  von Hand tun muss – auch im Hintergrund.
+  — HARTE SICHERHEITS-GRENZE (so und nicht anders): Ein Einmalcode ist der **zweite Faktor**, der verhindert,
+  dass **jemand anderes** (oder eine manipulierte/prompt-injizierte Nova) einen Login, ein Passwort-Zurücksetzen
+  oder eine Überweisung **abschließt**. Würde Nova **jeden** eintreffenden Code **still und automatisch** eingeben,
+  wäre 2FA komplett ausgehebelt: Wer einen Vorgang anstoßen kann (per Injektion in Mail/Webseite/Auftrag),
+  bekäme den Code geschenkt. Deshalb wird **NICHT** gebaut: vollautomatisches, stilles Eintragen beliebiger Codes.
+  — SICHERES DESIGN (so baue ich's, nach OK): (1) Mail-Zugriff ist **opt-in je Konto/Programm**, abschaltbar,
+  alles lokal; (2) Nova **erkennt** einen Code und bietet ihn **sofort** an (ein Klick / Vorschlag), füllt ihn
+  aber nur **automatisch** aus, wenn der Mensch (oder Nova auf dessen ausdrücklichen Auftrag) **genau diesen
+  Vorgang gerade selbst gestartet hat** und er noch „in Arbeit" ist; (3) für **Geld, Konto-Sicherheit,
+  Passwort-Reset, neue Anmeldungen** zeigt Nova den Code immer nur an und **wartet** – nie Hintergrund-Automatik;
+  (4) läuft nur bei eingeschaltetem Hintergrund-Modus mit klarer Rückmeldung, welcher Code wofür verwendet wurde.
+  OFFEN: OK des Besitzers zu dieser Grenze; dann: Mail-Erkennung → Lesen/Routinen → geführtes Code-Angebot →
+  (eng begrenztes) Auto-Ausfüllen. Verwandt mit AR (Hintergrund-Modus) und dem Anmelde-Helfer (Premium).
+- **AV) Die 27 Themen-Modi als eigener Reiter** (Anfrage 51) – ✅ ERLEDIGT in 1.41.0: die vom Besitzer
+  durchgegebene Liste der 27 Themen-Modi (Tagesanker … Druckteile) steckte bereits vollständig in
+  `assistant/rollen.py` (Katalog + System-Prompt-Einbindung über `personality.py`); es fehlte nur eine
+  sichtbare Bedienung. Jetzt gibt es den Seiten-Reiter „Themen-Modi" (`/api/rollen`,
+  `controller.rollen_zustand/rollen_setzen/rollen_aus`, `renderModi` in app.js): alle Rollen mit Beschreibung
+  und Zusatzpunkten, aktive hervorgehoben, Starten/Beenden per Klick. Das Umschalten ist Premium-gated
+  (`premium_rollen`); die Liste sieht jeder. Rolle ändert nur das WIE, nicht Werte/Grenzen.
