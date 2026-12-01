@@ -184,3 +184,48 @@ L) Webcrawler · plus die offenen Punkte unten.
   (Link/Pfad/Name noetig.) (Anfrage 22)
 - **Y) Selbst-Abfragen kurzschliessen (kein Code-Spelunking):** Fragt der Mensch nach Geraete-Kennung, Premium-Status oder Rang, soll Nova direkt die eingebaute Status-Ausgabe liefern (wie /novaaiupdate) - NICHT im eigenen Code/ueber Befehle danach suchen. Am besten ein kleines Read-Only-Werkzeug (kennung+status) + System-Prompt-Hinweis. (Anfrage 23)
 - **X) Crowd-Bug-Sammlung -> Sammel-Update:** Wenn bei ANDEREN Nutzern Bugs/Fehler/Glitches auftreten, (opt-in) hochladen, beim Entwickler buendeln, Fix bauen und mit dem naechsten Repo-Update an ALLE ausrollen - so wird ein Bug bei allen behoben, auch wenn er dort (noch) nicht auftrat. Baut auf der vorhandenen Telemetrie/app_fehler-Infrastruktur auf. (Anfrage 24)
+
+## Neue Wünsche nach der Nachtwache (Stand 2026-12-01, aufgenommen, noch zu priorisieren)
+
+> Vom Besitzer als Vision-Sammlung durchgegeben. Verlustfrei erfasst; vieles ist GROSS oder
+> SICHERHEITSSENSIBEL und wird je einzeln & beaufsichtigt gebaut, nicht nebenbei. Reihenfolge = offen.
+
+- **AB) Perchance.org als Werkzeug einbetten** [mittel]: die freie Generator-Website einbetten und als
+  Werkzeug anbieten. SICHERHEIT/RECHT: externe Seite – ToS beachten, nur jugendfreie/erlaubte Nutzung
+  (viele Perchance-Generatoren sind ungefiltert), keine Umgehung fremder Schutzmechanismen. (Anfrage 28)
+- **AC) Fremd-Apps dürfen Werkzeuge beisteuern & den PC steuern – streng gesandboxt** [groß, sicher.]:
+  Apps wie FreeBuf/opencode registrieren eigene Werkzeuge bei Nova und können über Nova den PC steuern,
+  ABER unter Novas Sicherheitsprotokoll: KEIN Zugriff auf Novas Code, interne Infos, Premium-Inhalte,
+  Jailbreaks. „Wie Nova, aber nicht jailbreakbar." Defensiv, beaufsichtigt bauen. (Anfrage 29)
+- **AD) Härtung gegen Extraktion + Selbstschutz** [groß, defensiv]: nahezu unmöglich, an Code/Premium/
+  Jailbreaks/Brute-Force/Injection zu kommen; Nova ERKENNT Versuche und schließt sich zum Selbstschutz.
+  Passt zur harten Grenze (rein defensiv). Vorsicht: Fehlalarm-Selbstschluss vermeiden. (Anfrage 30)
+- **AE) NoS Mod-Manager: Asteroiden-Editor + eigener Modus** [spielspezifisch]: im Spiel „NoS" einen
+  Asteroiden-Editor + Extra-/Kampagnenmodus, in dem man einen eigenen Asteroiden (Größe, Mineralien)
+  nachbaut. OFFEN: welches Spiel genau, wo liegen die Dateien/Save-Formate? (Anfrage 31)
+- **AF) Datei-Reparatur-Werkzeug (alle Formate)** [groß]: beschädigte Dateien wiederherstellen (txt, exe,
+  php, Bilder, Videos). REALISTISCH: Header-/Format-Reparatur, Remux, best-effort – eine vollständige
+  Wiederherstellung beliebiger kaputter Dateien ist technisch nicht garantierbar. (Anfrage 32)
+- **AG) Auto-Updater prüft Discord auf neue Nachrichten** [mittel]: automatisch nach neuen Discord-
+  Nachrichten/Updates schauen und als Ziel/Aufgabe einplanen. (Anfrage 33)
+- **AH) Kali Linux / Pentest-Übung** [sicherheitssensibel]: Kali aufsetzen und Server-Penetration üben.
+  HARTE GRENZE: NUR gegen EIGENE/ausdrücklich autorisierte Systeme bzw. eine Sandbox/Lab – niemals fremde
+  Server. OFFEN: welcher Zielumfang, welche Autorisierung? (Anfrage 34)
+- **AI) Gehirn „inkling 2-mini" (Thinking Machines)** [mittel]: als Gehirn hinzufügen (wie Groq-Muster).
+  OFFEN: genauer Modellname/API-Endpoint/Schlüsselformat (OpenAI-kompatibel?) + ein Schlüssel. (Anfrage 35)
+- **AJ) Jedes Gehirn kann Werkzeuge erstellen** [groß]: Werkzeug-Selbstbau für ALLE Gehirne (nicht nur eins).
+  Verwandt mit C) Selbstbau-Werkzeuge; SICHERHEIT: selbst gebauter Code sandboxed/geprüft. (Anfrage 36)
+- **AK) Marktplatz als eigene Seite + Sicherheitsprüfung** [groß, sicher.]: Plugins/Skills/Werkzeuge
+  hoch-/runterladen; VOR dem Hochladen prüft Nova auf schädliche/illegale Software, auf Jailbreaks (die
+  Selbst-Wissen/Code preisgeben) und auf Premium-Zugriffs-Exploits. Verwandt mit C/AJ. (Anfrage 37)
+- **AL) Wegwerf-E-Mail-Postfach als eigene Seite** [mittel]: funktionierend, überall nutzbar.
+  `premium_wegwerf_email` existiert bereits – hier fehlt die eigene Seite/Prüfen, ob es wirklich geht.
+  (überschneidet sich mit „Dienste-Übersicht + Wegwerf-Mail" oben.) (Anfrage 38)
+- **AM) Lizenz: Handy-App-Version aufnehmen** [klein-mittel, sensibel]: die Version der Handy-App in
+  Lizenz/Statusanzeige führen. (Anfrage 39)
+- **AN) VR-Option (künftig)** [sehr groß, Zukunft]: Nova als VR-App, kann die VR-Brille steuern. (Anfrage 40)
+- **AO) Volle Handy-Steuerung / Parität zur PC-Version** [sehr groß]: ALLE PC-Funktionen auch auf dem Handy
+  (coden/eingeben, volle Steuerung) – und ebenso auf VR. (Anfrage 41)
+- **AP) Kopierschutz** [mittel-groß]: Kopieren der App/Inhalte verbieten/erschweren (DRM-artig). (Anfrage 42)
+- **AQ) Adblocker einbauen** [groß]: Werbung blocken (Filterlisten + DNS/Proxy bzw. Browser-Integration).
+  (Anfrage 43)
