@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.38.0 – 2026-12-01
+
+- **Fremd-Apps dürfen Nova benutzen (1. Stufe, sicher).** Externe Programme (z. B. opencode) können Nova jetzt eine Aufgabe stellen und bekommen eine Antwort – über einen **eigenen Zugangs-Schlüssel**, den du in Nova erzeugst („erstelle einen Fremd-App-Zugang für opencode") und in die App einträgst. Streng abgesichert: standardmäßig gibt es keinen Zugang, jeder Schlüssel ist einzeln widerrufbar, es läuft **nur lokal** (127.0.0.1), **Webseiten sind ausgeschlossen**, und Stufe 1 kann **nur fragen** (Nova antwortet – **keine** PC-Steuerung, keine Dateiänderungen, kein Zugriff auf Novas Geheimnisse/Code). Jede Anfrage steht im Aktivitäts-Reiter. (PC-Steuerung über diese Schnittstelle wäre eine spätere, extra freizugebende Stufe.)
+
 ## 1.37.2 – 2026-12-01
 
 - **Behoben: die Seiten-Reiter „Einstellungen", „Aktivität", „Nachrichten-Farben" und „Wegwerf-Mail" öffneten sich nicht.** Ein Klick auf diese Knöpfe tat bisher nichts – sie hatten keinen Klick-Handler (nur Knöpfe mit einem Befehl bekamen einen). Jetzt öffnen alle diese Reiter wie vorgesehen. (Das war der eigentliche Grund, warum die Wegwerf-Mail „nicht ging".)

@@ -284,6 +284,27 @@ class AppServer:
             def _json(self, data: dict, code: int = 200) -> None:
                 self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
+            def _extern_bridge(self) -> None:
+                # Fremd-App-Zugang (Roadmap AC, Stufe 1). Eigene, strenge Auth - NICHT der UI-Token:
+                #  - nur lokal (127.0.0.1); - Webseiten raus (ein Origin-Header kommt nur vom Browser);
+                #  - eigener App-Schluessel im Header X-Nova-App-Key; - nur Scope 'fragen' (read-only).
+                if not self._host_ok():
+                    return self._deny()
+                if (self.headers.get("Origin") or "").strip():
+                    return self._json({"ok": False, "error": "Webseiten duerfen diese Schnittstelle nicht nutzen."}, 403)
+                key = (self.headers.get("X-Nova-App-Key") or "").strip()
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 <= length <= _MAX_BODY:
+                        raise ValueError("Content-Length")
+                    body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+                except (ValueError, json.JSONDecodeError):
+                    self.close_connection = True
+                    return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+                if not isinstance(body, dict):
+                    return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+                return self._json(server.controller.extern_fragen(key, str(body.get("aufgabe") or "")))
+
             def _deny(self, code: int = 403) -> None:
                 # Oeffnet ein BROWSER eine veraltete Adresse, eine verstaendliche Seite statt rohem JSON.
                 if "text/html" in (self.headers.get("Accept") or "").lower():
@@ -456,6 +477,8 @@ class AppServer:
                     return self._vonage_webhook(url.path)
                 if url.path == "/lizenz/paket":       # Lizenzserver: Paket nur gegen gueltigen Code
                     return self._lizenz_paket()
+                if url.path == "/api/extern":         # Fremd-App-Zugang (eigener App-Schluessel, NICHT der UI-Token)
+                    return self._extern_bridge()
                 if not self._host_ok() or not self._token_ok({}):
                     self.close_connection = True  # Inhalt ungelesen -> nicht weiter auf dieser Verbindung
                     return self._deny()

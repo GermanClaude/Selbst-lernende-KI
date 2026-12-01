@@ -15,4 +15,4 @@ Version: bei jeder Aenderung, die Nutzer bekommen sollen, __version__ erhoehen u
 CHANGELOG.md ergaenzen - daran erkennt der Updater neue Versionen.
 """
 
-__version__ = "1.37.2"
+__version__ = "1.38.0"

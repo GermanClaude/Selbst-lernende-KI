@@ -148,6 +148,11 @@ L) Webcrawler · plus die offenen Punkte unten.
   durchsuchen. Sichtbares Fenster: live anzeigen, was gerade durchsucht wird und welche Infos gefunden
   werden; am Ende alles zu einer Zusammenfassung/„Dossier" zusammensetzen. Optik: „Geister-Tippen"
   (Text erscheint wie von selbst getippt), damit es cool aussieht. (Anfrage 13)
+  Erweitert (Anfrage 48): ein/mehrere Ziele vorgeben, Nova durchsucht sie und filtert alle Infos raus;
+  mehrere Browser-Fenster öffnen sich, man sieht LIVE mit, was gesucht wird. EHRLICH zum „Deep Web":
+  der Besitzer grenzt das Dark Web (illegal) bewusst aus – richtig. Das „Deep Web" (nicht indexierte
+  Seiten hinter Formularen/Logins/DBs) lässt sich NICHT magisch auslesen; realistisch = normales Crawlen
+  öffentlich erreichbarer Seiten + Suche. Nächster Schritt, nach dem Fremd-App-Zugang.
 - **M) Code-Generator härten (Sicherheit + Penetrationstests):** Den Premium-Codegenerator
   (`premium-git/werkzeuge/codegenerator.py`) sicherer machen und systematisch durchtesten (Angriffe
   gegen Signatur, Freischaltliste, Admin-Token, Selbst-Update, Entschlüsselung). Zudem mit den neuen
@@ -197,9 +202,10 @@ L) Webcrawler · plus die offenen Punkte unten.
   Apps wie FreeBuf/opencode registrieren eigene Werkzeuge bei Nova und können über Nova den PC steuern,
   ABER unter Novas Sicherheitsprotokoll: KEIN Zugriff auf Novas Code, interne Infos, Premium-Inhalte,
   Jailbreaks. „Wie Nova, aber nicht jailbreakbar." Defensiv, beaufsichtigt bauen. (Anfrage 29/47)
-  **Konzept liegt bereit:** `docs/EXTERN-ZUGANG-ENTWURF.md` (Threat-Model + harte Regeln: standardmäßig
-  aus, Schlüssel je App, Scopes, nur 127.0.0.1, KEINE Websites, läuft durch die Berechtigungs-Schicht,
-  Audit-Log). Offen: Besitzer-Entscheidungen (Websites nein?, welche Apps/Scopes, Freigabe Stufe 1).
+  **Konzept:** `docs/EXTERN-ZUGANG-ENTWURF.md`. — ✅ STUFE 1 in 1.38.0: `externzugang.py` + `/api/extern`
+  (eigener App-Schlüssel, nur 127.0.0.1, Webseiten per Origin-Block ausgeschlossen, Scope `fragen` =
+  read-only via `ask_once`, Audit-Log), Werkzeug `extern_zugang`. OFFEN (extra Freigabe): Scope
+  `arbeitsordner` (Stufe 2), `pc_steuern` (Stufe 3 – sehr sensibel).
 - **AD) Härtung gegen Extraktion + Selbstschutz** [groß, defensiv]: nahezu unmöglich, an Code/Premium/
   Jailbreaks/Brute-Force/Injection zu kommen; Nova ERKENNT Versuche und schließt sich zum Selbstschutz.
   Passt zur harten Grenze (rein defensiv). Vorsicht: Fehlalarm-Selbstschluss vermeiden. (Anfrage 30)

@@ -3509,6 +3509,27 @@ class AppController(CLI):
             return {"ok": False, "error": str(exc)}
         return {"ok": True, "nachricht": m}
 
+    # -- Fremd-App-Zugang (Roadmap AC, Stufe 1: nur 'fragen', read-only) ----------
+    def extern_fragen(self, key, aufgabe) -> dict:
+        """Eine externe App laesst Nova eine Aufgabe beantworten - OHNE Werkzeuge/PC-Steuerung
+        (ask_once). Nur mit gueltigem Zugangs-Schluessel + Scope 'fragen'. Wird protokolliert."""
+        from .. import aktivitaet, externzugang
+        root = self.config.project_root
+        rec = externzugang.pruefen(root, key) if key else None
+        if rec is None:
+            return {"ok": False, "error": "Kein gueltiger Zugangs-Schluessel."}
+        if not externzugang.hat_scope(rec, "fragen"):
+            return {"ok": False, "error": "Diesem Zugang fehlt der Scope 'fragen'."}
+        aufgabe = (aufgabe or "").strip()
+        if not aufgabe:
+            return {"ok": False, "error": "Leere Aufgabe."}
+        aktivitaet.erfassen(root, "hinweis", f"Fremd-App ({rec.get('name', '?')}) fragt: {aufgabe[:160]}")
+        try:
+            antwort = self.brain.provider.ask_once(aufgabe)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte gerade nicht antworten: {exc}"}
+        return {"ok": True, "antwort": antwort}
+
     def _nachricht_protokollieren(self, text: str) -> None:
         """Eine Nutzer-Nachricht ins Aktivitaets-Protokoll. Befehle (mit /) nur als Name - die
         Argumente koennten ein Schluessel/Generator-Passwort sein; sonstiger Text mit maskierten
