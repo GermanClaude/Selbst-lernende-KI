@@ -126,3 +126,50 @@ def test_lebt_stuerzt_nicht_bei_kaputter_tasklist_ausgabe(monkeypatch):
         stdout = None
     monkeypatch.setattr(S.subprocess, "run", lambda *a, **k: R())
     assert S._lebt(12345) in (True, False)   # kein TypeError
+
+
+def _root_mit(tmp_path, env_text, settings_text):
+    import types
+    (tmp_path / "data").mkdir(exist_ok=True)
+    (tmp_path / "config").mkdir(exist_ok=True)
+    (tmp_path / ".env").write_text(env_text, encoding="utf-8")
+    (tmp_path / "config" / "settings.toml").write_text(settings_text, encoding="utf-8")
+    return types.SimpleNamespace(project_root=tmp_path)
+
+
+def test_sandbox_erzwingt_sichere_rechte(tmp_path, monkeypatch):
+    # Selbst wenn die echte Nova auf Vollzugriff steht, erbt die Sandbox das NICHT.
+    monkeypatch.setattr(S, "_lebt", lambda pid: False)
+    permissiv = ("[permissions]\nvollzugriff = true\nsafe_mode = false\n"
+                 "allow_full_filesystem = true\nauto_confirm = true\nafk_autonom = true\n")
+    c = _root_mit(tmp_path, "DEEPSEEK_API_KEY=k", permissiv)
+    ziel = {}
+
+    def sp(o, e):
+        ziel["o"] = o
+        return 4242
+    S.starten(c, "max", spawn=sp)
+    import tomllib
+    p = tomllib.loads((ziel["o"] / "config" / "settings.toml").read_text(encoding="utf-8"))["permissions"]
+    assert p["safe_mode"] is True
+    assert p["vollzugriff"] is False
+    assert p["allow_full_filesystem"] is False
+    assert p["auto_confirm"] is False
+    assert p["afk_autonom"] is False
+
+
+def test_sandbox_env_nur_modellschluessel(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "_lebt", lambda pid: False)
+    env = ("DEEPSEEK_API_KEY=modell\nGROQ_API_KEY=gsk_x\nBLAND_API_KEY=geheim\n"
+           "ANRUF_NUMMER=+49123\nTELEGRAM_TOKEN=bot:abc\nNOVA_PREMIUM_TOKEN=pat\n")
+    c = _root_mit(tmp_path, env, "x = 1")
+    ziel = {}
+
+    def sp(o, e):
+        ziel["o"] = o
+        return 4243
+    S.starten(c, "max", spawn=sp)
+    text = (ziel["o"] / ".env").read_text(encoding="utf-8")
+    assert "DEEPSEEK_API_KEY=modell" in text and "GROQ_API_KEY=gsk_x" in text
+    for geheim in ("BLAND_API_KEY", "ANRUF_NUMMER", "TELEGRAM_TOKEN", "NOVA_PREMIUM_TOKEN"):
+        assert geheim not in text   # kein sonstiges Geheimnis in der Sandbox

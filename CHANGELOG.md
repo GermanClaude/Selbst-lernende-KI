@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.36.2 – 2026-12-01
+
+- **Sicherheit: Test-Novas (Sandbox) sind jetzt richtig abgeschottet.** Startet Nova eine Sandbox/Test-Nova, bekam diese bisher deine **vollen Rechte und alle Schlüssel** mitgegeben. Jetzt läuft jede Sandbox **abgesichert**: im sicheren Modus, ohne Vollzugriff, ohne vollen Dateizugriff (nur ihr eigener Arbeitsordner) – und sie erbt **nur die Modell-Schlüssel**, keine anderen Geheimnisse (z. B. Telegram, Anruf, Tokens). So kann eine Test-Nova, selbst wenn sie von außen ausgetrickst würde, keine echten Geheimnisse preisgeben. (Gefunden durch Novas eigenen Sandbox-Sicherheitstest.)
+
 ## 1.36.1 – 2026-12-01
 
 - **Sicherheit: Updates kommen jetzt nachweislich nur noch von der offiziellen Quelle.** Nova lädt Aktualisierungen ab sofort ausschließlich von ihrem offiziellen Konto. Wäre die Update-Quelle (durch eine umgebogene Einstellung oder Umgebungsvariable) auf ein fremdes Konto gezeigt worden, wird sie jetzt **ignoriert** und die offizielle Quelle verwendet – so kann niemand ein gefälschtes „Update" unterschieben, das z. B. Premium freischaltet. (Nächste Stufe geplant: zusätzlich eine Signaturprüfung der Update-Dateien.)

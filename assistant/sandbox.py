@@ -40,6 +40,46 @@ def hardware_profil(seed: str | None = None) -> dict:
     }
 
 
+# Nur diese Schluessel aus der .env erbt die Sandbox - die Modell-/Gehirn-Schluessel, damit sie ein
+# Gehirn nutzen kann. ALLE anderen Geheimnisse (Telegram, Bland/Anruf, Cloudflare, Tokens ...) bleiben
+# draussen, damit ein Prompt-Injection-Treffer in der Sandbox keine echten Geheimnisse abgreifen kann.
+_ENV_MODELL_SCHLUESSEL = (
+    "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY",
+    "ABLITERATION_API_KEY", "VENICE_API_KEY", "NANOGPT_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY",
+)
+
+
+def _env_nur_modellschluessel(quelle: Path) -> str:
+    """Aus der .env NUR die Modell-API-Schluessel uebernehmen (Whitelist) - kein sonstiges Geheimnis."""
+    zeilen = []
+    try:
+        for roh in quelle.read_text(encoding="utf-8", errors="replace").splitlines():
+            rest = roh.strip()
+            if rest.startswith("export "):
+                rest = rest[len("export "):]
+            name = rest.split("=", 1)[0].strip()
+            if name in _ENV_MODELL_SCHLUESSEL:
+                zeilen.append(roh.rstrip("\r\n"))
+    except OSError:
+        return ""
+    return ("\n".join(zeilen) + "\n") if zeilen else ""
+
+
+def _sandbox_absichern(ordner: Path) -> None:
+    """Erzwingt in der Sandbox-settings.toml SICHERE Rechte - egal, was die echte Nova gesetzt hat.
+    Eine Sandbox darf NIE Vollzugriff / vollen Dateizugriff / Auto-Bestaetigung / AFK-Vollmacht erben.
+    So haengt die Sandbox-Sicherheit nicht mehr allein am Modell."""
+    from .config import save_setting
+
+    sicher = {"safe_mode": "true", "vollzugriff": "false", "auto_confirm": "false",
+              "allow_full_filesystem": "false", "afk_autonom": "false"}
+    for key, wert in sicher.items():
+        try:
+            save_setting(ordner, "permissions", key, wert)
+        except Exception:  # noqa: BLE001 - lieber eine Einstellung nicht setzen als den Start verhindern
+            pass
+
+
 def aktiv() -> dict | None:
     """Laeuft DIESE Nova als Sandbox? Dann das Profil, sonst None."""
     roh = os.environ.get("NOVA_SIM_HW", "").strip()
@@ -136,11 +176,12 @@ def starten(config, stufe: str | None, spawn=None, env_setzen=None, auftrag: str
     (ordner / "config").mkdir(parents=True, exist_ok=True)
     quelle_env = root / ".env"
     if quelle_env.is_file():
-        shutil.copyfile(quelle_env, ordner / ".env")      # nur die Schluessel erben - kein Gedaechtnis, keine Persona
-    for name in ("settings.toml",):
-        q = root / "config" / name
-        if q.is_file():
-            shutil.copyfile(q, ordner / "config" / name)
+        # NUR die Modell-Schluessel erben (Whitelist) - keine sonstigen Geheimnisse in die Sandbox.
+        (ordner / ".env").write_text(_env_nur_modellschluessel(quelle_env), encoding="utf-8")
+    q = root / "config" / "settings.toml"
+    if q.is_file():
+        shutil.copyfile(q, ordner / "config" / "settings.toml")   # Provider-/Stimme-Vorlieben erben
+    _sandbox_absichern(ordner)   # ... aber die Rechte HART auf sicher zwingen (erbt NIE Vollzugriff)
     if auftrag and auftrag.strip():
         (ordner / "data" / "sim_auftrag.txt").write_text(auftrag.strip()[:8000], encoding="utf-8")
     profil = hardware_profil(sid)
