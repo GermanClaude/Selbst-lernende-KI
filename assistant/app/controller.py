@@ -1082,13 +1082,16 @@ class AppController(CLI):
         from ..bilder import BildFehler
 
         text = (text or "").strip()
-        if text.lower() == "/show":   # Live-Faehigkeiten-Show: Nova fuehrt sie vor (Simulation) statt nur zu listen
-            try:
-                from .. import __version__
-                from ..tools import vorstellung
-                text = vorstellung.show_auftrag(self.registry, __version__, self.config.project_root)
-            except Exception:  # noqa: BLE001
-                pass
+        if text.lower() == "/show":
+            # Echte Live-Vorfuehrung: das Fenster holt den Plan (/api/show/plan), fragt EINMAL um
+            # Vollzugriff NUR fuer die Show und spielt sie dann sichtbar ab.
+            self._event({"type": "show_start"})
+            return {"ok": True}
+        if getattr(self, "_show_aktiv", False):
+            # Der Mensch schreibt waehrend einer laufenden Show etwas anderes -> Show beenden,
+            # Vollzugriff sofort wieder abschalten (Sicherheit).
+            self._show_reset()
+            self._state_changed()
         self._nutzer_start()
         if getattr(self, "_gesperrt", False):
             self._notice(self._SPERR_TEXT, "error")
@@ -3566,6 +3569,96 @@ class AppController(CLI):
         R.aus(self.config.project_root)
         self._state_changed()
         return self.rollen_zustand()
+
+    # -- Show-Modus (/show): echte, HARMLOSE Live-Vorfuehrung mit Vollzugriff NUR fuer die Show ----
+    def show_plan(self) -> dict:
+        """Der Show-Plan: sichtbarer Rundgang durch (fast) alle Befehle + ausfuehrliche Werkzeugliste.
+        Anzeigetexte bekommen echte Umlaute (schoen); Werkzeug-Namen und Ziel-Selektoren bleiben roh."""
+        from .. import __version__, showmodus
+        from ..anzeige import schoen
+
+        plan = showmodus.tour_plan(self.registry, self.config.project_root, version=__version__)
+        for s in plan.get("stationen", []):
+            s["titel"] = schoen(s.get("titel", ""))
+            s["text"] = schoen(s.get("text", ""))
+        for w in plan.get("werkzeuge", []):
+            w["gruppe"] = schoen(w.get("gruppe", ""))
+            w["beschreibung"] = schoen(w.get("beschreibung", ""))
+        return plan
+
+    def show_start(self, dauer=None) -> dict:
+        """Die Show beginnt: Vollzugriff NUR fuer die Show einschalten - mit GARANTIERTEM Auto-Reset
+        (falls das Fenster die Show nie sauber beendet) und OHNE etwas zu speichern (nur im Speicher,
+        damit ein Absturz keinen offenen Vollzugriff hinterlaesst)."""
+        s = self.permissions.settings
+        if getattr(self, "_show_aktiv", False):
+            return {"ok": True, "schon_an": True}
+        self._show_vorher = bool(s.vollzugriff)
+        s.vollzugriff = True
+        self._show_aktiv = True
+        try:
+            sek = int(dauer) if dauer else 600
+        except (TypeError, ValueError):
+            sek = 600
+        sek = max(60, min(sek + 120, 1800))   # Puffer drauf, hart auf 30 Min gedeckelt
+        self._show_timer_neu(sek)
+        self._state_changed()
+        return {"ok": True, "bis": time.time() + sek}
+
+    def _show_timer_neu(self, sek: float) -> None:
+        alt = getattr(self, "_show_timer", None)
+        if alt is not None:
+            try:
+                alt.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+        t = threading.Timer(sek, self._show_reset_sicherheitshalber)
+        t.daemon = True
+        t.start()
+        self._show_timer = t
+
+    def _show_reset(self) -> None:
+        """Vollzugriff garantiert auf den Stand VOR der Show zuruecksetzen (nichts gespeichert)."""
+        if getattr(self, "_show_aktiv", False):
+            self.permissions.settings.vollzugriff = bool(getattr(self, "_show_vorher", False))
+            self._show_aktiv = False
+        alt = getattr(self, "_show_timer", None)
+        if alt is not None:
+            try:
+                alt.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+        self._show_timer = None
+
+    def _show_reset_sicherheitshalber(self) -> None:
+        self._show_reset()
+        self._state_changed()
+
+    def show_stop(self) -> dict:
+        """Die Show ist zu Ende (oder abgebrochen): Vollzugriff sofort wieder abschalten."""
+        self._show_reset()
+        self._state_changed()
+        return {"ok": True}
+
+    def show_demo(self) -> dict:
+        """Die eine ECHTE Aktion der Show: harmlose Dateien anlegen + den Ordner oeffnen (Arbeitsordner)."""
+        from .. import showmodus
+
+        root = self.permissions.workspace_root
+        cancel = self.brain.provider.cancel_event
+        with showmodus.vollzugriff_nur_fuer_show(self.permissions.settings):
+            return showmodus.vorfuehren(root, self._show_melden, oeffnen=self._show_oeffnen,
+                                        soll_stoppen=cancel.is_set)
+
+    def _show_melden(self, titel: str, detail: str) -> None:
+        self._notice(f"\U0001F3AC {titel}: {detail}", "info")
+
+    def _show_oeffnen(self, pfad) -> None:
+        try:
+            if sys.platform.startswith("win") and hasattr(os, "startfile"):
+                os.startfile(str(pfad))   # noqa: S606 - eigener Ordner im Arbeitsbereich
+        except Exception:  # noqa: BLE001
+            pass
 
     # -- Fremd-App-Zugang (Roadmap AC, Stufe 1: nur 'fragen', read-only) ----------
     def extern_fragen(self, key, aufgabe) -> dict:

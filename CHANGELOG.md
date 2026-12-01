@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.42.0 – 2026-12-01
+
+- **Show-Modus (/show) ist jetzt eine ECHTE Live-Vorführung.** Statt nur Text zu zeigen, führt Nova dich sichtbar durch fast alles, was sie kann: Sie fragt dich **einmal** um vollen Zugriff – **nur für die Show**, danach schaltet sie ihn **garantiert wieder ab** – und geht dann Station für Station durch. Oben läuft ein Banner mit **ungefährer Dauer**, Fortschritt und den Knöpfen **Pause / Überspringen / Stopp**. Dabei hebt sie passende Reiter und Knöpfe hervor, öffnet Panels, **macht eine echte harmlose Aktion** (legt im Arbeitsordner eine Datei und ein kleines Skript an, malt ein Demo-Bild und öffnet den Ordner) und markiert, was **Premium** ist oder vorher eine **Kopplung/Anmeldung** braucht (die wird dann nur kurz beschrieben). Zum Schluss zeigt sie die **vollständige, ausführliche Liste aller Werkzeuge** – nichts gekürzt. Nur harmlose Dinge, nichts wird gelöscht oder nach außen geschickt; die harten Grenzen bleiben an, und mit **Stopp** oder **Esc** ist sofort Schluss (Zugriff wieder aus).
+- **Echte Umlaute statt ae/oe/ue.** In den neuen Ansichten (Show-Modus, Themen-Modi) standen an einigen Stellen noch „ue/ae/oe“ – jetzt zeigt Nova dort überall richtige Umlaute (ü, ä, ö), wie im Rest der App.
+
 ## 1.41.0 – 2026-12-01
 
 - **Themen-Modi zum Anklicken (neuer Reiter „Themen-Modi").** Nova kann in **Fach-Rollen** schlüpfen und dann wie ein Profi für genau dieses Thema arbeiten – z. B. **Tagesanker** (Tagesplan), **Trainingsplan**, **Postordnung** (Fristen/Beträge aus der Post ziehen), **Belegordnung**, **Lernabfrage**, **Stellenbewerbung**, **Haussteuerung**, **Druckteile** und viele mehr (über 30 Rollen). Diese Modi gab es schon „unter der Haube"; jetzt gibt es dafür einen **eigenen Seiten-Reiter**: Rolle auswählen, mit einem Klick starten, jederzeit wieder beenden. Ein Modus ändert **nur, WIE** Nova hilft – ihre Werte, Grenzen und Sicherheitsregeln bleiben unverändert. Die Liste sieht jeder; das **Umschalten ist eine Premium-Funktion**. (Du kannst einen Modus auch weiterhin einfach mit Worten starten, z. B. „sei mein Tagesplaner".)

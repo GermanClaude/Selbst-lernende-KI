@@ -346,6 +346,8 @@ class AppServer:
                     return self._json(ctl.einstellungen_lesen())
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
                     return self._json(ctl.wegwerfmail_zustand())
+                if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
+                    return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
                     return self._json(ctl.rollen_zustand())
                 if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen
@@ -642,6 +644,15 @@ class AppServer:
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
                     return self._json(ctl.einstellungen_setzen(body))
+                if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
+                    akt = str((body or {}).get("action") or "")
+                    if akt == "start":
+                        return self._json(ctl.show_start((body or {}).get("dauer")))
+                    if akt == "stop":
+                        return self._json(ctl.show_stop())
+                    if akt == "demo":
+                        return self._json(ctl.show_demo())
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/rollen":          # Themen-Modi: Modus setzen / abschalten
                     akt = str((body or {}).get("action") or "")
                     if akt == "setzen":

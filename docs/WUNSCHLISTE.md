@@ -324,6 +324,13 @@ L) Webcrawler · plus die offenen Punkte unten.
   HARMLOSE Demo-Aktionen (ungefährliche App öffnen, Demo-Datei im Arbeitsordner, Bild), nie zerstörerisch;
   (4) harte Grenzen (Geheimnisse/NOVA_GEHEIM) bleiben AN. KEIN stilles Vollzugriff-Einschalten ohne das Ja.
   Fehlt das Ja: die bisherige simulierte /show bleibt. (Erweitert 1.30.0.)
+  — ✅ ERLEDIGT in 1.42.0: `/show` ist jetzt eine echte, sichtbare Vorfuehrung: Intro mit geschaetzter
+  Dauer + EINMALIGE Vollzugriff-Frage (nur fuer die Show, garantierter Reset, auch bei Fehler/Esc/anderer
+  Nachricht), Banner mit Fortschritt + Pause/Ueberspringen/Stopp, Stationen durch fast alle Befehle
+  (hebt Reiter/Knoepfe hervor, oeffnet Panels), EINE echte harmlose Aktion (Datei/.bat/PNG im
+  Arbeitsordner + Ordner oeffnen), Premium/Kopplung werden markiert statt ausgefuehrt, zum Schluss die
+  ausfuehrliche Liste ALLER Werkzeuge. `showmodus.py` + `/api/show/*` + `ShowModus` in app.js; live
+  getestet. OFFEN (Stufe 2): einzelne Gehirne/Design-Vorlagen animiert durchspielen, mehr Choreografie.
 - **AU) Mail-Programme erkennen + Einmalcodes (OTP) automatisch verwenden** [groß, SEHR sicherheitssensibel]
   (Anfrage 50): Nova soll (auf Wunsch, de/aktivierbar) **E-Mail-Programme auf dem PC erkennen** (auch
   Temp-Mail-Programme), mit Erlaubnis **Zugriff** bekommen, Mails lesen und daraus **Tagesroutinen** bauen.

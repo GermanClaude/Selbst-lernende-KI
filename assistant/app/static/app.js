@@ -1975,6 +1975,192 @@
     if (e.key === 'Escape' && Werkzeug.offen() && modalsZu()) { e.preventDefault(); Werkzeug.close(); }
   });
 
+  // =====================================================================
+  // Show-Modus (/show): eine ECHTE, sichtbare Live-Vorfuehrung. Fragt EINMAL um vollen Zugriff
+  // (nur fuer die Show, danach garantiert wieder aus), spielt dann Station fuer Station durch -
+  // hebt Reiter/Knoepfe hervor, oeffnet Panels, macht eine echte harmlose Aktion - und zeigt zum
+  // Schluss die ausfuehrliche Liste ALLER Werkzeuge. Abschaltbar jederzeit (Stopp / Esc).
+  // =====================================================================
+  const ShowModus = (() => {
+    let plan = null, laeuft = false, pausiert = false, stopFlag = false;
+    let bar = null, restDiv = null;
+    let aktIv = null, kuerzen = null;
+
+    function glowWeg() {
+      for (const el of document.querySelectorAll('.show-glow')) el.classList.remove('show-glow');
+    }
+    function zielEl(ziel) {
+      if (!ziel) return null;
+      try {
+        if (ziel.werkzeug) return document.querySelector('[data-werkzeug="' + ziel.werkzeug + '"]');
+        if (ziel.cmd) return document.querySelector('[data-cmd="' + ziel.cmd.replace(/"/g, '\\"') + '"]');
+        if (ziel.tour) return document.querySelector('[data-tour="' + ziel.tour + '"]');
+      } catch (e) { /* ungueltiger Selektor -> einfach nichts hervorheben */ }
+      return null;
+    }
+    function flagText(f) {
+      return f === 'premium' ? 'Premium' : f === 'gekoppelt' ? 'braucht vorher Kopplung'
+        : f === 'aktion' ? 'jetzt wirklich' : '';
+    }
+
+    async function oeffnen() {
+      if (laeuft) return;
+      let p = null;
+      try { p = await getJson('/api/show/plan'); } catch (e) { /* unten abgefangen */ }
+      if (!p || !p.ok || !Array.isArray(p.stationen) || !p.stationen.length) {
+        toast('Der Show-Plan konnte nicht geladen werden.', 'error'); return;
+      }
+      plan = p;
+      introZeigen(p);
+    }
+
+    function huelle(cls) {
+      const scrim = h('div', 'show-scrim');
+      const card = h('div', 'show-card ' + (cls || ''));
+      scrim.appendChild(card);
+      document.body.appendChild(scrim);
+      return { scrim, card };
+    }
+
+    function introZeigen(p) {
+      const min = Math.max(1, Math.round((p.dauer || 0) / 60));
+      const { scrim, card } = huelle('show-intro');
+      card.appendChild(h('h2', 'show-h', '🎬 Große Live-Vorführung'));
+      card.appendChild(h('p', 'show-p', 'Ich gehe der Reihe nach durch fast alles, was ich kann – und zeige es dir '
+        + 'direkt in der App, nicht nur als Text. Dauer ungefähr ' + min + ' Minute' + (min === 1 ? '' : 'n')
+        + ' (' + p.stationen.length + ' Stationen, ' + (p.werkzeug_anzahl || 0) + ' Werkzeuge am Ende).'));
+      card.appendChild(h('p', 'show-p show-warn', 'Dafür gebe ich mir EINMALIG vollen Zugriff – nur für die Show. '
+        + 'Danach schalte ich ihn garantiert wieder ab. Ich mache nur harmlose Dinge (eine Datei und ein kleines '
+        + 'Skript schreiben, ein Demo-Bild malen, den Ordner öffnen) – nichts wird gelöscht oder nach außen geschickt.'));
+      const btns = h('div', 'show-btns');
+      const start = h('button', 'btn primary'); start.type = 'button';
+      start.appendChild(icon('play')); start.appendChild(document.createTextNode('Los geht’s – vollen Zugriff nur für die Show'));
+      start.addEventListener('click', () => { scrim.remove(); starten(); });
+      const ab = h('button', 'btn secondary'); ab.type = 'button'; ab.textContent = 'Abbrechen';
+      ab.addEventListener('click', () => scrim.remove());
+      btns.appendChild(start); btns.appendChild(ab);
+      card.appendChild(btns);
+      requestAnimationFrame(() => start.focus());
+    }
+
+    function bannerBauen() {
+      if (bar) bar.remove();
+      bar = h('div', 'show-bar');
+      const kopf = h('div', 'show-bar-kopf');
+      kopf.appendChild(h('span', 'show-bar-logo', '🎬 Show-Modus'));
+      restDiv = h('span', 'show-bar-rest', '');
+      kopf.appendChild(restDiv);
+      const pause = h('button', 'show-bar-btn'); pause.type = 'button'; pause.textContent = 'Pause';
+      pause.addEventListener('click', () => {
+        pausiert = !pausiert;
+        pause.textContent = pausiert ? 'Weiter' : 'Pause';
+      });
+      const weiter = h('button', 'show-bar-btn'); weiter.type = 'button'; weiter.textContent = 'Überspringen';
+      weiter.addEventListener('click', () => { if (kuerzen) kuerzen(); });
+      const stop = h('button', 'show-bar-btn show-bar-stop'); stop.type = 'button'; stop.textContent = 'Stopp';
+      stop.addEventListener('click', () => beenden());
+      kopf.appendChild(pause); kopf.appendChild(weiter); kopf.appendChild(stop);
+      bar.appendChild(kopf);
+      bar.appendChild(h('div', 'show-bar-titel', ''));
+      bar.appendChild(h('div', 'show-bar-text', ''));
+      const fort = h('div', 'show-bar-fort'); fort.appendChild(h('div', 'show-bar-fuell'));
+      bar.appendChild(fort);
+      document.body.appendChild(bar);
+      document.body.classList.add('show-an');
+    }
+
+    function bannerStand(st, idx, total) {
+      if (!bar) return;
+      const tEl = bar.querySelector('.show-bar-titel');
+      tEl.replaceChildren(document.createTextNode('Station ' + (idx + 1) + '/' + total + ': ' + st.titel));
+      const flag = flagText(st.flag);
+      if (flag) { const b = h('span', 'show-flag show-flag-' + st.flag, flag); tEl.appendChild(b); }
+      bar.querySelector('.show-bar-text').textContent = st.text || '';
+    }
+
+    function warte(ms) {
+      return new Promise((res) => {
+        let rest = ms; const fuell = bar && bar.querySelector('.show-bar-fuell');
+        kuerzen = () => { rest = 0; };
+        if (aktIv) clearInterval(aktIv);
+        aktIv = setInterval(() => {
+          if (stopFlag) { clearInterval(aktIv); aktIv = null; res(); return; }
+          if (!pausiert) rest -= 120;
+          if (fuell) fuell.style.width = Math.max(0, Math.min(100, (1 - rest / ms) * 100)) + '%';
+          if (rest <= 0) { clearInterval(aktIv); aktIv = null; res(); }
+        }, 120);
+      });
+    }
+
+    async function starten() {
+      if (laeuft) return;
+      laeuft = true; stopFlag = false; pausiert = false;
+      try { await post('/api/show', { action: 'start', dauer: plan.dauer }); } catch (e) { /* weiter */ }
+      bannerBauen();
+      const total = plan.stationen.length;
+      let restSek = plan.stationen.reduce((a, s) => a + (s.dauer || 4), 0);
+      for (let i = 0; i < total && !stopFlag; i++) {
+        const st = plan.stationen[i];
+        if (restDiv) restDiv.textContent = '≈ noch ' + Math.max(1, Math.round(restSek / 60)) + ' Min';
+        restSek -= (st.dauer || 4);
+        glowWeg();
+        try { if (st.ziel && st.ziel.werkzeug) Werkzeug.open(st.ziel.werkzeug); } catch (e) { /* egal */ }
+        const el = zielEl(st.ziel);
+        if (el) { el.classList.add('show-glow'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* egal */ } }
+        if (st.flag === 'aktion') { try { await post('/api/show', { action: 'demo' }); } catch (e) { /* egal */ } }
+        bannerStand(st, i, total);
+        await warte(Math.max(1800, (st.dauer || 4) * 1000));
+        glowWeg();
+      }
+      if (!stopFlag) await finaleZeigen();
+      await beenden();
+    }
+
+    function finaleZeigen() {
+      return new Promise((res) => {
+        glowWeg();
+        const { scrim, card } = huelle('show-finale');
+        card.appendChild(h('h2', 'show-h', 'Und das kann ich alles – ausnahmslos'));
+        card.appendChild(h('p', 'show-p', (plan.werkzeug_anzahl || 0) + ' Werkzeuge, dazu alle Befehle oben. '
+          + 'Hier die vollständige Liste – nichts gekürzt.'));
+        const liste = h('div', 'show-wz');
+        let gruppe = '';
+        for (const w of (plan.werkzeuge || [])) {
+          if (w.gruppe !== gruppe) { gruppe = w.gruppe; liste.appendChild(h('h3', 'show-wz-h', gruppe)); }
+          const z = h('div', 'show-wz-z');
+          z.appendChild(h('span', 'show-wz-n', w.name));
+          if (w.beschreibung) z.appendChild(h('span', 'show-wz-b', '— ' + w.beschreibung));
+          liste.appendChild(z);
+        }
+        card.appendChild(liste);
+        const btns = h('div', 'show-btns');
+        const fertig = h('button', 'btn primary'); fertig.type = 'button'; fertig.textContent = 'Fertig';
+        fertig.addEventListener('click', () => { scrim.remove(); res(); });
+        btns.appendChild(fertig);
+        card.appendChild(btns);
+        requestAnimationFrame(() => fertig.focus());
+      });
+    }
+
+    async function beenden() {
+      // stopFlag zuerst setzen und die laufende Wartezeit SELBST zu Ende kommen lassen (sie prueft
+      // stopFlag und loest dann auf) - NICHT das Intervall hart wegraeumen, sonst haengt die Schleife.
+      stopFlag = true;
+      glowWeg();
+      if (bar) { bar.remove(); bar = null; }
+      document.body.classList.remove('show-an');
+      try { Werkzeug.close(); } catch (e) { /* egal */ }
+      try { await post('/api/show', { action: 'stop' }); } catch (e) { /* egal */ }
+      laeuft = false; pausiert = false;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && laeuft) { e.preventDefault(); beenden(); }
+    });
+
+    return { oeffnen, laeuft: () => laeuft };
+  })();
+
   // Pop-up fuer Nachrichten/Rundrufe des Entwicklers (Kundendienst / Update-Hinweis).
   function zeigeEntwicklerNachricht(text) {
     text = String(text || '').trim();
@@ -3791,7 +3977,7 @@
     if (!text && !imgs.length) return false;
     // /sprachmodus (/jarvis), /tutorial und /feedback oeffnen die Ansichten direkt im Fenster (nicht senden)
     const low = text.toLowerCase();
-    if (low === '/sprachmodus' || low === '/sprechen' || low === '/jarvis' || low === '/tutorial' || low === '/tour' || low === '/tour2' || low === '/grosse-tour' || low === '/große-tour' || low === '/feedback' || low === '/bewertung') {
+    if (low === '/sprachmodus' || low === '/sprechen' || low === '/jarvis' || low === '/tutorial' || low === '/tour' || low === '/tour2' || low === '/grosse-tour' || low === '/große-tour' || low === '/feedback' || low === '/bewertung' || low === '/show') {
       if (fromInput) {
         input.value = '';
         autosize();
@@ -3802,6 +3988,7 @@
       if (low === '/sprachmodus' || low === '/sprechen' || low === '/jarvis') startJarvis();
       else if (low === '/feedback' || low === '/bewertung') openFeedback({ trigger: 'menue' });
       else if (low === '/tour2' || low === '/grosse-tour' || low === '/große-tour') startTour({ detail: true, voice: true });
+      else if (low === '/show') ShowModus.oeffnen();
       else startTour();
       return true;
     }
@@ -10900,6 +11087,9 @@
         break;
       case 'aufwachen': // Wachwort gehoert ("Hey Nova"): gleich zuhoeren (abschaltbar: /wachwort sprechen aus)
         if (ev.sprechen) startJarvis();
+        break;
+      case 'show_start': // /show: echte Live-Vorfuehrung starten (Plan holen, einmal fragen, abspielen)
+        ShowModus.oeffnen();
         break;
       case 'premium_unlock': // Premium freigeschaltet: Vollbild-Feier mit Konfetti
         feierePremium(ev);
