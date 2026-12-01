@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.37.0 – 2026-12-01
+
+- **PC-weiter Adblocker (1. Stufe).** Nova kann ab sofort Werbung/Tracker **systemweit** blocken – für ALLE Programme, nicht nur den Browser –, indem sie bekannte Werbe-, Betrugs- und Phishing-Domains über die Windows-`hosts`-Datei ins Leere leitet. Sag „schalt den Adblocker an / aus", „aktualisiere die Blockliste" oder „lass shop.de durch" (Erlaubnisliste für echte Angebote). Nova legt dabei eine Sicherung an und ändert nur ihren eigenen, klar markierten Bereich der Datei. **Wichtig:** Das Ändern braucht **Administratorrechte** (Nova als Administrator starten). Grenzen: blockt keine Werbung, die von derselben Adresse wie der Inhalt kommt (z. B. YouTube), und ein Browser mit „DNS over HTTPS" kann es umgehen. (Nächste Stufen geplant: automatische Listen-Pflege im Hintergrund + an/aus-Schalter als eigene Seite + Nova beurteilt einzelne Angebote „echt oder Betrug".)
+
 ## 1.36.2 – 2026-12-01
 
 - **Sicherheit: Test-Novas (Sandbox) sind jetzt richtig abgeschottet.** Startet Nova eine Sandbox/Test-Nova, bekam diese bisher deine **vollen Rechte und alle Schlüssel** mitgegeben. Jetzt läuft jede Sandbox **abgesichert**: im sicheren Modus, ohne Vollzugriff, ohne vollen Dateizugriff (nur ihr eigener Arbeitsordner) – und sie erbt **nur die Modell-Schlüssel**, keine anderen Geheimnisse (z. B. Telegram, Anruf, Tokens). So kann eine Test-Nova, selbst wenn sie von außen ausgetrickst würde, keine echten Geheimnisse preisgeben. (Gefunden durch Novas eigenen Sandbox-Sicherheitstest.)

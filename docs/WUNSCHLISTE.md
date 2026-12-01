@@ -231,7 +231,17 @@ L) Webcrawler · plus die offenen Punkte unten.
   (coden/eingeben, volle Steuerung) – und ebenso auf VR. (Anfrage 41)
 - **AP) Kopierschutz** [mittel-groß]: Kopieren der App/Inhalte verbieten/erschweren (DRM-artig). (Anfrage 42)
 - **AQ) Adblocker einbauen** [groß]: Werbung blocken (Filterlisten + DNS/Proxy bzw. Browser-Integration).
-  (Anfrage 43)
+  (Anfrage 43) Erweitert (Anfrage 45): intelligenter, in Nova **de/aktivierbarer Hintergrundprozess**, der
+  Werbung/Betrug/Phishing filtert und echte Angebote auf Wunsch durchlässt.
+  — ✅ STUFE 1 in 1.37.0: PC-weit über die hosts-Datei (`adblocker.py` + Werkzeug `adblocker`): an/aus/
+  status/aktualisieren (Werbe-+Betrug/Phishing-Feed), Erlaubnisliste („echte Angebote durchlassen"),
+  Sicherung + markierter Block, braucht Admin-Rechte.
+  — OFFEN STUFE 2/3: (a) Hintergrund-Prozess, der die Listen automatisch pflegt und den Schalter hält,
+  als eigener Seiten-Reiter zum De/Aktivieren; (b) Nova beurteilt einzelne Domains/URLs/Angebote
+  intelligent (Werbung/Betrug/Phishing vs. echt) und blockt/erlaubt gezielt. EHRLICHE GRENZE: eine echte
+  Echtzeit-Filterung des GESAMTEN PC-Verkehrs bräuchte einen lokalen Proxy mit TLS-Aufbruch (MITM) –
+  invasiv, bricht HTTPS; wird NICHT heimlich gebaut. Der sichere Weg bleibt Domain-Blocking (hosts/DNS) +
+  Nova-Urteil auf Wunsch + Erlaubnisliste.
 - **AR) Hintergrund-Modus: ohne echte Maus/Tastatur arbeiten** [sehr groß, beaufsichtigt]: Der aktuelle
   Modus (Nova bewegt die echte Maus/Tastatur im Vordergrund) BLEIBT. Zusätzlich ein Modus, in dem Nova
   Aufgaben im HINTERGRUND erledigt (z. B. jemandem schreiben), OHNE Eingabe/Fokus zu kapern – quasi eine
