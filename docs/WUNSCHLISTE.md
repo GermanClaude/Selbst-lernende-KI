@@ -369,6 +369,27 @@ L) Webcrawler · plus die offenen Punkte unten.
   `controller.rollen_zustand/rollen_setzen/rollen_aus`, `renderModi` in app.js): alle Rollen mit Beschreibung
   und Zusatzpunkten, aktive hervorgehoben, Starten/Beenden per Klick. Das Umschalten ist Premium-gated
   (`premium_rollen`); die Liste sieht jeder. Rolle ändert nur das WIE, nicht Werte/Grenzen.
+- **AW) Nova-Sicherheitswächter (Beweissicherung bei Malware/Stealer/Phishing)** [groß, defensiv, erfasst –
+  NICHT jetzt umsetzen] (Anfrage 52, von Nova als Idee durchgegeben): Bei einem Fund (Malware, Token-/
+  Infostealer, Spyware, Phishing/Betrug) sollen die Spuren **anzeige-tauglich** gesichert werden, ohne den
+  PC zu belasten. Beschriebener Stand (laut Nova bereits auf dem PC als externes Skript eingerichtet, NICHT
+  in diesem Repo): (1) **Beweissicherung** – Ordner `fund_<Datum-Uhrzeit>` mit unveränderter Datei-Kopie in
+  Quarantäne, SHA256, Größe, Zeitstempeln, Signaturprüfung, Prozess-Kommandozeile, offenen Netz-Verbindungen
+  (Ziel-IP/Port), DNS-Cache, Autostarts, geplanten Aufgaben, Browser-Erweiterungen + Klartext-Bericht; nichts
+  wird vor der Sicherung gelöscht. (2) **Spurensuche** – öffentliche Ziel-Adressen gegen öffentliche Register
+  auflösen (Land/Stadt/Anbieter/ASN, Hinweis Hosting/Proxy/Mobilfunk) = Spur bis zur Anbieter-Tür; Rest machen
+  Behörden. (3) **Alarm** – fertiger E-Mail-Entwurf mit Anzeigetext + Rohdaten als Anhang, Empfänger frei
+  einstellbar (eigenes Sicherheits-Postfach), **nichts wird automatisch versendet**. (4) **Hintergrund ohne
+  Last** – Aufgabenplanung alle 5 Min ~2 s statt Dauerprozess (0 MB/0 % im Leerlauf), Protokoll ≤200 KB,
+  rotiert. (5) Geprüft: Autostarts (Registry+Startup), Browser-Erweiterungen, geplante Aufgaben, neue EXE in
+  Temp/Downloads/Desktop/AppData/Programme (Projektordner ausgenommen). (6) Bedienung über Menü-BAT.
+  HARTE GRENZEN (bewusst, passend zur Linie des Projekts): **kein Gegenangriff, keine Portscans, kein
+  Zurückhacken, kein Durchdringen von VPN/Proxy/Verschlüsselung, keine Passwörter/Tokens in Berichten, kein
+  automatisches Löschen** (erst sichern, dann mit Freigabe entfernen). Offene Punkte zum Weiterbauen:
+  Empfänger/Versandweg sauber von der privaten Adresse trennen (eigenes Sicherheits-Postfach mit App-Passwort);
+  optional Signaturprüfung aller laufenden Programme + Hash-Abgleich gegen öffentliche Malware-Listen; optional
+  Vorher-Nachher-Liste der Netzverbindungen (Datenabfluss im Zeitverlauf belegbar). ENTSCHEIDUNG offen: ob/wie
+  das als Nova-Funktion (Werkzeug/Reiter) ins Produkt soll – bisher ein externes Skript, nicht im Repo.
 
 ## Zweite Nova-Nachricht (Stand 2026-12-01): Wettbewerbs-Lücken + Lizenz (erfasst, NICHT umsetzen)
 
