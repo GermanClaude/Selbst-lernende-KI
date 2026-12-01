@@ -266,17 +266,29 @@ def _helper_log(folder: Path) -> logging.Logger:
     """Protokoll des Helfers in <Programmordner>/logs/update.log."""
     log = logging.getLogger("ki.update-helfer")
     target = Path(folder) / "logs" / "update.log"
-    if getattr(log, "_ki_file", None) == target:
+    hat_datei = any(isinstance(h, logging.FileHandler) for h in log.handlers)
+    if getattr(log, "_ki_file", None) == target and hat_datei:
         return log
     for handler in list(log.handlers):
         log.removeHandler(handler)
-        handler.close()
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        handler = logging.FileHandler(target, encoding="utf-8")
+        try:
+            handler.close()   # ein schon geloeschtes Ziel (z.B. aufgeraeumter Ordner) darf hier nicht werfen
+        except Exception:  # noqa: BLE001
+            pass
+    # Virenscanner/Indexer sperren eine frisch angelegte Datei kurz - wie ueberall in diesem Modul
+    # (overwrite_in_place usw.) darum mehrmals versuchen, statt beim ersten Mal still das Log zu verlieren.
+    handler = None
+    for _ in range(5):
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            handler = logging.FileHandler(target, encoding="utf-8")
+            break
+        except OSError:
+            time.sleep(0.2)
+    if handler is not None:
         handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
         log.addHandler(handler)
-    except OSError:
+    else:
         log.addHandler(logging.NullHandler())
     log.setLevel(logging.INFO)
     log._ki_file = target  # type: ignore[attr-defined]

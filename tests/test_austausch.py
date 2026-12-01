@@ -405,3 +405,47 @@ def test_app_opening_the_terminal_is_not_an_unexpected_start(tmp_path, monkeypat
              500: (4, "KI-App.exe"), 4: (1, "explorer.exe")}
     who, unexpected = s.StartGuard(tmp_path, table=table).record_start()
     assert unexpected and "anderen laufenden KI" in who
+
+
+def test_helper_log_wiederholt_bei_kurz_gesperrter_datei(tmp_path, monkeypatch):
+    """Virenscanner/Indexer sperren die frisch angelegte update.log manchmal kurz. Der Helfer soll
+    das Log dann NICHT verlieren, sondern den FileHandler erneut versuchen (wie der Rest des Moduls)."""
+    import logging as _logging
+
+    log = _logging.getLogger("ki.update-helfer")
+
+    def _reset():
+        for h in list(log.handlers):
+            log.removeHandler(h)
+            try:
+                h.close()
+            except Exception:
+                pass
+        if hasattr(log, "_ki_file"):
+            del log._ki_file
+
+    _reset()
+    echt = _logging.FileHandler
+    aufrufe = {"n": 0}
+
+    def flaky(*a, **k):
+        aufrufe["n"] += 1
+        if aufrufe["n"] == 1:
+            raise OSError("kurz vom Virenscanner gesperrt")
+        return echt(*a, **k)
+
+    monkeypatch.setattr(austausch.time, "sleep", lambda s: None)   # kein echtes Warten im Test
+    monkeypatch.setattr(austausch.logging, "FileHandler", flaky)
+    try:
+        lg = austausch._helper_log(tmp_path)
+        lg.info("Testzeile")
+        for h in lg.handlers:
+            try:
+                h.flush()
+            except Exception:
+                pass
+        assert aufrufe["n"] == 2   # 1x gescheitert, beim 2. Versuch geklappt
+        inhalt = (tmp_path / "logs" / "update.log").read_text(encoding="utf-8")
+        assert inhalt.strip().endswith("Testzeile")
+    finally:
+        _reset()   # Handler schliessen + Memo loeschen, damit Windows die tmp-Datei freigibt
