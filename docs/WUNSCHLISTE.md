@@ -316,3 +316,11 @@ L) Webcrawler · plus die offenen Punkte unten.
 - Mehrere KI-Anbieter parallel mit sichtbarer Rolle (Spuren/Agenten vorhanden – Rolle sichtbar machen).
 - Hilfe/Fehlermeldung nur mit Einverständnis (Telemetrie-Einwilligung existiert).
 - Einfache und ausführliche Ansicht (Stil/Länge teils vorhanden).
+- **AT) /show als ECHTE Live-Vorführung** (Anfrage 49): `/show` soll nicht nur Text zeigen, sondern Nova
+  führt live am PC vor (App öffnen, .bat schreiben, Bild erzeugen …), damit man es SIEHT. Dafür soll Nova
+  einmal Vollzugriff erfragen, dann ohne ständiges Nachfragen durchlaufen. SICHERES DESIGN (so baue ich's):
+  (1) `/show` fragt EINMAL ausdrücklich um Erlaubnis für eine Live-Vorführung mit voller Kontrolle; (2) auf
+  Ja: Vollzugriff NUR für die Show, danach garantiert wieder zurückgesetzt (auch bei Fehler); (3) nur
+  HARMLOSE Demo-Aktionen (ungefährliche App öffnen, Demo-Datei im Arbeitsordner, Bild), nie zerstörerisch;
+  (4) harte Grenzen (Geheimnisse/NOVA_GEHEIM) bleiben AN. KEIN stilles Vollzugriff-Einschalten ohne das Ja.
+  Fehlt das Ja: die bisherige simulierte /show bleibt. (Erweitert 1.30.0.)
