@@ -1,8 +1,14 @@
 """Die heute Nacht neuen Seiten-Reiter auf Controller-Ebene: Aktivitaets-Reiter (J),
-Nachrichten-Farben (U). Prueft die Endpunkte inkl. unsauberer Eingaben (Politur/Sicherheit)."""
-from pathlib import Path
+Nachrichten-Farben (U). Prueft die Endpunkte inkl. unsauberer Eingaben (Politur/Sicherheit)
+sowie End-to-End ueber den echten AppServer (Query-Parsing der Routen)."""
+import json
+import urllib.error
+import urllib.request
+
+import pytest
 
 from assistant.app.controller import AppController
+from assistant.app.server import AppServer
 from assistant.config import load_config
 
 
@@ -10,6 +16,31 @@ def _ctl(tmp_path):
     cfg = load_config(tmp_path)
     cfg.update.modus = "aus"
     return AppController(cfg, lambda *_: None)
+
+
+@pytest.fixture
+def server(tmp_path):
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    srv = AppServer(lambda broadcast: AppController(cfg, broadcast))
+    srv.start()
+    try:
+        yield srv
+    finally:
+        srv.controller.shutdown()
+        srv.stop()
+
+
+def _req(server, path, body=None):
+    headers = {"Content-Type": "application/json", "X-KI-Token": server.token}
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}{path}", data=data,
+                                 headers=headers, method="POST" if data is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        return exc.code, None
 
 
 # -- Aktivitaets-Reiter (J) ---------------------------------------------------------
@@ -131,3 +162,36 @@ def test_appearance_setzen_schlechte_eingaben(tmp_path):
     assert ctl.appearance_setzen({"blase_ich": "rot"})["ok"] is False   # keine Hex-Farbe
     # ein unbekannter Schluessel wird schlicht ignoriert (kein Absturz)
     assert ctl.appearance_setzen({"foo": "#112233"})["ok"] is False
+
+
+# -- End-to-End ueber den echten AppServer (Routen + Query-Parsing) -----------------
+def test_api_aktivitaet_route_filtert_und_leert(server):
+    from assistant import aktivitaet
+    root = server.controller.config.project_root
+    aktivitaet.erfassen(root, "werkzeug", "w1")
+    aktivitaet.erfassen(root, "hinweis", "h1")
+    code, r = _req(server, "/api/aktivitaet?typ=werkzeug")
+    assert code == 200 and [e["typ"] for e in r["eintraege"]] == ["werkzeug"]
+    _, r = _req(server, "/api/aktivitaet?limit=1")
+    assert len(r["eintraege"]) == 1
+    # mehrere Typen per Mehrfach-Parameter
+    _, r = _req(server, "/api/aktivitaet?typ=werkzeug&typ=hinweis")
+    assert len(r["eintraege"]) == 2
+    code, r = _req(server, "/api/aktivitaet/leeren", {})
+    assert code == 200 and r["ok"]
+    _, r = _req(server, "/api/aktivitaet")
+    assert r["eintraege"] == []
+
+
+def test_api_aktivitaet_route_haelt_muellparameter_aus(server):
+    from assistant import aktivitaet
+    aktivitaet.erfassen(server.controller.config.project_root, "hinweis", "x")
+    # limit kein Integer, seit Unsinn -> kein Absturz, sinnvolle Standardwerte
+    code, r = _req(server, "/api/aktivitaet?limit=abc&seit=xyz")
+    assert code == 200 and r["ok"] and len(r["eintraege"]) == 1
+
+
+def test_api_appearance_route_setzt_blasenfarbe(server):
+    code, r = _req(server, "/api/appearance", {"blase_ich": "#123456"})
+    assert code == 200 and r["ok"]
+    assert "#123456" in server.controller.custom_css()   # Route -> aussehen.save -> /custom.css

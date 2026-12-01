@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.34.2 – 2026-12-01
+
+- **Groq-Schlüssel wird jetzt beim Einfügen richtig erkannt.** Fügtest du einen Groq-Schlüssel (beginnt mit „gsk_") direkt ins Fenster ein, wurde er bisher fälschlich als DeepSeek-Schlüssel behandelt und abgelehnt. Jetzt erkennt Nova ihn korrekt als Groq – das Einrichten über das normale Einfügen klappt. (Gefunden bei einem kritischen Selbst-Review des Codes.)
+- **Video-Analyse: Größengrenze realistischer.** Die Grenze für die direkte Einbettung liegt jetzt bei ~14 MB statt ~19 MB, weil das Video beim Senden als Base64 rund ein Drittel größer wird – so kommt wieder die klare „zu groß"-Meldung statt eines unverständlichen Server-Fehlers knapp unter der alten Grenze.
+
 ## 1.34.1 – 2026-12-01
 
 - **Kleiner Sicherheits-Feinschliff am Aktivitäts-Verlauf.** Fügst du aus Versehen einen API-Schlüssel direkt in eine Nachricht ein, wird er im neuen Aktivitäts-Verlauf jetzt **maskiert** gespeichert statt vollständig (Befehls-Argumente werden dort ohnehin nicht protokolliert). Der Verlauf bleibt wie bisher **nur lokal** auf deinem PC – es ging also nie etwas nach außen.

@@ -11,6 +11,7 @@ aeltesten fliegen raus). lesen() gibt neueste zuerst zurueck.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -38,8 +39,12 @@ def _speichern(root, eintraege: list) -> None:
     p = _pfad(root)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"eintraege": eintraege}, separators=(",", ":"), ensure_ascii=False),
-                     encoding="utf-8")
+        # Atomar schreiben (temp + ersetzen): ein Absturz mitten im Schreiben laesst nie eine halbe,
+        # kaputte Datei zurueck. lesen() liest ohne Lock - os.replace ist dabei ein sauberer Tausch.
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(json.dumps({"eintraege": eintraege}, separators=(",", ":"), ensure_ascii=False),
+                       encoding="utf-8")
+        os.replace(tmp, p)
     except OSError:
         pass
 

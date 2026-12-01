@@ -5,7 +5,7 @@ So kann JEDES Gehirn (Claude/DeepSeek/…) ein Video "ansehen", solange ein Gemi
 Gemini macht das Sehen, das aktive Gehirn bekommt die Analyse als Text und arbeitet damit weiter.
 
 - YouTube-Link: wird direkt an Gemini gegeben (kein Download noetig).
-- Kleine lokale Videodatei (< ~19 MB): wird eingebettet mitgeschickt.
+- Kleine lokale Videodatei (< ~14 MB): wird eingebettet mitgeschickt.
 Alles ueber den vorhandenen Gemini-Schluessel; nichts Zusaetzliches kostet Geld.
 """
 from __future__ import annotations
@@ -18,7 +18,10 @@ from pathlib import Path
 
 _API = "https://generativelanguage.googleapis.com/v1beta/models/{modell}:generateContent?key={key}"
 _YOUTUBE = ("youtube.com", "youtu.be")
-_INLINE_MAX = 19_000_000   # groesser gehoert in die File-API (spaeter) - hier nur kleine Clips inline
+# Inline geht das Video als base64 in die Anfrage (~33 % groesser). Gemini begrenzt die ganze
+# generateContent-Anfrage auf ~20 MB, darum die Rohdaten auf ~14 MB deckeln (base64 ~18,7 MB < 20 MB).
+# Groessere Clips gehoeren in die File-API (spaeter).
+_INLINE_MAX = 14_000_000
 _MIME = {"mp4": "video/mp4", "mov": "video/quicktime", "webm": "video/webm",
          "avi": "video/x-msvideo", "mkv": "video/x-matroska", "mpeg": "video/mpeg", "mpg": "video/mpeg"}
 
@@ -44,7 +47,7 @@ def _teil_fuer_quelle(quelle: str) -> dict:
         raise VideoFehler(f"Video nicht gefunden: {q}")
     daten = p.read_bytes()
     if len(daten) > _INLINE_MAX:
-        raise VideoFehler("Das Video ist zu gross fuer die direkte Analyse (max ~19 MB). Kuerze es, oder "
+        raise VideoFehler("Das Video ist zu gross fuer die direkte Analyse (max ~14 MB). Kuerze es, oder "
                           "nutze einen YouTube-Link.")
     mime = _MIME.get(p.suffix.lower().lstrip("."), "video/mp4")
     return {"inline_data": {"mime_type": mime, "data": base64.b64encode(daten).decode("ascii")}}

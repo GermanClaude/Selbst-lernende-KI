@@ -92,6 +92,15 @@ def test_schluessel_wird_in_der_speicherschicht_maskiert(tmp_path):
     assert "…" in e["text"]     # … als Zeichen der Kuerzung
 
 
+def test_atomar_kein_temp_rest(tmp_path):
+    aktivitaet.erfassen(tmp_path, "hinweis", "a")
+    aktivitaet.erfassen(tmp_path, "hinweis", "b")
+    # nach atomarem Schreiben bleibt keine .tmp-Datei liegen, und die Daten stimmen
+    reste = list((tmp_path / "data").glob("aktivitaet.json*"))
+    assert [p.name for p in reste] == ["aktivitaet.json"]
+    assert [e["text"] for e in aktivitaet.lesen(tmp_path)] == ["b", "a"]
+
+
 def test_leeren(tmp_path):
     aktivitaet.erfassen(tmp_path, "nachricht", "a")
     aktivitaet.erfassen(tmp_path, "nachricht", "b")

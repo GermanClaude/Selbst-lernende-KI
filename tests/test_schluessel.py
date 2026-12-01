@@ -15,6 +15,8 @@ def test_keys_are_found_and_masked():
     assert schluessel.find_key("Was ist ein sk-Ski?") is None
     assert schluessel.provider_for_key("sk-ant-api03-xxxxxxxxxxxxxxxxxxxxxx") == "claude"
     assert schluessel.provider_for_key("sk-1234567890abcdef1234") == "deepseek"
+    # Groq hat einen eindeutigen Prefix gsk_ und muss erkannt werden (sonst Fehlleitung auf deepseek)
+    assert schluessel.provider_for_key("gsk_" + "a" * 40) == "groq"
     assert schluessel.mask("sk-1234567890abcdef1234") == "sk-123…1234"
 
 

@@ -130,6 +130,8 @@ def provider_for_key(key: str) -> str:
         return "claude"
     if key.startswith("ak_"):
         return "abliteration"
+    if key.startswith("gsk_"):
+        return "groq"
     # sk-proj-/sk-svcacct-/sk-admin- gibt es nur bei OpenAI. Ein schlichtes "sk-..." ist nicht
     # eindeutig (DeepSeek und alte OpenAI-Schluessel sehen gleich aus) -> DeepSeek als Standard.
     if key.startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
