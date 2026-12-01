@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.40.0 – 2026-12-01
+
+- **Web-Crawler: Tief-Modus + mehrere parallele Crawler.** Sag „durchsuche das **tief**" – dann folgt Nova auch verwandten und weiterführenden Links **viel tiefer** und findet so öffentlich erreichbare, aber tief verschachtelte Seiten, die man normalerweise nur über viele Klicks erreicht (und die in Suchmaschinen kaum auftauchen). Du kannst die Zahl der **parallelen Crawler** wählen (z. B. 8), damit es schneller geht. Weiterhin nur **öffentliche** Seiten – kein Login-Bereich, kein Dark Web. (Ein eigener Reiter, der live zeigt, was gerade durchsucht wird, kommt als nächste Stufe.)
+
 ## 1.39.0 – 2026-12-01
 
 - **Web-Crawler (1. Stufe): Ziele durchsuchen und ein Dossier erstellen.** Gib Nova ein oder mehrere **Ziele** (ganze Webadressen ODER Suchbegriffe) und einen **Fokus** – sie durchsucht die Seiten, folgt passenden Links und **filtert die relevanten Infos** zu einem **Dossier**, das im Arbeitsordner gespeichert wird (z. B. „durchsuche diese 3 Seiten zum Thema X"). Nur **öffentlich erreichbare** Seiten, höflich begrenzt (Seiten-Obergrenze, Tiefe 2). Ehrlich: das „Deep Web" hinter Logins/Formularen lässt sich nicht auslesen, Dark Web sowieso nicht. (Nächste Stufe geplant: eigener Seiten-Reiter mit Live-Mitschauen, was gerade durchsucht wird.)

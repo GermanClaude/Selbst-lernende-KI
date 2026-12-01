@@ -77,3 +77,20 @@ def test_dossier_text():
     d = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=5)
     md = WC.dossier_text(d)
     assert md.startswith("# Dossier:") and "Katzen-Seite" in md and "https://start.example/" in md
+
+
+def test_parallel_gleiche_funde_wie_sequentiell():
+    d1 = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2, arbeiter=1)
+    d4 = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2, arbeiter=4)
+    assert set(d1["besucht"]) == set(d4["besucht"])
+    assert {f["titel"] for f in d1["funde"]} == {f["titel"] for f in d4["funde"]}
+    assert d4["arbeiter"] == 4
+
+
+def test_tiefer_modus_folgt_fremden_links():
+    # normal: fremde Domain 'hunde' (off-topic zu 'Katze') wird NICHT besucht
+    normal = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2, breit=False)
+    assert "https://extern.example/hunde" not in normal["besucht"]
+    # tief (breit): ALLE Links werden gefolgt -> fremde Domain wird besucht
+    tief = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2, breit=True)
+    assert "https://extern.example/hunde" in tief["besucht"] and tief["breit"] is True

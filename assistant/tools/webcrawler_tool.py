@@ -29,21 +29,26 @@ class WebCrawlerTool(Tool):
     name = "web_crawler"
     description = (
         "Durchsucht ein ODER mehrere Ziele (vollstaendige URLs oder Suchbegriffe) zu einem Fokus, folgt "
-        "passenden Links und filtert die relevanten Infos zu einem DOSSIER (wird im Arbeitsordner "
-        "gespeichert). Nur oeffentlich erreichbare Seiten - KEIN Login/Deep-Web, KEIN Dark-Web. "
-        "ziele: durch Komma/Zeilen getrennt. fokus: wonach gesucht werden soll. max_seiten begrenzt es."
+        "Links (mit mehreren parallelen Crawlern) und filtert die relevanten Infos zu einem DOSSIER (im "
+        "Arbeitsordner). modus='normal' bleibt beim Thema/Startseiten; modus='tief' folgt auch verwandten/"
+        "fremden Links viel tiefer - fuer oeffentlich erreichbare, aber tief verschachtelte Seiten, die "
+        "man nur ueber viele Klicks findet (NICHT Login-geschuetzt, NICHT Dark-Web). anzahl = wie viele "
+        "Crawler parallel (Standard: normal 3 / tief 8). ziele/fokus durch Komma oder Zeilen getrennt."
     )
     input_schema = {
         "type": "object",
         "properties": {
             "ziele": {"type": "string", "description": "URLs oder Suchbegriffe, durch Komma/Zeilen getrennt"},
             "fokus": {"type": "string", "description": "Wonach soll gesucht/gefiltert werden?"},
-            "max_seiten": {"type": "integer", "description": "Hoechstzahl besuchter Seiten (Standard 20)"},
+            "modus": {"type": "string", "description": "normal | tief (tief = verwandte Links, viel tiefer)"},
+            "anzahl": {"type": "integer", "description": "Wie viele Crawler parallel (1-30)"},
+            "max_seiten": {"type": "integer", "description": "Hoechstzahl besuchter Seiten"},
         },
         "required": ["ziele"],
     }
 
-    def run(self, ctx: ToolContext, ziele: str = "", fokus: str = "", max_seiten: int = 20) -> str:
+    def run(self, ctx: ToolContext, ziele: str = "", fokus: str = "", modus: str = "normal",
+            anzahl: int = 0, max_seiten: int = 0) -> str:
         from .. import webcrawler
 
         ctx.permissions.require(Risk.SAFE, f"Web-Crawler: {(fokus or ziele)[:80]}")
@@ -89,8 +94,11 @@ class WebCrawlerTool(Tool):
             except Exception:  # noqa: BLE001
                 return None
 
-        dossier = webcrawler.crawle(seeds, fokus, fetch,
-                                    max_seiten=max(1, min(60, int(max_seiten or 20))), max_tiefe=2)
+        tief = str(modus or "").strip().lower() in ("tief", "deep", "deepweb", "beide")
+        arbeiter = max(1, min(30, int(anzahl))) if anzahl else (8 if tief else 3)
+        seiten = max(1, min(200, int(max_seiten))) if max_seiten else (80 if tief else 20)
+        dossier = webcrawler.crawle(seeds, fokus, fetch, max_seiten=seiten, max_tiefe=(6 if tief else 2),
+                                    arbeiter=arbeiter, breit=tief)
         md = webcrawler.dossier_text(dossier)
         pfad = None
         try:
@@ -102,7 +110,8 @@ class WebCrawlerTool(Tool):
                 pfad = p.name
         except OSError:
             pass
-        kopf = (f"Dossier erstellt: {dossier['anzahl']} Fund(e) aus {len(dossier['besucht'])} besuchten Seiten."
+        kopf = (f"Dossier ({'tief' if tief else 'normal'}, {arbeiter} parallele Crawler): "
+                f"{dossier['anzahl']} Fund(e) aus {len(dossier['besucht'])} besuchten Seiten."
                 + (f" Gespeichert als {pfad} im Arbeitsordner." if pfad else ""))
         return kopf + "\n\n" + md[:3500]
 
