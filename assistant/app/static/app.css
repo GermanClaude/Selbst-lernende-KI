@@ -1202,6 +1202,31 @@ kbd {
   font-size: calc(12px * var(--font-scale)); font-family: inherit; cursor: pointer;
 }
 .farb-weg:hover { background: var(--surface-3); color: var(--text); }
+
+/* ---------- Wegwerf-E-Mail ---------- */
+.wm-box { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.wm-kopf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wm-adr {
+  flex: 1; min-width: 0; font-family: var(--mono); font-size: calc(13px * var(--font-scale));
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.667);
+  padding: 7px 10px; word-break: break-all; user-select: all;
+}
+.wm-liste { display: flex; flex-direction: column; gap: 6px; }
+.wm-mail {
+  padding: 9px 11px; border-radius: calc(var(--radius) * 0.75); background: var(--surface-2);
+  border-left: 3px solid var(--border); cursor: pointer;
+}
+.wm-mail:hover { background: var(--surface-3); }
+.wm-mail.wm-neu { border-left-color: var(--accent); }
+.wm-mail-kopf { display: flex; align-items: baseline; gap: 8px; }
+.wm-von { font-size: calc(12.5px * var(--font-scale)); font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.wm-datum { margin-left: auto; font-size: calc(11px * var(--font-scale)); color: var(--text-2); white-space: nowrap; }
+.wm-betreff { margin-top: 2px; font-size: calc(13px * var(--font-scale)); color: var(--text); }
+.wm-intro { margin-top: 2px; font-size: calc(12px * var(--font-scale)); color: var(--text-2); overflow-wrap: anywhere; }
+.wm-voll {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(12.5px * var(--font-scale)); color: var(--text);
+}
 .q-going {
   flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 4px;
   color: var(--accent-text); font-size: calc(12.5px * var(--font-scale)); font-weight: 600; white-space: nowrap;

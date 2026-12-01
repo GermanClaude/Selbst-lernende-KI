@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.35.0 – 2026-12-01
+
+- **Wegwerf-E-Mail – endlich wirklich eingebaut (Premium).** Neuer Reiter **„Wegwerf-Mail"** in der Seitenleiste: Nova legt dir auf Knopfdruck eine **temporäre E-Mail-Adresse** an, die du bei Anmeldungen angeben kannst, ohne deine echte Adresse herzugeben. Eingehende Mails erscheinen direkt im Reiter (Adresse kopieren, „Neues Postfach", Aktualisieren, Mail anklicken = Volltext). Läuft über einen **kostenlosen** Dienst (mail.tm), ohne eigenen Schlüssel. Hinweis: nur für Anmeldungen/Bestätigungen – das Postfach kann jederzeit ablaufen. (Diese Premium-Funktion war bisher nur angekündigt, aber nicht gebaut – jetzt funktioniert sie.)
+
 ## 1.34.3 – 2026-12-01
 
 - **Aktivitäts-Verlauf schützt jetzt auch andere Geheimnisse.** Bisher wurden dort nur KI-Schlüssel gekürzt. Jetzt werden auch andere lange Geheimnisse (z. B. ein versehentlich eingefügter Shodan-/Dienst-Schlüssel) im lokalen Verlauf **nicht mehr vollständig** gespeichert, sondern abgekürzt. Normale Texte und Kennungen mit Bindestrichen (z. B. IDs) bleiben unverändert lesbar. (Der Verlauf war und bleibt nur lokal auf deinem PC.)

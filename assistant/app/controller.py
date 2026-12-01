@@ -3435,6 +3435,82 @@ class AppController(CLI):
             aktivitaet.leeren(root)
         return {"ok": True}
 
+    # -- Wegwerf-E-Mail (Premium-Funktion premium_wegwerf_email) ------------------
+    _WEGWERF_GESPERRT = {"ok": False, "error": "Wegwerf-E-Mail ist eine Premium-Funktion. Schalte Premium "
+                         "frei (/novaaiupdate <Schluessel>), dann steht sie hier bereit."}
+
+    def _wegwerf_frei(self) -> bool:
+        from .. import premium as PM
+        root = self.config.project_root
+        if not PM.stufe(root):
+            return False
+        f = PM.features(root)
+        return f is None or "premium_wegwerf_email" in f
+
+    def _wegwerf_pfad(self):
+        from pathlib import Path
+        return Path(self.config.project_root) / "data" / "wegwerfmail.json"
+
+    def _wegwerf_laden(self):
+        import json
+        try:
+            d = json.loads(self._wegwerf_pfad().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) and d.get("token") and d.get("adresse") else None
+
+    def _wegwerf_speichern(self, pf) -> None:
+        import json
+        import os
+        p = self._wegwerf_pfad()
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(p.suffix + ".tmp")
+            tmp.write_text(json.dumps(pf, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, p)   # atomar: kein halbes Postfach-File bei Absturz
+        except OSError:
+            pass
+
+    def wegwerfmail_zustand(self) -> dict:
+        """Wegwerf-Mail-Seite: aktuelle Adresse + eingegangene Mails (oder gesperrt, wenn kein Premium)."""
+        from .. import wegwerfmail
+        if not self._wegwerf_frei():
+            return {"ok": True, "frei": False}
+        pf = self._wegwerf_laden()
+        if not pf:
+            return {"ok": True, "frei": True, "adresse": None, "nachrichten": []}
+        try:
+            msgs = wegwerfmail.nachrichten(pf["token"])
+        except wegwerfmail.WegwerfFehler as exc:
+            return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": [], "hinweis": str(exc)}
+        return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": msgs}
+
+    def wegwerfmail_neu(self) -> dict:
+        """Ein neues Wegwerf-Postfach anlegen (ersetzt das bisherige)."""
+        from .. import wegwerfmail
+        if not self._wegwerf_frei():
+            return dict(self._WEGWERF_GESPERRT)
+        try:
+            pf = wegwerfmail.erzeuge()
+        except wegwerfmail.WegwerfFehler as exc:
+            return {"ok": False, "error": str(exc)}
+        self._wegwerf_speichern(pf)
+        return {"ok": True, "adresse": pf["adresse"]}
+
+    def wegwerfmail_lesen(self, mid) -> dict:
+        """Eine eingegangene Mail im Volltext holen."""
+        from .. import wegwerfmail
+        if not self._wegwerf_frei():
+            return dict(self._WEGWERF_GESPERRT)
+        pf = self._wegwerf_laden()
+        if not pf:
+            return {"ok": False, "error": "Noch kein Postfach - leg zuerst eins an."}
+        try:
+            m = wegwerfmail.nachricht(pf["token"], str(mid))
+        except wegwerfmail.WegwerfFehler as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "nachricht": m}
+
     def _nachricht_protokollieren(self, text: str) -> None:
         """Eine Nutzer-Nachricht ins Aktivitaets-Protokoll. Befehle (mit /) nur als Name - die
         Argumente koennten ein Schluessel/Generator-Passwort sein; sonstiger Text mit maskierten

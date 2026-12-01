@@ -323,6 +323,8 @@ class AppServer:
                     return self._json(ctl.state())
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
                     return self._json(ctl.einstellungen_lesen())
+                if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
+                    return self._json(ctl.wegwerfmail_zustand())
                 if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen
                     typen = [t for t in (query.get("typ") or []) if t]
                     seit = (query.get("seit") or [""])[0]
@@ -617,6 +619,13 @@ class AppServer:
                     return self._json(ctl.einstellungen_setzen(body))
                 if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
                     return self._json(ctl.aktivitaet_leeren())
+                if url.path == "/api/wegwerfmail":     # Wegwerf-Mail: neues Postfach / Mail im Volltext
+                    akt = str((body or {}).get("action") or "")
+                    if akt == "neu":
+                        return self._json(ctl.wegwerfmail_neu())
+                    if akt == "lesen":
+                        return self._json(ctl.wegwerfmail_lesen((body or {}).get("id")))
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/appearance":      # Farben-Panel: Nachrichten-Farben direkt setzen
                     return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)

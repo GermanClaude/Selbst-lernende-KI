@@ -218,9 +218,9 @@ L) Webcrawler · plus die offenen Punkte unten.
 - **AK) Marktplatz als eigene Seite + Sicherheitsprüfung** [groß, sicher.]: Plugins/Skills/Werkzeuge
   hoch-/runterladen; VOR dem Hochladen prüft Nova auf schädliche/illegale Software, auf Jailbreaks (die
   Selbst-Wissen/Code preisgeben) und auf Premium-Zugriffs-Exploits. Verwandt mit C/AJ. (Anfrage 37)
-- **AL) Wegwerf-E-Mail-Postfach als eigene Seite** [mittel]: funktionierend, überall nutzbar.
-  `premium_wegwerf_email` existiert bereits – hier fehlt die eigene Seite/Prüfen, ob es wirklich geht.
-  (überschneidet sich mit „Dienste-Übersicht + Wegwerf-Mail" oben.) (Anfrage 38)
+- **AL) Wegwerf-E-Mail-Postfach als eigene Seite** [mittel] – ✅ ERLEDIGT in 1.35.0: war nur als
+  Premium-Perk angekündigt, jetzt wirklich gebaut (`wegwerfmail.py` über mail.tm, Reiter „Wegwerf-Mail",
+  als Premium gated). Offen nach Wunsch: frei schalten statt Premium. (Anfrage 38)
 - **AM) Lizenz: Handy-App-Version aufnehmen** [klein-mittel, sensibel]: die Version der Handy-App in
   Lizenz/Statusanzeige führen. (Anfrage 39)
 - **AN) VR-Option (künftig)** [sehr groß, Zukunft]: Nova als VR-App, kann die VR-Brille steuern. (Anfrage 40)

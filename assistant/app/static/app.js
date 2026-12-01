@@ -87,6 +87,7 @@
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
@@ -1786,6 +1787,77 @@
         + '(z. B. „stell das Design auf Dracula").');
     }
 
+    function renderWegwerfmail(body) {
+      const s = sektion(body, 'Wegwerf-E-Mail');
+      absatz(s, 'Eine temporäre E-Mail-Adresse für Anmeldungen – ohne deine echte Adresse herzugeben. '
+        + 'Mails kommen hier an, das Postfach ist jederzeit wegwerfbar. Läuft über einen kostenlosen Dienst.');
+      const box = h('div', 'wm-box');
+      box.textContent = 'Lade …';
+      s.appendChild(box);
+
+      async function laden() {
+        box.replaceChildren();
+        box.textContent = 'Lade …';
+        const r = await getJson('/api/wegwerfmail');
+        box.replaceChildren();
+        if (!r || !r.ok) { box.textContent = 'Konnte den Stand nicht laden.'; return; }
+        if (!r.frei) {
+          absatz(box, 'Wegwerf-E-Mail ist eine Premium-Funktion. Mit „/novaaiupdate <Schlüssel>" freischalten, '
+            + 'dann erscheint hier dein Postfach.');
+          return;
+        }
+        const kopf = h('div', 'wm-kopf');
+        if (r.adresse) {
+          kopf.appendChild(h('span', 'wm-adr', r.adresse));
+          knopf(kopf, 'Kopieren', 'secondary', 'copy', async () => {
+            try { await navigator.clipboard.writeText(r.adresse); toast('Adresse kopiert.', 'ok'); }
+            catch (e) { toast('Kopieren ging nicht – bitte von Hand markieren.', 'error'); }
+          });
+        } else {
+          absatz(kopf, 'Noch kein Postfach – leg eins an.');
+        }
+        box.appendChild(kopf);
+        const btns = h('div', 'wz-btns');
+        knopf(btns, r.adresse ? 'Neues Postfach' : 'Postfach anlegen', 'primary', 'mail', async () => {
+          const rn = await post('/api/wegwerfmail', { action: 'neu' });
+          if (!rn || !rn.ok) toast((rn && rn.error) || 'Ging gerade nicht.', 'error');
+          else { toast('Neues Postfach: ' + rn.adresse, 'ok'); laden(); }
+        });
+        if (r.adresse) knopf(btns, 'Aktualisieren', 'secondary', 'refresh', () => laden());
+        box.appendChild(btns);
+        if (r.hinweis) notiz(box, r.hinweis);
+        if (r.adresse) {
+          const liste = h('div', 'wm-liste');
+          if (!r.nachrichten || !r.nachrichten.length) {
+            liste.textContent = 'Noch keine Mails. Trag die Adresse irgendwo ein – neue erscheinen beim Aktualisieren.';
+          } else {
+            for (const m of r.nachrichten) {
+              const zeile = h('div', 'wm-mail' + (m.gesehen ? '' : ' wm-neu'));
+              const k = h('div', 'wm-mail-kopf');
+              k.appendChild(h('span', 'wm-von', m.von));
+              k.appendChild(h('span', 'wm-datum', String(m.datum || '').slice(0, 16).replace('T', ' ')));
+              zeile.appendChild(k);
+              zeile.appendChild(h('div', 'wm-betreff', m.betreff));
+              if (m.intro) zeile.appendChild(h('div', 'wm-intro', m.intro));
+              zeile.addEventListener('click', async () => {
+                const vorhanden = zeile.querySelector('.wm-voll');
+                if (vorhanden) { vorhanden.remove(); return; }   // nochmal klicken = zuklappen
+                const rm = await post('/api/wegwerfmail', { action: 'lesen', id: m.id });
+                if (!rm || !rm.ok) { toast((rm && rm.error) || 'Konnte die Mail nicht laden.', 'error'); return; }
+                const voll = h('div', 'wm-voll');
+                voll.textContent = (rm.nachricht && rm.nachricht.text) || '(kein Text)';
+                zeile.appendChild(voll);
+              });
+              liste.appendChild(zeile);
+            }
+          }
+          box.appendChild(liste);
+        }
+      }
+      laden();
+      notiz(body, 'Nur für Anmeldungen/Bestätigungen – nicht für Wichtiges: das Postfach kann jederzeit verschwinden.');
+    }
+
     const MODI = {
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
@@ -1795,6 +1867,7 @@
       einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
       aktivitaet: { icon: 'activity', titel: 'Aktivität', sub: 'Verlauf dessen, was Nova tut – lokal', render: renderAktivitaet },
       farben: { icon: 'palette', titel: 'Nachrichten-Farben', sub: 'Blasenfarben & Chat-Hintergrund', render: renderFarben },
+      wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
     };
 
     function render() {
