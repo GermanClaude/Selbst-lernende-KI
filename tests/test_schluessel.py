@@ -186,3 +186,26 @@ def test_maskiere_alle_kuerzt_schluessel_laesst_text():
     assert k1 not in out and k2 not in out       # keiner mehr vollstaendig
     assert out.startswith("erst ") and out.endswith(" ende")  # Resttext unveraendert
     assert "…" in out                        # gekuerzt mit …
+
+
+def test_maskiere_alle_breiter_generische_token():
+    """Breitere Maskierung (Log/Anzeige): auch praefixlose lange Geheimnisse werden gekuerzt,
+    normale Prosa und bindestrich-getrennte Werte (UUID) bleiben unangetastet."""
+    from assistant.schluessel import find_key, maskiere_alle
+
+    shodan = "a1b2c3d4e5f60718293a4b5c6d7e8f90"   # 32 Hex (praefixlos)
+    assert len(shodan) == 32
+    assert shodan not in maskiere_alle(f"mein shodan key ist {shodan} danke")
+    assert "…" in maskiere_alle(shodan)
+    # langer Token (40+)
+    lang = "Zx" + "9" * 44
+    assert lang not in maskiere_alle(f"token {lang}")
+    # normale Prosa bleibt
+    assert maskiere_alle("ein ganz normaler deutscher Satz ohne Geheimnis") == \
+        "ein ganz normaler deutscher Satz ohne Geheimnis"
+    # UUID mit Bindestrichen: jeder Teil < 32 -> bleibt ganz
+    uuid = "550e8400-e29b-41d4-a716-446655440000"
+    assert maskiere_alle(f"id {uuid}") == f"id {uuid}"
+    # Eindaemmung: die breitere Maskierung aendert NICHT das Abfangen von Schluesseln -
+    # ein praefixloser 32-Hex ist weiterhin KEIN abgefangener API-Schluessel.
+    assert find_key(shodan) is None

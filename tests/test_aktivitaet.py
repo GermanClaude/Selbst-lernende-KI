@@ -64,7 +64,9 @@ def test_kappen_bei_max(tmp_path, monkeypatch):
 
 
 def test_text_wird_gekuerzt(tmp_path):
-    aktivitaet.erfassen(tmp_path, "nachricht", "x" * 1000)
+    # realistischer langer Text (mit Leerzeichen, also keine 32-Zeichen-Token -> keine Maskierung),
+    # damit wirklich die Laengenkuerzung geprueft wird
+    aktivitaet.erfassen(tmp_path, "nachricht", "wort " * 300)
     e = aktivitaet.lesen(tmp_path)[0]
     assert len(e["text"]) <= aktivitaet._MAX_TEXT
     assert e["text"].endswith("…")
@@ -90,6 +92,16 @@ def test_schluessel_wird_in_der_speicherschicht_maskiert(tmp_path):
     assert key not in e["text"] and key not in e.get("name", "")
     assert "sk-" in e["text"]        # die gekuerzte Form bleibt sichtbar
     assert "…" in e["text"]     # … als Zeichen der Kuerzung
+
+
+def test_auch_praefixlose_geheimnisse_maskiert(tmp_path):
+    """Breitere Maskierung: auch ein praefixloses langes Geheimnis (z.B. Shodan 32-Hex) landet
+    nie vollstaendig im Protokoll."""
+    shodan = "a1b2c3d4e5f60718293a4b5c6d7e8f90"   # 32 Hex, kein Prefix
+    aktivitaet.erfassen(tmp_path, "nachricht", "mein shodan key: " + shodan)
+    e = aktivitaet.lesen(tmp_path)[0]
+    assert shodan not in e["text"]
+    assert "…" in e["text"]
 
 
 def test_atomar_kein_temp_rest(tmp_path):

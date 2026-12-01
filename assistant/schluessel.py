@@ -143,10 +143,24 @@ def mask(key: str) -> str:
     return f"{key[:6]}…{key[-4:]}" if len(key) > 12 else "…"
 
 
+# Generisches "sieht nach Geheimnis aus"-Muster NUR fuers Maskieren in Log/Anzeige (nicht fuers
+# Abfangen von Schluesseln): ein zusammenhaengender Token aus >=32 Zeichen [A-Za-z0-9_]. Deckt
+# praefixlose Geheimnisse ab (Shodan 32-Hex, ElevenLabs, generische Tokens). Bewusst grosszuegig -
+# lieber ein Commit-Hash/ein langer Bezeichner gekuerzt als ein Geheimnis im Klartext. Der
+# Bindestrich zaehlt bewusst als Trenner (nicht Teil des Tokens), damit durch Bindestriche
+# getrennte Werte wie UUIDs ganz bleiben (jeder Teil < 32) und ein Geheimnis NACH einem Bindestrich
+# trotzdem erkannt wird.
+_LOG_TOKEN = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z0-9_]{32,})(?![A-Za-z0-9_])")
+
+
 def maskiere_alle(text: str) -> str:
-    """Alle erkannten API-Schluessel in einem Text durch ihre gekuerzte Form ersetzen. Fuer Stellen,
-    an denen Text gespeichert/angezeigt wird und nie ein ganzer Schluessel auftauchen soll."""
-    return _KEY.sub(lambda m: mask(m.group(1)), text or "")
+    """Erkannte API-Schluessel UND generische lange Token (>=32 Zeichen) durch ihre gekuerzte Form
+    ersetzen. Fuer Stellen, an denen Text gespeichert/angezeigt wird und nie ein ganzes Geheimnis
+    auftauchen soll (z.B. das Aktivitaets-Protokoll). Bewusst grosszuegig - lieber ein Hash gekuerzt
+    als ein Geheimnis im Klartext. NICHT fuers Abfangen von Schluesseln verwenden (dafuer find_key)."""
+    text = _KEY.sub(lambda m: mask(m.group(1)), text or "")
+    text = _LOG_TOKEN.sub(lambda m: mask(m.group(1)), text)
+    return text
 
 
 def key_of(config, provider: str) -> str | None:

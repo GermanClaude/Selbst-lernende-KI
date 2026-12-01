@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.34.3 – 2026-12-01
+
+- **Aktivitäts-Verlauf schützt jetzt auch andere Geheimnisse.** Bisher wurden dort nur KI-Schlüssel gekürzt. Jetzt werden auch andere lange Geheimnisse (z. B. ein versehentlich eingefügter Shodan-/Dienst-Schlüssel) im lokalen Verlauf **nicht mehr vollständig** gespeichert, sondern abgekürzt. Normale Texte und Kennungen mit Bindestrichen (z. B. IDs) bleiben unverändert lesbar. (Der Verlauf war und bleibt nur lokal auf deinem PC.)
+
 ## 1.34.2 – 2026-12-01
 
 - **Groq-Schlüssel wird jetzt beim Einfügen richtig erkannt.** Fügtest du einen Groq-Schlüssel (beginnt mit „gsk_") direkt ins Fenster ein, wurde er bisher fälschlich als DeepSeek-Schlüssel behandelt und abgelehnt. Jetzt erkennt Nova ihn korrekt als Groq – das Einrichten über das normale Einfügen klappt. (Gefunden bei einem kritischen Selbst-Review des Codes.)
