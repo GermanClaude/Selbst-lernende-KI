@@ -9,6 +9,7 @@ Alles bleibt lokal in data/sprachkorrektur.json (Nutzerdaten, vor Updates geschu
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -32,7 +33,11 @@ def _speichern(root, d: dict) -> None:
     try:
         p = _pfad(root)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        # Atomar schreiben (temp + ersetzen): ein Absturz mitten im Schreiben darf die gelernten
+        # Korrekturen (Nutzerdaten, sammeln sich an) nie halb/kaputt zuruecklassen.
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
     except OSError:
         pass
 

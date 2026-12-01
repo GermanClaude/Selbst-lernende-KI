@@ -54,3 +54,12 @@ def test_aus_korrektur_lernt_einzelne_woerter_vorsichtig(tmp_path):
     assert SK.anwenden(tmp_path, "klaut") == "Claude"
     # voellig andere Laenge -> das ist keine Korrektur, sondern eine neue Nachricht: nichts lernen
     assert SK.aus_korrektur(tmp_path, "hallo", "ein voellig anderer langer satz hier") == 0
+
+
+def test_atomar_gespeichert_kein_temp_rest(tmp_path):
+    # gelernte Korrekturen sind Nutzerdaten -> atomar schreiben, kein .tmp-Rest, Daten bleiben erhalten
+    SK.lernen(tmp_path, "Klaut", "Claude")
+    SK.lernen(tmp_path, "Noffa", "Nova")
+    reste = sorted(p.name for p in (tmp_path / "data").glob("sprachkorrektur.json*"))
+    assert reste == ["sprachkorrektur.json"]
+    assert SK.anwenden(tmp_path, "Klaut und Noffa") == "Claude und Nova"
