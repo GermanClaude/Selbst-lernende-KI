@@ -178,7 +178,8 @@ _STATIONEN: list[tuple] = [
     ("Aussehen & Vorlagen", "/aussehen vorlage: Hacker, Mitternacht, Dracula, Retro, Pastell, Sonne - ich spiele sie jetzt LIVE durch.", 8, "", None),
     ("Aussehen zuruecksetzen", "/aussehen zuruecksetzen bringt die App ins Original-Design zurueck.", 3, "", None),
     ("Charakter", "/charakter: wie ich mich gebe - auswaehlbar und anpassbar.", 5, "", {"cmd": "/charakter"}),
-    ("Stil", "/stil: Anrede, Laenge, Humor, Emojis - ganz nach dir.", 4, "", {"cmd": "/stil"}),
+    ("Stil", "/stil: Anrede, Laenge, Humor, Emojis - ganz nach dir.", 5, "", {"cmd": "/stil"}),
+    ("Mein ganzes Profil", "Und hier ist mein ganzes Profil-Fenster: ich blaettere einmal durch alle Reiter.", 8, "", None),
     ("Ueber mich", "/ueber-mich zeigt, was ich ueber dich weiss - du hast die Kontrolle.", 4, "", {"cmd": "/ueber-mich"}),
     ("Verknuepfung", "/verknuepfung legt ein App-Symbol auf den Desktop.", 3, "", {"cmd": "/verknuepfung"}),
     ("Name", "/name gibt mir einen anderen Namen, wenn du magst.", 3, "", {"cmd": "/name"}),
@@ -234,6 +235,8 @@ _WZ_GRUPPEN = [
 _SEQUENZEN = {
     "Gehirn / Modelle": {"art": "gehirne"},
     "Charakter": {"art": "charaktere"},
+    "Stil": {"art": "stil"},
+    "Mein ganzes Profil": {"art": "profiltabs"},
     "Modell & Denken": {"art": "modelle"},
     "Aussehen & Vorlagen": {"art": "themes"},
     "Rundgang durch die Seitenleiste": {"art": "elemente", "items": [

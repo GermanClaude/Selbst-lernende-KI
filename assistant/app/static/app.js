@@ -2015,6 +2015,8 @@
       const art = st.sequenz && st.sequenz.art;
       if (art === 'gehirne') { await sequenzDialog(() => openSetup(false), closeSetup, '#su-provs .su-prov', '.sp-name', 'Gehirn: ', plan.gehirne || []); bannerSub(''); return; }
       if (art === 'charaktere') { await sequenzDialog(() => openProfile('charakter'), closeProfile, '#char-grid .char-card', '.cc-name', 'Charakter: ', []); bannerSub(''); return; }
+      if (art === 'stil') { await sequenzDialog(() => openProfile('stil'), closeProfile, '#style-list .style-row', '.style-title', 'Stil: ', []); bannerSub(''); return; }
+      if (art === 'profiltabs') { await sequenzProfilTabs(); bannerSub(''); return; }
       if (art === 'modelle') { await sequenzDialog(() => openSetup(false), closeSetup, '#sm-models .sm-tile', '.sm-name', 'Modell: ', []); bannerSub(''); return; }
       if (art === 'elemente') { await sequenzElemente(st.sequenz.items || []); bannerSub(''); return; }
       // themes (Standard): jede Vorlage live als Vorschau anwenden, danach zuruecksetzen
@@ -2075,6 +2077,26 @@
         }
       }
       try { if (typeof schliessen === 'function') schliessen(); } catch (e) { /* egal */ }
+    }
+
+    // Das Profil-Fenster oeffnen und einmal durch ALLE Reiter blaettern (Charakter, Stil, Ueber mich,
+    // Werte, Gedaechtnis, Skills, Sicherheit, Gehirn). Nur ANSEHEN - es wird nichts geaendert.
+    async function sequenzProfilTabs() {
+      let geoeffnet = false;
+      try { if (typeof openProfile === 'function') { openProfile(); geoeffnet = true; } } catch (e) { /* egal */ }
+      if (geoeffnet) await warte(700);
+      const tabs = geoeffnet ? [...document.querySelectorAll('.pn-tab')] : [];
+      for (const t of tabs) {
+        if (stopFlag || skipStation) break;
+        glowWeg();
+        try { t.click(); } catch (e) { /* egal */ }   // Reiter wechseln (nur Ansicht)
+        t.classList.add('show-glow');
+        try { t.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* egal */ }
+        bannerSub('Reiter: ' + (t.textContent || '').trim());
+        await warte(1400);
+      }
+      glowWeg();
+      try { if (typeof closeProfile === 'function') closeProfile(); } catch (e) { /* egal */ }
     }
     function zielEl(ziel) {
       if (!ziel) return null;

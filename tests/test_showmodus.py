@@ -105,6 +105,8 @@ def test_tour_plan_hat_stationen_und_werkzeuge():
     assert arten.get("Aussehen & Vorlagen") == "themes"
     assert arten.get("Rundgang durch die Seitenleiste") == "elemente"
     assert arten.get("Charakter") == "charaktere"
+    assert arten.get("Stil") == "stil"
+    assert arten.get("Mein ganzes Profil") == "profiltabs"
     assert arten.get("Modell & Denken") == "modelle"
     rund = next(s for s in p["stationen"] if s["titel"] == "Rundgang durch die Seitenleiste")
     items = rund["sequenz"]["items"]

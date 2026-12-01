@@ -339,8 +339,10 @@ L) Webcrawler · plus die offenen Punkte unten.
   jetzt WIRKLICH den Gehirn-Dialog und spielt die realen Modell-Karten durch. Live geprueft.
   — ✅ STUFE 4 in 1.45.0: generischer Dialog-Durchlauf - Station „Charakter" oeffnet das Charakter-
   Fenster und spielt die 8 Persoenlichkeiten durch, Station „Modell" oeffnet den Gehirn-Dialog und hebt
-  die Modell-Kacheln hervor (nur zeigen, nie auswaehlen). Live geprueft. OFFEN (Stufe 5): Stil-Regler &
-  weitere Dialoge.
+  die Modell-Kacheln hervor (nur zeigen, nie auswaehlen). Live geprueft.
+  — ✅ STUFE 5 (letzte) in 1.46.0: Station „Stil" zeigt die Stil-Regler, neue Station „Mein ganzes
+  Profil" blaettert durch ALLE Profil-Reiter (Charakter…Gehirn). Live geprueft. Der Show-Modus ist
+  damit fertig (Stufen 1-5). Noch offen/optional: Handy-Station als Animation, wenn kein Handy gekoppelt.
 - **AU) Mail-Programme erkennen + Einmalcodes (OTP) automatisch verwenden** [groß, SEHR sicherheitssensibel]
   (Anfrage 50): Nova soll (auf Wunsch, de/aktivierbar) **E-Mail-Programme auf dem PC erkennen** (auch
   Temp-Mail-Programme), mit Erlaubnis **Zugriff** bekommen, Mails lesen und daraus **Tagesroutinen** bauen.

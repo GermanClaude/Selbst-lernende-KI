@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.46.0 – 2026-12-01
+
+- **Show-Modus – letzte Stufe: Stil & das ganze Profil-Fenster.** Bei der Station „Stil" öffnet Nova das Profil-Fenster und zeigt die Stil-Regler (Anrede, Antwortlänge, Humor, Emojis). Und eine neue Station **„Mein ganzes Profil"** blättert einmal durch **alle Reiter** des Profil-Fensters (Charakter, Stil, Über mich, Werte, Gedächtnis, Skills, Sicherheit, Gehirn) – nur zum Ansehen, es wird nichts geändert. Damit ist die große Live-Vorführung rund: Rundgang durch die Seitenleiste, echte harmlose Aktion, Design-Vorlagen live, Gehirne, Charaktere, Modelle, Stil, das ganze Profil – und am Ende die vollständige Werkzeugliste.
+
 ## 1.45.0 – 2026-12-01
 
 - **Show-Modus Stufe 4: Charaktere und Modelle live durchspielen.** Bei der Station „Charakter" **öffnet Nova jetzt das Charakter-Fenster** und geht die Persönlichkeiten der Reihe nach durch (Freundlich, Sachlich, Butler/Jarvis, Mentor, Kumpel, Kreativ, Coach, Eigener) – nur zum Zeigen, deine Auswahl bleibt unverändert. Bei der Station „Modell" **öffnet sie das Gehirn-Fenster** und hebt die verfügbaren Modell-Kacheln hervor. Danach schließt sie die Fenster wieder; Stopp/Esc/Überspringen beenden alles sauber.
