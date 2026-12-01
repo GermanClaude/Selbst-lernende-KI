@@ -157,6 +157,8 @@ def vorfuehren(workspace_root, melden: Callable[[str, str], None], *,
 _STATIONEN: list[tuple] = [
     ("Willkommen zur Show", "Ich gehe jetzt der Reihe nach durch, was ich alles kann - und zeige es dir "
      "direkt in der App statt nur davon zu erzaehlen.", 5, "", None),
+    ("Rundgang durch die Seitenleiste", "Zuerst ein kurzer Rundgang: ich hebe die wichtigsten Stellen "
+     "der Seitenleiste nacheinander hervor.", 6, "", None),
     ("Status & Sicherheit", "/status zeigt dir Einstellungen und die Sicherheitslage auf einen Blick.", 4, "", {"cmd": "/status"}),
     ("Codewort-Schutz", "/codewort sichert heikle Aktionen mit einem Wort ab, das nur du kennst.", 4, "", {"cmd": "/codewort"}),
     ("Gedaechtnis", "/gedaechtnis: was ich mir ueber die Zeit gemerkt habe - einzeln loeschbar.", 5, "", {"cmd": "/gedaechtnis"}),
@@ -232,6 +234,19 @@ _WZ_GRUPPEN = [
 _SEQUENZEN = {
     "Gehirn / Modelle": {"art": "gehirne"},
     "Aussehen & Vorlagen": {"art": "themes"},
+    "Rundgang durch die Seitenleiste": {"art": "elemente", "items": [
+        {"sel": "#sb-profile", "label": "Dein Profil - wer du bist, Charakter und Stil"},
+        {"sel": "#sb-brain", "label": "Gehirn, Modell und Schluessel"},
+        {"sel": "[data-werkzeug='modi']", "label": "Themen-Modi - ich schluepfe in Fach-Rollen"},
+        {"sel": "[data-werkzeug='proben']", "label": "Proben-Modus - schwierige Gespraeche ueben"},
+        {"sel": "[data-werkzeug='kirat']", "label": "KI-Rat - Entscheidungen von mehreren Seiten"},
+        {"sel": "[data-werkzeug='musik']", "label": "Musik-Werkzeug"},
+        {"sel": "[data-werkzeug='mitschnitt']", "label": "Mitschnitt / Transkription"},
+        {"sel": "[data-werkzeug='einstellungen']", "label": "Einstellungen - die wichtigsten Schalter"},
+        {"sel": "[data-werkzeug='aktivitaet']", "label": "Aktivitaet - was ich tue, lokal protokolliert"},
+        {"sel": "[data-werkzeug='farben']", "label": "Nachrichten-Farben"},
+        {"sel": "[data-werkzeug='wegwerfmail']", "label": "Wegwerf-Mail"},
+    ]},
 }
 
 

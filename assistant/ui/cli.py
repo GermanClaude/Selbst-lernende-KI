@@ -3866,7 +3866,16 @@ class CLI:
         sub = (args[0].lower() if args else "status")
 
         def frage_haupt(neu: bool) -> str:
-            return getpass.getpass("Haupt-Passwort" + (" (neu, mind. 8 Zeichen): " if neu else ": "))
+            # Im App-Fenster gibt es kein Terminal: dann darf das Passwort direkt hinter dem Befehl stehen
+            # (/zugang oeffnen <Hauptpasswort>). Im Terminal wird weiter verdeckt gefragt.
+            direkt = " ".join(args[1:]).strip() if sub in ("einrichten", "neu", "oeffnen", "auf", "entsperren") else ""
+            if direkt:
+                return direkt
+            try:
+                return getpass.getpass("Haupt-Passwort" + (" (neu, mind. 8 Zeichen): " if neu else ": "))
+            except Exception:  # noqa: BLE001 - kein Terminal (App-Fenster)
+                raise T.TresorFehler(
+                    "Im App-Fenster geht das so: /zugang oeffnen <Hauptpasswort> (bzw. /zugang einrichten <Hauptpasswort>)") from None
 
         try:
             if sub in ("status", ""):
@@ -3898,18 +3907,32 @@ class CLI:
             if sub in ("merken", "add") and args[1:]:
                 dienst = args[1]
                 benutzer = args[2] if len(args) > 2 else ""
-                print(_c(T.eintrag(root, dienst, benutzer=benutzer), GREEN))
-                print(_c(f"Passwort dazu: /zugang passwort {dienst}", GREY))
+                pw = " ".join(args[3:]).strip() if len(args) > 3 else ""
+                print(_c(T.eintrag(root, dienst, benutzer=benutzer, passwort=pw or None), GREEN))
+                if not pw:
+                    print(_c(f"Passwort dazu: /zugang passwort {dienst} <Benutzer> <Passwort>", GREY))
                 return
             if sub in ("passwort", "pw", "pass") and args[1:]:
                 dienst = args[1]
-                benutzer = input("Benutzername (Enter = unveraendert): ").strip()
-                pw1 = getpass.getpass(f"Passwort fuer {dienst}: ")
+                # Im App-Fenster direkt mitgeben: /zugang passwort <Dienst> <Benutzer> <Passwort>
+                benutzer = args[2].strip() if len(args) > 2 else ""
+                if not benutzer:
+                    try:
+                        benutzer = input("Benutzername (Enter = unveraendert): ").strip()
+                    except Exception:  # noqa: BLE001 - kein Terminal
+                        benutzer = ""
+                pw1 = " ".join(args[3:]).strip() if len(args) > 3 else ""
+                if not pw1:
+                    try:
+                        pw1 = getpass.getpass(f"Passwort fuer {dienst}: ")
+                        if pw1 and getpass.getpass("Nochmal zur Sicherheit: ") != pw1:
+                            print(_c("Die Passwoerter stimmen nicht ueberein.", YELLOW))
+                            return
+                    except Exception:  # noqa: BLE001 - kein Terminal
+                        print(_c(f"So geht es hier: /zugang passwort {dienst} <Benutzer> <Passwort>", YELLOW))
+                        return
                 if not pw1:
                     print(_c("Abgebrochen.", GREY))
-                    return
-                if getpass.getpass("Nochmal zur Sicherheit: ") != pw1:
-                    print(_c("Die Passwoerter stimmen nicht ueberein.", YELLOW))
                     return
                 print(_c(T.eintrag(root, dienst, benutzer=benutzer, passwort=pw1), GREEN))
                 return

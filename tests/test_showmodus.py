@@ -103,6 +103,10 @@ def test_tour_plan_hat_stationen_und_werkzeuge():
     arten = {s["titel"]: (s.get("sequenz") or {}).get("art") for s in p["stationen"] if s.get("sequenz")}
     assert arten.get("Gehirn / Modelle") == "gehirne"
     assert arten.get("Aussehen & Vorlagen") == "themes"
+    assert arten.get("Rundgang durch die Seitenleiste") == "elemente"
+    rund = next(s for s in p["stationen"] if s["titel"] == "Rundgang durch die Seitenleiste")
+    items = rund["sequenz"]["items"]
+    assert items and all(it.get("sel") and it.get("label") for it in items)
 
 
 # -- Controller: Start/Stop schaltet Vollzugriff sicher ---------------------------

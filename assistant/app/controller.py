@@ -3583,6 +3583,11 @@ class AppController(CLI):
         for s in plan.get("stationen", []):
             s["titel"] = schoen(s.get("titel", ""))
             s["text"] = schoen(s.get("text", ""))
+            seq = s.get("sequenz")
+            if isinstance(seq, dict):
+                for it in seq.get("items", []):
+                    if isinstance(it, dict) and it.get("label"):
+                        it["label"] = schoen(it["label"])
         for w in plan.get("werkzeuge", []):
             w["gruppe"] = schoen(w.get("gruppe", ""))
             w["beschreibung"] = schoen(w.get("beschreibung", ""))

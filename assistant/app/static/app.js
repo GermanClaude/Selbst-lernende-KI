@@ -2013,17 +2013,65 @@
     }
     async function spieleSequenz(st) {
       const art = st.sequenz && st.sequenz.art;
-      const items = art === 'themes' ? (plan.themes || [])
-        : art === 'gehirne' ? (plan.gehirne || []).map((n) => ({ name: n })) : [];
-      const proItem = art === 'themes' ? 2200 : 1300;
+      if (art === 'gehirne') { await sequenzGehirne(st); bannerSub(''); return; }
+      if (art === 'elemente') { await sequenzElemente(st.sequenz.items || []); bannerSub(''); return; }
+      // themes (Standard): jede Vorlage live als Vorschau anwenden, danach zuruecksetzen
+      for (const it of (plan.themes || [])) {
+        if (stopFlag || skipStation) break;
+        themaAnwenden(it); bannerSub('Vorlage: ' + (it.name || it.key));
+        await warte(2200);
+      }
+      themaReset();
+      bannerSub('');
+    }
+
+    // Eine Liste echter Elemente nacheinander hervorheben (Seitenleisten-Rundgang).
+    async function sequenzElemente(items) {
+      // Auf schmalen Fenstern ist die Seitenleiste eine Schublade - fuer die Show kurz aufmachen.
+      let selbstGeoeffnet = false;
+      try {
+        const sb = byId('sidebar');
+        const drin = items.some((it) => { const e = it && it.sel && document.querySelector(it.sel); return e && sb && sb.contains(e); });
+        if (drin && isDrawer() && !app.classList.contains('sb-open')) { openSidebar(true); selbstGeoeffnet = true; }
+      } catch (e) { /* egal */ }
       for (const it of items) {
         if (stopFlag || skipStation) break;
-        if (art === 'themes') { themaAnwenden(it); bannerSub('Vorlage: ' + (it.name || it.key)); }
-        else bannerSub('Modell: ' + (it.name || ''));
-        await warte(proItem);
+        glowWeg();
+        const el = it && it.sel ? document.querySelector(it.sel) : null;
+        if (el) { el.classList.add('show-glow'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* egal */ } }
+        bannerSub(it && it.label ? it.label : '');
+        await warte(1500);
       }
-      if (art === 'themes') themaReset();   // nach dem Durchspielen zurueck aufs eigene Design
-      bannerSub('');
+      glowWeg();
+      if (selbstGeoeffnet) { try { closeSidebar(); } catch (e) { /* egal */ } }
+    }
+
+    // Den echten Gehirn-/Schluessel-Dialog oeffnen und die Modelle darin durchspielen - danach wieder zu.
+    async function sequenzGehirne(st) {
+      let geoeffnet = false;
+      try { if (typeof openSetup === 'function') { openSetup(false); geoeffnet = true; } } catch (e) { /* egal */ }
+      if (geoeffnet) await warte(900);   // kurz warten, bis die Modell-Karten da sind
+      const karten = geoeffnet ? [...document.querySelectorAll('#su-provs .su-prov')] : [];
+      if (karten.length) {
+        for (const k of karten) {
+          if (stopFlag || skipStation) break;
+          glowWeg();
+          k.classList.add('show-glow');
+          try { k.scrollIntoView({ block: 'nearest' }); } catch (e) { /* egal */ }
+          const nm = k.querySelector('.sp-name');
+          bannerSub('Gehirn: ' + (nm ? nm.textContent : ''));
+          await warte(1300);
+        }
+        glowWeg();
+      } else {
+        // Dialog nicht verfuegbar: wenigstens die Namen nennen (wie vorher)
+        for (const n of (plan.gehirne || [])) {
+          if (stopFlag || skipStation) break;
+          bannerSub('Gehirn: ' + n);
+          await warte(1300);
+        }
+      }
+      try { if (typeof closeSetup === 'function') closeSetup(); } catch (e) { /* egal */ }
     }
     function zielEl(ziel) {
       if (!ziel) return null;
@@ -2186,6 +2234,7 @@
       // stopFlag und loest dann auf) - NICHT das Intervall hart wegraeumen, sonst haengt die Schleife.
       stopFlag = true;
       themaReset();   // falls mitten im Vorlagen-Durchspielen gestoppt: eigenes Design zurueck
+      try { if (typeof closeSetup === 'function') closeSetup(); } catch (e) { /* egal */ }
       glowWeg();
       if (bar) { bar.remove(); bar = null; }
       document.body.classList.remove('show-an');
