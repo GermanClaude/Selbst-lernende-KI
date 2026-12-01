@@ -233,6 +233,8 @@ _WZ_GRUPPEN = [
 # nennt/hebt sie die Modelle nacheinander hervor. Zugeordnet ueber den Stations-Titel.
 _SEQUENZEN = {
     "Gehirn / Modelle": {"art": "gehirne"},
+    "Charakter": {"art": "charaktere"},
+    "Modell & Denken": {"art": "modelle"},
     "Aussehen & Vorlagen": {"art": "themes"},
     "Rundgang durch die Seitenleiste": {"art": "elemente", "items": [
         {"sel": "#sb-profile", "label": "Dein Profil - wer du bist, Charakter und Stil"},

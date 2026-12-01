@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.45.0 – 2026-12-01
+
+- **Show-Modus Stufe 4: Charaktere und Modelle live durchspielen.** Bei der Station „Charakter" **öffnet Nova jetzt das Charakter-Fenster** und geht die Persönlichkeiten der Reihe nach durch (Freundlich, Sachlich, Butler/Jarvis, Mentor, Kumpel, Kreativ, Coach, Eigener) – nur zum Zeigen, deine Auswahl bleibt unverändert. Bei der Station „Modell" **öffnet sie das Gehirn-Fenster** und hebt die verfügbaren Modell-Kacheln hervor. Danach schließt sie die Fenster wieder; Stopp/Esc/Überspringen beenden alles sauber.
+
 ## 1.44.0 – 2026-12-01
 
 - **Show-Modus Stufe 3: echter Rundgang durch die App.** Die Show beginnt jetzt mit einem **Rundgang durch die Seitenleiste** – Nova hebt die wichtigsten Stellen (Profil, Gehirn, Themen-Modi, Proben, KI-Rat, Musik, Mitschnitt, Einstellungen, Aktivität, Farben, Wegwerf-Mail) **nacheinander live hervor** (auf schmalen Fenstern klappt sie die Seitenleiste dafür kurz auf). Und bei der Station „Gehirn" **öffnet sie wirklich das Gehirn-&-Schlüssel-Fenster** und geht die Modelle darin der Reihe nach durch (DeepSeek, Claude, Gemini, ChatGPT … Ollama), bevor sie es wieder schließt. Stopp/Esc/Überspringen beenden alles sauber und schließen offene Fenster.

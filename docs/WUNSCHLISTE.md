@@ -336,8 +336,11 @@ L) Webcrawler · plus die offenen Punkte unten.
   Untertitel-Zeile im Banner, Ueberspringen springt die ganze Station.
   — ✅ STUFE 3 in 1.44.0: echte Choreografie - neuer Sequenz-Typ „elemente" (hebt echte Seitenleisten-
   Punkte nacheinander hervor, Station „Rundgang durch die Seitenleiste") und die Gehirn-Station oeffnet
-  jetzt WIRKLICH den Gehirn-Dialog und spielt die realen Modell-Karten durch. Live geprueft. OFFEN
-  (Stufe 4): Charakter-Karussell live, Modell-Karten je Gehirn.
+  jetzt WIRKLICH den Gehirn-Dialog und spielt die realen Modell-Karten durch. Live geprueft.
+  — ✅ STUFE 4 in 1.45.0: generischer Dialog-Durchlauf - Station „Charakter" oeffnet das Charakter-
+  Fenster und spielt die 8 Persoenlichkeiten durch, Station „Modell" oeffnet den Gehirn-Dialog und hebt
+  die Modell-Kacheln hervor (nur zeigen, nie auswaehlen). Live geprueft. OFFEN (Stufe 5): Stil-Regler &
+  weitere Dialoge.
 - **AU) Mail-Programme erkennen + Einmalcodes (OTP) automatisch verwenden** [groß, SEHR sicherheitssensibel]
   (Anfrage 50): Nova soll (auf Wunsch, de/aktivierbar) **E-Mail-Programme auf dem PC erkennen** (auch
   Temp-Mail-Programme), mit Erlaubnis **Zugriff** bekommen, Mails lesen und daraus **Tagesroutinen** bauen.
