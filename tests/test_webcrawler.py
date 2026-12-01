@@ -1,0 +1,79 @@
+"""Web-Crawler-Engine (assistant/webcrawler.py). Netz ist durch einen Fake-Fetcher ersetzt -
+die Tests laufen ohne Internet."""
+from assistant import webcrawler as WC
+
+# Eine kleine, verlinkte Mini-Website im Speicher (url -> {html, titel, text}).
+SEITEN = {
+    "https://start.example/": {
+        "titel": "Start", "text": "Willkommen. Hier geht es um Katzen und Hunde.",
+        "html": '<a href="/katzen">Katzen</a> <a href="https://extern.example/hunde">Hunde</a> '
+                '<a href="https://werbung.example/x">Werbung</a>',
+    },
+    "https://start.example/katzen": {
+        "titel": "Katzen-Seite", "text": "Katzen sind tolle Haustiere. Eine Katze schnurrt.",
+        "html": '<a href="/katzen/pflege">Pflege</a>',
+    },
+    "https://start.example/katzen/pflege": {
+        "titel": "Katzenpflege", "text": "Zur Pflege einer Katze gehoert Buersten und Futter.",
+        "html": "",
+    },
+    "https://extern.example/hunde": {
+        "titel": "Hunde", "text": "Hunde bellen. Ein Hund ist treu.", "html": "",
+    },
+}
+
+
+def _fetch(url):
+    return SEITEN.get(url)
+
+
+def test_crawlt_folgt_links_und_findet_snippets():
+    d = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2)
+    besucht = d["besucht"]
+    assert "https://start.example/" in besucht
+    assert "https://start.example/katzen" in besucht           # interner Link gefolgt
+    assert "https://start.example/katzen/pflege" in besucht     # Tiefe 2 gefolgt
+    # Fokus 'Katze' -> Funde enthalten Katzen-Snippets
+    titel = [f["titel"] for f in d["funde"]]
+    assert "Katzen-Seite" in titel
+    kp = next(f for f in d["funde"] if f["titel"] == "Katzenpflege")
+    assert any("Katze" in s or "katze" in s.lower() for s in kp["snippets"])
+
+
+def test_bleibt_auf_thema_oder_domain():
+    # 'hunde' (fremde Domain) steht im Link-Text/URL -> passt NICHT zum Fokus 'Katze' und andere Domain
+    d = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=1)
+    assert "https://werbung.example/x" not in d["besucht"]      # off-topic, fremde Domain -> nicht besucht
+
+
+def test_max_seiten_wird_eingehalten():
+    d = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=2, max_tiefe=3)
+    assert len(d["besucht"]) <= 2
+
+
+def test_fortschritt_callback():
+    ereignisse = []
+    WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=5,
+              on_fortschritt=ereignisse.append)
+    typen = {e["typ"] for e in ereignisse}
+    assert "besuch" in typen and "fund" in typen
+
+
+def test_kaputte_seite_stoppt_den_crawl_nicht():
+    def fetch(url):
+        if url == "https://start.example/katzen":
+            raise RuntimeError("kaputt")
+        return SEITEN.get(url)
+    d = WC.crawle(["https://start.example/"], "Katze", fetch, max_seiten=10)
+    assert "https://start.example/" in d["besucht"]   # weiter trotz Fehler auf einer Seite
+
+
+def test_nur_http_seeds():
+    d = WC.crawle(["ftp://x", "javascript:alert(1)", "https://start.example/"], "Katze", _fetch)
+    assert d["ziele"] == ["https://start.example/"]   # nur http(s) als Start
+
+
+def test_dossier_text():
+    d = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=5)
+    md = WC.dossier_text(d)
+    assert md.startswith("# Dossier:") and "Katzen-Seite" in md and "https://start.example/" in md

@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.39.0 – 2026-12-01
+
+- **Web-Crawler (1. Stufe): Ziele durchsuchen und ein Dossier erstellen.** Gib Nova ein oder mehrere **Ziele** (ganze Webadressen ODER Suchbegriffe) und einen **Fokus** – sie durchsucht die Seiten, folgt passenden Links und **filtert die relevanten Infos** zu einem **Dossier**, das im Arbeitsordner gespeichert wird (z. B. „durchsuche diese 3 Seiten zum Thema X"). Nur **öffentlich erreichbare** Seiten, höflich begrenzt (Seiten-Obergrenze, Tiefe 2). Ehrlich: das „Deep Web" hinter Logins/Formularen lässt sich nicht auslesen, Dark Web sowieso nicht. (Nächste Stufe geplant: eigener Seiten-Reiter mit Live-Mitschauen, was gerade durchsucht wird.)
+
 ## 1.38.0 – 2026-12-01
 
 - **Fremd-Apps dürfen Nova benutzen (1. Stufe, sicher).** Externe Programme (z. B. opencode) können Nova jetzt eine Aufgabe stellen und bekommen eine Antwort – über einen **eigenen Zugangs-Schlüssel**, den du in Nova erzeugst („erstelle einen Fremd-App-Zugang für opencode") und in die App einträgst. Streng abgesichert: standardmäßig gibt es keinen Zugang, jeder Schlüssel ist einzeln widerrufbar, es läuft **nur lokal** (127.0.0.1), **Webseiten sind ausgeschlossen**, und Stufe 1 kann **nur fragen** (Nova antwortet – **keine** PC-Steuerung, keine Dateiänderungen, kein Zugriff auf Novas Geheimnisse/Code). Jede Anfrage steht im Aktivitäts-Reiter. (PC-Steuerung über diese Schnittstelle wäre eine spätere, extra freizugebende Stufe.)

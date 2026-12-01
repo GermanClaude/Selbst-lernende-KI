@@ -153,6 +153,9 @@ L) Webcrawler · plus die offenen Punkte unten.
   der Besitzer grenzt das Dark Web (illegal) bewusst aus – richtig. Das „Deep Web" (nicht indexierte
   Seiten hinter Formularen/Logins/DBs) lässt sich NICHT magisch auslesen; realistisch = normales Crawlen
   öffentlich erreichbarer Seiten + Suche. Nächster Schritt, nach dem Fremd-App-Zugang.
+  — ✅ STUFE 1 in 1.39.0: `webcrawler.py` + Werkzeug `web_crawler` (Ziele=URLs/Suchbegriffe, folgt Links,
+  Snippets, Dossier in den Arbeitsordner; SSRF-geprüft, nur öffentliche Seiten). OFFEN STUFE 2: eigener
+  Seiten-Reiter mit LIVE-Mitschauen (Fortschritts-Events sind schon da: `on_fortschritt`) + „Geister-Tippen".
 - **M) Code-Generator härten (Sicherheit + Penetrationstests):** Den Premium-Codegenerator
   (`premium-git/werkzeuge/codegenerator.py`) sicherer machen und systematisch durchtesten (Angriffe
   gegen Signatur, Freischaltliste, Admin-Token, Selbst-Update, Entschlüsselung). Zudem mit den neuen
