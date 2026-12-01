@@ -196,7 +196,10 @@ L) Webcrawler · plus die offenen Punkte unten.
 - **AC) Fremd-Apps dürfen Werkzeuge beisteuern & den PC steuern – streng gesandboxt** [groß, sicher.]:
   Apps wie FreeBuf/opencode registrieren eigene Werkzeuge bei Nova und können über Nova den PC steuern,
   ABER unter Novas Sicherheitsprotokoll: KEIN Zugriff auf Novas Code, interne Infos, Premium-Inhalte,
-  Jailbreaks. „Wie Nova, aber nicht jailbreakbar." Defensiv, beaufsichtigt bauen. (Anfrage 29)
+  Jailbreaks. „Wie Nova, aber nicht jailbreakbar." Defensiv, beaufsichtigt bauen. (Anfrage 29/47)
+  **Konzept liegt bereit:** `docs/EXTERN-ZUGANG-ENTWURF.md` (Threat-Model + harte Regeln: standardmäßig
+  aus, Schlüssel je App, Scopes, nur 127.0.0.1, KEINE Websites, läuft durch die Berechtigungs-Schicht,
+  Audit-Log). Offen: Besitzer-Entscheidungen (Websites nein?, welche Apps/Scopes, Freigabe Stufe 1).
 - **AD) Härtung gegen Extraktion + Selbstschutz** [groß, defensiv]: nahezu unmöglich, an Code/Premium/
   Jailbreaks/Brute-Force/Injection zu kommen; Nova ERKENNT Versuche und schließt sich zum Selbstschutz.
   Passt zur harten Grenze (rein defensiv). Vorsicht: Fehlalarm-Selbstschluss vermeiden. (Anfrage 30)
