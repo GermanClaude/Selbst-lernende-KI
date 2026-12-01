@@ -37,3 +37,32 @@ def test_gefaehrliche_oder_unbekannte_einstellung_abgelehnt(tmp_path):
     # vollzugriff ist bewusst NICHT im Schema -> ueber das Panel nicht setzbar
     assert not E.schreiben(tmp_path, cfg, "permissions", "vollzugriff", True)["ok"]
     assert not E.schreiben(tmp_path, cfg, "voice", "gibtsnicht", "x")["ok"]
+
+
+def test_schema_integritaet(tmp_path):
+    """Jeder Schema-Eintrag muss auf ein ECHTES Config-Feld passenden Typs zeigen - ein Tippfehler
+    im Schema wuerde einen Schalter sonst still wirkungslos machen (lesen zeigt None, schreiben
+    legt ein totes Attribut an)."""
+    cfg = load_config(tmp_path)
+    erwartet = {"bool": bool, "int": int, "choice": str, "text": str}
+    for (section, key, label, typ, optionen) in E.SCHEMA:
+        assert typ in erwartet, f"unbekannter Typ {typ} bei {section}.{key}"
+        assert label and isinstance(label, str)
+        sek = getattr(cfg, section, None)
+        assert sek is not None and hasattr(sek, key), f"{section}.{key} gibt es in der Config nicht"
+        wert = getattr(sek, key)
+        if wert is not None:
+            assert isinstance(wert, erwartet[typ]), f"{section}.{key}: {type(wert).__name__} statt {typ}"
+        if typ == "choice":
+            assert optionen, f"choice {section}.{key} ohne Optionen"
+            if wert is not None:
+                assert wert in optionen, f"Standard {wert!r} nicht in Optionen von {section}.{key}"
+        else:
+            assert optionen is None, f"{section}.{key} ({typ}) sollte keine Optionen haben"
+
+
+def test_schreiben_unbekannter_abschnitt_wird_abgelehnt(tmp_path):
+    cfg = load_config(tmp_path)
+    # ein nicht im Schema stehendes Feld darf NIE geschrieben werden (auch wenn es die Config gaebe)
+    assert not E.schreiben(tmp_path, cfg, "permissions", "safe_mode", False)["ok"]
+    assert not E.schreiben(tmp_path, cfg, "voice", "gibtsnichtXY", "x")["ok"]

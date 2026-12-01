@@ -31,3 +31,25 @@ def test_build_provider_nimmt_groq(tmp_path, cfg):
     assert "groq.com" in cfg.groq.base_url            # Adresse der Groq-API
     assert cfg.groq.model                               # ein Standard-Modell ist gesetzt
     mem.close()
+
+
+def test_groq_modelle_konsistent_und_normalisierung():
+    import types
+    from assistant import modelle
+    from assistant.config import DEFAULT_GROQ_MODEL, GROQ_BASE_URL
+
+    ids = [m["id"] for m in modelle.GROQ_MODELLE]
+    assert DEFAULT_GROQ_MODEL in ids, "Standard-Groq-Modell fehlt in der Liste"
+    for m in modelle.GROQ_MODELLE:                      # gleiche Felder wie bei den anderen Modellen
+        for feld in ("id", "name", "kurz", "info", "preis", "sieht_bilder", "denkt"):
+            assert feld in m, f"Feld {feld} fehlt bei Groq-Modell {m.get('id')}"
+
+    # normalisiere_groq: leeres/unsinniges Modell -> Standard; Grenzwerte werden geklemmt
+    g = types.SimpleNamespace(model="  ", denken="tief", base_url="ftp://x",
+                              max_tokens=10_000_000, temperature=99)
+    modelle.normalisiere_groq(g)
+    assert g.model == DEFAULT_GROQ_MODEL
+    assert g.base_url == GROQ_BASE_URL and g.base_url.startswith("https://")
+    assert 512 <= g.max_tokens <= 32768
+    assert 0.0 <= g.temperature <= 2.0
+    assert g.denken == "aus"
