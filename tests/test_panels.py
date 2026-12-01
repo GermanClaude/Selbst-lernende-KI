@@ -195,3 +195,20 @@ def test_api_appearance_route_setzt_blasenfarbe(server):
     code, r = _req(server, "/api/appearance", {"blase_ich": "#123456"})
     assert code == 200 and r["ok"]
     assert "#123456" in server.controller.custom_css()   # Route -> aussehen.save -> /custom.css
+
+
+def test_jeder_sidebar_reiter_hat_ein_panel():
+    """Jeder Seitenleisten-Knopf (data-werkzeug=...) muss ein Panel im MODI-Objekt haben -
+    sonst waere es ein toter Knopf, der nichts oeffnet."""
+    import re
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "assistant" / "app" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    werkzeuge = set(re.findall(r'data-werkzeug="([a-z]+)"', html))
+    assert {"aktivitaet", "farben"} <= werkzeuge        # die heute Nacht neuen Reiter
+    block = re.search(r"const MODI = \{(.*?)\n    \};", js, re.S)
+    assert block, "MODI-Objekt nicht gefunden"
+    modi_keys = set(re.findall(r"\n      ([a-z]+): \{", block.group(1)))
+    fehlend = werkzeuge - modi_keys
+    assert not fehlend, f"Sidebar-Knopf ohne passendes Panel: {sorted(fehlend)}"
