@@ -610,3 +610,13 @@ noch zu bauen):
   Modelle. FLAG (Inhalte): generative Bild/Video-Modelle nur für erlaubte Inhalte – **keine** nicht
   einvernehmlichen/irreführenden Deepfakes realer Personen, kein Jugendschutz-Verstoß; Herkunfts-/
   Wasserzeichen-Hinweise beachten. Erst Repo ansehen, dann einbauen (kein ungeprüfter Fremd-Code).
+- **CX) Transkriptions-Modell umschaltbar (schnell ↔ genauer)** [klein-mittel] (Anfrage 2026-12-02): Für
+  die Sprach-zu-Text-Erkennung soll man zwischen dem **schnellen** und einem **langsameren, aber genaueren**
+  Modell wechseln können, und bessere Alternativen prüfen. STAND im Code: alles läuft lokal über
+  **faster-whisper**. Die **Spracheingabe (F2)** nutzt bereits `voice.whisper_modell` (Default `small`) – ist
+  also schon umstellbar, aber **ohne bequeme UI**. Der **Mitschnitt** (`mitschnitt.py`) nutzt dagegen
+  **fest `"small"`** (Zeile ~314). TODO: (1) beide auf dieselbe Einstellung legen; (2) im Sprach-/Mitschnitt-
+  Reiter einen **Schalter „schnell (small/base) ↔ genau (medium/large-v3)"** (optional distil-large-v3 =
+  schneller bei fast gleicher Güte); (3) ehrlich dazuschreiben: größer = **genauer, aber langsamer + größerer
+  Download + mehr RAM**, Modell wird beim ersten Mal geladen. Alternativen zum Prüfen: distil-whisper,
+  whisper.cpp, Vosk (offline, klein). Deutsch profitiert spürbar von medium/large.
