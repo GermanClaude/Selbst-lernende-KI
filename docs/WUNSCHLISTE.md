@@ -701,3 +701,17 @@ noch zu bauen):
   freigegebene Software, Interoperabilität, Softwareerhaltung) — **kein** Knacken fremder/geschützter
   Software; Lizenzen kommerzieller Tools einhalten. ⚠️ Es kursieren **gefälschte Kopien/Trojaner** → nur aus
   offizieller Quelle (`morluto/rea`, `rea.tools`, npm `rea-agents`) beziehen, nie von Mirrors.
+
+- **DC) „Nova ohne Rechner" – Cloud-/Server-Version (Handy-only)** [sehr groß] (Anfrage 2026-12-03,
+  Vergleich: Wettbewerber **James Cloud / packstart** kündigt genau das an). Einige der Punkte als Ziel
+  aufgenommen – **das mit den Servern ist noch OFFEN** (Hosting-Ort, Kosten, Datenschutz/DSGVO, Betrieb):
+  - **Kein eigener Rechner nötig – nur das Handy.** Nova läuft auf einem Server, Bedienung per App. ⚠️ OFFEN:
+    wo gehostet (eigener Server in **Deutschland**?), Betriebskosten, Datenschutz, Skalierung, Sicherheit.
+  - **Mit dem eigenen Claude-/ChatGPT-Abo** nutzbar (Schlüssel/Abo des Nutzers, nicht unseres).
+  - **Abo direkt in der App** (z. B. kurzer Gratis-Test, danach günstiger Monatspreis) – genaue Preise/Modell
+    noch zu entscheiden; nicht einfach vom Wettbewerber übernehmen.
+  - **iPhone und Android** (Android ist in Arbeit/geplant, iOS = eigener großer Brocken, siehe Einplanung).
+  - **Pakete/Premium direkt in der App** kaufen **und** „schon gekauft? in der App freischalten".
+  - **Mit eigenem Rechner bleibt die App kostenlos** – klare Positionierung: lokal = gratis, Cloud = bezahlt
+    (deckt Serverkosten). Der lokale Weg bleibt der Standard; die Cloud ist das Zusatzangebot für Handy-only.
+  — Hinweis: Dies ist eine **Vision/Benchmark**, noch kein Bauauftrag; die Server-Frage zuerst klären.
