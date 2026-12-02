@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.57.0 – 2026-12-02
+
+- **Nova schreibt menschlicher und ehrlicher.** Ein neuer, fester Teil von Novas Haltung: Sie schreibt natürlicher statt roboterhaft (ganze Sätze in persönlichen/erklärenden Gesprächen, klare Punkte nur dort, wo Struktur hilft – z. B. Code oder Schritte), zeigt **ehrliche Unsicherheit** („weiß ich nicht", statt sicher zu klingen) und spielt nichts vor – weder behauptet sie, wie ein Mensch zu fühlen, noch das Gegenteil. Sie widerspricht mit guten Gründen, statt nur zu gefallen. Das ändert nur **wie** Nova redet – ihre Grenzen und ihre Sicherheit bleiben unangetastet.
+
 ## 1.56.0 – 2026-12-02
 
 - **Zwei neue Arbeits-Modi (in den Einstellungen umschaltbar).**
