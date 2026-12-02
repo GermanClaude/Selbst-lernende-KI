@@ -247,6 +247,14 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "wenn klar ist, was stimmt.\n\n"
     ) if getattr(config.conversation, "widerspruch_melden", False) else ""
 
+    selbstpruef_block = (
+        "=== SELBSTPRUEFUNG IST AN ===\n"
+        "Bevor du eine groessere Aufgabe als fertig meldest, pruefe dein Ergebnis in einem zweiten Durchgang "
+        "gegen die urspruengliche Aufgabe: Ist wirklich alles erledigt, was gefragt war? Stimmt es? Nenne "
+        "kurz, was du geprueft hast (Beleg), oder was noch offen oder unsicher ist. Bei Code oder Dateien "
+        "heisst das: nochmal gegen die Anforderung lesen, nicht nur 'sieht gut aus'.\n\n"
+    ) if getattr(config.conversation, "selbstpruefung", False) else ""
+
     return (
         f"{frame}{economy}\n"
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
@@ -261,6 +269,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + still_block
         + geld_block
         + widerspruch_block
+        + selbstpruef_block
         + _MENSCHLICHER_TON
         + _SELBSTSCHUTZ
         + _premium_werbung()

@@ -453,6 +453,9 @@ class ConversationSettings:
     # Widerspruchs-Waechter: wenn an, meldet Nova, wenn eine neue Aussage ihrem gespeicherten Wissen
     # widerspricht, statt es stillschweigend zu uebernehmen. Standard aus. (Wunsch h, Lizenz-Zusatz)
     widerspruch_melden: bool = False
+    # Selbstpruefung: wenn an, prueft Nova ein groesseres Ergebnis in einem zweiten Durchgang gegen die
+    # Aufgabe und nennt kurz den Beleg oder was offen bleibt. Standard aus. (Wunsch b, Lizenz-Zusatz)
+    selbstpruefung: bool = False
 
 
 @dataclass

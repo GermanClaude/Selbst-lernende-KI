@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.60.0 – 2026-12-02
+
+- **Selbstprüfung mit Beleg (neuer Schalter in den Einstellungen).** Ist er an, prüft Nova ein größeres Ergebnis vor dem „fertig" noch einmal gegen die ursprüngliche Aufgabe – ist wirklich alles erledigt, stimmt es? – und sagt kurz, was sie geprüft hat oder was noch offen ist. Standard aus.
+
 ## 1.59.0 – 2026-12-02
 
 - **Drei neue Sorgfalts-Helfer (in den Einstellungen).**
