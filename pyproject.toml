@@ -20,7 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 voice = ["SpeechRecognition>=3.10", "pyttsx3>=2.90", "sounddevice>=0.4"]
-pc = ["pyautogui>=0.9.54"]
+pc = ["pyautogui>=0.9.54", "mss>=9.0"]  # mss: Bildschirmaufnahme fuer die Texterkennung (statt PowerShell-GDI)
 sehen = [
   "numpy>=2.0", "mss>=9.0", "pillow>=10",
   "dxcam==0.3.0 ; sys_platform == 'win32' and platform_machine == 'AMD64'",

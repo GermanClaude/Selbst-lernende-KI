@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 TIMEOUT = 45.0
 
@@ -305,9 +306,16 @@ function Warte($op, [Type]$typ) { $t = $asTask.MakeGenericMethod($typ).Invoke($n
 $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $x0 = $b.X; $y0 = $b.Y
 if ($A.bereich) { $x0 = [int]$A.bereich[0]; $y0 = [int]$A.bereich[1]; $bw = [int]$A.bereich[2]; $bh = [int]$A.bereich[3] } else { $bw = $b.Width; $bh = $b.Height }
-$bmp = New-Object System.Drawing.Bitmap $bw, $bh
-$g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x0, $y0, 0, 0, $bmp.Size); $g.Dispose()
-$ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose(); $ms.Position = 0
+if ($A.bildpfad) {
+  # Das Bild wurde schon mit mss (Python) aufgenommen - kein GDI-CopyFromScreen (Defender-AMSI-Fehlalarm).
+  $bytes = [System.IO.File]::ReadAllBytes([string]$A.bildpfad)
+  $ms = New-Object System.IO.MemoryStream (,$bytes)
+} else {
+  $bmp = New-Object System.Drawing.Bitmap $bw, $bh
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x0, $y0, 0, 0, $bmp.Size); $g.Dispose()
+  $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+$ms.Position = 0
 $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
 $dec = Warte ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
 $sb = Warte ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
@@ -473,6 +481,36 @@ def punkt_im_eigenen_fenster(x: int, y: int, ki_name: str = "Nova") -> bool:
         return False
 
 
+def _mss_screenshot_png(bereich: list | None) -> tuple[str, list] | None:
+    """Bildschirm mit mss aufnehmen und als PNG-Datei ablegen. Ersetzt den PowerShell-GDI-Weg
+    (`CopyFromScreen`), der bei Windows Defender einen AMSI-Fehlalarm ausloest ("EmpireGetScreenshot").
+
+    Gibt (pfad, [x0, y0, breite, hoehe]) zurueck - x0/y0 ist der Ursprung der Aufnahme (fuer die
+    Koordinaten-Umrechnung), oder None, wenn mss fehlt oder die Aufnahme nicht klappt. Dann faellt der
+    Aufrufer auf den bisherigen PowerShell-Weg zurueck, damit die App auch ohne mss weiterlaeuft.
+    """
+    try:
+        import mss as _mss            # noqa: PLC0415 - optionales Paket, nur wenn installiert
+        import mss.tools as _mtools    # noqa: PLC0415
+    except ModuleNotFoundError:
+        return None
+    try:
+        with _mss.MSS() as sct:        # mss.MSS() (mss.mss() ist veraltet)
+            if bereich and len(bereich) >= 4:
+                x0, y0 = int(bereich[0]), int(bereich[1])
+                mon = {"left": x0, "top": y0, "width": int(bereich[2]), "height": int(bereich[3])}
+            else:
+                mon = sct.monitors[0]  # ganzer virtueller Bildschirm, inkl. negativer Koordinaten
+                x0, y0 = int(mon["left"]), int(mon["top"])
+            bild = sct.grab(mon)
+            fd, pfad = tempfile.mkstemp(prefix="nova_ocr_", suffix=".png")
+            os.close(fd)
+            _mtools.to_png(bild.rgb, bild.size, output=pfad)
+        return pfad, [x0, y0, int(bild.size.width), int(bild.size.height)]
+    except Exception:  # noqa: BLE001 - jede mss-/Datei-Panne -> PowerShell-Rueckfall
+        return None
+
+
 def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subprocess.run,
                ki_name: str = "Nova") -> object:
     """Fuehrt ein Steuer-Skript aus. Die Angaben gehen als JSON in NOVA_ARGS - nie in den Skripttext."""
@@ -480,31 +518,47 @@ def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subp
         raise SteuerFehler("Das geht nur unter Windows.")
     from .geheimnisse import umgebung_ohne_geheimnisse
 
-    text = _VORSPANN + SKRIPTE[skript]
-    env = umgebung_ohne_geheimnisse()
-    env["NOVA_ARGS"] = json.dumps({"eigen_pid": os.getpid(), "eigen_titel": eigene_titel(ki_name), **argumente},
-                                  ensure_ascii=False)
-    kodiert = base64.b64encode(text.encode("utf-16-le")).decode("ascii")
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    # Bildschirmaufnahme fuer die Texterkennung mit mss statt PowerShell-GDI (Defender-AMSI-Fehlalarm).
+    # Klappt mss nicht, bleibt bildpfad leer und das Skript nutzt wie bisher CopyFromScreen.
+    argumente = dict(argumente)
+    temp_png = None
+    if skript == "ocr":
+        shot = _mss_screenshot_png(argumente.get("bereich"))
+        if shot:
+            temp_png, argumente["bereich"] = shot[0], shot[1]
+            argumente["bildpfad"] = temp_png
     try:
-        r = lauf(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
-                  "-EncodedCommand", kodiert], capture_output=True, timeout=timeout, env=env, creationflags=flags)
-    except subprocess.TimeoutExpired as exc:
-        raise SteuerFehler(f"Windows hat nicht rechtzeitig geantwortet ({int(timeout)} s).") from exc
-    except OSError as exc:
-        raise SteuerFehler(f"PowerShell liess sich nicht starten ({exc}).") from exc
-    aus = (r.stdout or b"").decode("utf-8", errors="replace").strip()
-    if r.returncode != 0 or not aus:
-        fehler = (r.stderr or b"").decode("utf-8", errors="replace")
-        # PowerShell schreibt Fehler als CLIXML/mehrzeilig - die eigentliche Meldung herausziehen
-        import re
+        text = _VORSPANN + SKRIPTE[skript]
+        env = umgebung_ohne_geheimnisse()
+        env["NOVA_ARGS"] = json.dumps({"eigen_pid": os.getpid(), "eigen_titel": eigene_titel(ki_name), **argumente},
+                                      ensure_ascii=False)
+        kodiert = base64.b64encode(text.encode("utf-16-le")).decode("ascii")
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            r = lauf(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+                      "-EncodedCommand", kodiert], capture_output=True, timeout=timeout, env=env, creationflags=flags)
+        except subprocess.TimeoutExpired as exc:
+            raise SteuerFehler(f"Windows hat nicht rechtzeitig geantwortet ({int(timeout)} s).") from exc
+        except OSError as exc:
+            raise SteuerFehler(f"PowerShell liess sich nicht starten ({exc}).") from exc
+        aus = (r.stdout or b"").decode("utf-8", errors="replace").strip()
+        if r.returncode != 0 or not aus:
+            fehler = (r.stderr or b"").decode("utf-8", errors="replace")
+            # PowerShell schreibt Fehler als CLIXML/mehrzeilig - die eigentliche Meldung herausziehen
+            import re
 
-        meldung = re.findall(r"<S S=\"Error\">(.*?)</S>", fehler)
-        text = " ".join(meldung).replace("_x000D__x000A_", " ") if meldung else fehler
-        text = re.split(r"\s(?:In Zeile:|At line:|Bei Zeile:)", text)[0]   # PowerShell-Fundstelle weglassen
-        text = re.sub(r"\s+", " ", text).strip()
-        raise SteuerFehler(text[:400] or "Das ging nicht.")
-    try:
-        return json.loads(aus.splitlines()[-1])
-    except ValueError as exc:
-        raise SteuerFehler(f"Unerwartete Antwort von Windows: {aus[:200]}") from exc
+            meldung = re.findall(r"<S S=\"Error\">(.*?)</S>", fehler)
+            text = " ".join(meldung).replace("_x000D__x000A_", " ") if meldung else fehler
+            text = re.split(r"\s(?:In Zeile:|At line:|Bei Zeile:)", text)[0]   # PowerShell-Fundstelle weglassen
+            text = re.sub(r"\s+", " ", text).strip()
+            raise SteuerFehler(text[:400] or "Das ging nicht.")
+        try:
+            return json.loads(aus.splitlines()[-1])
+        except ValueError as exc:
+            raise SteuerFehler(f"Unerwartete Antwort von Windows: {aus[:200]}") from exc
+    finally:
+        if temp_png:
+            try:
+                os.remove(temp_png)
+            except OSError:
+                pass

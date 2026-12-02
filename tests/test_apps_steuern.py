@@ -145,3 +145,72 @@ def test_powershell_skripte_ohne_syntaxfehler(skript, tmp_path):
     r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", pruefung, str(datei)],
                        capture_output=True, text=True, timeout=60)
     assert r.stdout.strip() == "", r.stdout
+
+
+# -- Bildschirmaufnahme fuer die Texterkennung: mss statt PowerShell-GDI (Defender-AMSI-Fehlalarm) ----
+def _env_args(gesehen):
+    return json.loads(gesehen["env"]["NOVA_ARGS"])
+
+
+def test_ocr_nutzt_mss_statt_gdi_screenshot(monkeypatch, tmp_path):
+    # mss-Aufnahme vortaeuschen: eine echte (leere) PNG-Datei, die ausfuehren danach aufraeumen soll.
+    fake_png = tmp_path / "shot.png"
+    fake_png.write_bytes(b"\x89PNG\r\n")
+    monkeypatch.setattr(W, "_mss_screenshot_png", lambda bereich: (str(fake_png), [-1920, 0, 5360, 1440]))
+    gesehen = {}
+
+    def lauf(befehl, **kw):
+        gesehen["env"] = kw["env"]
+        gesehen["png_da_waehrend_lauf"] = fake_png.exists()
+        return SimpleNamespace(returncode=0, stdout=b'{"zeilen": []}', stderr=b"")
+
+    W.ausfuehren("ocr", {"aktion": "lesen"}, lauf=lauf)
+    args = _env_args(gesehen)
+    assert args["bildpfad"] == str(fake_png) and args["bereich"] == [-1920, 0, 5360, 1440]
+    assert gesehen["png_da_waehrend_lauf"] is True       # PowerShell bekommt das Bild
+    assert not fake_png.exists()                          # danach aufgeraeumt
+
+
+def test_ocr_faellt_auf_powershell_zurueck_ohne_mss(monkeypatch):
+    monkeypatch.setattr(W, "_mss_screenshot_png", lambda bereich: None)   # mss fehlt / Panne
+    gesehen = {}
+
+    def lauf(befehl, **kw):
+        gesehen["env"] = kw["env"]
+        return SimpleNamespace(returncode=0, stdout=b'{"zeilen": []}', stderr=b"")
+
+    W.ausfuehren("ocr", {"aktion": "lesen"}, lauf=lauf)
+    assert "bildpfad" not in _env_args(gesehen)           # dann nutzt das Skript CopyFromScreen
+
+
+def test_nicht_ocr_bekommt_keinen_bildpfad(monkeypatch):
+    def nie(bereich):
+        raise AssertionError("mss darf nur fuer OCR aufgenommen werden")
+    monkeypatch.setattr(W, "_mss_screenshot_png", nie)
+    gesehen = {}
+
+    def lauf(befehl, **kw):
+        gesehen["env"] = kw["env"]
+        return SimpleNamespace(returncode=0, stdout=b'{"ok": true}', stderr=b"")
+
+    W.ausfuehren("maus", {"aktion": "bewegen", "x": 1, "y": 2}, lauf=lauf)
+    assert "bildpfad" not in _env_args(gesehen)
+
+
+def test_mss_screenshot_erzeugt_echtes_png():
+    pytest.importorskip("mss")
+    r = W._mss_screenshot_png(None)
+    if r is None:
+        pytest.skip("kein Bildschirm fuer mss (z.B. headless)")
+    pfad, bereich = r
+    try:
+        import os
+        assert os.path.getsize(pfad) > 100          # echte PNG-Daten
+        assert len(bereich) == 4 and bereich[2] > 0 and bereich[3] > 0
+        assert open(pfad, "rb").read(4) == b"\x89PNG"
+    finally:
+        import os
+        try:
+            os.remove(pfad)
+        except OSError:
+            pass

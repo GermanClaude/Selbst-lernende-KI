@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.71.0 – 2026-12-03
+
+- **Bildschirm-Texterkennung ohne Virenscanner-Fehlalarm.** Wenn Nova den Bildschirm „liest" (Texterkennung, um z. B. auf einen bestimmten Text zu klicken), hat Windows Defender bisher gelegentlich fälschlich Alarm geschlagen („HackTool"), weil die alte Aufnahme-Technik (ein PowerShell-Befehl) wie ein bekanntes Hacker-Werkzeug aussah. Nova nimmt den Bildschirm jetzt über die saubere Bibliothek **mss** auf – gleiches Ergebnis, aber **kein Fehlalarm** mehr. Fehlt mss, nutzt Nova automatisch weiter den alten Weg, damit alles ohne Zusatz-Installation läuft. (Für Technik-Interessierte: betrifft die Texterkennung in der PC-Steuerung; die Bildgröße/Rückgabe bleibt gleich.)
+
 ## 1.70.0 – 2026-12-02
 
 - **Neu: Mail-Client – lies deine echten Postfächer direkt in Nova (erste Stufe).** Unter „Mail-Client" kannst du **mehrere E-Mail-Konten** einrichten (GMX, Gmail, Outlook, Web.de, Yahoo, iCloud, T-Online … werden automatisch erkannt) und deine Nachrichten lesen. Du trägst nur deine E-Mail-Adresse und ein **App-Passwort** ein – den Server füllt Nova selbst aus (bei Bedarf unter „Erweitert" anpassbar). Dann öffnest du den Posteingang, siehst Absender, Betreff und Datum und kannst jede Mail im Volltext lesen. Enthält eine Mail einen **Einmalcode (OTP)**, zeigt Nova ihn an und bietet „kopieren" an – trägt ihn aber **nie** von selbst ein. **Wichtig & sicher:** Diese Stufe **liest nur** – es wird nichts gelöscht, verschoben, als gelesen markiert oder gesendet. Dein Passwort bleibt nur lokal auf deinem PC und geht nie an die KI. (Senden/Aufräumen kommt als nächste Stufe und fragt dann jedes Mal vorher nach.)
