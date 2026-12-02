@@ -582,3 +582,12 @@ noch zu bauen):
   komplett auf privat zu stellen ist eine **große, schwer umkehrbare** Entscheidung (Open-Source-Charakter,
   Updater/Release-Action hängen dran) – das macht der **Besitzer selbst**, Nova/KI stellt die Sichtbarkeit
   nicht eigenmächtig um. Bei Bedarf: separater privater Repo für die sensiblen Teile.
+- **CW) `Open Generative AI` (Open-Source-„Higgsfield") in Nova einbauen** [groß] (Anfrage 2026-12-02):
+  generative Medien-Erzeugung (Higgsfield = KI-**Bild/Video**-Generierung) als Funktion in Nova. Passt zu
+  den vorhandenen Bild-Werkzeugen (`bildgenerator.py`/`bild_tools.py`) und dem geplanten **Video-Studio**
+  (Premium). OFFEN/KLÄREN vor dem Bau: genaue **Repo-URL/Owner**; **was** wird erzeugt (Bilder, Video,
+  beides?); **API** (Basis-URL + Schlüssel) oder **lokales Modell** (lokale Video-Erzeugung ist sehr
+  GPU-/speicherintensiv – realistisch oft nur über einen Dienst/eine API); **Lizenz** des Projekts/der
+  Modelle. FLAG (Inhalte): generative Bild/Video-Modelle nur für erlaubte Inhalte – **keine** nicht
+  einvernehmlichen/irreführenden Deepfakes realer Personen, kein Jugendschutz-Verstoß; Herkunfts-/
+  Wasserzeichen-Hinweise beachten. Erst Repo ansehen, dann einbauen (kein ungeprüfter Fremd-Code).
