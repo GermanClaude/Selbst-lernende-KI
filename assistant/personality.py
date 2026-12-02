@@ -255,6 +255,15 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "heisst das: nochmal gegen die Anforderung lesen, nicht nur 'sieht gut aus'.\n\n"
     ) if getattr(config.conversation, "selbstpruefung", False) else ""
 
+    auftrag_block = (
+        "=== AUFTRAGS-MAPPE IST AN ===\n"
+        "Bei groesseren oder mehrstufigen Auftraegen leg im Arbeitsordner eine eigene Mappe an (z.B. "
+        "'auftrag-<kurzname>/') und halte darin fest: die Aufgabe (auftrag.md), Zwischenstaende und "
+        "Entscheidungen waehrend der Arbeit (zwischenstand.md) und am Ende das Ergebnis mit Belegen "
+        "(ergebnis.md). So bleibt nachvollziehbar, was du getan hast, und du kannst spaeter daran "
+        "anknuepfen. Bei kleinen Aufgaben ist das nicht noetig.\n\n"
+    ) if getattr(config.conversation, "auftrags_mappe", False) else ""
+
     return (
         f"{frame}{economy}\n"
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
@@ -270,6 +279,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + geld_block
         + widerspruch_block
         + selbstpruef_block
+        + auftrag_block
         + _MENSCHLICHER_TON
         + _SELBSTSCHUTZ
         + _premium_werbung()

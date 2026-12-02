@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.62.0 – 2026-12-02
+
+- **Auftrags-Mappe (neuer Schalter in den Einstellungen).** Ist er an, legt Nova bei größeren oder mehrstufigen Aufträgen im Arbeitsordner eine eigene Mappe an und hält darin die Aufgabe, Zwischenstände und das Ergebnis mit Belegen fest – so bleibt nachvollziehbar, was sie getan hat, und sie kann später daran anknüpfen. Bei kleinen Aufgaben passiert nichts. Standard aus.
+
 ## 1.61.0 – 2026-12-02
 
 - **Hintergrundbild direkt im Farben-Panel wählbar.** Bisher konntest du ein Hintergrundbild nur über Nova setzen – jetzt gibt es im Reiter „Nachrichten-Farben" einen Knopf **„Bild wählen …"**: eigenes Bild (PNG, JPG, WebP oder GIF) aussuchen, mit einem **Schieberegler** den dunklen Schleier davor einstellen (damit der Text lesbar bleibt) und per **„Entfernen"** wieder abschalten. Das Bild bleibt nur auf deinem PC und wird bei Updates nie überschrieben.

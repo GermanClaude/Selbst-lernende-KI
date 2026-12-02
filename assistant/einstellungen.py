@@ -28,6 +28,7 @@ SCHEMA = [
     ("conversation", "geld_doppelblick", "Geld-Doppelblick (Beträge/Rechnungen zweimal gegenrechnen)", "bool", None),
     ("conversation", "widerspruch_melden", "Widerspruchs-Wächter (meldet Widersprüche zum Gespeicherten)", "bool", None),
     ("conversation", "selbstpruefung", "Selbstprüfung (Ergebnis zweites Mal gegen die Aufgabe prüfen)", "bool", None),
+    ("conversation", "auftrags_mappe", "Auftrags-Mappe (bei großen Aufträgen Ordner mit Aufgabe/Stand/Ergebnis)", "bool", None),
 ]
 
 

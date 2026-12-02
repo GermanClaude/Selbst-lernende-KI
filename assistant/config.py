@@ -456,6 +456,9 @@ class ConversationSettings:
     # Selbstpruefung: wenn an, prueft Nova ein groesseres Ergebnis in einem zweiten Durchgang gegen die
     # Aufgabe und nennt kurz den Beleg oder was offen bleibt. Standard aus. (Wunsch b, Lizenz-Zusatz)
     selbstpruefung: bool = False
+    # Auftrags-Mappe: wenn an, legt Nova bei groesseren Auftraegen eine Mappe im Arbeitsordner an
+    # (Aufgabe, Zwischenstaende, Ergebnis mit Belegen). Standard aus. (Wunsch c, Lizenz-Zusatz)
+    auftrags_mappe: bool = False
 
 
 @dataclass
