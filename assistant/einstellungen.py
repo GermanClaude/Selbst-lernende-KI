@@ -23,6 +23,8 @@ SCHEMA = [
     ("conversation", "max_werkzeug_runden", "Max. Werkzeug-Schritte pro Nachricht (0 = unbegrenzt)", "int", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
+    ("conversation", "erklaer_modus", "Erklär-Modus (erklärt jeden Schritt in einfachen Worten)", "bool", None),
+    ("conversation", "still_modus", "Stillarbeits-Modus (ohne Zwischenfragen, Rückfragen gebündelt am Ende)", "bool", None),
 ]
 
 

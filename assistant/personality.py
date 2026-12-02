@@ -192,6 +192,22 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "nicht heimlich Maus/Tastatur.\n\n"
     ) if getattr(config.conversation, "hintergrund_modus", False) else ""
 
+    erklaer_block = (
+        "=== ERKLAER-MODUS IST AN ===\n"
+        "Erklaere waehrend der Arbeit jeden wichtigen Schritt kurz in einfachen, alltagstauglichen Worten: "
+        "was du gerade tust und warum (z.B. 'Ich oeffne jetzt die Datei X, um darin Y zu aendern'). Halte die "
+        "Erklaerungen knapp und verstaendlich auch fuer Nicht-Fachleute, ohne unnoetigen Fachjargon. Die "
+        "eigentliche Aufgabe fuehrst du normal aus; die Erklaerung kommt zusaetzlich, nicht statt der Arbeit.\n\n"
+    ) if getattr(config.conversation, "erklaer_modus", False) else ""
+
+    still_block = (
+        "=== STILLARBEITS-MODUS IST AN ===\n"
+        "Arbeite moeglichst ruhig und ohne Zwischenfragen durch. Inhaltliche Rueckfragen, Unklarheiten und "
+        "offene Entscheidungen SAMMELST du und stellst sie gebuendelt AM ENDE als kurze Liste, statt "
+        "zwischendurch nachzuhaken. WICHTIGE AUSNAHME: sicherheitsrelevante Bestaetigungen vor riskanten oder "
+        "unumkehrbaren Schritten laufen WEITER sofort wie gewohnt - die sammelst du NICHT auf.\n\n"
+    ) if getattr(config.conversation, "still_modus", False) else ""
+
     return (
         f"{frame}{economy}\n"
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
@@ -202,6 +218,8 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + workspace_block
         + handy_block
         + hintergrund_block
+        + erklaer_block
+        + still_block
         + _SELBSTSCHUTZ
         + _premium_werbung()
         + _gemeinschaft_block()

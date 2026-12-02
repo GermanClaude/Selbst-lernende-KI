@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.56.0 – 2026-12-02
+
+- **Zwei neue Arbeits-Modi (in den Einstellungen umschaltbar).**
+  - **Erklär-Modus:** Nova erklärt dir *während* der Arbeit jeden wichtigen Schritt in einfachen Worten – was sie gerade tut und warum, ohne Fachjargon. Gut, um mitzulernen oder nachzuvollziehen, was passiert.
+  - **Stillarbeits-Modus:** Nova arbeitet möglichst ruhig durch, ohne ständig nachzufragen, und sammelt inhaltliche Rückfragen gebündelt für das Ende. Wichtig: Sicherheits-Rückfragen vor riskanten Schritten kommen weiterhin sofort – die werden nie aufgeschoben.
+  Beide sind standardmäßig aus und ändern nur, *wie* Nova mit dir redet, nicht ihre Grenzen.
+
 ## 1.55.0 – 2026-12-02
 
 - **Blanke KI: Dateien und Bilder anhängen.** Im blanken KI-Fenster gibt es jetzt eine Büroklammer: du kannst **Bilder** anhängen (die KI sieht sie, wenn ihr Modell das kann) und **Textdateien** (ihr Inhalt wird der Nachricht beigelegt). Mehrere auf einmal, Vorschau als kleine Chips mit „×" zum Entfernen, und ein Bild aus der Zwischenablage fügst du mit **Strg+V** direkt ein. Alles bleibt im selben, von Nova losgelösten Fenster – nichts davon landet in Novas Gedächtnis oder Protokollen.

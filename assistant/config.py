@@ -440,6 +440,13 @@ class ConversationSettings:
     # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
     # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)
     hintergrund_modus: bool = False
+    # Erklaer-Modus: wenn an, erklaert Nova jeden Schritt zusaetzlich in einfachen Worten
+    # (was sie gerade tut und warum), waehrend sie arbeitet. Standard aus. (Wunsch e, Lizenz-Zusatz)
+    erklaer_modus: bool = False
+    # Stillarbeits-Modus: wenn an, arbeitet Nova moeglichst ohne Zwischenfragen durch und sammelt
+    # inhaltliche Rueckfragen gebuendelt fuers Ende. Sicherheits-Rueckfragen bleiben sofort. Standard aus.
+    # (Wunsch d, Lizenz-Zusatz)
+    still_modus: bool = False
 
 
 @dataclass
