@@ -39,6 +39,8 @@ DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_MAMMOUTH_MODEL = "mammouth-recommended"   # Aggregator-Standard (waehlt selbst ein gutes Modell)
+MAMMOUTH_BASE_URL = "https://api.mammouth.ai/v1"
 DEFAULT_STRATA_MODEL = "qwen3.8-flash-next"
 STRATA_BASE_URL = "http://127.0.0.1:8080/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
@@ -216,6 +218,18 @@ class GroqSettings:
 
 
 @dataclass
+class MammouthSettings:
+    # Mammouth AI: EIN Schluessel, viele Modelle (OpenAI-kompatibler Aggregator: Claude, GPT, Gemini,
+    # DeepSeek, Grok, Kimi, Mistral, Qwen, GLM ...). Adresse https://api.mammouth.ai/v1. Modell-ID ist frei
+    # waehlbar (jede von Mammouth unterstuetzte ID); "mammouth-recommended" waehlt selbst ein gutes Modell.
+    model: str = DEFAULT_MAMMOUTH_MODEL
+    base_url: str = MAMMOUTH_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
 class StrataSettings:
     # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Konto/Schluessel. Mit 'strata launch'
     # starten; Modell-IDs = Namen der geladenen Modelle. Grosse MoE-Modelle laufen mit wenig VRAM, weil nur
@@ -323,6 +337,10 @@ class PriceSettings:
     groq_input: float = 0.0
     groq_cache_hit: float = 0.0
     groq_output: float = 0.0
+    # Mammouth: je nach gewaehltem Modell sehr unterschiedlich - grobe Mischschaetzung (Obergrenze ist mehr).
+    mammouth_input: float = 2.0
+    mammouth_cache_hit: float = 2.0
+    mammouth_output: float = 10.0
     # Strata: laeuft lokal auf deinem PC - kostet nichts.
     strata_input: float = 0.0
     strata_cache_hit: float = 0.0
@@ -349,6 +367,8 @@ class PriceSettings:
             return (self.openrouter_input, self.openrouter_cache_hit, self.openrouter_output)
         if provider == "groq":
             return (self.groq_input, self.groq_cache_hit, self.groq_output)
+        if provider == "mammouth":
+            return (self.mammouth_input, self.mammouth_cache_hit, self.mammouth_output)
         if provider == "strata":
             return (self.strata_input, self.strata_cache_hit, self.strata_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
@@ -609,6 +629,8 @@ class Config:
     openrouter_api_key: str | None = None
     groq: GroqSettings = field(default_factory=GroqSettings)
     groq_api_key: str | None = None
+    mammouth: MammouthSettings = field(default_factory=MammouthSettings)  # Aggregator: ein Schluessel, viele Modelle
+    mammouth_api_key: str | None = None
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
@@ -643,6 +665,8 @@ class Config:
             return self.openrouter.model
         if provider == "groq":
             return self.groq.model
+        if provider == "mammouth":
+            return self.mammouth.model
         if provider == "strata":
             return self.strata.model
         return self.claude.model
@@ -668,6 +692,8 @@ class Config:
             return self.openrouter_api_key
         if self.active_provider == "groq":
             return self.groq_api_key
+        if self.active_provider == "mammouth":
+            return self.mammouth_api_key
         return self.deepseek_api_key if self.active_provider == "deepseek" else self.anthropic_api_key
 
     @property
@@ -872,6 +898,7 @@ def load_config(project_root: Path | None = None) -> Config:
     nanogpt = _merge(NanogptSettings(), raw.get("nanogpt", {}))
     openrouter = _merge(OpenrouterSettings(), raw.get("openrouter", {}))
     groq = _merge(GroqSettings(), raw.get("groq", {}))
+    mammouth = _merge(MammouthSettings(), raw.get("mammouth", {}))
     strata = _merge(StrataSettings(), raw.get("strata", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
@@ -893,6 +920,8 @@ def load_config(project_root: Path | None = None) -> Config:
             openrouter.model = os.environ["KI_MODEL"]
         elif wanted == "groq":
             groq.model = os.environ["KI_MODEL"]
+        elif wanted == "mammouth":
+            mammouth.model = os.environ["KI_MODEL"]
         elif wanted == "strata":
             strata.model = os.environ["KI_MODEL"]
         else:
@@ -900,8 +929,8 @@ def load_config(project_root: Path | None = None) -> Config:
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
                           normalisiere_gemini, normalisiere_groq, normalisiere_nanogpt, normalisiere_openai,
-                          normalisiere_openrouter, normalisiere_ollama, normalisiere_strata,
-                          normalisiere_venice)
+                          normalisiere_mammouth, normalisiere_openrouter, normalisiere_ollama,
+                          normalisiere_strata, normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
     normalisiere_claude(claude)
@@ -913,6 +942,7 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_nanogpt(nanogpt)
     normalisiere_openrouter(openrouter)
     normalisiere_groq(groq)
+    normalisiere_mammouth(mammouth)
     normalisiere_strata(strata)
 
     cfg = Config(
@@ -959,6 +989,8 @@ def load_config(project_root: Path | None = None) -> Config:
         openrouter_api_key=os.environ.get("OPENROUTER_API_KEY") or None,
         groq=groq,
         groq_api_key=os.environ.get("GROQ_API_KEY") or None,
+        mammouth=mammouth,
+        mammouth_api_key=os.environ.get("MAMMOUTH_API_KEY") or None,
         strata=strata,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
@@ -970,7 +1002,8 @@ def load_config(project_root: Path | None = None) -> Config:
     keys = {"claude": cfg.anthropic_api_key, "deepseek": cfg.deepseek_api_key, "gemini": cfg.gemini_api_key,
             "openai": cfg.openai_api_key, "abliteration": cfg.abliteration_api_key,
             "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
-            "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key}
+            "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key,
+            "mammouth": cfg.mammouth_api_key}
     active = cfg.active_provider
     if active not in ("ollama", "strata") and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)

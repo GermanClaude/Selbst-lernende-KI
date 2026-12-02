@@ -1124,7 +1124,7 @@
   const micBtn = byId('mic-btn');
   const composer = byId('composer');
 
-  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
+  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
   const fmtInt = (n) => (Number(n) || 0).toLocaleString('de-DE');
   function fmtEur(v) {
     v = Number(v) || 0;
@@ -9183,13 +9183,14 @@
     { id: 'abliteration', name: 'Abliteration AI', info: 'unzensiert, OpenAI-kompatibel', url: 'https://abliteration.ai' },
     { id: 'venice', name: 'Venice AI', info: 'unzensiert, sieht Bilder, nutzt Werkzeuge', url: 'https://venice.ai/settings/api' },
     { id: 'nanogpt', name: 'NanoGPT', info: 'unzensiert, sieht Bilder – Zahlung per Google Pay oder Karte', url: 'https://nano-gpt.com/api' },
+    { id: 'mammouth', name: 'Mammouth AI', info: 'ein Schlüssel, viele Modelle (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral …)', url: 'https://mammouth.ai/app/account/settings/api' },
     { id: 'strata', name: 'Strata (kostenlos, auf deinem PC)', info: 'lokale KI-Engine – gratis, ohne Schlüssel; große Modelle mit wenig VRAM. Installieren, dann „strata launch“.',
       url: 'https://github.com/Niko1221/Strata', needsKey: false },
     { id: 'ollama', name: 'Ollama (kostenlos, auf deinem PC)', info: 'kostenlos, läuft auf deinem PC – ohne Schlüssel, ohne Internet',
       url: HL.OLLAMA_DOWNLOAD, needsKey: false },
   ];
   const SU_TOPUP = { deepseek: 'https://platform.deepseek.com/top_up', claude: 'https://console.anthropic.com/settings/billing', gemini: 'https://aistudio.google.com/apikey', openai: 'https://platform.openai.com/settings/organization/billing', abliteration: 'https://abliteration.ai', venice: 'https://venice.ai/settings/billing', nanogpt: 'https://nano-gpt.com' };
-  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', strata: 'monitor', ollama: 'monitor' };
+  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', mammouth: 'sparkles', strata: 'monitor', ollama: 'monitor' };
   const su = {
     where: '',          // '' | 'modal' | 'pane'
     welcome: false, data: null, sel: '', loading: false, gen: 0, reqGen: 0, checking: false, result: null,
@@ -9255,7 +9256,7 @@
   /** Ohne Antwort vom Server: die beiden bekannten Gehirne (aus dem Zustand). */
   function fallbackSetup() {
     const low = String(state.provider || '').toLowerCase();
-    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' ? low : 'claude';
+    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' || low === 'mammouth' ? low : 'claude';
     return {
       provider: cur,
       providers: SU_FALLBACK.map((p) => Object.assign({ needsKey: true }, p, {

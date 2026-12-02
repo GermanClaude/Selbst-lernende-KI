@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.67.0 – 2026-12-02
+
+- **Neues Gehirn: Mammouth AI – ein Schlüssel, viele Modelle.** Mammouth ist ein Sammeldienst: Mit **einem** Schlüssel erreichst du Modelle von vielen Anbietern (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral, Qwen, GLM …). Wähl es über „Gehirn & Schlüssel" oder `/gehirn mammouth` und trag deinen Mammouth-Schlüssel ein (von mammouth.ai). Als Modell kannst du jede von Mammouth unterstützte ID nehmen – `mammouth-recommended` sucht automatisch ein gutes, günstiges Modell. Praktisch als **Allrounder** und ideal zusammen mit der neuen Fallback-Kette.
+
 ## 1.66.0 – 2026-12-02
 
 - **Kein harter Stopp mehr, wenn ein Gehirn am Limit ist: automatische Fallback-Kette.** Du kannst jetzt in den Einstellungen eine **Reihenfolge von Gehirnen** angeben (z. B. „deepseek ollama"). Ist dein aktives Gehirn aufgebraucht (Guthaben/Kontingent leer), wechselt Nova **automatisch auf das nächstbeste** verfügbare Gehirn und macht sofort weiter – vom besten bis zum schlechteren, am Ende auf ein lokales (Ollama/Strata) oder mit einem klaren Hinweis. Nur Gehirne, für die du einen Schlüssel hinterlegt hast (oder lokale), springen ein. Ohne Eintrag bleibt alles wie bisher. (Ein kurzes „zu viele Anfragen" löst keinen Wechsel aus – nur echtes Aufgebraucht-Sein.)

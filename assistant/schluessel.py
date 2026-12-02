@@ -82,6 +82,13 @@ PROVIDERS = {
         "url": "https://console.groq.com/keys",
         "prefix": "gsk_",
     },
+    "mammouth": {
+        "name": "Mammouth AI",
+        "env": "MAMMOUTH_API_KEY",
+        "info": "ein Schluessel, viele Modelle (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral, Qwen ...)",
+        "url": "https://mammouth.ai/app/account/settings/api",
+        "prefix": "",  # kein festes Praefix -> Anbieter ausdruecklich waehlen (wie Venice/NanoGPT)
+    },
     "ollama": {
         "name": "Ollama (kostenlos, auf deinem PC)",
         "env": "",
@@ -188,6 +195,8 @@ def key_of(config, provider: str) -> str | None:
         return config.openrouter_api_key
     if provider == "groq":
         return config.groq_api_key
+    if provider == "mammouth":
+        return config.mammouth_api_key
     return config.deepseek_api_key if provider == "deepseek" else config.anthropic_api_key
 
 
@@ -230,7 +239,8 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                  "venice": "venice.ai (Guthaben/VCU aufladen)",
                  "nanogpt": "nano-gpt.com (Guthaben per Karte oder Krypto aufladen)",
                  "openrouter": "openrouter.ai (Gratis-Modelle begrenzt; 10 $ einmalig = mehr Anfragen/Tag)",
-                 "groq": "console.groq.com (Gratis-Stufe; fuer mehr die Developer-Stufe)"}.get(
+                 "groq": "console.groq.com (Gratis-Stufe; fuer mehr die Developer-Stufe)",
+                 "mammouth": "mammouth.ai unter \u201eAPI\u201c (Credits aufladen)"}.get(
             provider, "console.anthropic.com unter \u201eBilling\u201c")
         return "balance", (f"Der Schluessel stimmt, aber dein {name}-Guthaben ist leer. Lade auf {where} "
                            "etwas auf - dann geht es sofort weiter.")
@@ -334,6 +344,14 @@ def test_key(config, provider: str, key: str) -> tuple[bool, str, str]:
                             timeout=Timeout(25.0, connect=10.0), max_retries=0)
             client.chat.completions.create(model=config.groq.model, max_tokens=1,
                                            messages=[{"role": "user", "content": "Hi"}])
+        elif provider == "mammouth":
+            from openai import OpenAI, Timeout
+
+            client = OpenAI(api_key=key, base_url=config.mammouth.base_url,
+                            timeout=Timeout(25.0, connect=10.0), max_retries=0)
+            # 1 Token: zeigt, ob Schluessel+Guthaben passen (kein /models noetig)
+            client.chat.completions.create(model=config.mammouth.model, max_tokens=1,
+                                           messages=[{"role": "user", "content": "Hi"}])
         else:
             import anthropic
 
@@ -368,6 +386,8 @@ def save_key(config, provider: str, key: str) -> Path:
         config.openrouter_api_key = key
     elif provider == "groq":
         config.groq_api_key = key
+    elif provider == "mammouth":
+        config.mammouth_api_key = key
     else:
         config.anthropic_api_key = key
     return path

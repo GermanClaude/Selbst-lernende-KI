@@ -46,6 +46,10 @@ def build_provider(
         from .groq_provider import GroqProvider
 
         return GroqProvider(config, system_prompt, registry, tool_ctx, client=client)
+    if config.active_provider == "mammouth":
+        from .mammouth_provider import MammouthProvider
+
+        return MammouthProvider(config, system_prompt, registry, tool_ctx, client=client)
     if config.active_provider == "strata":
         from .strata_provider import StrataProvider
 

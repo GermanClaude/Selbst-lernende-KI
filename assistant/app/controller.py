@@ -84,7 +84,7 @@ COMMANDS = [
     ("/name", "der KI einen anderen Namen geben"),
     ("/sprache", "Stand der Spracheingabe"),
     ("/sprache einrichten", "Spracheingabe installieren"),
-    ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
+    ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth AI, Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
     ("/ollama", "Ollama: kostenlose KI auf deinem PC (Stand, Modelle laden)"),
     ("/sprachmodus", "einfach reden, live (frueher Jarvis-Modus)"),
     ("/afk", "ich bin weg - die KI arbeitet allein weiter (mit Bericht)"),
@@ -318,7 +318,7 @@ class AppController(CLI):
                                      "gemini": "Gemini (Google)", "openai": "ChatGPT (OpenAI)",
                                      "abliteration": "Abliteration AI", "venice": "Venice AI",
                                      "nanogpt": "NanoGPT", "openrouter": "OpenRouter", "groq": "Groq",
-                                     "strata": "Strata (lokal, kostenlos)",
+                                     "mammouth": "Mammouth AI", "strata": "Strata (lokal, kostenlos)",
                                      "ollama": "Ollama (kostenlos)"}.get(
                 self.config.active_provider, self.config.active_provider)),
             "update": {"new": self._pending_update.new} if self._pending_update else None,

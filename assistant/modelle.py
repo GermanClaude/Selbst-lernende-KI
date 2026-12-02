@@ -146,6 +146,48 @@ GROQ_MODELLE = [
      "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
 ]
 
+# Mammouth AI: EIN Schluessel, viele Modelle (OpenAI-kompatibler Aggregator). Hier eine Auswahl - jede von
+# Mammouth unterstuetzte ID ist erlaubt (siehe model-explorer.mammouth.ai). "mammouth-recommended" waehlt
+# selbst. Preise = Obergrenze (input, cache, output in USD/1M).
+MAMMOUTH_MODELLE = [
+    {"id": "mammouth-recommended", "name": "Mammouth empfohlen (waehlt selbst)", "kurz": "mammouth",
+     "info": "Mammouth sucht automatisch ein gutes, guenstiges Modell - der Standard", "tempo": "schnell",
+     "preis": (0.1, 0.1, 0.5), "sieht_bilder": True, "denkt": False},
+    {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5 (Mammouth)", "kurz": "mamsonnet",
+     "info": "starker Allrounder, sieht Bilder", "tempo": "schnell",
+     "preis": (2.0, 2.0, 10.0), "sieht_bilder": True, "denkt": False},
+    {"id": "claude-opus-5-5", "name": "Claude Opus 5.5 (Mammouth)", "kurz": "mamopus",
+     "info": "sehr stark und gruendlich, sieht Bilder", "tempo": "normal",
+     "preis": (4.0, 4.0, 20.0), "sieht_bilder": True, "denkt": False},
+    {"id": "gpt-6.2-astra", "name": "GPT-6.2 Astra (Mammouth)", "kurz": "mamgpt",
+     "info": "starkes OpenAI-Flaggschiff, sieht Bilder", "tempo": "normal",
+     "preis": (8.0, 8.0, 40.0), "sieht_bilder": True, "denkt": False},
+    {"id": "gpt-6-luna", "name": "GPT-6 Luna (Mammouth)", "kurz": "mamluna",
+     "info": "guenstiges OpenAI-Modell, sieht Bilder", "tempo": "schnell",
+     "preis": (0.1, 0.1, 0.5), "sieht_bilder": True, "denkt": False},
+    {"id": "gemini-4-carbon", "name": "Gemini 4 Carbon (Mammouth)", "kurz": "mamgemini",
+     "info": "starkes Google-Modell, sieht Bilder", "tempo": "schnell",
+     "preis": (4.0, 4.0, 20.0), "sieht_bilder": True, "denkt": False},
+    {"id": "deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash (Mammouth)", "kurz": "mamdeepseek",
+     "info": "guenstig und schnell", "tempo": "schnell",
+     "preis": (0.22, 0.22, 0.66), "sieht_bilder": False, "denkt": False},
+    {"id": "grok-4.7", "name": "Grok 4.7 (Mammouth)", "kurz": "mamgrok",
+     "info": "xAI-Modell", "tempo": "schnell",
+     "preis": (2.0, 2.0, 6.0), "sieht_bilder": False, "denkt": False},
+    {"id": "kimi-k3", "name": "Kimi K3 (Mammouth)", "kurz": "mamkimi",
+     "info": "Moonshot-Modell, langer Kontext", "tempo": "normal",
+     "preis": (3.0, 3.0, 15.0), "sieht_bilder": False, "denkt": False},
+    {"id": "mistral-large-4", "name": "Mistral Large 4 (Mammouth)", "kurz": "mammistral",
+     "info": "starkes Mistral-Modell", "tempo": "schnell",
+     "preis": (1.36, 1.36, 4.18), "sieht_bilder": False, "denkt": False},
+    {"id": "qwen3.8-2.4t-a95b", "name": "Qwen 3.8 (Mammouth)", "kurz": "mamqwen",
+     "info": "grosses Qwen-Modell", "tempo": "normal",
+     "preis": (2.0, 2.0, 6.0), "sieht_bilder": False, "denkt": False},
+    {"id": "glm-5.3", "name": "GLM 5.3 (Mammouth)", "kurz": "mamglm",
+     "info": "Zhipu-Modell", "tempo": "schnell",
+     "preis": (1.4, 1.4, 4.4), "sieht_bilder": False, "denkt": False},
+]
+
 # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Schluessel. Modell-IDs = Namen der
 # geladenen Modelle; jede erreichbare ID ist erlaubt. Standard: qwen3.8-flash-next.
 STRATA_MODELLE = [
@@ -178,7 +220,7 @@ OLLAMA_MODELLE = _ollama_modelle()
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
            "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "groq": GROQ_MODELLE,
-           "strata": STRATA_MODELLE, "ollama": OLLAMA_MODELLE}
+           "mammouth": MAMMOUTH_MODELLE, "strata": STRATA_MODELLE, "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
 DENKTIEFEN = {
@@ -224,6 +266,9 @@ DENKTIEFEN = {
     ],
     "groq": [
         ("aus", "schnell", "antwortet direkt - Groq-Modelle sind auf Tempo ausgelegt"),
+    ],
+    "mammouth": [
+        ("aus", "schnell", "antwortet direkt - je nach gewaehltem Modell"),
     ],
     "strata": [
         ("aus", "schnell", "antwortet direkt - laeuft lokal, Tempo je nach PC und Modell"),
@@ -667,6 +712,27 @@ def normalisiere_groq(g) -> None:
         g.temperature = 0.7
 
 
+def normalisiere_mammouth(m) -> None:
+    """Unsinnige Werte aus [mammouth] abfangen. Modell-IDs duerfen frei sein (Aggregator - jede ID moeglich,
+    z.B. 'claude-opus-5-5', 'gpt-6-luna'). Adresse muss https:// sein."""
+    from .config import DEFAULT_MAMMOUTH_MODEL, MAMMOUTH_BASE_URL
+
+    if not isinstance(m.model, str) or not m.model.strip():
+        m.model = DEFAULT_MAMMOUTH_MODEL
+    m.model = m.model.strip()
+    m.denken = "aus"
+    if not isinstance(m.base_url, str) or not m.base_url.startswith("https://"):
+        m.base_url = MAMMOUTH_BASE_URL
+    try:
+        m.max_tokens = min(32768, max(512, int(m.max_tokens)))
+    except (TypeError, ValueError):
+        m.max_tokens = 8192
+    try:
+        m.temperature = min(2.0, max(0.0, float(m.temperature)))
+    except (TypeError, ValueError):
+        m.temperature = 0.7
+
+
 def normalisiere_strata(s) -> None:
     """Unsinnige Werte aus [strata] abfangen. base_url darf http://127.0.0.1 sein (lokal); Modell-IDs locker
     (= Namen der geladenen Modelle)."""
@@ -693,7 +759,7 @@ def normalisiere_strata(s) -> None:
 
 
 _EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter",
-                      "groq", "strata"}
+                      "groq", "mammouth", "strata"}
 
 
 def _gueltige_modell_id(model: str) -> bool:
@@ -806,7 +872,8 @@ def waehle(config, provider: str | None = None, model: str | None = None,
 
 _GEHIRN_NAME = {"claude": "Claude", "deepseek": "DeepSeek", "gemini": "Gemini", "openai": "ChatGPT",
                 "abliteration": "Abliteration AI", "venice": "Venice AI", "nanogpt": "NanoGPT",
-                "openrouter": "OpenRouter", "groq": "Groq", "strata": "Strata", "ollama": "Ollama"}
+                "openrouter": "OpenRouter", "groq": "Groq", "mammouth": "Mammouth AI",
+                "strata": "Strata", "ollama": "Ollama"}
 
 
 def _ollama_fehlt(config, modell: str, http=None) -> str:
