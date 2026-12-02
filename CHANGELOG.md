@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.61.0 – 2026-12-02
+
+- **Hintergrundbild direkt im Farben-Panel wählbar.** Bisher konntest du ein Hintergrundbild nur über Nova setzen – jetzt gibt es im Reiter „Nachrichten-Farben" einen Knopf **„Bild wählen …"**: eigenes Bild (PNG, JPG, WebP oder GIF) aussuchen, mit einem **Schieberegler** den dunklen Schleier davor einstellen (damit der Text lesbar bleibt) und per **„Entfernen"** wieder abschalten. Das Bild bleibt nur auf deinem PC und wird bei Updates nie überschrieben.
+
 ## 1.60.0 – 2026-12-02
 
 - **Selbstprüfung mit Beleg (neuer Schalter in den Einstellungen).** Ist er an, prüft Nova ein größeres Ergebnis vor dem „fertig" noch einmal gegen die ursprüngliche Aufgabe – ist wirklich alles erledigt, stimmt es? – und sagt kurz, was sie geprüft hat oder was noch offen ist. Standard aus.

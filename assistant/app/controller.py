@@ -3321,6 +3321,48 @@ class AppController(CLI):
         self._event({"type": "appearance"})   # die App lädt /custom.css + Aussehen neu
         return {"ok": True, "settings": aussehen.load(self.config.project_root)}
 
+    def hintergrundbild_setzen(self, data_url, deckkraft=0.35) -> dict:
+        """Direkte UI-Auswahl eines Hintergrundbilds (als data:-URL vom Datei-Dialog) + Deckkraft des
+        Schleiers davor. Wird update-fest als config/app-hintergrund.* gespeichert."""
+        import base64
+        import re
+
+        from .. import aussehen
+
+        if not str(data_url or "").strip():
+            # Kein neues Bild - nur die Deckkraft des vorhandenen Bilds aendern (Schieberegler).
+            try:
+                aussehen.set_deckkraft(self.config.project_root, deckkraft)
+            except (ValueError, OSError) as exc:
+                return {"ok": False, "error": str(exc)}
+            self._event({"type": "appearance"})
+            return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+        m = re.match(r"data:image/(png|jpe?g|webp|gif);base64,(.+)$", str(data_url or ""), re.S)
+        if not m:
+            return {"ok": False, "error": "Bitte ein Bild (PNG, JPG, WebP oder GIF) auswaehlen."}
+        endung = "jpg" if m.group(1) in ("jpeg", "jpg") else m.group(1)
+        try:
+            daten = base64.b64decode(m.group(2))
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "error": "Das Bild liess sich nicht lesen."}
+        try:
+            dk = min(0.9, max(0.0, float(deckkraft)))
+        except (TypeError, ValueError):
+            dk = 0.35
+        try:
+            aussehen.set_hintergrund(self.config.project_root, daten, endung, deckkraft=dk)
+        except (ValueError, OSError) as exc:
+            return {"ok": False, "error": str(exc)}
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
+    def hintergrundbild_entfernen(self) -> dict:
+        from .. import aussehen
+
+        aussehen.clear_hintergrund(self.config.project_root)
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
     def custom_css(self) -> str:
         from .. import aussehen
 

@@ -41,7 +41,8 @@ logger = get_logger()
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 _MAX_BODY = 1_000_000
 _MAX_BODY_BILDER = 40 * 1024 * 1024           # /api/send und /api/feedback (Bilder als data:-URL)
-_GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank")  # Bilder/Dateien als data:-URL
+_GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank",
+                    "/api/appearance/hintergrund")  # Bilder/Dateien als data:-URL
 _MAX_VERWERFEN = 64 * 1024 * 1024             # zu grosse Anfrage bis hierhin noch lesen (sauberes 413)
 _MAX_BILD_DATEI = 30 * 1024 * 1024            # groesser liefert /api/bild nichts aus
 _BILD_ARTEN = ("h", "e", "s")                 # hochgeladen | erstellt | Spielbericht
@@ -708,6 +709,11 @@ class AppServer:
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/appearance":      # Farben-Panel: Nachrichten-Farben direkt setzen
                     return self._json(ctl.appearance_setzen(body))
+                if url.path == "/api/appearance/hintergrund":   # Hintergrundbild setzen (Bild als data:-URL)
+                    return self._json(ctl.hintergrundbild_setzen((body or {}).get("bild"),
+                                                                 (body or {}).get("deckkraft", 0.35)))
+                if url.path == "/api/appearance/hintergrund-weg":   # Hintergrundbild entfernen
+                    return self._json(ctl.hintergrundbild_entfernen())
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
                     return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":

@@ -238,6 +238,22 @@ def clear_hintergrund(root: Path) -> dict:
     return current
 
 
+def set_deckkraft(root: Path, deckkraft: float) -> dict:
+    """Nur den Schleier (Deckkraft) ueber dem vorhandenen Hintergrundbild aendern - Bild bleibt."""
+    current = load(root)
+    hg = current.get("hintergrund")
+    if not isinstance(hg, dict):
+        raise ValueError("Kein Hintergrundbild gesetzt.")
+    try:
+        deckkraft = min(0.92, max(0.0, float(deckkraft)))
+    except (TypeError, ValueError):
+        deckkraft = 0.35
+    hg["deckkraft"] = round(deckkraft, 2)
+    _dir(root).mkdir(parents=True, exist_ok=True)
+    (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    return current
+
+
 def _hintergrund_css(root: Path) -> str:
     hg = load(root).get("hintergrund")
     if not isinstance(hg, dict):

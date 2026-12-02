@@ -1796,9 +1796,61 @@
           zeile.appendChild(wrap);
           liste.appendChild(zeile);
         }
+        baueHg(werte.hintergrund || null);
       });
-      notiz(body, 'Für ein Hintergrundbild oder eine komplette Design-Vorlage sag es Nova einfach '
-        + '(z. B. „stell das Design auf Dracula").');
+
+      // Hintergrundbild – direkt wählbar (Bild + Schleier-Deckkraft, update-fest gespeichert)
+      const hgBox = h('div', 'farb-hg'); s.appendChild(hgBox);
+      const hgDatei = document.createElement('input');
+      hgDatei.type = 'file'; hgDatei.accept = 'image/png,image/jpeg,image/webp,image/gif'; hgDatei.hidden = true;
+      s.appendChild(hgDatei);
+      async function hgLaden() {
+        const r = await getJson('/api/appearance');
+        baueHg((r && r.settings && r.settings.hintergrund) || null);
+      }
+      function baueHg(hg) {
+        hgBox.replaceChildren();
+        hgBox.appendChild(h('div', 'einst-label', 'Hintergrundbild'));
+        const zeile = h('div', 'farb-wrap');
+        const waehlen = h('button', 'farb-weg'); waehlen.type = 'button';
+        waehlen.textContent = hg ? 'Anderes Bild …' : 'Bild wählen …';
+        waehlen.addEventListener('click', () => hgDatei.click());
+        zeile.appendChild(waehlen);
+        if (hg) {
+          const weg = h('button', 'farb-weg'); weg.type = 'button'; weg.textContent = 'Entfernen';
+          weg.addEventListener('click', async () => {
+            const r = await post('/api/appearance/hintergrund-weg', {});
+            if (r && r.ok) hgLaden(); else toast((r && r.error) || 'Ging nicht.', 'error');
+          });
+          zeile.appendChild(weg);
+        }
+        hgBox.appendChild(zeile);
+        if (hg) {
+          const srow = h('div', 'farb-wrap');
+          srow.appendChild(h('span', 'einst-label', 'Schleier (dunkler = besser lesbar)'));
+          const slider = document.createElement('input');
+          slider.type = 'range'; slider.min = '0'; slider.max = '0.9'; slider.step = '0.05';
+          slider.value = (typeof hg.deckkraft === 'number') ? hg.deckkraft : 0.35;
+          slider.addEventListener('change', async () => {
+            const r = await post('/api/appearance/hintergrund', { deckkraft: parseFloat(slider.value) });
+            if (!(r && r.ok)) toast((r && r.error) || 'Ging nicht.', 'error');
+          });
+          srow.appendChild(slider);
+          hgBox.appendChild(srow);
+        }
+      }
+      hgDatei.addEventListener('change', () => {
+        const f = hgDatei.files && hgDatei.files[0]; hgDatei.value = '';
+        if (!f) return;
+        const fr = new FileReader();
+        fr.onload = async () => {
+          const r = await post('/api/appearance/hintergrund', { bild: fr.result, deckkraft: 0.35 });
+          if (r && r.ok) hgLaden(); else toast((r && r.error) || 'Ging gerade nicht.', 'error');
+        };
+        fr.readAsDataURL(f);
+      });
+
+      notiz(body, 'Tipp: Für eine komplette Design-Vorlage sag es Nova einfach (z. B. „stell das Design auf Dracula").');
     }
 
     function renderWegwerfmail(body) {
