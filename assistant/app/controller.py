@@ -3931,6 +3931,35 @@ class AppController(CLI):
         self._blank = None   # Provider + Schluessel verlassen den Speicher
         return {"ok": True, "aktiv": False}
 
+    def blank_fenster_oeffnen(self) -> dict:
+        """Die blanke KI als EIGENES Programmfenster oeffnen (nicht als Seitenreiter in Nova).
+
+        Setzt der Starter (launcher) ein echtes Fenster-Werkzeug (`_neues_fenster`) + die Adresse
+        (`_blank_url`), kommt ein zweites pywebview-Fenster. Geht das nicht (z.B. Browser-Modus statt
+        Programmfenster), bekommt die Oberflaeche 'browser' und oeffnet selbst einen neuen Tab/Fenster."""
+        neu = getattr(self, "_neues_fenster", None)
+        url = getattr(self, "_blank_url", "")
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser"}
+        vorhanden = self.__dict__.get("_blank_window")
+        if vorhanden is not None:
+            try:
+                vorhanden.show()               # schon offen -> nach vorne holen, kein zweites Fenster
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                self._blank_window = None
+        try:
+            win = neu("Blanke KI", url)
+        except Exception as exc:  # noqa: BLE001 - WebView2/pywebview mag gerade nicht
+            logger.info("Blank-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        self._blank_window = win
+        try:
+            win.events.closed += lambda *a: self.__dict__.__setitem__("_blank_window", None)
+        except Exception:  # noqa: BLE001 - aeltere pywebview ohne Ereignisse
+            pass
+        return {"ok": True, "fenster": "nativ"}
+
     def blank_senden(self, text, images=None) -> dict:
         b = getattr(self, "_blank", None)
         if not b:

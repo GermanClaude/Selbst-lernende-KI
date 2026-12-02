@@ -1,9 +1,15 @@
-"""Blanke KI (Roadmap DA): separates Fenster, eigenes Modell/Schluessel, OHNE Novas Gedaechtnis/-Log,
+"""Blanke KI (Roadmap DA): EIGENES Fenster, eigenes Modell/Schluessel, OHNE Novas Gedaechtnis/-Log,
 aber mit PC-Werkzeugen unter demselben Sicherheitssystem. Netzfreie Teile (Prompt/Registry/Konfig/Gating)."""
+import json
 import time
+import urllib.error
+import urllib.request
+
+import pytest
 
 from assistant import blank
 from assistant.app.controller import AppController
+from assistant.app.server import AppServer
 from assistant.config import load_config
 
 
@@ -94,3 +100,93 @@ def test_blank_senden_nutzt_eigenen_provider(tmp_path, monkeypatch):
     verlauf = ctl.blank_zustand()["verlauf"]
     assert verlauf[0]["rolle"] == "du" and verlauf[0]["text"] == "Hi"
     assert verlauf[-1]["rolle"] == "ki" and "blanken KI" in verlauf[-1]["text"]
+
+
+# -- Eigenes Fenster statt Seitenreiter -------------------------------------------
+def test_blank_fenster_browser_wenn_kein_programmfenster(tmp_path):
+    # Ohne echtes Programmfenster (kein pywebview) soll die Oberflaeche selbst einen Tab oeffnen.
+    ctl = _ctl(tmp_path)
+    r = ctl.blank_fenster_oeffnen()
+    assert r["ok"] and r["fenster"] == "browser"
+
+
+def test_blank_fenster_nativ_und_wiederverwendung(tmp_path):
+    """Mit echtem Fenster-Werkzeug (launcher) oeffnet sich EIN eigenes Fenster; ein zweiter Klick holt
+    dasselbe Fenster nach vorne, statt ein weiteres aufzumachen."""
+    ctl = _ctl(tmp_path)
+    gebaut = []
+
+    class _Haken:
+        def __iadd__(self, fn):
+            return self
+
+    class _Ereignisse:
+        def __init__(self):
+            self.closed = _Haken()
+
+    class _Fenster:
+        def __init__(self):
+            self.events = _Ereignisse()
+            self.gezeigt = 0
+
+        def show(self):
+            self.gezeigt += 1
+
+    ctl._neues_fenster = lambda titel, url: gebaut.append((titel, url)) or _Fenster()
+    ctl._blank_url = "http://127.0.0.1:1/blank?t=geheim"
+    r = ctl.blank_fenster_oeffnen()
+    assert r["fenster"] == "nativ" and len(gebaut) == 1
+    assert gebaut[0][0] == "Blanke KI" and gebaut[0][1].endswith("/blank?t=geheim")
+    r2 = ctl.blank_fenster_oeffnen()           # noch einmal: kein neues Fenster
+    assert r2["fenster"] == "nativ" and len(gebaut) == 1
+    assert ctl._blank_window.gezeigt == 1       # das vorhandene wurde nach vorne geholt
+
+
+# -- Eigene Seite /blank ueber den echten Server ----------------------------------
+@pytest.fixture
+def server(tmp_path):
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    srv = AppServer(lambda broadcast: AppController(cfg, broadcast))
+    srv.start()
+    try:
+        yield srv
+    finally:
+        srv.controller.shutdown()
+        srv.stop()
+
+
+def test_blank_seite_wird_ausgeliefert(server):
+    url = f"http://127.0.0.1:{server.port}/blank?t={server.token}"
+    with urllib.request.urlopen(url, timeout=10) as resp:
+        html = resp.read().decode("utf-8")
+        assert resp.status == 200
+    assert "Blanke KI" in html and "/static/blank.js" in html
+
+
+def test_blank_seite_braucht_token(server):
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{server.port}/blank", timeout=10)
+        raise AssertionError("ohne Token darf die Seite nicht kommen")
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 403
+
+
+def test_api_blank_fenster_browser_fallback(server):
+    headers = {"Content-Type": "application/json", "X-KI-Token": server.token}
+    data = json.dumps({"aktion": "fenster"}).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}/api/blank", data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        r = json.loads(resp.read())
+    assert r["ok"] and r["fenster"] == "browser"   # im Test kein Programmfenster -> Tab-Ersatz
+
+
+def test_blank_knopf_oeffnet_eigenes_fenster_statt_reiter():
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "assistant" / "app" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    assert 'id="sb-blank"' in html
+    assert 'data-werkzeug="blank"' not in html       # ist kein Seitenreiter mehr
+    assert "aktion: 'fenster'" in js                   # Klick lässt den Server ein eigenes Fenster öffnen
+    assert (static / "blank.html").is_file() and (static / "blank.js").is_file()

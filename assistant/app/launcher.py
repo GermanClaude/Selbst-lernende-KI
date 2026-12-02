@@ -379,6 +379,13 @@ def run_native_window(server, ctl, title: str, storage: Path, on_quit_holder: di
             ctl._window = window  # fuer den nativen Ordner-Auswahldialog (/arbeitsordner waehlen)
         except Exception:  # noqa: BLE001
             pass
+        try:   # Blanke KI als EIGENES Fenster: eigenes, schlankes Programmfenster (eigener Profilordner)
+            ctl._neues_fenster = lambda titel, adresse: webview.create_window(
+                titel, adresse, width=760, height=840, min_size=(420, 540),
+                background_color="#111318", text_select=True)
+            ctl._blank_url = f"http://127.0.0.1:{server.port}/blank?t={server.token}"
+        except Exception:  # noqa: BLE001 - aeltere pywebview: dann Browser-Ersatz
+            pass
         on_quit_holder["close"] = window.destroy  # /beenden oder Neustart schliesst das Fenster
         if not on_quit_holder.get("started"):
             on_quit_holder["started"] = True

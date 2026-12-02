@@ -1305,17 +1305,7 @@ body.show-an { scroll-padding-top: 120px; }
 .zug-scopes.zug-stark { color: #e0893a; font-weight: 600; }
 .zug-token { font-size: calc(11px * var(--font-scale)); color: var(--text-3); font-family: ui-monospace, monospace; }
 
-/* Blanke KI */
-.bl-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
-.bl-setup { display: grid; grid-template-columns: 90px 1fr; gap: 8px 10px; align-items: center; margin-top: 6px; }
-.bl-setup .wz-btns { grid-column: 1 / -1; }
-.bl-feld-l { font-size: calc(12px * var(--font-scale)); color: var(--text-2); }
-.bl-liste { display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow: auto; padding: 4px 2px; }
-.bl-msg { padding: 7px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
-.bl-msg.bl-du { border-left: 3px solid var(--accent); }
-.bl-msg.bl-ki { border-left: 3px solid var(--text-3); }
-.bl-von { display: block; font-size: calc(11px * var(--font-scale)); font-weight: 700; color: var(--text-2); margin-bottom: 2px; }
-.bl-text { font-size: calc(13px * var(--font-scale)); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Blanke KI: eigenes Fenster (Seite /blank mit eigenem Stil) – kein Seitenreiter mehr hier. */
 
 /* Wächter / Auslöser */
 .wch-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }

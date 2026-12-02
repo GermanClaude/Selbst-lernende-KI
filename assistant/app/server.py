@@ -332,6 +332,10 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("index.html")
+                if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("blank.html")
                 if url.path.startswith("/static/"):
                     return self._static(url.path[len("/static/"):])
                 if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat
@@ -674,6 +678,8 @@ class AppServer:
                                                            (body or {}).get("images")))
                     if akt == "schliessen":
                         return self._json(ctl.blank_schliessen())
+                    if akt == "fenster":   # als eigenes Programmfenster oeffnen (nicht als Seitenreiter)
+                        return self._json(ctl.blank_fenster_oeffnen())
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")

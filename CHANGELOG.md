@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.53.0 – 2026-12-02
+
+- **Blanke KI öffnet jetzt ein eigenes Fenster statt eines Seitenreiters.** Ein Klick auf „Blanke KI" in der Seitenleiste macht die schlichte Extra-KI in einem **eigenen Programmfenster** auf (im Browser-Modus in einem neuen Tab) – getrennt von Nova, mit viel Platz und klar als eigene Sache erkennbar. Inhalt und Sicherheit bleiben gleich: eigenes Modell & Schlüssel (wird **nicht** in Nova gespeichert), **kein** Nova-Gedächtnis/Protokoll/keine Persönlichkeit, aber PC-Werkzeuge unter **demselben Sicherheits-System** (Rückfragen, Arbeitsordner-Grenze, keine Geheimnisse ans Modell). Ein zweiter Klick holt das schon offene Fenster nach vorne, statt ein weiteres aufzumachen.
+
 ## 1.52.0 – 2026-12-02
 
 - **Blanke KI: ein einfaches Extra-Chatfenster mit eigenem Modell & Schlüssel.** Neuer Reiter „Blanke KI": du wählst ein **Modell** (dieselben wie im Gehirn) und trägst einen **API-Schlüssel** ein – auch einen **neuen**, der **nicht in Nova gespeichert** wird (bleibt nur im Fenster). Diese KI hat **kein** Nova-Gedächtnis, **keine** Protokolle und **nicht** Novas Persönlichkeit – nur ein schlichter, generischer Assistent. Sie kann aber trotzdem **am PC arbeiten** (Dateien, Programme, **Bildschirmfotos**, Web). **Sicher:** die PC-Aktionen laufen über **dasselbe Sicherheits-System wie Nova** (Rückfragen vor riskanten Aktionen, Arbeitsordner-Grenze, keine Geheimnisse ans Modell, harte Grenzen bleiben). Mit „Schließen" verschwindet die Sitzung samt Schlüssel wieder aus dem Speicher.
