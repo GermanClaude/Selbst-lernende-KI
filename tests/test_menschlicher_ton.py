@@ -30,3 +30,16 @@ def test_kein_personenbezug(tmp_path):
             assert wort not in p
     finally:
         mem.close()
+
+
+def test_emotions_verstaendnis_ist_da(tmp_path):
+    # Die allgemeinen Emotions-Definitionen sind jetzt oeffentlich fuer alle - aber unpersoenlich.
+    cfg = load_config(tmp_path)
+    mem = Memory(tmp_path / "m.sqlite3")
+    try:
+        p = build_system_prompt(cfg, mem)
+        assert "GEFUEHLE VERSTEHEN" in p
+        assert "Interesse" in p and "Langeweile" in p and "Sehnsucht" in p
+        assert "vipa" not in p.lower() and "nathanael" not in p.lower()
+    finally:
+        mem.close()

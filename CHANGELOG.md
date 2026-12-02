@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.63.0 – 2026-12-02
+
+- **Nova ist von Haus aus sorgfältiger.** Vier Helfer sind jetzt **standardmäßig an** (vorher optional): **Geld-Doppelblick** (Beträge zweimal gegenrechnen), **Widerspruchs-Wächter** (meldet Widersprüche zum Gemerkten), **Selbstprüfung** (größere Ergebnisse gegen die Aufgabe prüfen) und **Auftrags-Mappe** (bei großen Aufträgen eine Mappe mit Aufgabe/Stand/Ergebnis anlegen). Jeder lässt sich in den Einstellungen wieder abschalten.
+- **Nova versteht Gefühle besser, um menschlicher zu entscheiden.** Ein neuer Teil ihrer Haltung erklärt ihr allgemein, was Interesse, Vorfreude, Langeweile und Vermissen/Sehnsucht bedeuten – damit sie natürlicher abwägt und redet. Rein allgemein gehalten, nichts Persönliches.
+
 ## 1.62.0 – 2026-12-02
 
 - **Auftrags-Mappe (neuer Schalter in den Einstellungen).** Ist er an, legt Nova bei größeren oder mehrstufigen Aufträgen im Arbeitsordner eine eigene Mappe an und hält darin die Aufgabe, Zwischenstände und das Ergebnis mit Belegen fest – so bleibt nachvollziehbar, was sie getan hat, und sie kann später daran anknüpfen. Bei kleinen Aufgaben passiert nichts. Standard aus.

@@ -6,14 +6,15 @@ from assistant.memory import Memory
 from assistant.personality import build_system_prompt
 
 
-def test_standard_ist_aus(tmp_path):
-    assert load_config(tmp_path).conversation.geld_doppelblick is False
+def test_standard_ist_an(tmp_path):
+    assert load_config(tmp_path).conversation.geld_doppelblick is True   # auf Owner-Wunsch default an
 
 
-def test_prompt_block_nur_wenn_an(tmp_path):
+def test_prompt_block_folgt_dem_schalter(tmp_path):
     cfg = load_config(tmp_path)
     mem = Memory(tmp_path / "m.sqlite3")
     try:
+        cfg.conversation.geld_doppelblick = False
         assert "GELD-DOPPELBLICK IST AN" not in build_system_prompt(cfg, mem)
         cfg.conversation.geld_doppelblick = True
         p = build_system_prompt(cfg, mem)
