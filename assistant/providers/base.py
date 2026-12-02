@@ -218,6 +218,7 @@ class LLMProvider(ABC):
         self.client = client
         self.usage = Usage()
         self.hit_limit = False          # hat die letzte Antwort am Schritt-Limit aufgehoert?
+        self.quota_erschoepft = False   # letzter API-Fehler = Guthaben/Kontingent leer (fuer Fallback-Kette)
         self.last_text = ""             # Text der letzten Modell-Antwort (z.B. Bericht eines Agenten)
         self.wait_fn: Callable[[], None] | None = None  # "denkt nach"-Anzeige der Oberflaeche
         # Stopp-Knopf der App: von einem anderen Thread gesetzt, hier regelmaessig geprueft.
@@ -229,6 +230,17 @@ class LLMProvider(ABC):
         # Letzte Nachricht mit Bildern: (id der Verlaufs-Nachricht, Text des Menschen) - damit
         # drop_turn sie wiedererkennt, obwohl dort Bild-Bloecke/Beschreibungen mit drinstehen.
         self._bild_turn: tuple[int, str] | None = None
+
+    def _mark_quota(self, exc: Exception) -> None:
+        """Merkt, ob der Fehler 'Guthaben/Kontingent leer' war (nicht nur kurz ausgelastet) - fuer die
+        automatische Fallback-Kette (bestes -> naechstbestes Gehirn)."""
+        try:
+            from ..schluessel import classify
+
+            if classify(exc, getattr(self, "name", "") or self.config.active_provider)[0] == "balance":
+                self.quota_erschoepft = True
+        except Exception:  # noqa: BLE001
+            pass
 
     # -- von Unterklassen zu implementieren ---------------------------------
     @abstractmethod

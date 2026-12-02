@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.66.0 – 2026-12-02
+
+- **Kein harter Stopp mehr, wenn ein Gehirn am Limit ist: automatische Fallback-Kette.** Du kannst jetzt in den Einstellungen eine **Reihenfolge von Gehirnen** angeben (z. B. „deepseek ollama"). Ist dein aktives Gehirn aufgebraucht (Guthaben/Kontingent leer), wechselt Nova **automatisch auf das nächstbeste** verfügbare Gehirn und macht sofort weiter – vom besten bis zum schlechteren, am Ende auf ein lokales (Ollama/Strata) oder mit einem klaren Hinweis. Nur Gehirne, für die du einen Schlüssel hinterlegt hast (oder lokale), springen ein. Ohne Eintrag bleibt alles wie bisher. (Ein kurzes „zu viele Anfragen" löst keinen Wechsel aus – nur echtes Aufgebraucht-Sein.)
+
 ## 1.65.0 – 2026-12-02
 
 - **Nova arbeitet sparsamer – mit jedem Gehirn.** Ein fester Teil von Novas Haltung sorgt jetzt dafür, dass sie effizienter antwortet und arbeitet: Ergebnis zuerst ohne Floskeln, nur das Nötige lesen (nicht blind ganze Ordner), Änderungen als gezielte Teiländerung statt alles neu, pro Schritt nur die passenden Werkzeuge, nach zwei Fehlversuchen den Weg wechseln, Denk-Tiefe passend zur Aufgabe, große Ausgaben filtern. Das gilt automatisch für **alle** Gehirne – auch neue – und nie auf Kosten von Richtigkeit oder Sicherheit. Besonders hilfreich bei kleinen, lokalen Modellen (Strata/Ollama); dort sorgt ein zusätzlicher Sampling-Feinschliff für sauberere Antworten.

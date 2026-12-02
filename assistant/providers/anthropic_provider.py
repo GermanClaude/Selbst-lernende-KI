@@ -253,6 +253,7 @@ class AnthropicProvider(LLMProvider):
                     self._ohne_strikt = True
                     continue
                 self._error_status = getattr(exc, "status_code", None)
+                self._mark_quota(exc)   # Guthaben leer? -> Fallback-Kette darf wechseln
                 logger.error("API-Fehler: %s", exc)
                 if on_text:
                     on_text(f"\n[Fehler vom Modell: {getattr(exc, 'message', exc)}]")

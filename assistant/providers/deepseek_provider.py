@@ -320,6 +320,7 @@ class DeepSeekProvider(LLMProvider):
         except Exception as exc:  # noqa: BLE001
             self._check_cancel()
             self._error_status = getattr(exc, "status_code", None)
+            self._mark_quota(exc)   # Guthaben/Kontingent leer? -> Fallback-Kette darf wechseln
             if thinking and _is_thinking_error(exc):
                 logger.warning("%s lehnt Nachdenken in diesem Gespraech ab - weiter ohne: %s", self.label, exc)
                 self._thinking_off = True

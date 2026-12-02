@@ -2071,6 +2071,10 @@ class AppController(CLI):
             model_text = self._mit_fehler_hinweis(text, model_text)
         self._event({"type": "start"})
         self._answer_parts: list[str] = []
+        try:
+            self.brain.provider.quota_erschoepft = False   # frisch messen (fuer die Fallback-Kette)
+        except Exception:  # noqa: BLE001
+            pass
         snapshot = self.brain.provider.history_snapshot()
         filter_ = StillFilter(self._emit) if sehen else None
         mit_bildern = {"bilder": list(bilder)} if bilder else {}
@@ -2112,6 +2116,9 @@ class AppController(CLI):
             if sehen:
                 self.brain.provider.als_wortmeldung(snapshot)
             raise
+        # Automatische Fallback-Kette: Gehirn am Limit (Guthaben leer) -> aufs naechstbeste wechseln.
+        if not sehen and not as_notice:
+            answer = self._fallback_bei_limit(text, model_text, answer)
         if filter_ is not None and (filter_.ende() or ist_still(answer)):
             # Nichts zu sagen: Wortmeldung ganz zuruecknehmen (spart Verlauf) und nichts zeigen
             if not self.brain.provider.drop_turn(snapshot, model_text or text):
@@ -2774,6 +2781,56 @@ class AppController(CLI):
     def _after_provider_change(self) -> None:
         super()._after_provider_change()  # Live-Sehen: Zustimmung galt dem alten Gehirn
         self._state_changed()
+
+    # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
+    def _naechstes_fallback_gehirn(self) -> str | None:
+        """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""
+        import re as _re
+
+        from ..modelle import MODELLE
+        from ..schluessel import bereit, braucht_schluessel
+
+        kette = [w for w in _re.split(r"[\s,]+", (self.config.conversation.fallback_kette or "").lower()) if w]
+        aktiv = self.config.active_provider
+        for name in kette:
+            if name == aktiv or name not in MODELLE:
+                continue
+            if not braucht_schluessel(name) or bereit(self.config, name):
+                return name
+        return None
+
+    def _fallback_bei_limit(self, text: str, model_text: str | None, answer: str) -> str:
+        """Ist das aktive Gehirn am Limit (Guthaben/Kontingent leer) und eine Fallback-Kette gesetzt, naht-
+        und reihenweise aufs naechstbeste Gehirn wechseln und die Antwort dort holen (bestes -> schlechtestes).
+        Ohne Kette/ohne verfuegbares Ausweich-Gehirn bleibt es beim bisherigen Guthaben-Hinweis."""
+        from ..modelle import _GEHIRN_NAME
+        from ..schluessel import set_provider
+
+        versuche = 0
+        while getattr(self.brain.provider, "quota_erschoepft", False) and versuche < 5:
+            neu = self._naechstes_fallback_gehirn()
+            if not neu:
+                if versuche:   # schon mindestens einmal gewechselt, jetzt ist auch das aus
+                    self._emit("\n\n[Auch die weiteren Ausweich-Gehirne sind am Limit oder nicht eingerichtet.]")
+                return answer
+            alt = self.config.active_provider
+            try:
+                set_provider(self.config, neu)
+                self.brain.switch_provider()
+                self._after_provider_change()
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Fallback-Wechsel ging nicht: %s", exc)
+                return answer
+            altn, neun = _GEHIRN_NAME.get(alt, alt), _GEHIRN_NAME.get(neu, neu)
+            self._emit(f"\n\n[{altn} ist am Limit - ich wechsle automatisch auf {neun} und mache weiter.]\n\n")
+            try:
+                zusatz = self.brain.respond(model_text or text, on_text=self._emit) or ""
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Fallback-Antwort ging nicht: %s", exc)
+                return answer
+            answer = (answer + "\n\n" + zusatz).strip() if zusatz else answer
+            versuche += 1
+        return answer
 
     def _open_terminal(self) -> int | None:
         """Zur Terminal-Version wechseln: Terminal oeffnen, App schliessen (dasselbe Gedaechtnis)."""

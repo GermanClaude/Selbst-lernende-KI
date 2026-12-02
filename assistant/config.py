@@ -483,6 +483,11 @@ class ConversationSettings:
     # Auftrags-Mappe: wenn an, legt Nova bei groesseren Auftraegen eine Mappe im Arbeitsordner an
     # (Aufgabe, Zwischenstaende, Ergebnis mit Belegen). (Wunsch c; Standard AN auf Owner-Wunsch)
     auftrags_mappe: bool = True
+    # Fallback-Kette: welche Gehirne der Reihe nach einspringen, wenn das aktive am Limit (Guthaben/
+    # Kontingent leer) ist - vom besten zum naechstbesten. Leer = kein Wechsel (harter Stopp wie bisher).
+    # Beispiel: "deepseek ollama" oder "deepseek, strata". Nur Gehirne mit Schluessel oder lokale
+    # (ollama/strata) springen ein. Bei nicht laufendem lokalem Gehirn kommt ein freundlicher Hinweis.
+    fallback_kette: str = ""
 
 
 @dataclass
