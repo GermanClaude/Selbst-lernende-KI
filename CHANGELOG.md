@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.69.0 – 2026-12-02
+
+- **Neu: Tagesbrief – ein kurzer Blick auf den Tag, kostenlos.** Unter „Tagesbrief" zeigt dir Nova auf einen Blick die **Uhrzeit**, den **Wochentag und das Datum**, dazu – wenn du magst – das **Wetter** für deinen Ort und deine **eigenen Tagesregeln** (eine je Zeile, z. B. „7:00 aufstehen", „abends kein Bildschirm"). Trag einfach deine Stadt ein, hak „Wetter anzeigen" an, schreib deine Regeln rein und speichere. Alles läuft über **kostenlose Quellen** ohne Konto: Zeit und Datum von deinem PC, das Wetter von open-meteo.com. Deine Tagesregeln bleiben lokal bei dir gespeichert.
+
 ## 1.68.0 – 2026-12-02
 
 - **Strata als Hintergrund-Dienst – mit Leistungs-Profil, das deinen PC schont.** Unter „Strata-Dienst" kannst du die lokale KI-Engine jetzt direkt aus Nova starten und stoppen und wählen, wie viel Leistung sie zieht: **Aus** (läuft nicht), **Minimal** (schont den PC – wenig Speicher, niedrige Priorität, ideal nebenbei), **Auto** (empfohlen – passt sich automatisch an deine Hardware an und lässt genug Reserve, damit nichts lahmt) und **Maximal** (volle Leistung, höchste Priorität). Nova erkennt dabei selbst deine Grafikkarte, deinen Arbeitsspeicher und die Kerne und zeigt dir, was das jeweilige Profil konkret bedeutet. Läuft gerade ein Vollbildspiel, bekommst du einen Hinweis, lieber „Minimal" oder „Aus" zu wählen, damit das Spiel flüssig bleibt. Es wird **nichts ohne dein Zutun** gestartet, und Strata startet auch nicht automatisch mit Windows.

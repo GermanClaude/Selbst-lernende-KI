@@ -31,6 +31,8 @@ SCHEMA = [
     ("conversation", "auftrags_mappe", "Auftrags-Mappe (bei großen Aufträgen Ordner mit Aufgabe/Stand/Ergebnis)", "bool", None),
     ("conversation", "fallback_kette", "Fallback-Kette bei Limit (Gehirne der Reihe nach, z.B. „deepseek ollama“)", "text", None),
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
+    ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),
+    ("tagesbrief", "wetter_an", "Tagesbrief: Wetter anzeigen", "bool", None),
 ]
 
 

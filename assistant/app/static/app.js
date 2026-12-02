@@ -2254,8 +2254,62 @@
         + '„Maximal" kann andere Programme oder Spiele ausbremsen.');
     }
 
+    function renderTagesbrief(body) {
+      const s = sektion(body, 'Tagesbrief');
+      absatz(s, 'Ein kurzer Blick auf den Tag: Uhrzeit, Wochentag und Datum, dazu – wenn du willst – das '
+        + 'Wetter für deinen Ort und deine eigenen Tagesregeln. Alles kostenlos und ohne Schlüssel.');
+      const box = h('div', 'tb-box'); box.textContent = 'Lade …'; s.appendChild(box);
+      function zeigeBrief(wrap, b) {
+        wrap.replaceChildren();
+        wrap.appendChild(h('div', 'tb-gruss', (b.gruss || '') + '!'));
+        wrap.appendChild(h('div', 'tb-zeit', b.zeit || ''));
+        wrap.appendChild(h('div', 'tb-datum', (b.wochentag || '') + ', ' + (b.datum || '')));
+        if (b.wetter) {
+          const w = h('div', 'tb-wetter'); w.appendChild(icon('sun')); w.appendChild(document.createTextNode(' ' + b.wetter));
+          wrap.appendChild(w);
+        } else if (b.ort) {
+          wrap.appendChild(h('div', 'tb-wetter aus', 'Wetter für „' + b.ort + '" gerade nicht erreichbar.'));
+        }
+        const regeln = b.regeln || [];
+        if (regeln.length) {
+          wrap.appendChild(h('div', 'tb-label', 'Heute'));
+          const ul = h('ul', 'tb-regeln');
+          for (const r of regeln) ul.appendChild(h('li', '', r));
+          wrap.appendChild(ul);
+        }
+      }
+      async function laden(z) {
+        const r = z || await getJson('/api/tagesbrief');
+        box.replaceChildren();
+        if (!r || !r.ok) { box.textContent = 'Konnte den Tagesbrief nicht laden.'; return; }
+        const brief = h('div', 'tb-brief'); zeigeBrief(brief, r.brief || {}); box.appendChild(brief);
+        knopf(box, 'Aktualisieren', 'secondary', 'activity', async () => { laden(); });
+        box.appendChild(h('div', 'tb-label', 'Einstellungen'));
+        const form = h('div', 'tb-form');
+        const ortZeile = h('div', 'tb-zeile');
+        ortZeile.appendChild(h('span', 'tb-ft', 'Ort fürs Wetter'));
+        const ort = h('input', 'input'); ort.type = 'text'; ort.placeholder = 'z. B. Berlin'; ort.value = r.ort || '';
+        ortZeile.appendChild(ort); form.appendChild(ortZeile);
+        const wetZeile = h('label', 'tb-check');
+        const chk = h('input'); chk.type = 'checkbox'; chk.checked = !!r.wetter_an;
+        wetZeile.appendChild(chk); wetZeile.appendChild(document.createTextNode(' Wetter anzeigen'));
+        form.appendChild(wetZeile);
+        form.appendChild(h('span', 'tb-ft', 'Tagesregeln (eine je Zeile)'));
+        const ta = h('textarea'); ta.rows = 5; ta.placeholder = 'z. B.\n7:00 aufstehen\nMittags Pause\nAbends kein Bildschirm'; ta.value = r.regeln || '';
+        form.appendChild(ta);
+        knopf(form, 'Speichern', 'primary', 'check', async () => {
+          laden(await post('/api/tagesbrief', { ort: ort.value, regeln: ta.value, wetter_an: chk.checked }));
+        });
+        box.appendChild(form);
+      }
+      laden();
+      notiz(body, 'Zeit und Datum kommen von deinem PC, das Wetter von open-meteo.com (ohne Konto). '
+        + 'Die Tagesregeln bleiben lokal bei dir gespeichert.');
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
+      tagesbrief: { icon: 'sun', titel: 'Tagesbrief', sub: 'Zeit, Datum, Wetter & deine Tagesregeln – gratis', render: renderTagesbrief },
       strata: { icon: 'cpu', titel: 'Strata-Dienst', sub: 'Lokale KI-Engine: Leistungs-Profil & Status', render: renderStrata },
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },

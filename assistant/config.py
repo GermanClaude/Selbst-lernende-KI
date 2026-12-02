@@ -249,6 +249,18 @@ class StrataSettings:
 
 
 @dataclass
+class TagesbriefSettings:
+    # Kostenloser Tagesbrief: Uhrzeit, Wochentag/Datum, kurzes Wetter (Open-Meteo, ohne Schluessel) und
+    # eigene Tagesregeln. Alles aus freien Quellen - kein Konto, keine Kosten.
+    # Ort fuer das Wetter (Stadt). Leer = kein Wetter im Brief.
+    ort: str = ""
+    # Eigene kurze Tagesregeln/Erinnerungen, je Zeile eine (frei bearbeitbar im Panel).
+    regeln: str = ""
+    # Wetter im Brief anzeigen (nur wenn ein Ort gesetzt ist).
+    wetter_an: bool = True
+
+
+@dataclass
 class OllamaSettings:
     # Ollama: kostenlose Modelle auf deinem PC (https://ollama.com). Kein Schluessel noetig.
     # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio
@@ -635,6 +647,7 @@ class Config:
     mammouth: MammouthSettings = field(default_factory=MammouthSettings)  # Aggregator: ein Schluessel, viele Modelle
     mammouth_api_key: str | None = None
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
+    tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -995,6 +1008,7 @@ def load_config(project_root: Path | None = None) -> Config:
         mammouth=mammouth,
         mammouth_api_key=os.environ.get("MAMMOUTH_API_KEY") or None,
         strata=strata,
+        tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,

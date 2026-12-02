@@ -1315,6 +1315,23 @@ body.show-an { scroll-padding-top: 120px; }
 .str-profile { display: flex; flex-wrap: wrap; gap: 6px; }
 .str-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 
+/* Tagesbrief */
+.tb-box { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.tb-brief { background: var(--panel-2, rgba(127,127,127,0.08)); border-radius: 12px; padding: 14px 16px; }
+.tb-gruss { font-size: calc(18px * var(--font-scale)); font-weight: 700; }
+.tb-zeit { font-size: calc(34px * var(--font-scale)); font-weight: 800; line-height: 1.1; letter-spacing: 0.5px; }
+.tb-datum { color: var(--text-2); margin-top: 2px; }
+.tb-wetter { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.tb-wetter.aus { color: var(--text-2); font-style: italic; }
+.tb-wetter svg { width: 16px; height: 16px; }
+.tb-label { font-weight: 700; margin-top: 6px; }
+.tb-regeln { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.tb-form { display: flex; flex-direction: column; gap: 8px; }
+.tb-zeile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tb-ft { font-size: calc(13px * var(--font-scale)); color: var(--text-2); }
+.tb-zeile .input { flex: 1; min-width: 140px; }
+.tb-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
 /* Wächter / Auslöser */
 .wch-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .wch-liste { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

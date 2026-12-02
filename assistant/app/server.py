@@ -367,6 +367,8 @@ class AppServer:
                     return self._json(ctl.blank_zustand())
                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
                     return self._json(ctl.strata_dienst_zustand())
+                if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
+                    return self._json(ctl.tagesbrief_zustand())
                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
                     return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
@@ -695,6 +697,10 @@ class AppServer:
                     if akt == "neu_messen":
                         return self._json(ctl.strata_dienst_zustand(hardware_neu=True))
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+                if url.path == "/api/tagesbrief":      # Tagesbrief: Ort/Regeln/Wetter speichern
+                    b = body or {}
+                    return self._json(ctl.tagesbrief_setzen(
+                        ort=b.get("ort"), regeln=b.get("regeln"), wetter_an=b.get("wetter_an")))
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")
                     if akt == "start":

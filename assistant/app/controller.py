@@ -2827,6 +2827,45 @@ class AppController(CLI):
         z["ergebnis"] = r
         return z
 
+    # -- Tagesbrief (kostenlos: Zeit, Datum, Wetter, eigene Tagesregeln) --------------
+    def tagesbrief_zustand(self, mit_wetter: bool | None = None) -> dict:
+        """Der aktuelle Tagesbrief + die Einstellungen (Ort, Regeln, Wetter an/aus)."""
+        from datetime import datetime
+
+        from .. import tagesbrief
+
+        tb = self.config.tagesbrief
+        wetter_an = bool(tb.wetter_an) if mit_wetter is None else bool(mit_wetter)
+        brief = tagesbrief.zusammenstellen(datetime.now(), tb.ort or "", tb.regeln or "",
+                                           mit_wetter=wetter_an)
+        return {"ok": True, "ort": tb.ort or "", "regeln": tb.regeln or "",
+                "wetter_an": bool(tb.wetter_an), "brief": brief}
+
+    def tagesbrief_setzen(self, ort=None, regeln=None, wetter_an=None) -> dict:
+        """Ort / Tagesregeln / Wetter-Schalter speichern (nur die uebergebenen Felder)."""
+        from ..config import save_setting, toml_string
+
+        root = self.config.project_root
+        if ort is not None:
+            self.config.tagesbrief.ort = str(ort).strip()[:80]
+            try:
+                save_setting(root, "tagesbrief", "ort", toml_string(self.config.tagesbrief.ort))
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Tagesbrief-Ort nicht gespeichert: %s", exc)
+        if regeln is not None:
+            self.config.tagesbrief.regeln = str(regeln)[:4000]
+            try:
+                save_setting(root, "tagesbrief", "regeln", toml_string(self.config.tagesbrief.regeln))
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Tagesbrief-Regeln nicht gespeichert: %s", exc)
+        if wetter_an is not None:
+            self.config.tagesbrief.wetter_an = bool(wetter_an)
+            try:
+                save_setting(root, "tagesbrief", "wetter_an", "true" if wetter_an else "false")
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Tagesbrief-Wetter nicht gespeichert: %s", exc)
+        return self.tagesbrief_zustand()
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""
