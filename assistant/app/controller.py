@@ -3892,6 +3892,83 @@ class AppController(CLI):
         self._event({"type": "waechter"})
         waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=[schoen(t) for t in texte])
 
+    # -- Blanke KI (Roadmap DA): separates Fenster, eigenes Modell/Schluessel, OHNE Nova-Gedaechtnis/-Log --
+    def blank_zustand(self) -> dict:
+        from .. import blank
+        b = getattr(self, "_blank", None)
+        return {"ok": True, "aktiv": bool(b),
+                "provider": (b or {}).get("provider_name"), "modell": (b or {}).get("modell"),
+                "busy": bool((b or {}).get("busy")), "verlauf": (b or {}).get("verlauf", []),
+                "katalog": blank.modelle_katalog()}
+
+    def blank_start(self, provider, modell, key) -> dict:
+        from .. import blank, modelle
+        from ..providers import build_provider
+        from ..schluessel import PROVIDERS
+        from ..tools import ToolContext
+
+        provider = str(provider or "").strip().lower()
+        if provider not in modelle.MODELLE:
+            return {"ok": False, "error": "Unbekanntes Gehirn."}
+        modell = str(modell or "").strip()
+        key = str(key or "").strip()
+        if provider not in blank.OHNE_SCHLUESSEL and not key:
+            return {"ok": False, "error": "Fuer dieses Gehirn brauchst du einen API-Schluessel "
+                                          "(er wird NICHT in Nova gespeichert)."}
+        cfg2 = blank.konfig_bauen(self.config, provider, modell, key)
+        reg = blank.blank_registry()
+        ctx = ToolContext(permissions=self.permissions, memory=None, extra={"config": cfg2, "registry": reg})
+        try:
+            prov = build_provider(cfg2, blank.BLANK_PROMPT, reg, ctx, client=None)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte das Modell nicht einrichten: {exc}"}
+        self._blank = {"provider": prov, "ctx": ctx, "provider_key": provider,
+                       "provider_name": PROVIDERS.get(provider, {}).get("name", provider),
+                       "modell": modell or cfg2.model_of(provider), "verlauf": [], "busy": False}
+        return self.blank_zustand()
+
+    def blank_schliessen(self) -> dict:
+        self._blank = None   # Provider + Schluessel verlassen den Speicher
+        return {"ok": True, "aktiv": False}
+
+    def blank_senden(self, text, images=None) -> dict:
+        b = getattr(self, "_blank", None)
+        if not b:
+            return {"ok": False, "error": "Starte zuerst die blanke KI (Gehirn + Schluessel)."}
+        if b.get("busy"):
+            return {"ok": False, "error": "Die blanke KI arbeitet noch - einen Moment."}
+        text = (text or "").strip()
+        try:
+            bilder, _anzeigen = self._bilder_annehmen(images) if images else ([], [])
+        except Exception:  # noqa: BLE001
+            bilder = []
+        if not text and not bilder:
+            return {"ok": False, "error": "Leere Nachricht."}
+        b["verlauf"] = (b["verlauf"] + [{"rolle": "du", "text": text}])[-100:]
+        self._event({"type": "blank_msg", "rolle": "du", "text": text})
+        b["busy"] = True
+        self._event({"type": "blank_busy", "busy": True})
+
+        def arbeiten() -> None:
+            teile: list[str] = []
+
+            def on_text(chunk: str) -> None:
+                teile.append(chunk)
+                self._event({"type": "blank_chunk", "text": chunk})
+            try:
+                antwort = b["provider"].respond(text, on_text=on_text, bilder=bilder or None) or ""
+            except Exception as exc:  # noqa: BLE001
+                antwort = f"[Fehler: {exc}]"
+                self._event({"type": "blank_chunk", "text": antwort})
+            antwort = (antwort.strip() or "".join(teile).strip())
+            b["verlauf"] = (b["verlauf"] + [{"rolle": "ki", "text": antwort}])[-100:]
+            b["busy"] = False
+            self._event({"type": "blank_done"})
+            self._event({"type": "blank_busy", "busy": False})
+
+        threading.Thread(target=arbeiten, name="blank-ki", daemon=True).start()
+        return {"ok": True}
+
     def _waechter_starten(self) -> None:
         if self.__dict__.get("_waechter_thread") is not None:
             return

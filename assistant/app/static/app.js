@@ -2154,8 +2154,100 @@
         + '(Prüfung etwa jede Minute, mit Ruhepause je Auslöser).');
     }
 
+    // Blanke KI: separates, einfaches Chatfenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis.
+    let blankRef = null;
+    function renderBlank(body) {
+      blankRef = null;
+      const s = sektion(body, 'Blanke KI');
+      absatz(s, 'Ein separates, einfaches Chatfenster mit EIGENEM Modell und Schlüssel. Der Schlüssel wird '
+        + 'NICHT in Nova gespeichert (bleibt nur hier im Fenster). Ohne Novas Gedächtnis, ohne Protokolle, '
+        + 'ohne Novas Persönlichkeit – aber mit den PC-Werkzeugen (Dateien, Programme, Bildschirmfotos, Web), '
+        + 'und zwar unter demselben Sicherheits-System (Rückfragen vor riskanten Aktionen, Arbeitsordner-Grenze).');
+      const kopf = h('div', 'bl-kopf'); s.appendChild(kopf);
+      const bereich = h('div', 'bl-bereich'); s.appendChild(bereich);
+
+      function bubble(rolle, text) {
+        const z = h('div', 'bl-msg bl-' + (rolle === 'du' ? 'du' : 'ki'));
+        z.appendChild(h('span', 'bl-von', rolle === 'du' ? 'Du' : 'KI'));
+        z.appendChild(h('div', 'bl-text', text || ''));
+        return z;
+      }
+      function setupZeigen(katalog) {
+        bereich.replaceChildren();
+        const f = h('div', 'bl-setup');
+        const provSel = h('select', 'input');
+        for (const p of (katalog || [])) { const o = document.createElement('option'); o.value = p.provider; o.textContent = p.name + (p.ohne_schluessel ? ' (lokal)' : ''); provSel.appendChild(o); }
+        const modSel = h('select', 'input');
+        const keyInp = h('input', 'input'); keyInp.type = 'password'; keyInp.autocomplete = 'off'; keyInp.placeholder = 'API-Schlüssel (wird nicht gespeichert)';
+        function modelleFuellen() {
+          const p = (katalog || []).find((x) => x.provider === provSel.value) || { modelle: [], ohne_schluessel: false };
+          modSel.replaceChildren();
+          for (const m of p.modelle) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; modSel.appendChild(o); }
+          keyInp.hidden = !!p.ohne_schluessel;
+        }
+        provSel.addEventListener('change', modelleFuellen); modelleFuellen();
+        const start = h('button', 'btn primary'); start.type = 'button';
+        start.appendChild(icon('play')); start.appendChild(document.createTextNode('Starten'));
+        start.addEventListener('click', async () => {
+          const r = await post('/api/blank', { aktion: 'start', provider: provSel.value, modell: modSel.value, key: keyInp.value });
+          if (r && r.ok) { keyInp.value = ''; laden(r); } else toast((r && r.error) || 'Ging nicht.', 'error');
+        });
+        f.appendChild(h('div', 'bl-feld-l', 'Gehirn')); f.appendChild(provSel);
+        f.appendChild(h('div', 'bl-feld-l', 'Modell')); f.appendChild(modSel);
+        f.appendChild(h('div', 'bl-feld-l', 'Schlüssel')); f.appendChild(keyInp);
+        const btns = h('div', 'wz-btns'); btns.appendChild(start); f.appendChild(btns);
+        bereich.appendChild(f);
+      }
+      function chatZeigen(z) {
+        bereich.replaceChildren();
+        const liste = h('div', 'bl-liste');
+        for (const m of (z.verlauf || [])) liste.appendChild(bubble(m.rolle, m.text));
+        bereich.appendChild(liste);
+        const box = h('div', 'wz-field');
+        const inp = h('textarea'); inp.rows = 2; inp.placeholder = 'Nachricht an die blanke KI … (Enter sendet)';
+        const senden = async () => {
+          const t = (inp.value || '').trim(); if (!t) { inp.focus(); return; }
+          inp.value = '';
+          const r = await post('/api/blank', { aktion: 'senden', text: t });
+          if (!(r && r.ok)) toast((r && r.error) || 'Ging gerade nicht.', 'error');
+        };
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); senden(); } });
+        box.appendChild(inp);
+        const sb = h('button', 'btn primary'); sb.type = 'button';
+        sb.appendChild(icon('send')); sb.appendChild(document.createTextNode('Senden'));
+        sb.addEventListener('click', senden);
+        box.appendChild(sb); bereich.appendChild(box);
+        const scroll = () => { liste.scrollTop = liste.scrollHeight; };
+        scroll();
+        blankRef = {
+          addDu: (t) => { liste.appendChild(bubble('du', t)); blankRef._el = null; scroll(); },
+          stream: (chunk) => { if (!blankRef._el) { blankRef._el = bubble('ki', ''); liste.appendChild(blankRef._el); } const tx = blankRef._el.querySelector('.bl-text'); tx.textContent += (chunk || ''); scroll(); },
+          done: () => { blankRef._el = null; },
+          _el: null,
+        };
+      }
+      function laden(z) {
+        const run = (r) => {
+          kopf.replaceChildren();
+          if (r && r.aktiv) {
+            statusPille(kopf, true, 'Aktiv: ' + (r.provider || '') + ' · ' + (r.modell || ''), '');
+            knopf(kopf, 'Schließen', 'secondary', 'x', async () => {
+              await post('/api/blank', { aktion: 'schliessen' });
+              const rr = await getJson('/api/blank'); laden(rr);
+            });
+            chatZeigen(r);
+          } else { blankRef = null; setupZeigen((r && r.katalog) || []); }
+        };
+        if (z) run(z); else getJson('/api/blank').then((r) => { if (r && r.ok) run(r); });
+      }
+      laden();
+      notiz(body, 'PC-Aktionen laufen über dasselbe Sicherheits-System wie Nova (Rückfragen, Arbeitsordner-Grenze, '
+        + 'keine Geheimnisse ans Modell). Dateien liest sie vom PC; Bildschirmfotos macht sie per Werkzeug.');
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
+      blank: { icon: 'cpu', titel: 'Blanke KI', sub: 'Eigenes Modell/Schlüssel – ohne Novas Gedächtnis', render: renderBlank },
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
@@ -2197,7 +2289,13 @@
 
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
-    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive };
+    function blankEvent(ev) {
+      if (aktiv !== 'blank' || !blankRef) return;
+      if (ev.type === 'blank_msg' && ev.rolle === 'du') blankRef.addDu(ev.text || '');
+      else if (ev.type === 'blank_chunk') blankRef.stream(ev.text || '');
+      else if (ev.type === 'blank_done') blankRef.done();
+    }
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, blankEvent };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -11458,6 +11556,9 @@
         break;
       case 'waechter': // ein Auslöser hat gemeldet -> offenen Wächter-Reiter aktualisieren
         Werkzeug.waechterLive();
+        break;
+      case 'blank_msg': case 'blank_chunk': case 'blank_done': // Blanke KI: Chat live aktualisieren
+        Werkzeug.blankEvent(ev);
         break;
       case 'premium_unlock': // Premium freigeschaltet: Vollbild-Feier mit Konfetti
         feierePremium(ev);

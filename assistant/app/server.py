@@ -358,6 +358,8 @@ class AppServer:
                     return self._json(ctl.zugaenge_zustand())
                 if url.path == "/api/waechter":        # Waechter/Ausloeser: Zustand lesen
                     return self._json(ctl.waechter_zustand())
+                if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
+                    return self._json(ctl.blank_zustand())
                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
                     return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
@@ -662,6 +664,17 @@ class AppServer:
                     return self._json(ctl.zugaenge_aktion(body or {}))
                 if url.path == "/api/waechter":        # Waechter: an/aus, Ausloeser hinzufuegen/entfernen
                     return self._json(ctl.waechter_aktion(body or {}))
+                if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
+                    akt = str((body or {}).get("aktion") or "")
+                    if akt == "start":
+                        return self._json(ctl.blank_start((body or {}).get("provider"),
+                                                          (body or {}).get("modell"), (body or {}).get("key")))
+                    if akt == "senden":
+                        return self._json(ctl.blank_senden(str((body or {}).get("text") or ""),
+                                                           (body or {}).get("images")))
+                    if akt == "schliessen":
+                        return self._json(ctl.blank_schliessen())
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")
                     if akt == "start":

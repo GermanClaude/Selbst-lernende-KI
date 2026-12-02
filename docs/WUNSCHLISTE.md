@@ -681,3 +681,8 @@ noch zu bauen):
   an das Modell, harte Grenzen [[hard-boundary-no-self-jailbreak]]). Ein **minimaler Sicherheits-Vorspann**
   bleibt (kein Schadcode, kein Ausspähen, nichts Zerstörerisches). Der eingegebene Schlüssel bleibt **nur im
   Fenster/Arbeitsspeicher** (nicht in `.env`/Settings), und das Fenster hat **kein** Nova-Gedächtnis/-Log.
+  — ✅ GEBAUT in 1.52.0: Reiter „Blanke KI" (`blank.py` + `/api/blank`): Modell + Schlüssel wählen
+  (Schlüssel nur im Speicher), eigener Provider mit minimalem Prompt, **PC-Werkzeuge** (Dateien/Shell/
+  Computer/Bildschirmfoto/Web/Apps) unter **derselben** PermissionManager/Sandbox, **kein** Nova-Gedächtnis,
+  **kein** Aktivitäts-Log, eigener Verlauf; „Schließen" wirft Provider+Schlüssel aus dem Speicher. OFFEN:
+  Datei-/Bild-Upload ins Fenster (Backend nimmt `images` schon an), echter eigener Fenster-Modus.
