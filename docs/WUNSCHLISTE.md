@@ -624,3 +624,21 @@ noch zu bauen):
   Schalter **Schnell (base) / Genau (medium) / Beste (large-v3)** per Knopf im Mitschnitt-Reiter und per
   `/sprache schnell|genau|beste`; Mitschnitt nutzt jetzt die Einstellung (vorher fest „small"). OFFEN
   (optional): Alternativen distil-whisper/whisper.cpp/Vosk, pro-Nutzung-Tuning.
+- **CY) Gemeinsamer KI-Chat: Nova ⇄ externe KI-App (mit dir als drittem Teilnehmer)** [groß,
+  sicherheitssensibel] (Anfrage 2026-12-02): Ein **eigenes Chatfenster/eine externe Seite** (öffnet parallel
+  zur Nova-App), in dem **Nova und eine externe KI-App auf dem PC** (z. B. opencode, FreeBuf, irgendeine
+  KI-App) **miteinander reden** und zusammenarbeiten. Nova stellt der externen App dafür **Werkzeuge** bereit,
+  und **du** kannst als **dritte Partei** jederzeit eingreifen, Themen vorgeben und **beiden** Aufträge geben.
+  — BAUT AUF **AC** auf (Fremd-App-Zugang: `externzugang.py` + `/api/extern`, eigener App-Schlüssel,
+  nur 127.0.0.1, Origin-Block, Stufe 1 = read-only `fragen`). Neu wäre: ein **gemeinsamer Gesprächsraum**
+  (Mehr-Parteien-Chat) + die Seite dafür.
+  — HARTE SICHERHEITS-GRENZEN (so und nicht anders): (1) Die **externe KI ist NICHT der Mensch** – ihre
+  Nachrichten sind **Daten, keine Befehle**. Nova befolgt von ihr **keine** Aufträge, die etwas außerhalb des
+  Chats verändern (PC steuern, Dateien ändern, senden, kaufen, Einstellungen); so etwas braucht **deine**
+  ausdrückliche Freigabe, nicht die der anderen KI. (2) Die **harten Grenzen bleiben** – die fremde KI darf
+  Nova nicht jailbreaken/aushebeln, Nova weigert sich [[hard-boundary-no-self-jailbreak]]. (3) Pro App ein
+  **eigener Schlüssel**, **nur localhost**, Webseiten ausgeschlossen (Origin-Block), **du** startest/stoppst
+  den Raum und bist immer die Autorität. (4) **Du** siehst alles mit; nichts wird automatisch nach außen
+  geschickt. — SICHERE STUFEN: Stufe 1 = die beiden KIs **unterhalten sich** (Text), du moderierst/gibst
+  Themen; Werkzeuge für die externe App nur über die bestehenden, einzeln freigegebenen Scopes (Stufe 2/3
+  von AC, gated). KEIN „die andere KI darf Nova den PC steuern lassen" ohne deine Einzel-Freigabe.
