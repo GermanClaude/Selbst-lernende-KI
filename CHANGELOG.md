@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.47.0 – 2026-12-02
+
+- **Einmalcodes aus der Wegwerf-Mail – erkannt und angeboten (sicher).** Wenn in deinem Wegwerf-Postfach eine Mail mit einem **Bestätigungs-/Einmalcode** (OTP, 2FA) ankommt, erkennt Nova den Code automatisch und zeigt ihn dir **groß mit einem „Kopieren"-Knopf** an. **Wichtig und bewusst so:** Nova **trägt den Code nie von selbst** irgendwo ein – schon gar nicht im Hintergrund. Ein Einmalcode ist der zweite Sicherheitsfaktor; den letzten Schritt machst immer du. (Erste, sichere Stufe des größeren Mail-/OTP-Wunsches; echte Mail-Postfächer anzubinden ist der nächste, eigene Schritt.)
+
 ## 1.46.0 – 2026-12-01
 
 - **Show-Modus – letzte Stufe: Stil & das ganze Profil-Fenster.** Bei der Station „Stil" öffnet Nova das Profil-Fenster und zeigt die Stil-Regler (Anrede, Antwortlänge, Humor, Emojis). Und eine neue Station **„Mein ganzes Profil"** blättert einmal durch **alle Reiter** des Profil-Fensters (Charakter, Stil, Über mich, Werte, Gedächtnis, Skills, Sicherheit, Gehirn) – nur zum Ansehen, es wird nichts geändert. Damit ist die große Live-Vorführung rund: Rundgang durch die Seitenleiste, echte harmlose Aktion, Design-Vorlagen live, Gehirne, Charaktere, Modelle, Stil, das ganze Profil – und am Ende die vollständige Werkzeugliste.

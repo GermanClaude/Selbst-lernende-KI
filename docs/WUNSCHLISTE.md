@@ -362,6 +362,10 @@ L) Webcrawler · plus die offenen Punkte unten.
   (4) läuft nur bei eingeschaltetem Hintergrund-Modus mit klarer Rückmeldung, welcher Code wofür verwendet wurde.
   OFFEN: OK des Besitzers zu dieser Grenze; dann: Mail-Erkennung → Lesen/Routinen → geführtes Code-Angebot →
   (eng begrenztes) Auto-Ausfüllen. Verwandt mit AR (Hintergrund-Modus) und dem Anmelde-Helfer (Premium).
+  — ✅ STUFE 1 in 1.47.0: `otp.py` erkennt Einmalcodes in der **Wegwerf-Mail** (bestehende, sichere
+  Mail-Quelle) und BIETET sie an (großer Code + „Kopieren"), trägt aber **nichts** von selbst ein. OFFEN
+  (Stufe 2+): echte Mail-Postfächer (IMAP) anbinden; eng begrenztes Auto-Ausfüllen nur bei vom Menschen
+  gerade gestartetem Vorgang – nie im Hintergrund, nie bei Geld/Konto/Passwort-Reset.
 - **AV) Die 27 Themen-Modi als eigener Reiter** (Anfrage 51) – ✅ ERLEDIGT in 1.41.0: die vom Besitzer
   durchgegebene Liste der 27 Themen-Modi (Tagesanker … Druckteile) steckte bereits vollständig in
   `assistant/rollen.py` (Katalog + System-Prompt-Einbindung über `personality.py`); es fehlte nur eine

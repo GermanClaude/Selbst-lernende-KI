@@ -3484,6 +3484,11 @@ class AppController(CLI):
             msgs = wegwerfmail.nachrichten(pf["token"])
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": [], "hinweis": str(exc)}
+        from .. import otp
+        for m in msgs:                       # Einmalcodes erkennen und ANBIETEN (nie automatisch eintragen)
+            treffer = otp.code_finden(m.get("betreff", ""), m.get("intro", ""))
+            if treffer:
+                m["otp"] = treffer["code"]
         return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": msgs}
 
     def wegwerfmail_neu(self) -> dict:
@@ -3510,6 +3515,10 @@ class AppController(CLI):
             m = wegwerfmail.nachricht(pf["token"], str(mid))
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": False, "error": str(exc)}
+        from .. import otp
+        treffer = otp.code_finden(m.get("betreff", ""), m.get("text", ""))
+        if treffer:
+            m["otp"] = treffer["code"]        # erkannter Einmalcode - nur zum Anbieten/Kopieren
         return {"ok": True, "nachricht": m}
 
     # -- Themen-Modi / Experten-Rollen (assistant/rollen.py) ---------------------

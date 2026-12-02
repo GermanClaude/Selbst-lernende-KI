@@ -1790,7 +1790,9 @@
     function renderWegwerfmail(body) {
       const s = sektion(body, 'Wegwerf-E-Mail');
       absatz(s, 'Eine temporäre E-Mail-Adresse für Anmeldungen – ohne deine echte Adresse herzugeben. '
-        + 'Mails kommen hier an, das Postfach ist jederzeit wegwerfbar. Läuft über einen kostenlosen Dienst.');
+        + 'Mails kommen hier an, das Postfach ist jederzeit wegwerfbar. Läuft über einen kostenlosen Dienst. '
+        + 'Einmalcodes (Bestätigungscodes) erkenne ich automatisch und biete sie dir zum Kopieren an – '
+        + 'eingetragen wird nichts von allein.');
       const box = h('div', 'wm-box');
       box.textContent = 'Lade …';
       s.appendChild(box);
@@ -1831,6 +1833,21 @@
           if (!r.nachrichten || !r.nachrichten.length) {
             liste.textContent = 'Noch keine Mails. Trag die Adresse irgendwo ein – neue erscheinen beim Aktualisieren.';
           } else {
+            // Einen erkannten Einmalcode ANBIETEN (Kopieren) - Nova traegt ihn NIE von selbst ein.
+            function otpChip(code) {
+              const box2 = h('div', 'wm-otp');
+              box2.appendChild(h('span', 'wm-otp-lbl', 'Einmalcode'));
+              box2.appendChild(h('span', 'wm-otp-code', code));
+              const b = h('button', 'btn secondary wm-otp-btn'); b.type = 'button';
+              b.appendChild(icon('copy')); b.appendChild(document.createTextNode('Kopieren'));
+              b.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                try { await navigator.clipboard.writeText(code); toast('Code kopiert – du fügst ihn selbst ein.', 'ok'); }
+                catch (ee) { toast('Kopieren ging nicht – bitte von Hand markieren.', 'error'); }
+              });
+              box2.appendChild(b);
+              return box2;
+            }
             for (const m of r.nachrichten) {
               const zeile = h('div', 'wm-mail' + (m.gesehen ? '' : ' wm-neu'));
               const k = h('div', 'wm-mail-kopf');
@@ -1839,13 +1856,15 @@
               zeile.appendChild(k);
               zeile.appendChild(h('div', 'wm-betreff', m.betreff));
               if (m.intro) zeile.appendChild(h('div', 'wm-intro', m.intro));
+              if (m.otp) zeile.appendChild(otpChip(m.otp));
               zeile.addEventListener('click', async () => {
                 const vorhanden = zeile.querySelector('.wm-voll');
                 if (vorhanden) { vorhanden.remove(); return; }   // nochmal klicken = zuklappen
                 const rm = await post('/api/wegwerfmail', { action: 'lesen', id: m.id });
                 if (!rm || !rm.ok) { toast((rm && rm.error) || 'Konnte die Mail nicht laden.', 'error'); return; }
                 const voll = h('div', 'wm-voll');
-                voll.textContent = (rm.nachricht && rm.nachricht.text) || '(kein Text)';
+                if (rm.nachricht && rm.nachricht.otp && !zeile.querySelector('.wm-otp')) voll.appendChild(otpChip(rm.nachricht.otp));
+                voll.appendChild(h('div', 'wm-voll-text', (rm.nachricht && rm.nachricht.text) || '(kein Text)'));
                 zeile.appendChild(voll);
               });
               liste.appendChild(zeile);
