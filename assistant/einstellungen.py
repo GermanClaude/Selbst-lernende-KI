@@ -25,6 +25,8 @@ SCHEMA = [
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
     ("conversation", "erklaer_modus", "Erklär-Modus (erklärt jeden Schritt in einfachen Worten)", "bool", None),
     ("conversation", "still_modus", "Stillarbeits-Modus (ohne Zwischenfragen, Rückfragen gebündelt am Ende)", "bool", None),
+    ("conversation", "geld_doppelblick", "Geld-Doppelblick (Beträge/Rechnungen zweimal gegenrechnen)", "bool", None),
+    ("conversation", "widerspruch_melden", "Widerspruchs-Wächter (meldet Widersprüche zum Gespeicherten)", "bool", None),
 ]
 
 

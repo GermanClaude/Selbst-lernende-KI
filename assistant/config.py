@@ -447,6 +447,12 @@ class ConversationSettings:
     # inhaltliche Rueckfragen gebuendelt fuers Ende. Sicherheits-Rueckfragen bleiben sofort. Standard aus.
     # (Wunsch d, Lizenz-Zusatz)
     still_modus: bool = False
+    # Geld-Doppelblick: wenn an, rechnet Nova Geldbetraege/Rechnungen/Summen ein zweites Mal gegen,
+    # bevor sie ein Ergebnis nennt, und weist auf Abweichungen hin. Standard aus. (Wunsch i, Lizenz-Zusatz)
+    geld_doppelblick: bool = False
+    # Widerspruchs-Waechter: wenn an, meldet Nova, wenn eine neue Aussage ihrem gespeicherten Wissen
+    # widerspricht, statt es stillschweigend zu uebernehmen. Standard aus. (Wunsch h, Lizenz-Zusatz)
+    widerspruch_melden: bool = False
 
 
 @dataclass

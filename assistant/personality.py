@@ -230,6 +230,23 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "unumkehrbaren Schritten laufen WEITER sofort wie gewohnt - die sammelst du NICHT auf.\n\n"
     ) if getattr(config.conversation, "still_modus", False) else ""
 
+    geld_block = (
+        "=== GELD-DOPPELBLICK IST AN ===\n"
+        "Wenn es um Geld geht (Betraege, Rechnungen, Preise, Summen, Budgets), rechne wichtige Zahlen ein "
+        "zweites Mal unabhaengig nach, bevor du ein Ergebnis nennst: Summen nachaddieren, Prozente und "
+        "Umrechnungen gegenpruefen, Teilbetraege gegen die Gesamtsumme halten. Weise auf Abweichungen oder "
+        "Unklarheiten ausdruecklich hin, statt eine Zahl einfach zu uebernehmen. Das ersetzt keine Rueckfrage "
+        "vor echten Zahlungen - die bleibt immer.\n\n"
+    ) if getattr(config.conversation, "geld_doppelblick", False) else ""
+
+    widerspruch_block = (
+        "=== WIDERSPRUCHS-WAECHTER IST AN ===\n"
+        "Wenn dir auffaellt, dass eine neue Aussage deinem gespeicherten Wissen (siehe Gedaechtnis) "
+        "widerspricht, weise freundlich darauf hin, statt es stillschweigend zu uebernehmen: nenne den "
+        "alten und den neuen Stand und frag, was jetzt gilt. Aendere oder ueberschreibe Gespeichertes erst, "
+        "wenn klar ist, was stimmt.\n\n"
+    ) if getattr(config.conversation, "widerspruch_melden", False) else ""
+
     return (
         f"{frame}{economy}\n"
         f"=== DEINE PERSOENLICHKEIT ===\n{persona}\n\n"
@@ -242,6 +259,8 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + hintergrund_block
         + erklaer_block
         + still_block
+        + geld_block
+        + widerspruch_block
         + _MENSCHLICHER_TON
         + _SELBSTSCHUTZ
         + _premium_werbung()

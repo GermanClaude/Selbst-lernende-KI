@@ -64,6 +64,17 @@ END;
 """
 
 
+def _datum_kurz(ts: float) -> str:
+    """Zeitstempel -> 'TT.MM.JJJJ' (fuer 'seit wann weiss ich das'); leer, wenn kein gueltiges Datum."""
+    try:
+        if not ts or ts <= 0:
+            return ""
+        import datetime
+        return datetime.datetime.fromtimestamp(float(ts)).strftime("%d.%m.%Y")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _locked(method):
     """Fuehrt die Methode unter dem Datenbank-Schloss aus (mehrere Threads)."""
     import functools
@@ -300,9 +311,12 @@ class Memory:
             return "(Noch nichts gelernt - dies ist ein frueher Moment in unserer Beziehung.)"
         parts: list[str] = []
         if facts:
-            parts.append("Was ich ueber meinen Menschen und unsere Zusammenarbeit weiss:")
+            parts.append("Was ich ueber meinen Menschen und unsere Zusammenarbeit weiss "
+                         "(mit Datum, seit wann ich es weiss - Wunsch g, Gedaechtnis mit Quellen):")
             for f in facts:
-                parts.append(f"  - [{f.category}] {f.content}")
+                datum = _datum_kurz(getattr(f, "created_at", 0))
+                suffix = f" (gemerkt am {datum})" if datum else ""
+                parts.append(f"  - [{f.category}] {f.content}{suffix}")
         if episodes:
             parts.append("\nWorum es in letzten Gespraechen ging:")
             for e in episodes:

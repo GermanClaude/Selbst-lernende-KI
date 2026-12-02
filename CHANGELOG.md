@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.59.0 – 2026-12-02
+
+- **Drei neue Sorgfalts-Helfer (in den Einstellungen).**
+  - **Geld-Doppelblick:** Geht es um Beträge, Rechnungen oder Summen, rechnet Nova die wichtigen Zahlen ein zweites Mal gegen und weist auf Abweichungen hin, statt eine Zahl einfach zu übernehmen. (Die Rückfrage vor echten Zahlungen bleibt natürlich.)
+  - **Widerspruchs-Wächter:** Wenn etwas Neues dem widerspricht, was Nova sich schon gemerkt hat, sagt sie Bescheid – alter und neuer Stand – statt es stillschweigend zu ändern.
+  - **Gedächtnis mit Quellen:** Nova zeigt jetzt bei jedem gemerkten Fakt, **seit wann** sie ihn weiß (Datum). So ist nachvollziehbar, woher ihr Wissen kommt.
+  Die ersten beiden sind standardmäßig aus und umschaltbar; das Datum im Gedächtnis ist immer dabei.
+
 ## 1.58.0 – 2026-12-02
 
 - **Eigener Persönlichkeits-Zusatz, nur für deinen PC.** Legst du eine Datei `config/persona-extra.md` an, hängt Nova deren Inhalt an ihre Persönlichkeit an – z. B. einen eigenen Sprachstil oder zusätzliche Hinweise. Diese Datei bleibt **nur auf deinem Rechner** (vom Repo ausgeschlossen, wird bei Updates nie angefasst), gilt also nur für genau diese Installation und für niemanden sonst. Gibt es die Datei nicht, ändert sich nichts.

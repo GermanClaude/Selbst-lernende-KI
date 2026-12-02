@@ -46,6 +46,10 @@ def test_context_block_and_episodes(tmp_path):
     block = m.context_block()
     assert "Projektordner" in block
     assert "Setup" in block
+    # Wunsch g (Gedaechtnis mit Quellen): jeder Fakt zeigt, seit wann er bekannt ist.
+    assert "gemerkt am" in block
+    import re
+    assert re.search(r"\d{2}\.\d{2}\.\d{4}", block)
     assert m.recent_episodes()[0] == "Wir haben ueber das Setup gesprochen."
     m.close()
 
