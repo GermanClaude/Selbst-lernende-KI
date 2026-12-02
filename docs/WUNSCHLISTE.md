@@ -559,3 +559,26 @@ noch zu bauen):
 - **CS) Datei-Wiederherstellung** (jedes Format, Video/Bild) – vgl. AF (realistische Grenzen beachten).
 - **CT) Agenten/Packstart-Pakete überdenken:** Ideen optimieren, vieles **kostenlos** anbieten (unfair,
   dafür Geld zu verlangen) – besonders Smart Home (inkl. Stromquellen/-anschlüsse deaktivieren).
+- **CU) Drei GitHub-Projekte integrieren** [groß, teils sensibel] (Anfrage 2026-12-02): OFFEN für alle drei:
+  genaue **Repo-URL/Owner** + ein Blick in den Code, BEVOR etwas eingebunden wird (keine Fremd-Integration
+  ungeprüft).
+  - **CU1) `purple-double-d` (Uncensored AI) → als weiteres Gehirn/Provider, für ALLE** (nicht owner-only),
+    alle ihre Funktionen mit einbetten. UMSETZUNG: wie das bestehende Muster `assistant/providers/
+    abliteration_provider.py` (eigener Provider + Modell-Eintrag + Schlüssel in `.env`). KLÄREN: ist das eine
+    API (Basis-URL/Schlüssel) oder ein **lokales** Modell (dann über Ollama-Weg)? FLAG: „uncensored" ist
+    dual-use – Jugendschutz/illegale-Inhalte-Grenzen der App bleiben; die Integration ist eine
+    Provider-Anbindung, **kein** Nova-Jailbreak (die harte Grenze bleibt [[hard-boundary-no-self-jailbreak]]).
+  - **CU2) `Shannon` (Pen-Testing) → NUR Owner** (Owner-Key nötig, nicht für normale/Premium-Nutzer). FLAG:
+    Pentest **nur** gegen eigene/ausdrücklich autorisierte Systeme bzw. ein Lab (wie AH) – kein Einsatz gegen
+    fremde Ziele.
+  - **CU3) `Open Outreach` → NUR Owner.** KLÄREN: was genau macht es? „Outreach" kann Massen-Kontaktaufnahme
+    bedeuten → dann Grenzen gegen Spam/Missbrauch nötig (keine unaufgeforderte Massen-Ansprache). Erst Zweck
+    klären, dann owner-only einbauen.
+- **CV) Repo-/Datei-Privatsphäre** [wichtig, Besitzer-Entscheidung]: Sorge, dass sensible Dateien nicht
+  öffentlich sind. STAND geprüft: die **`.env` ist bereits per `.gitignore` ausgeschlossen und NICHT im
+  Git** – Schlüssel/Secrets sind also nicht öffentlich. OFFEN/Entscheidung: die **owner-only-Tools
+  (Shannon/Open Outreach)** gehören in ein **privates** Repo (Dateien nur direkt / über Discord verteilen),
+  nicht in den öffentlichen Haupt-Repo. Den **öffentlichen Haupt-Repo** (`GermanClaude/Selbst-lernende-KI`)
+  komplett auf privat zu stellen ist eine **große, schwer umkehrbare** Entscheidung (Open-Source-Charakter,
+  Updater/Release-Action hängen dran) – das macht der **Besitzer selbst**, Nova/KI stellt die Sichtbarkeit
+  nicht eigenmächtig um. Bei Bedarf: separater privater Repo für die sensiblen Teile.
