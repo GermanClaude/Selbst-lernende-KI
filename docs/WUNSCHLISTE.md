@@ -226,8 +226,12 @@ L) Webcrawler · plus die offenen Punkte unten.
   Selbst-Sicherheitstest der eigenen lokalen App gebaut (`tests/test_sicherheit_server.py` +
   `docs/SICHERHEIT-NOVA-PENTEST.md`): Traversal/Token/Host/Oversize prallen ab, keine Lücke gefunden.
   Offen: externe Tool-Scans (nmap/nikto/ZAP) gegen die eigene Instanz bzw. ein Lab – auf Wunsch.
-- **AI) Gehirn „inkling 2-mini" (Thinking Machines)** [mittel]: als Gehirn hinzufügen (wie Groq-Muster).
-  OFFEN: genauer Modellname/API-Endpoint/Schlüsselformat (OpenAI-kompatibel?) + ein Schlüssel. (Anfrage 35)
+- **AI) Gehirn „inkling 2-mini" (Thinking Machines)** [mittel] — ✅ ERLEDIGT in 1.73.0 (anders als gedacht):
+  Recherche (03.12.2026) ergab, dass Thinking Machines **keinen eigenen Schlüssel-/API-Endpunkt** anbietet
+  (offiziell nur über die Fine-Tuning-Plattform *Tinker*; Gewichte offen auf Hugging Face). Darum KEIN eigener
+  Anbieter gebaut (das wäre geraten/ein toter Stub), sondern über vorhandene Wege nutzbar gemacht: in der
+  Modell-Liste als **OpenRouter**-Modell `thinkingmachines/inkling-2-mini` (Slug geprüft; 1 Mio. Kontext,
+  sieht Bilder) und **lokal/gratis über Strata** (war schon gelistet). (Anfrage 35)
 - **AJ) Jedes Gehirn kann Werkzeuge erstellen** [groß]: Werkzeug-Selbstbau für ALLE Gehirne (nicht nur eins).
   Verwandt mit C) Selbstbau-Werkzeuge; SICHERHEIT: selbst gebauter Code sandboxed/geprüft. (Anfrage 36)
 - **AK) Marktplatz als eigene Seite + Sicherheitsprüfung** [groß, sicher.]: Plugins/Skills/Werkzeuge
@@ -410,8 +414,20 @@ L) Webcrawler · plus die offenen Punkte unten.
 ### A) Fehlt komplett (priorisierte To-do)
 - **BA) macOS- und Linux-Build** (Nova läuft bisher nur unter Windows). [sehr groß] — vgl. J-Liste.
 - **BB) iOS-/iPad-App** (bisher nur Android-Handy-App). [sehr groß]
+  — **Nur eingeplant, Aufwand geschätzt (03.12.2026, Auftrag E), NICHT gebaut.** Plan: Die Android-App ist
+  der Client, der mit Novas lokalem Server (dem PC) spricht; für iOS braucht es denselben Client für
+  iPhone/iPad. Realistischer Weg: **ein geteilter Client** (z. B. React Native/Expo oder Flutter) für Android
+  **und** iOS aus einer Codebasis, statt zweimal nativ. Harte Hürden, die es bei Android nicht gibt: (1) ein
+  **Apple-Developer-Konto** (99 $/Jahr) ist Pflicht; (2) **Bauen/Signieren nur auf macOS** (Xcode) — braucht
+  also entweder einen Mac oder einen Cloud-Mac-Builder (z. B. EAS Build); (3) iOS erlaubt **keine Hintergrund-
+  Dauerdienste** wie Android — Wecker/Erinnerungen/Push laufen nur über Apples Push-Dienst (APNs), nicht als
+  freier Hintergrundprozess; (4) App-Store-Review (In-App-Abo-Regeln, Datenschutz-Labels). Grobe Schätzung bei
+  geteiltem Client: **Erstportierung 3–5 Wochen** (Konto+Build-Kette aufsetzen ~3–5 Tage, UI/Client teilen
+  ~1–2 Wochen, Push/APNs + Abo-Anbindung ~1 Woche, Review/Feinschliff ~3–5 Tage). Steht und fällt mit dem
+  Apple-Konto + einer macOS-Build-Möglichkeit — beides muss der Besitzer bereitstellen. Verwandt mit AO/J2.
 - **BC) Anrufe Rechner ↔ Handy (WebRTC + Push)** – bisher nur ausgehende Telefonanrufe. [groß]
-- **BD) Grok- und IONOS-Anbindung** als KI-Anbieter. [mittel] — vgl. AI (inkling); gleiches Muster wie Groq.
+- **BD) Grok- und IONOS-Anbindung** als KI-Anbieter. [mittel] — ✅ Grok (xAI) ERLEDIGT in 1.73.0 (eigener
+  OpenAI-kompatibler Anbieter, Basis api.x.ai, Schlüssel „xai-", Standard grok-4.7). OFFEN: nur noch IONOS.
 - **BE) Vollwertiger Mail-Client** (GRÖSSTE LÜCKE): 10 Postfächer, zusammenfassen, entwerfen, senden, Ordner,
   Werbung aufräumen, wichtige Mails hervorheben. [sehr groß] — verwandt mit AL/AS (Wegwerf-Mail) und AU (OTP).
 - **BF) System-Apps lesen/pflegen**: Kalender, Kontakte, Notizen, Erinnerungen – inkl. **Rechteentzug erkennen**. [groß]
