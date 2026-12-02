@@ -16,6 +16,7 @@ config/permissions.toml
 config/persona-extra.md
 config/hardware.json
 config/strata-dienst.json
+config/mail-konten.json
 
 # Laufzeitdaten der KI (Gedaechtnis, Logs, Quarantaene, Arbeitsordner)
 data/

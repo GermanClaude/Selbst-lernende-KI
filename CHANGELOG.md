@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.70.0 – 2026-12-02
+
+- **Neu: Mail-Client – lies deine echten Postfächer direkt in Nova (erste Stufe).** Unter „Mail-Client" kannst du **mehrere E-Mail-Konten** einrichten (GMX, Gmail, Outlook, Web.de, Yahoo, iCloud, T-Online … werden automatisch erkannt) und deine Nachrichten lesen. Du trägst nur deine E-Mail-Adresse und ein **App-Passwort** ein – den Server füllt Nova selbst aus (bei Bedarf unter „Erweitert" anpassbar). Dann öffnest du den Posteingang, siehst Absender, Betreff und Datum und kannst jede Mail im Volltext lesen. Enthält eine Mail einen **Einmalcode (OTP)**, zeigt Nova ihn an und bietet „kopieren" an – trägt ihn aber **nie** von selbst ein. **Wichtig & sicher:** Diese Stufe **liest nur** – es wird nichts gelöscht, verschoben, als gelesen markiert oder gesendet. Dein Passwort bleibt nur lokal auf deinem PC und geht nie an die KI. (Senden/Aufräumen kommt als nächste Stufe und fragt dann jedes Mal vorher nach.)
+
 ## 1.69.0 – 2026-12-02
 
 - **Neu: Tagesbrief – ein kurzer Blick auf den Tag, kostenlos.** Unter „Tagesbrief" zeigt dir Nova auf einen Blick die **Uhrzeit**, den **Wochentag und das Datum**, dazu – wenn du magst – das **Wetter** für deinen Ort und deine **eigenen Tagesregeln** (eine je Zeile, z. B. „7:00 aufstehen", „abends kein Bildschirm"). Trag einfach deine Stadt ein, hak „Wetter anzeigen" an, schreib deine Regeln rein und speichere. Alles läuft über **kostenlose Quellen** ohne Konto: Zeit und Datum von deinem PC, das Wetter von open-meteo.com. Deine Tagesregeln bleiben lokal bei dir gespeichert.

@@ -1332,6 +1332,40 @@ body.show-an { scroll-padding-top: 120px; }
 .tb-zeile .input { flex: 1; min-width: 140px; }
 .tb-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
+/* Mail-Client */
+.mc-box { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.mc-konto { border: 1px solid var(--line, rgba(127,127,127,0.25)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.mc-kname { font-weight: 700; }
+.mc-kmail { font-size: calc(12px * var(--font-scale)); color: var(--text-2); word-break: break-all; }
+.mc-kakt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mc-test { font-size: calc(12px * var(--font-scale)); }
+.mc-test.ok { color: var(--ok, #3fb950); }
+.mc-test.err { color: var(--bad, #f85149); }
+.mc-liste { display: flex; flex-direction: column; gap: 2px; }
+.mc-fehler { color: var(--bad, #f85149); padding: 6px 0; }
+.mc-mail { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; border-left: 3px solid transparent; }
+.mc-mail:hover { background: var(--panel-2, rgba(127,127,127,0.1)); }
+.mc-mail.neu { border-left-color: var(--accent); }
+.mc-mleft { min-width: 0; flex: 1; }
+.mc-mvon { font-size: calc(12px * var(--font-scale)); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-mbetr { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-mail.neu .mc-mbetr { font-weight: 700; }
+.mc-mright { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+.mc-mdat { font-size: calc(11px * var(--font-scale)); color: var(--text-2); white-space: nowrap; }
+.mc-otp { background: var(--accent); color: #fff; border-radius: 6px; padding: 1px 6px; font-size: calc(11px * var(--font-scale)); font-weight: 700; }
+.mc-vkopf { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px solid var(--line, rgba(127,127,127,0.25)); }
+.mc-vbetr { font-size: calc(16px * var(--font-scale)); font-weight: 700; }
+.mc-vmeta { font-size: calc(12px * var(--font-scale)); color: var(--text-2); word-break: break-all; }
+.mc-otpbtn { align-self: flex-start; margin-top: 4px; }
+.mc-vtext { white-space: pre-wrap; word-break: break-word; font-size: calc(13px * var(--font-scale)); line-height: 1.5; max-height: 420px; overflow: auto; }
+.mc-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line, rgba(127,127,127,0.3)); padding-top: 10px; margin-top: 4px; }
+.mc-flabel { font-weight: 700; }
+.mc-adv { display: flex; flex-direction: column; gap: 8px; }
+.mc-zeile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-ft { font-size: calc(12px * var(--font-scale)); color: var(--text-2); min-width: 92px; }
+.mc-zeile .input { flex: 1; min-width: 150px; }
+.mc-fstatus { font-size: calc(12px * var(--font-scale)); color: var(--text-2); }
+
 /* Wächter / Auslöser */
 .wch-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .wch-liste { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

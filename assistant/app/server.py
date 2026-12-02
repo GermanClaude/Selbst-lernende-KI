@@ -369,6 +369,8 @@ class AppServer:
                     return self._json(ctl.strata_dienst_zustand())
                 if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
                     return self._json(ctl.tagesbrief_zustand())
+                if url.path == "/api/mail":            # Mail-Client: Konten (ohne Passwort)
+                    return self._json(ctl.mail_zustand())
                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
                     return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
@@ -701,6 +703,25 @@ class AppServer:
                     b = body or {}
                     return self._json(ctl.tagesbrief_setzen(
                         ort=b.get("ort"), regeln=b.get("regeln"), wetter_an=b.get("wetter_an")))
+                if url.path == "/api/mail":            # Mail-Client: Konto/Ordner/Nachrichten (nur lesen)
+                    b = body or {}
+                    akt = str(b.get("aktion") or "")
+                    if akt == "hinzufuegen":
+                        return self._json(ctl.mail_konto_hinzufuegen(
+                            adresse=b.get("adresse", ""), passwort=b.get("passwort", ""), name=b.get("name", ""),
+                            host=b.get("host", ""), port=b.get("port", 993), user=b.get("user", ""),
+                            smtp_host=b.get("smtp_host", ""), smtp_port=b.get("smtp_port", 587)))
+                    if akt == "entfernen":
+                        return self._json(ctl.mail_konto_entfernen(b.get("id")))
+                    if akt == "test":
+                        return self._json(ctl.mail_test(b.get("id")))
+                    if akt == "ordner":
+                        return self._json(ctl.mail_ordner(b.get("id")))
+                    if akt == "nachrichten":
+                        return self._json(ctl.mail_nachrichten(b.get("id"), b.get("ordner", "INBOX"), b.get("anzahl", 25)))
+                    if akt == "nachricht":
+                        return self._json(ctl.mail_nachricht(b.get("id"), b.get("uid"), b.get("ordner", "INBOX")))
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")
                     if akt == "start":

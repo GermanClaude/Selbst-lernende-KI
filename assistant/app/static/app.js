@@ -2254,6 +2254,130 @@
         + '„Maximal" kann andere Programme oder Spiele ausbremsen.');
     }
 
+    function renderMail(body) {
+      const s = sektion(body, 'Mail-Client');
+      absatz(s, 'Lies deine echten Postfächer direkt in Nova – mehrere Konten, per App-Passwort. In dieser '
+        + 'Stufe wird nur gelesen: nichts wird gelöscht, verschoben, als gelesen markiert oder gesendet.');
+      const box = h('div', 'mc-box'); box.textContent = 'Lade …'; s.appendChild(box);
+      function mcInput(ph, typ) { const i = h('input', 'input'); i.type = typ || 'text'; i.placeholder = ph || ''; return i; }
+      function mcZeile(label, el) {
+        const z = h('div', 'mc-zeile'); z.appendChild(h('span', 'mc-ft', label)); z.appendChild(el); return z;
+      }
+      async function laden(z) {
+        const r = z || await getJson('/api/mail');
+        box.replaceChildren();
+        if (!r || !r.ok) { box.textContent = 'Konnte die Konten nicht laden.'; return; }
+        if (r.test) {
+          const p = h('div', 'mc-test ' + (r.test.ok ? 'ok' : 'err'));
+          p.textContent = r.test.ok ? '✓ Neues Konto: Anmeldung erfolgreich.' : ('✗ ' + (r.test.error || 'Anmeldung fehlgeschlagen.'));
+          box.appendChild(p);
+        }
+        const konten = r.konten || [];
+        if (!konten.length) absatz(box, 'Noch kein Konto. Füge unten dein erstes Postfach hinzu.');
+        for (const k of konten) kontoKarte(box, k);
+        kontoFormular(box);
+      }
+      function kontoKarte(parent, k) {
+        const c = h('div', 'mc-konto');
+        const kopf = h('div', 'mc-kkopf');
+        kopf.appendChild(h('div', 'mc-kname', k.name || k.email));
+        kopf.appendChild(h('div', 'mc-kmail', k.email + ' · ' + (k.host || '')));
+        c.appendChild(kopf);
+        const akt = h('div', 'mc-kakt');
+        knopf(akt, 'Postfach öffnen', 'primary', 'mail', () => postfach(c, k));
+        knopf(akt, 'Test', 'secondary', 'check', async () => {
+          const st = h('span', 'mc-test'); st.textContent = ' …'; akt.appendChild(st);
+          const t = await post('/api/mail', { aktion: 'test', id: k.id });
+          st.textContent = t.ok ? ' ✓ Anmeldung ok' : ' ✗ ' + (t.error || 'Fehler');
+          st.className = 'mc-test ' + (t.ok ? 'ok' : 'err');
+        });
+        knopf(akt, 'Entfernen', 'secondary', 'trash', async () => { laden(await post('/api/mail', { aktion: 'entfernen', id: k.id })); });
+        c.appendChild(akt);
+        c.appendChild(h('div', 'mc-liste'));
+        parent.appendChild(c);
+      }
+      async function postfach(c, k) {
+        const ziel = c.querySelector('.mc-liste');
+        ziel.replaceChildren(); ziel.textContent = 'Lade Postfach …';
+        const r = await post('/api/mail', { aktion: 'nachrichten', id: k.id, ordner: 'INBOX', anzahl: 25 });
+        ziel.replaceChildren();
+        if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
+        const ms = r.nachrichten || [];
+        if (!ms.length) { absatz(ziel, 'Keine Nachrichten im Posteingang.'); return; }
+        for (const m of ms) {
+          const row = h('div', 'mc-mail' + (m.gelesen ? '' : ' neu'));
+          const l = h('div', 'mc-mleft');
+          l.appendChild(h('div', 'mc-mvon', m.von || '?'));
+          l.appendChild(h('div', 'mc-mbetr', m.betreff || ''));
+          row.appendChild(l);
+          const rr = h('div', 'mc-mright');
+          rr.appendChild(h('div', 'mc-mdat', m.datum || ''));
+          if (m.otp) { const chip = h('span', 'mc-otp'); chip.textContent = 'Code ' + m.otp; rr.appendChild(chip); }
+          row.appendChild(rr);
+          row.addEventListener('click', () => lesen(c, k, m));
+          ziel.appendChild(row);
+        }
+      }
+      async function lesen(c, k, m) {
+        const ziel = c.querySelector('.mc-liste');
+        ziel.replaceChildren(); ziel.textContent = 'Lade Nachricht …';
+        const r = await post('/api/mail', { aktion: 'nachricht', id: k.id, uid: m.uid, ordner: 'INBOX' });
+        ziel.replaceChildren();
+        knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+        if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
+        const kopf = h('div', 'mc-vkopf');
+        kopf.appendChild(h('div', 'mc-vbetr', r.betreff || ''));
+        kopf.appendChild(h('div', 'mc-vmeta', 'Von: ' + (r.von || '?')));
+        if (r.an) kopf.appendChild(h('div', 'mc-vmeta', 'An: ' + r.an));
+        kopf.appendChild(h('div', 'mc-vmeta', r.datum || ''));
+        if (r.otp) {
+          const chip = h('button', 'btn secondary mc-otpbtn'); chip.type = 'button';
+          chip.appendChild(icon('key')); chip.appendChild(document.createTextNode(' Code ' + r.otp + ' kopieren'));
+          chip.addEventListener('click', () => { try { navigator.clipboard.writeText(r.otp); chip.lastChild.textContent = ' Code ' + r.otp + ' kopiert'; } catch (e) {} });
+          kopf.appendChild(chip);
+        }
+        ziel.appendChild(kopf);
+        const txt = h('div', 'mc-vtext'); txt.textContent = r.text || '(kein Textinhalt)';
+        ziel.appendChild(txt);
+      }
+      function kontoFormular(parent) {
+        const f = h('div', 'mc-form');
+        f.appendChild(h('div', 'mc-flabel', 'Konto hinzufügen'));
+        const name = mcInput('frei, z. B. „GMX privat"');
+        const mail = mcInput('deine E-Mail-Adresse', 'email');
+        const pass = mcInput('App-Passwort', 'password');
+        f.appendChild(mcZeile('Name', name));
+        f.appendChild(mcZeile('E-Mail', mail));
+        f.appendChild(mcZeile('App-Passwort', pass));
+        const adv = h('div', 'mc-adv'); adv.style.display = 'none';
+        const host = mcInput('leer = automatisch (z. B. imap.gmx.net)');
+        const port = mcInput('993', 'number'); port.value = '993';
+        const user = mcInput('leer = E-Mail-Adresse');
+        adv.appendChild(mcZeile('IMAP-Server', host));
+        adv.appendChild(mcZeile('Port', port));
+        adv.appendChild(mcZeile('Benutzer', user));
+        knopf(f, 'Erweitert (Server/Port)', 'secondary', 'sliders', () => { adv.style.display = adv.style.display === 'none' ? '' : 'none'; });
+        f.appendChild(adv);
+        const status = h('div', 'mc-fstatus');
+        knopf(f, 'Hinzufügen & anmelden', 'primary', 'plus', async () => {
+          if (!mail.value.trim() || !pass.value.trim()) { status.textContent = 'Bitte E-Mail und App-Passwort angeben.'; return; }
+          status.textContent = 'Prüfe Anmeldung …';
+          const r = await post('/api/mail', {
+            aktion: 'hinzufuegen', adresse: mail.value, passwort: pass.value, name: name.value,
+            host: host.value, port: Number(port.value) || 993, user: user.value });
+          if (!r.ok) { status.textContent = r.error || 'Fehler'; return; }
+          pass.value = '';
+          laden(r);
+        });
+        f.appendChild(status);
+        parent.appendChild(f);
+        notiz(parent, 'Tipp: Die meisten Anbieter (GMX, Gmail, Outlook …) verlangen für fremde Programme ein '
+          + '„App-Passwort" aus den Konto-Sicherheitseinstellungen – nicht dein normales Login-Passwort. '
+          + 'Dein Passwort bleibt nur lokal auf deinem PC und wird nie an die KI geschickt.');
+      }
+      laden();
+    }
+
     function renderTagesbrief(body) {
       const s = sektion(body, 'Tagesbrief');
       absatz(s, 'Ein kurzer Blick auf den Tag: Uhrzeit, Wochentag und Datum, dazu – wenn du willst – das '
@@ -2310,6 +2434,7 @@
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
       tagesbrief: { icon: 'sun', titel: 'Tagesbrief', sub: 'Zeit, Datum, Wetter & deine Tagesregeln – gratis', render: renderTagesbrief },
+      mail: { icon: 'mail', titel: 'Mail-Client', sub: 'Echte Postfächer lesen (mehrere Konten, App-Passwort)', render: renderMail },
       strata: { icon: 'cpu', titel: 'Strata-Dienst', sub: 'Lokale KI-Engine: Leistungs-Profil & Status', render: renderStrata },
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },

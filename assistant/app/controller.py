@@ -2866,6 +2866,87 @@ class AppController(CLI):
                 logger.info("Tagesbrief-Wetter nicht gespeichert: %s", exc)
         return self.tagesbrief_zustand()
 
+    # -- Mail-Client Stufe 1 (echte Postfaecher per IMAP LESEN, read-only) -----------
+    def mail_zustand(self) -> dict:
+        """Alle Konten ohne Passwort. Grundlage fuer das Mail-Panel."""
+        from .. import mailclient
+
+        konten = [mailclient.oeffentlich(k) for k in mailclient.konten_laden(self.config.project_root)]
+        return {"ok": True, "konten": konten}
+
+    def mail_konto_hinzufuegen(self, adresse="", passwort="", name="", host="", port=993,
+                               user="", smtp_host="", smtp_port=587) -> dict:
+        from .. import mailclient
+
+        try:
+            konto = mailclient.konto_hinzufuegen(
+                self.config.project_root, adresse, passwort, name=name, host=host, port=port,
+                user=user, smtp_host=smtp_host, smtp_port=smtp_port)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        pruef = mailclient.test_verbindung(konto)   # gleich anmelden und Bescheid geben
+        z = self.mail_zustand()
+        z["neu"] = konto["id"]
+        z["test"] = pruef
+        return z
+
+    def mail_konto_entfernen(self, konto_id) -> dict:
+        from .. import mailclient
+
+        mailclient.konto_entfernen(self.config.project_root, str(konto_id or ""))
+        return self.mail_zustand()
+
+    def mail_test(self, konto_id) -> dict:
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        return mailclient.test_verbindung(konto)
+
+    def mail_ordner(self, konto_id) -> dict:
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            return {"ok": True, "ordner": mailclient.ordner(konto)}
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+
+    def mail_nachrichten(self, konto_id, ordner="INBOX", anzahl=25) -> dict:
+        from .. import mailclient, otp
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            liste = mailclient.nachrichten(konto, ordner or "INBOX", anzahl)
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+        for m in liste:   # Einmalcode schon aus dem Betreff anbieten (wie bei der Wegwerf-Mail)
+            code = otp.code_finden(m.get("betreff", ""), "")
+            if code:
+                m["otp"] = code.get("code")
+        return {"ok": True, "ordner": ordner or "INBOX", "nachrichten": liste}
+
+    def mail_nachricht(self, konto_id, uid, ordner="INBOX") -> dict:
+        from .. import mailclient, otp
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            m = mailclient.nachricht(konto, str(uid or ""), ordner or "INBOX")
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+        code = otp.code_finden(m.get("betreff", ""), m.get("text", ""))
+        if code:
+            m["otp"] = code.get("code")   # NUR anbieten - nie selbst eintragen (Sicherheitsgrenze AU)
+        m["ok"] = True
+        return m
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""

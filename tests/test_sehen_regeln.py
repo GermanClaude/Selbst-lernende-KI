@@ -159,6 +159,11 @@ def test_kurzzeit_vergisst_nach_einer_minute():
 
 # -- Quellen -------------------------------------------------------------------------------------
 def test_dxcam_wird_nie_beim_laden_importiert():
+    # Sauberer Ausgangspunkt: andere Tests koennen diese schweren Aufnahme-Module (mss/comtypes sind
+    # oft installiert) schon geladen haben. Wir wollen genau pruefen, dass das LADEN von auge/dienst
+    # sie nicht hereinzieht - also die Module entfernen und frisch importieren.
+    for m in ("dxcam", "mss", "comtypes", "assistant.sehen.auge", "assistant.sehen.dienst"):
+        sys.modules.pop(m, None)
     import assistant.sehen.auge  # noqa: F401
     import assistant.sehen.dienst  # noqa: F401
 
