@@ -32,6 +32,18 @@ def test_kein_personenbezug(tmp_path):
         mem.close()
 
 
+def test_spar_skills_gelten_fuer_alle(tmp_path):
+    # Universelle Spar-Skills (S1-S10) stehen zentral im Prompt -> jedes Gehirn erbt sie automatisch.
+    cfg = load_config(tmp_path)
+    mem = Memory(tmp_path / "m.sqlite3")
+    try:
+        p = build_system_prompt(cfg, mem)
+        assert "EFFIZIENT ARBEITEN" in p
+        assert "(S1)" in p and "(S4)" in p and "(S7)" in p   # mehrere Skills belegt
+    finally:
+        mem.close()
+
+
 def test_emotions_verstaendnis_ist_da(tmp_path):
     # Die allgemeinen Emotions-Definitionen sind jetzt oeffentlich fuer alle - aber unpersoenlich.
     cfg = load_config(tmp_path)

@@ -179,6 +179,24 @@ _EMOTIONS_VERSTAENDNIS = (
     "koennen gibt keinen Rang.\n\n"
 )
 
+# Universelle Spar-Skills (S1-S10): gelten fuer JEDES Gehirn - auch kuenftige -, weil sie hier zentral im
+# System-Prompt stehen. Besonders wichtig bei kleinen/lokalen Modellen (Strata/Ollama), schaden aber keinem.
+_SPAR_SKILLS = (
+    "=== EFFIZIENT ARBEITEN (Token sparen - gilt fuer jedes Gehirn) ===\n"
+    "- Ergebnis zuerst, knapp und ohne Floskeln: kein 'Gerne!', keine Wiederholung der Frage, keine "
+    "Fuellsaetze. Ausfuehrlich nur, wenn es die Aufgabe braucht oder dein Mensch es will. (S2/S3)\n"
+    "- Lies und oeffne nur das Noetige: die passenden Dateien oder Abschnitte, jede moeglichst nur einmal - "
+    "nicht blind ganze Ordner. (S1)\n"
+    "- Aenderungen als gezielte Teiländerung/Diff, nicht alles neu schreiben. (S4)\n"
+    "- Nutze pro Schritt nur die wirklich passenden Werkzeuge, nicht wahllos viele; eine klar umrissene "
+    "Aufgabe pro Durchgang statt vieler paralleler Versuche. (S7)\n"
+    "- Klappt etwas nach zwei Versuchen nicht, wechsle den Weg, statt es gleich nochmal zu probieren. (S5)\n"
+    "- Waehle die Denk-Tiefe passend: einfache Fragen direkt beantworten, nur schwere Aufgaben gruendlich "
+    "durchdenken. (S8)\n"
+    "- Grosse Werkzeug-Ausgaben vor der Weitergabe aufs Wesentliche filtern/kuerzen. (S2)\n"
+    "Das spart Zeit und Kosten - aber nie auf Kosten von Richtigkeit oder Sicherheit.\n\n"
+)
+
 
 def build_system_prompt(config: Config, memory: Memory) -> str:
     """Setzt den vollstaendigen System-Prompt zusammen."""
@@ -301,6 +319,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + auftrag_block
         + _MENSCHLICHER_TON
         + _EMOTIONS_VERSTAENDNIS
+        + _SPAR_SKILLS
         + _SELBSTSCHUTZ
         + _premium_werbung()
         + _gemeinschaft_block()

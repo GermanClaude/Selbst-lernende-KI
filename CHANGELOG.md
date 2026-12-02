@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.65.0 – 2026-12-02
+
+- **Nova arbeitet sparsamer – mit jedem Gehirn.** Ein fester Teil von Novas Haltung sorgt jetzt dafür, dass sie effizienter antwortet und arbeitet: Ergebnis zuerst ohne Floskeln, nur das Nötige lesen (nicht blind ganze Ordner), Änderungen als gezielte Teiländerung statt alles neu, pro Schritt nur die passenden Werkzeuge, nach zwei Fehlversuchen den Weg wechseln, Denk-Tiefe passend zur Aufgabe, große Ausgaben filtern. Das gilt automatisch für **alle** Gehirne – auch neue – und nie auf Kosten von Richtigkeit oder Sicherheit. Besonders hilfreich bei kleinen, lokalen Modellen (Strata/Ollama); dort sorgt ein zusätzlicher Sampling-Feinschliff für sauberere Antworten.
+
 ## 1.64.0 – 2026-12-02
 
 - **Neues Gehirn: Strata (lokal & kostenlos).** Du kannst jetzt **Strata** als Gehirn wählen – eine lokale KI-Engine (wie Ollama/LM Studio), die **ohne Konto und ohne Schlüssel** auf deinem PC läuft (`strata launch`, Adresse `http://127.0.0.1:8080/v1`). Besonderheit: große Modelle laufen auch mit wenig Grafikspeicher, weil nur die gerade aktiven Teile in die GPU geladen werden. Wähle es über „Gehirn & Schlüssel" oder `/gehirn strata`. Läuft Strata gerade nicht, bekommst du einen **freundlichen Hinweis** („starte es mit `strata launch`") statt einer Fehlermeldung.

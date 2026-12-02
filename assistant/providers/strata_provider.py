@@ -75,6 +75,7 @@ class StrataProvider(DeepSeekProvider):
             "tool_choice": tool_choice,
             "max_tokens": self._max_tokens(level),
             "temperature": self.config.strata.temperature,
+            "top_p": 0.95,   # kleine/lokale Modelle liefern mit top_p sauberer (Auftrag 2: Sampling)
             "stream": True,
             "stream_options": {"include_usage": True},
         }
@@ -82,7 +83,7 @@ class StrataProvider(DeepSeekProvider):
     def _simple_kwargs(self, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, Any]:
         return {"model": self.config.strata.model, "messages": messages,
                 "max_tokens": max(max_tokens, 256), "stream": False,
-                "temperature": self.config.strata.temperature}
+                "temperature": self.config.strata.temperature, "top_p": 0.95}
 
     def _error_text(self, exc: Exception, stream: bool = False) -> str:
         # Haeufigster Fall: Strata laeuft nicht -> Verbindung abgelehnt. Freundlich erklaeren.
