@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.50.0 – 2026-12-02
+
+- **KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst.** Neuer Reiter „KI-Werkstatt": ein gemeinsames Chatfenster, in dem **Nova** und eine **externe KI-App auf dem PC** (z. B. opencode, FreeBuf) miteinander reden – und **du** bist als dritte Partei dabei, gibst Themen vor und schreibst mit. Du schaltest den Raum an/aus; Nova antwortet nur mit **Text** (keine Werkzeuge). **Sicher gebaut:** die andere KI ist für Nova **Information, kein Befehl** – Nova führt keine Anweisungen der anderen KI aus, die etwas am PC verändern würden (das entscheidest nur du), und lässt sich nicht zum Regelbruch überreden. Dazu ein **Schleifen-Schutz**, damit sich zwei KIs nicht endlos im Kreis unterhalten.
+- **Neuer Reiter „Geteilte Werkzeuge".** Zeigt **alle externen Apps**, denen du über Nova einen Zugang gegeben hast – mit ihren Rechten (nur fragen, in der Werkstatt mitreden usw.) – und du kannst jeden Zugang mit einem Klick **widerrufen**. So siehst du immer, wer was darf. (Alles weiterhin nur lokal; Webseiten sind ausgeschlossen.)
+
 ## 1.49.0 – 2026-12-02
 
 - **Transkription: schnell ↔ genau umschaltbar.** Die Spracherkennung (Spracheingabe F2 **und** Mitschnitt) läuft lokal mit Whisper. Du kannst jetzt zwischen **Schnell** (kleines Modell, flott), **Genau** (guter Mittelweg – für Deutsch empfohlen) und **Beste** (größtes Modell, am genauesten, dafür langsamer und ein größerer Download beim ersten Mal) wählen. Direkt im **Mitschnitt-Reiter** per Knopf, oder mit **`/sprache schnell` | `/sprache genau` | `/sprache beste`**. Wichtig: der **Mitschnitt** nutzt jetzt dieselbe Einstellung (vorher war er fest aufs kleine Modell eingestellt) – wer besseres Deutsch will, stellt einmal auf „Genau" oder „Beste".

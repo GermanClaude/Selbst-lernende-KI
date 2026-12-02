@@ -303,6 +303,12 @@ class AppServer:
                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
                 if not isinstance(body, dict):
                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+                akt = str(body.get("aktion") or "").strip().lower()
+                if akt in ("chat", "werkstatt"):       # in der KI-Werkstatt mitreden (Scope 'chat')
+                    return self._json(server.controller.extern_chat(
+                        key, str(body.get("text") or body.get("nachricht") or "")))
+                if akt == "lesen":                     # neue Werkstatt-Nachrichten abholen
+                    return self._json(server.controller.extern_chat_lesen(key, body.get("seit")))
                 return self._json(server.controller.extern_fragen(key, str(body.get("aufgabe") or "")))
 
             def _deny(self, code: int = 403) -> None:
@@ -346,6 +352,10 @@ class AppServer:
                     return self._json(ctl.einstellungen_lesen())
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
                     return self._json(ctl.wegwerfmail_zustand())
+                if url.path == "/api/werkstatt":       # KI-Werkstatt: gemeinsamer Chatraum lesen
+                    return self._json(ctl.werkstatt_zustand())
+                if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: externe App-Zugaenge lesen
+                    return self._json(ctl.zugaenge_zustand())
                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
                     return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
@@ -644,6 +654,10 @@ class AppServer:
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
                     return self._json(ctl.einstellungen_setzen(body))
+                if url.path == "/api/werkstatt":       # KI-Werkstatt: an/aus, leeren, Mensch schreibt
+                    return self._json(ctl.werkstatt_aktion(body or {}))
+                if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: Zugang widerrufen
+                    return self._json(ctl.zugaenge_aktion(body or {}))
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")
                     if akt == "start":

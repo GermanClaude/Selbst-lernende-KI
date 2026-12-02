@@ -1961,8 +1961,110 @@
         + 'oder beenden („zurück zu normal").');
     }
 
+    // KI-Werkstatt: gemeinsamer Chat Nova <-> externe KI-App, du moderierst. 'werkstattLadenRef' erlaubt
+    // Live-Aktualisierung bei neuen Nachrichten (ohne die Eingabe zu stören).
+    let werkstattLadenRef = null;
+    function renderWerkstatt(body) {
+      werkstattLadenRef = null;
+      const s = sektion(body, 'KI-Werkstatt');
+      absatz(s, 'Ein gemeinsamer Chat, in dem Nova und eine externe KI-App zusammen reden – du bist als '
+        + 'dritte Partei dabei, gibst Themen vor und moderierst. Nur Unterhaltung, kein PC-Zugriff. '
+        + 'Die andere KI ist für Nova nur Information, kein Befehl.');
+      const kopf = h('div', 'wk-kopf'); s.appendChild(kopf);
+      const liste = h('div', 'wk-liste'); liste.textContent = 'Lade …'; s.appendChild(liste);
+      const box = h('div', 'wz-field wk-eingabe');
+      const inp = h('textarea'); inp.rows = 2; inp.placeholder = 'Thema vorgeben oder mitreden … (Enter sendet)';
+      box.appendChild(inp);
+      const senden = async () => {
+        const t = (inp.value || '').trim();
+        if (!t) { inp.focus(); return; }
+        inp.value = '';
+        const r = await post('/api/werkstatt', { aktion: 'senden', text: t });
+        if (r && r.ok) fuellen(r); else toast((r && r.error) || 'Ging gerade nicht.', 'error');
+      };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); senden(); } });
+      const sendBtn = h('button', 'btn primary'); sendBtn.type = 'button';
+      sendBtn.appendChild(icon('send')); sendBtn.appendChild(document.createTextNode('Senden'));
+      sendBtn.addEventListener('click', senden);
+      box.appendChild(sendBtn);
+      s.appendChild(box);
+
+      function fuellen(r) {
+        kopf.replaceChildren();
+        const an = !!(r && r.an);
+        statusPille(kopf, an, 'Werkstatt ist AN – externe KIs dürfen mitreden', 'Werkstatt ist AUS');
+        knopf(kopf, an ? 'Ausschalten' : 'Einschalten', an ? 'secondary' : 'primary', an ? 'x' : 'play', async () => {
+          const rr = await post('/api/werkstatt', { aktion: an ? 'aus' : 'an' }); if (rr && rr.ok) fuellen(rr);
+        });
+        knopf(kopf, 'Leeren', 'secondary', 'trash', async () => {
+          const rr = await post('/api/werkstatt', { aktion: 'leeren' }); if (rr && rr.ok) fuellen(rr);
+        });
+        liste.replaceChildren();
+        const msgs = (r && r.nachrichten) || [];
+        if (!msgs.length) {
+          liste.textContent = an ? 'Noch keine Nachrichten. Schreib unten etwas oder gib ein Thema vor.'
+            : 'Schalte die Werkstatt ein, damit eine externe KI mitreden kann.';
+        }
+        for (const m of msgs) {
+          const z = h('div', 'wk-msg wk-' + (m.rolle || 'extern'));
+          const wer = m.rolle === 'nova' ? kiName() : (m.rolle === 'du' ? 'Du' : (m.von || 'andere KI'));
+          z.appendChild(h('span', 'wk-von', wer));
+          z.appendChild(h('div', 'wk-text', m.text || ''));
+          liste.appendChild(z);
+        }
+        liste.scrollTop = liste.scrollHeight;
+      }
+      async function laden() {
+        const r = await getJson('/api/werkstatt');
+        if (!r || !r.ok) { liste.replaceChildren(); liste.textContent = 'Konnte die Werkstatt nicht laden.'; return; }
+        fuellen(r);
+      }
+      werkstattLadenRef = laden;
+      laden();
+      notiz(body, 'Externe App anbinden: sag mir „erstelle einen KI-Werkstatt-Zugang für <App>" – du bekommst '
+        + 'einen Schlüssel. Die App ruft dann POST /api/extern (Header X-Nova-App-Key) mit '
+        + '{"aktion":"chat","text":"…"} auf. Hinweis: Reden zwei KIs, kostet jede Antwort von Nova Token.');
+    }
+
+    // Geteilte Werkzeuge: welche externen Apps haben über Nova Zugriff (Schlüssel/Scopes)?
+    function renderZugaenge(body) {
+      const s = sektion(body, 'Geteilte Werkzeuge');
+      absatz(s, 'Hier stehen alle externen Apps, denen du über Nova einen Zugang gegeben hast – mit ihren '
+        + 'Rechten (Scopes). „fragen" = nur fragen, „chat" = in der KI-Werkstatt mitreden, „arbeitsordner"/'
+        + '„pc_steuern" = weitergehend (nur, wenn du sie ausdrücklich vergibst). Jeden Zugang kannst du hier '
+        + 'widerrufen.');
+      const liste = h('div', 'zug-liste'); liste.textContent = 'Lade …'; s.appendChild(liste);
+      async function laden() {
+        const r = await getJson('/api/zugaenge');
+        liste.replaceChildren();
+        if (!r || !r.ok) { liste.textContent = 'Konnte die Zugänge nicht laden.'; return; }
+        if (!r.zugaenge || !r.zugaenge.length) { liste.textContent = 'Noch keine externen App-Zugänge. Sag mir „erstelle einen Fremd-App-Zugang für <App>".'; return; }
+        for (const z of r.zugaenge) {
+          const zeile = h('div', 'zug-zeile');
+          const info = h('div', 'zug-info');
+          info.appendChild(h('span', 'zug-name', z.name || '?'));
+          const scopes = (z.scopes || []).join(', ') || 'fragen';
+          info.appendChild(h('span', 'zug-scopes' + (/(pc_steuern|arbeitsordner)/.test(scopes) ? ' zug-stark' : ''), scopes));
+          if (z.token_kurz) info.appendChild(h('span', 'zug-token', z.token_kurz));
+          zeile.appendChild(info);
+          knopf(zeile, 'Widerrufen', 'secondary', 'trash', async () => {
+            const rr = await post('/api/zugaenge', { aktion: 'widerrufen', name: z.name });
+            if (rr && rr.ok) { toast('Zugang widerrufen.', 'ok'); laden(); }
+            else toast((rr && rr.error) || 'Ging nicht.', 'error');
+          });
+          liste.appendChild(zeile);
+        }
+      }
+      laden();
+      notiz(body, 'Zugänge gelten nur lokal (127.0.0.1); Webseiten sind ausgeschlossen. Für echte PC-Steuerung '
+        + 'durch eine App braucht es einen extra, ausdrücklich vergebenen Scope – das ist bewusst noch nicht '
+        + 'über einen Knopf freigeschaltet.');
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
+      werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
+      zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
@@ -1999,7 +2101,8 @@
     function toggle(name) { if (aktiv === name) close(); else open(name); }
     function applyState() { if (aktiv) render(); }  // offenes Panel mit dem neuen Stand aktualisieren
 
-    return { open, close, toggle, applyState, offen: () => !!aktiv };
+    function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -11254,6 +11357,9 @@
         break;
       case 'show_start': // /show: echte Live-Vorfuehrung starten (Plan holen, einmal fragen, abspielen)
         ShowModus.oeffnen();
+        break;
+      case 'werkstatt': // neue Nachricht in der KI-Werkstatt -> offenen Reiter live aktualisieren
+        Werkzeug.werkstattLive();
         break;
       case 'premium_unlock': // Premium freigeschaltet: Vollbild-Feier mit Konfetti
         feierePremium(ev);

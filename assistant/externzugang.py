@@ -14,7 +14,9 @@ import secrets
 import time
 from pathlib import Path
 
-SCOPES = ("fragen", "arbeitsordner", "pc_steuern")   # 'fragen' = read-only; die anderen sind spaetere Stufen
+SCOPES = ("fragen", "chat", "arbeitsordner", "pc_steuern")   # 'fragen'/'chat' = harmlos (nur Text/Antwort);
+# 'arbeitsordner'/'pc_steuern' sind spaetere, einzeln freizugebende Stufen. 'chat' = in der KI-Werkstatt
+# mitreden (gemeinsamer Chatraum, Roadmap CY) - keine PC-Steuerung.
 _PRAEFIX = "nova_ext_"
 
 

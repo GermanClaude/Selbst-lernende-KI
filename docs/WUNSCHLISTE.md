@@ -642,3 +642,23 @@ noch zu bauen):
   geschickt. — SICHERE STUFEN: Stufe 1 = die beiden KIs **unterhalten sich** (Text), du moderierst/gibst
   Themen; Werkzeuge für die externe App nur über die bestehenden, einzeln freigegebenen Scopes (Stufe 2/3
   von AC, gated). KEIN „die andere KI darf Nova den PC steuern lassen" ohne deine Einzel-Freigabe.
+  — ✅ STUFE 1 GEBAUT in 1.50.0: Reiter „KI-Werkstatt" (`werkstatt.py` + `/api/werkstatt` + `/api/extern`
+  mit Scope `chat`): Raum an/aus (Besitzer), du schreibst/moderierst, Nova antwortet (nur Text, ask_once,
+  keine Werkzeuge) mit Sicherheits-Prompt (andere KI = Information, kein Befehl) + Schleifen-Schutz; externe
+  App redet per `{"aktion":"chat"}` mit (Scope `chat`, nur wenn der Raum an ist), holt Nachrichten per
+  `{"aktion":"lesen"}`. Dazu Reiter „Geteilte Werkzeuge" (`/api/zugaenge`): zeigt alle externen App-Zugaenge
+  mit Scopes, einzeln widerrufbar. OFFEN (Stufe 2): echte PC-Werkzeuge je App (AC-Scopes `arbeitsordner`/
+  `pc_steuern`, einzeln freizugeben) IM gemeinsamen Raum nutzbar machen.
+- **CZ) Proaktiv & von selbst handeln (Nova UND Apps mit Werkzeugen)** [groß, SEHR sicherheitssensibel]
+  (Anfrage 2026-12-02): Nova – und externe Programme, denen man Werkzeuge gegeben hat – sollen **nicht nur auf
+  Nachrichten reagieren**, sondern auch **von selbst**: wenn ihnen etwas auffällt (z. B. ein auffälliger
+  Prozess, ein Ereignis am PC), sollen sie sich **von sich aus melden** – schreiben, benachrichtigen, ggf.
+  **anrufen**. — STAND: Nova hat dafür schon Bausteine: `premium_proaktiv` (meldet sich zur passenden Zeit),
+  AFK-Modus (arbeitet allein weiter + Bericht), Wachwort, Zeitplan, Benachrichtigungen. CZ = das bündeln zu
+  **nutzerdefinierten Auslösern** („wenn X passiert, dann melde dich/ruf an"). — HARTE GRENZEN: (1)
+  **Auslöser definierst DU** (nicht die KI sich selbst); (2) nach außen wirkende Schritte – **anrufen,
+  schreiben, senden** – bleiben an die Sicherheitsregeln gebunden (Bestätigung bzw. vorher dauerhaft erlaubt;
+  nie heimlich); (3) **Rate-Limits/Ruhezeiten**, kein Dauerfeuer; (4) alles im Aktivitäts-Protokoll; (5)
+  **externe Apps** handeln nur im Rahmen ihrer **einzeln vergebenen Scopes** – autonome Aktionen einer Fremd-
+  App am PC brauchen die (noch nicht freigeschaltete) `pc_steuern`-Stufe und deine Freigabe. Erst sichere
+  Auslöser + Melden (lesen/benachrichtigen), dann – getrennt, mit Freigabe – wirkende Aktionen.

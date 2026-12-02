@@ -1285,6 +1285,26 @@ body.show-an { scroll-padding-top: 120px; }
 .show-wz-n { font-weight: 600; color: var(--text); }
 .show-wz-b { color: var(--text-2); overflow-wrap: anywhere; }
 
+/* KI-Werkstatt (gemeinsamer Chat Nova <-> externe KI) */
+.wk-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.wk-liste { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; padding: 4px 2px; }
+.wk-msg { padding: 7px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.wk-msg.wk-du { border-left: 3px solid var(--accent); }
+.wk-msg.wk-nova { border-left: 3px solid var(--ok, #39b57a); }
+.wk-msg.wk-extern { border-left: 3px solid #e0893a; }
+.wk-von { display: block; font-size: calc(11px * var(--font-scale)); font-weight: 700; color: var(--text-2); margin-bottom: 2px; }
+.wk-text { font-size: calc(13px * var(--font-scale)); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wk-eingabe { margin-top: 8px; }
+
+/* Geteilte Werkzeuge (externe App-Zugaenge) */
+.zug-liste { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.zug-zeile { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: calc(var(--radius) * 0.75); background: var(--surface-2); border: 1px solid var(--border); }
+.zug-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.zug-name { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.zug-scopes { font-size: calc(11.5px * var(--font-scale)); color: var(--text-2); }
+.zug-scopes.zug-stark { color: #e0893a; font-weight: 600; }
+.zug-token { font-size: calc(11px * var(--font-scale)); color: var(--text-3); font-family: ui-monospace, monospace; }
+
 /* Themen-Modi-Reiter (Experten-Rollen) */
 .modi-box { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .modi-liste { display: flex; flex-direction: column; gap: 8px; }
