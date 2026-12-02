@@ -365,6 +365,8 @@ class AppServer:
                     return self._json(ctl.waechter_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
                     return self._json(ctl.blank_zustand())
+                if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
+                    return self._json(ctl.strata_dienst_zustand())
                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
                     return self._json(ctl.show_plan())
                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
@@ -681,6 +683,17 @@ class AppServer:
                         return self._json(ctl.blank_schliessen())
                     if akt == "fenster":   # als eigenes Programmfenster oeffnen (nicht als Seitenreiter)
                         return self._json(ctl.blank_fenster_oeffnen())
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
+                if url.path == "/api/strata":          # Strata-Dienst: Profil setzen / starten / stoppen / neu messen
+                    akt = str((body or {}).get("aktion") or "")
+                    if akt == "profil":
+                        return self._json(ctl.strata_profil_setzen((body or {}).get("profil")))
+                    if akt == "starten":
+                        return self._json(ctl.strata_dienst_starten())
+                    if akt == "stoppen":
+                        return self._json(ctl.strata_dienst_stoppen())
+                    if akt == "neu_messen":
+                        return self._json(ctl.strata_dienst_zustand(hardware_neu=True))
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")

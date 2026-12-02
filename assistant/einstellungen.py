@@ -30,6 +30,7 @@ SCHEMA = [
     ("conversation", "selbstpruefung", "Selbstprüfung (Ergebnis zweites Mal gegen die Aufgabe prüfen)", "bool", None),
     ("conversation", "auftrags_mappe", "Auftrags-Mappe (bei großen Aufträgen Ordner mit Aufgabe/Stand/Ergebnis)", "bool", None),
     ("conversation", "fallback_kette", "Fallback-Kette bei Limit (Gehirne der Reihe nach, z.B. „deepseek ollama“)", "text", None),
+    ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
 ]
 
 

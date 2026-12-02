@@ -14,6 +14,8 @@ venv/
 config/settings.toml
 config/permissions.toml
 config/persona-extra.md
+config/hardware.json
+config/strata-dienst.json
 
 # Laufzeitdaten der KI (Gedaechtnis, Logs, Quarantaene, Arbeitsordner)
 data/

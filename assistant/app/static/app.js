@@ -2209,8 +2209,54 @@
     // Blanke KI: oeffnet ein EIGENES Programmfenster (siehe Seitenleisten-Knopf #sb-blank unten),
     // nicht als Seitenreiter. Eigene, schlanke Seite /blank mit eigenem Modell/Schlüssel.
 
+    // Strata-Hintergrunddienst: lokale KI-Engine mit Leistungs-Profil (aus/minimal/auto/maximal).
+    function renderStrata(body) {
+      const s = sektion(body, 'Strata – lokale KI-Engine');
+      absatz(s, 'Strata lässt große Modelle lokal auf deinem PC laufen (kostenlos, kein Schlüssel). Das '
+        + 'Leistungs-Profil bestimmt, wie viel von deiner Hardware Nova dafür nutzt – vom schonenden '
+        + 'Hintergrund bis zur vollen Leistung.');
+      const box = h('div', 'str-box'); box.textContent = 'Lade …'; s.appendChild(box);
+      const P_TEXT = { aus: 'Aus', minimal: 'Minimal (schont PC)', auto: 'Auto (empfohlen)', maximal: 'Maximal (volle Leistung)' };
+      async function laden(z) {
+        const r = z || await getJson('/api/strata');
+        box.replaceChildren();
+        if (!r || !r.ok) { box.textContent = 'Konnte den Stand nicht laden.'; return; }
+        const hw = r.hardware || {};
+        const hwl = h('div', 'str-hw');
+        hwl.appendChild(h('div', 'str-zeile', 'Grafikkarte: ' + (hw.gpu || 'unbekannt') + (hw.vram_gb ? ' (' + hw.vram_gb + ' GB)' : '')));
+        hwl.appendChild(h('div', 'str-zeile', 'Arbeitsspeicher: ' + (hw.ram_gb ? hw.ram_gb + ' GB' : 'unbekannt') + ' · Kerne: ' + (hw.kerne || '?')));
+        box.appendChild(hwl);
+        knopf(box, 'Neu messen', 'secondary', 'activity', async () => { laden(await post('/api/strata', { aktion: 'neu_messen' })); });
+        box.appendChild(h('div', 'str-label', 'Leistungs-Profil'));
+        const pr = h('div', 'str-profile');
+        for (const p of (r.profile || [])) {
+          const b = h('button', 'btn ' + (p === r.profil ? 'primary' : 'secondary')); b.type = 'button';
+          b.textContent = P_TEXT[p] || p;
+          b.addEventListener('click', async () => { laden(await post('/api/strata', { aktion: 'profil', profil: p })); });
+          pr.appendChild(b);
+        }
+        box.appendChild(pr);
+        if (r.parameter && r.parameter.hinweis) absatz(box, r.parameter.hinweis);
+        const kopf = h('div', 'str-status');
+        if (!r.installiert) {
+          absatz(kopf, 'Strata ist nicht installiert. Hol es dir von github.com/Niko1221/Strata – danach kannst du es hier starten.');
+        } else if (r.status && r.status.running) {
+          statusPille(kopf, true, 'läuft lokal, kostenlos' + (r.status.modell ? ' · ' + r.status.modell : '') + (r.status.profil ? ' · Profil ' + r.status.profil : ''), '');
+          knopf(kopf, 'Stoppen', 'secondary', 'x', async () => { laden(await post('/api/strata', { aktion: 'stoppen' })); });
+        } else if (r.profil !== 'aus') {
+          knopf(kopf, 'Strata starten', 'primary', 'play', async () => { laden(await post('/api/strata', { aktion: 'starten' })); });
+        }
+        if (r.spiel_vorne) absatz(kopf, 'Es läuft gerade ein Vollbildspiel – für flüssiges Spielen am besten „Minimal" oder „Aus".');
+        box.appendChild(kopf);
+      }
+      laden();
+      notiz(body, 'Alles bleibt lokal auf deinem PC. Das Profil ändert nur, wie viel Hardware genutzt wird; '
+        + '„Maximal" kann andere Programme oder Spiele ausbremsen.');
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
+      strata: { icon: 'cpu', titel: 'Strata-Dienst', sub: 'Lokale KI-Engine: Leistungs-Profil & Status', render: renderStrata },
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },

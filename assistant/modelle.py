@@ -756,6 +756,8 @@ def normalisiere_strata(s) -> None:
         s.kontext = min(200000, max(4096, int(s.kontext)))
     except (TypeError, ValueError):
         s.kontext = 16384
+    if getattr(s, "profil", "auto") not in ("aus", "minimal", "auto", "maximal"):
+        s.profil = "auto"
 
 
 _EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter",

@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.68.0 – 2026-12-02
+
+- **Strata als Hintergrund-Dienst – mit Leistungs-Profil, das deinen PC schont.** Unter „Strata-Dienst" kannst du die lokale KI-Engine jetzt direkt aus Nova starten und stoppen und wählen, wie viel Leistung sie zieht: **Aus** (läuft nicht), **Minimal** (schont den PC – wenig Speicher, niedrige Priorität, ideal nebenbei), **Auto** (empfohlen – passt sich automatisch an deine Hardware an und lässt genug Reserve, damit nichts lahmt) und **Maximal** (volle Leistung, höchste Priorität). Nova erkennt dabei selbst deine Grafikkarte, deinen Arbeitsspeicher und die Kerne und zeigt dir, was das jeweilige Profil konkret bedeutet. Läuft gerade ein Vollbildspiel, bekommst du einen Hinweis, lieber „Minimal" oder „Aus" zu wählen, damit das Spiel flüssig bleibt. Es wird **nichts ohne dein Zutun** gestartet, und Strata startet auch nicht automatisch mit Windows.
+
 ## 1.67.0 – 2026-12-02
 
 - **Neues Gehirn: Mammouth AI – ein Schlüssel, viele Modelle.** Mammouth ist ein Sammeldienst: Mit **einem** Schlüssel erreichst du Modelle von vielen Anbietern (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral, Qwen, GLM …). Wähl es über „Gehirn & Schlüssel" oder `/gehirn mammouth` und trag deinen Mammouth-Schlüssel ein (von mammouth.ai). Als Modell kannst du jede von Mammouth unterstützte ID nehmen – `mammouth-recommended` sucht automatisch ein gutes, günstiges Modell. Praktisch als **Allrounder** und ideal zusammen mit der neuen Fallback-Kette.

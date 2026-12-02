@@ -2782,6 +2782,51 @@ class AppController(CLI):
         super()._after_provider_change()  # Live-Sehen: Zustimmung galt dem alten Gehirn
         self._state_changed()
 
+    # -- Strata-Hintergrunddienst + Leistungs-Profil (Auftrag 3) ---------------------
+    def strata_dienst_zustand(self, hardware_neu: bool = False) -> dict:
+        """Alles fuer das Strata-Panel: Profil, erkannte Hardware, abgeleitete Parameter, laeuft es?"""
+        from .. import hardware, strata_dienst
+
+        hw = hardware.laden(self.config.project_root, neu=hardware_neu)
+        profil = strata_dienst.profil_normalisieren(getattr(self.config.strata, "profil", "auto"))
+        return {"ok": True, "profil": profil, "profile": list(strata_dienst.PROFILE),
+                "hardware": hw, "parameter": strata_dienst.profil_parameter(profil, hw),
+                "status": strata_dienst.status(self.config.project_root),
+                "installiert": strata_dienst.strata_vorhanden(),
+                "spiel_vorne": strata_dienst.spiel_im_vordergrund()}
+
+    def strata_profil_setzen(self, profil) -> dict:
+        from .. import strata_dienst
+        from ..config import save_setting, toml_string
+
+        p = strata_dienst.profil_normalisieren(profil)
+        self.config.strata.profil = p
+        try:
+            save_setting(self.config.project_root, "strata", "profil", toml_string(p))
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Strata-Profil nicht gespeichert: %s", exc)
+        if p == "aus":
+            strata_dienst.stoppen(self.config.project_root)   # "aus" heisst: nicht laufen lassen
+        return self.strata_dienst_zustand()
+
+    def strata_dienst_starten(self) -> dict:
+        from .. import hardware, strata_dienst
+
+        hw = hardware.laden(self.config.project_root)
+        r = strata_dienst.starten(self.config.project_root, getattr(self.config.strata, "profil", "auto"),
+                                  hw, self.config.strata.model)
+        z = self.strata_dienst_zustand()
+        z["ergebnis"] = r
+        return z
+
+    def strata_dienst_stoppen(self) -> dict:
+        from .. import strata_dienst
+
+        r = strata_dienst.stoppen(self.config.project_root)
+        z = self.strata_dienst_zustand()
+        z["ergebnis"] = r
+        return z
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""

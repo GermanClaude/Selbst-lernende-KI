@@ -1307,6 +1307,14 @@ body.show-an { scroll-padding-top: 120px; }
 
 /* Blanke KI: eigenes Fenster (Seite /blank mit eigenem Stil) – kein Seitenreiter mehr hier. */
 
+/* Strata-Dienst (Leistungs-Profil) */
+.str-box { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.str-hw { font-size: calc(13px * var(--font-scale)); color: var(--text-2); }
+.str-zeile { padding: 1px 0; }
+.str-label { font-weight: 700; margin-top: 4px; }
+.str-profile { display: flex; flex-wrap: wrap; gap: 6px; }
+.str-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+
 /* Wächter / Auslöser */
 .wch-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .wch-liste { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

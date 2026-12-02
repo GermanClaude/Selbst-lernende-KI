@@ -243,6 +243,9 @@ class StrataSettings:
     token: str = ""
     # Wie viel sich das Modell auf einmal merken kann (Token). Mehr = mehr Arbeitsspeicher.
     kontext: int = 16384
+    # Leistungs-Profil des Hintergrunddienstes: aus | minimal | auto | maximal (siehe strata_dienst.py).
+    # Standard "auto": Nova passt Modell/Kontext/Prioritaet an die Hardware an, ~6-8 GB Reserve.
+    profil: str = "auto"
 
 
 @dataclass
