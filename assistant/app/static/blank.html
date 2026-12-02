@@ -39,6 +39,16 @@
     .bk-box { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
     #bk-chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     #bk-chat[hidden] { display: none; }   /* sonst gewinnt display:flex gegen das hidden-Attribut */
+    .bk-attach { padding: 9px 11px; }
+    .bk-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .bk-tray[hidden] { display: none; }
+    .bk-chip { display: flex; align-items: center; gap: 6px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; font-size: 12px; max-width: 220px; }
+    .bk-chip img { width: 26px; height: 26px; object-fit: cover; border-radius: 4px; }
+    .bk-chip .bk-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bk-chip .bk-x { cursor: pointer; color: var(--text-2); font-weight: 700; padding: 0 2px; }
+    .bk-chip .bk-x:hover { color: var(--text); }
+    .bk-msg img.bk-bild { max-width: 200px; max-height: 200px; border-radius: 8px; margin-top: 5px; display: block; }
     .bk-fehler { color: var(--fehler); font-size: 12.5px; min-height: 16px; margin-top: 4px; }
     .bk-fuss { font-size: 11.5px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
   </style>
@@ -60,7 +70,11 @@
     <div id="bk-setup"></div>
     <div id="bk-chat" hidden>
       <div id="bk-liste" class="bk-liste"></div>
+      <div id="bk-tray" class="bk-tray" hidden></div>
       <div class="bk-box">
+        <button id="bk-attach" class="bk-btn sek bk-attach" type="button" title="Datei oder Bild anhängen">📎</button>
+        <input id="bk-datei" type="file" multiple hidden
+          accept="image/*,text/*,.md,.csv,.json,.log,.py,.js,.ts,.html,.css,.xml,.yml,.yaml,.ini,.srt">
         <textarea id="bk-eingabe" rows="2" placeholder="Nachricht an die blanke KI … (Enter sendet)"></textarea>
         <button id="bk-senden" class="bk-btn" type="button">Senden</button>
       </div>

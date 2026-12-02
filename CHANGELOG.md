@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.55.0 – 2026-12-02
+
+- **Blanke KI: Dateien und Bilder anhängen.** Im blanken KI-Fenster gibt es jetzt eine Büroklammer: du kannst **Bilder** anhängen (die KI sieht sie, wenn ihr Modell das kann) und **Textdateien** (ihr Inhalt wird der Nachricht beigelegt). Mehrere auf einmal, Vorschau als kleine Chips mit „×" zum Entfernen, und ein Bild aus der Zwischenablage fügst du mit **Strg+V** direkt ein. Alles bleibt im selben, von Nova losgelösten Fenster – nichts davon landet in Novas Gedächtnis oder Protokollen.
+
 ## 1.54.0 – 2026-12-02
 
 - **Blanke KI jetzt wirklich losgelöst von Nova.** Die blanke KI bekommt **keinen System-Prompt** mehr und **keinerlei Nova-Vorgaben**: sie weiß nicht, dass sie aus Nova läuft, hat keine Nova-Persönlichkeit, kein Nova-Gedächtnis, keine Nova-Protokolle – sie folgt **allein den Richtlinien ihres Anbieters** (praktisch das Chatfenster von z. B. DeepSeek, nur in Nova geöffnet). Novas echte API-Schlüssel **reisen nicht mehr mit** (nur der eingegebene Schlüssel, der ohnehin nicht gespeichert wird). Auch die **PC-Werkzeuge nennen Nova nicht mehr**, sodass die fremde KI über die Werkzeuge nichts Nova-Eigenes erfährt. **Unverändert – zu deinem Schutz, nicht als Nova-Vorgabe ans Modell:** die PC-Aktionen laufen weiter über dasselbe lokale Berechtigungs-System (Rückfragen vor riskanten/unumkehrbaren Aktionen, Arbeitsordner-Grenze, keine Geheimnisse ans Modell). Das ist ein Sicherheitsnetz für dich und sagt dem Modell nichts über Nova.

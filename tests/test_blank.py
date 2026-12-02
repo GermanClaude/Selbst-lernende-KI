@@ -121,6 +121,40 @@ def test_blank_senden_nutzt_eigenen_provider(tmp_path, monkeypatch):
     assert verlauf[-1]["rolle"] == "ki" and "blanken KI" in verlauf[-1]["text"]
 
 
+# -- Datei-/Bild-Upload -----------------------------------------------------------
+# 1x1-PNG als data-URL (gueltiges Bild zum Hochladen).
+_PNG_1X1 = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC"
+            "AAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+
+def test_blank_senden_reicht_bild_an_das_modell(tmp_path, monkeypatch):
+    ctl = _ctl(tmp_path)
+    assert ctl.blank_start("ollama", "qwen3.5:4b", "")["ok"]
+    gesehen = {}
+
+    def fake_respond(text, on_text=None, bilder=None):
+        gesehen["bilder"] = bilder
+        return "gesehen"
+
+    monkeypatch.setattr(ctl._blank["provider"], "respond", fake_respond)
+    r = ctl.blank_senden("Was ist das?", images=[{"name": "x.png", "data": _PNG_1X1}])
+    assert r["ok"]
+    for _ in range(40):
+        if "bilder" in gesehen:
+            break
+        time.sleep(0.05)
+    assert gesehen.get("bilder") and len(gesehen["bilder"]) == 1
+
+
+def test_blank_fenster_kann_dateien_anhaengen():
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "assistant" / "app" / "static"
+    html = (static / "blank.html").read_text(encoding="utf-8")
+    js = (static / "blank.js").read_text(encoding="utf-8")
+    assert 'id="bk-datei"' in html and 'type="file"' in html   # Büroklammer-Dateiauswahl
+    assert "images:" in js                                      # Anhänge gehen als images mit
+
+
 # -- Eigenes Fenster statt Seitenreiter -------------------------------------------
 def test_blank_fenster_browser_wenn_kein_programmfenster(tmp_path):
     # Ohne echtes Programmfenster (kein pywebview) soll die Oberflaeche selbst einen Tab oeffnen.

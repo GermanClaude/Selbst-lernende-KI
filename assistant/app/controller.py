@@ -3967,8 +3967,11 @@ class AppController(CLI):
         if b.get("busy"):
             return {"ok": False, "error": "Die blanke KI arbeitet noch - einen Moment."}
         text = (text or "").strip()
+        from ..bilder import BildFehler
         try:
             bilder, _anzeigen = self._bilder_annehmen(images) if images else ([], [])
+        except BildFehler as exc:
+            return {"ok": False, "error": str(exc)}
         except Exception:  # noqa: BLE001
             bilder = []
         if not text and not bilder:

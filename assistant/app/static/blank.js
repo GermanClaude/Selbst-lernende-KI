@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   var TOKEN = new URLSearchParams(location.search).get('t') || '';
+  var MAX_TEXT = 100000;   // Textdateien: so viele Zeichen hoechstens in die Nachricht
 
   function headers(extra) {
     var h = { 'X-KI-Token': TOKEN };
@@ -27,17 +28,66 @@
   var $ = function (id) { return document.getElementById(id); };
   var setupEl = $('bk-setup'), chatEl = $('bk-chat'), listeEl = $('bk-liste'),
       eingabe = $('bk-eingabe'), sendBtn = $('bk-senden'), pille = $('bk-pille'),
-      schliessenBtn = $('bk-schliessen'), fehlerEl = $('bk-fehler');
-  var kiEl = null;  // laufende KI-Blase waehrend des Streamings
+      schliessenBtn = $('bk-schliessen'), fehlerEl = $('bk-fehler'),
+      attachBtn = $('bk-attach'), dateiInput = $('bk-datei'), trayEl = $('bk-tray');
+  var kiEl = null;          // laufende KI-Blase waehrend des Streamings
+  var anhaenge = [];        // {kind:'bild', name, data} | {kind:'text', name, text}
 
   function fehler(t) { fehlerEl.textContent = t || ''; }
 
-  function blase(rolle, text) {
+  // Eine Chat-Blase; bildUrls sind data:-URLs fuer die eigene (du-)Blase.
+  function blase(rolle, text, bildUrls) {
     var z = document.createElement('div'); z.className = 'bk-msg ' + (rolle === 'du' ? 'du' : 'ki');
     var v = document.createElement('span'); v.className = 'bk-von'; v.textContent = rolle === 'du' ? 'Du' : 'KI';
-    var d = document.createElement('div'); d.className = 'bk-text'; d.textContent = text || '';
-    z.appendChild(v); z.appendChild(d); listeEl.appendChild(z);
-    listeEl.scrollTop = listeEl.scrollHeight; return d;
+    z.appendChild(v);
+    var d = document.createElement('div'); d.className = 'bk-text'; d.textContent = text || ''; z.appendChild(d);
+    (bildUrls || []).forEach(function (u) {
+      var im = document.createElement('img'); im.className = 'bk-bild'; im.src = u; im.alt = 'Anhang'; z.appendChild(im);
+    });
+    listeEl.appendChild(z); listeEl.scrollTop = listeEl.scrollHeight; return d;
+  }
+
+  // -- Anhaenge: Bueroklammer -> Dateien lesen (Bilder als data-URL, Textdateien als Text) ----------
+  var TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|log|py|js|ts|jsx|tsx|html?|css|xml|ya?ml|ini|cfg|conf|srt|sql|sh|bat|rs|go|java|c|cpp|h)$/i;
+  function istText(f) { return (f.type && f.type.indexOf('text/') === 0) || TEXT_EXT.test(f.name || ''); }
+  function lesen(f, alsText) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(fr.result); };
+      fr.onerror = function () { rej(fr.error); };
+      if (alsText) fr.readAsText(f); else fr.readAsDataURL(f);
+    });
+  }
+  async function dateienHinzufuegen(files) {
+    fehler('');
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      try {
+        if (f.type && f.type.indexOf('image/') === 0) {
+          anhaenge.push({ kind: 'bild', name: f.name || 'bild', data: await lesen(f, false) });
+        } else if (istText(f)) {
+          var t = String(await lesen(f, true) || '');
+          if (t.length > MAX_TEXT) t = t.slice(0, MAX_TEXT) + '\n… (gekürzt)';
+          anhaenge.push({ kind: 'text', name: f.name || 'datei.txt', text: t });
+        } else {
+          fehler('„' + (f.name || 'Datei') + '" ist kein Bild und keine Textdatei – übersprungen.');
+        }
+      } catch (e) { fehler('„' + (f.name || 'Datei') + '" ließ sich nicht lesen.'); }
+    }
+    trayZeigen();
+  }
+  function trayZeigen() {
+    trayEl.replaceChildren();
+    trayEl.hidden = anhaenge.length === 0;
+    anhaenge.forEach(function (a, idx) {
+      var c = document.createElement('div'); c.className = 'bk-chip';
+      if (a.kind === 'bild') { var im = document.createElement('img'); im.src = a.data; c.appendChild(im); }
+      var nm = document.createElement('span'); nm.className = 'bk-nm';
+      nm.textContent = (a.kind === 'bild' ? '' : '📄 ') + a.name; c.appendChild(nm);
+      var x = document.createElement('span'); x.className = 'bk-x'; x.textContent = '×'; x.title = 'Entfernen';
+      x.addEventListener('click', function () { anhaenge.splice(idx, 1); trayZeigen(); });
+      c.appendChild(x); trayEl.appendChild(c);
+    });
   }
 
   function setupZeigen(katalog) {
@@ -82,9 +132,19 @@
 
   async function senden() {
     var t = (eingabe.value || '').trim();
-    if (!t) { eingabe.focus(); return; }
-    eingabe.value = ''; fehler('');
-    var r = await post('/api/blank', { aktion: 'senden', text: t });
+    var bilder = anhaenge.filter(function (a) { return a.kind === 'bild'; });
+    var texte = anhaenge.filter(function (a) { return a.kind === 'text'; });
+    if (!t && !bilder.length && !texte.length) { eingabe.focus(); return; }
+    // Textdateien als zitierte Bloecke vor die eigentliche Nachricht haengen.
+    var voll = texte.map(function (a) { return '[Datei: ' + a.name + ']\n' + a.text; }).join('\n\n');
+    voll = voll ? (voll + (t ? '\n\n' + t : '')) : t;
+    var images = bilder.map(function (a) { return { name: a.name, data: a.data }; });
+    var thumbs = bilder.map(function (a) { return a.data; });
+    // eigene Blase sofort zeigen (Text + Datei-Hinweise + Bild-Vorschauen), dann Eingabe/Anhaenge leeren.
+    var zeile = t || (texte.length ? texte.map(function (a) { return '📄 ' + a.name; }).join(', ') : '');
+    blase('du', zeile, thumbs); kiEl = null;
+    eingabe.value = ''; anhaenge = []; trayZeigen(); fehler('');
+    var r = await post('/api/blank', { aktion: 'senden', text: voll, images: images });
     if (!(r && r.ok)) { fehler((r && r.error) || 'Ging gerade nicht.'); }
   }
 
@@ -101,7 +161,7 @@
         chatZeigen(r);
       } else {
         setupEl.hidden = false; chatEl.hidden = true; schliessenBtn.hidden = true; pille.hidden = true;
-        setupZeigen((r && r.katalog) || []);
+        anhaenge = []; trayZeigen(); setupZeigen((r && r.katalog) || []);
       }
     };
     if (z) { run(z); } else { getJson('/api/blank').then(function (r) { if (r && r.ok) run(r); }); }
@@ -111,17 +171,29 @@
   eingabe.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); senden(); }
   });
+  attachBtn.addEventListener('click', function () { dateiInput.click(); });
+  dateiInput.addEventListener('change', function () {
+    if (dateiInput.files && dateiInput.files.length) dateienHinzufuegen(dateiInput.files);
+    dateiInput.value = '';
+  });
+  // Bild aus der Zwischenablage (Strg+V) direkt anhaengen.
+  eingabe.addEventListener('paste', function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [];
+    var bilder = [];
+    for (var i = 0; i < items.length; i++) { if (items[i].type && items[i].type.indexOf('image/') === 0) { var f = items[i].getAsFile(); if (f) bilder.push(f); } }
+    if (bilder.length) { e.preventDefault(); dateienHinzufuegen(bilder); }
+  });
   schliessenBtn.addEventListener('click', async function () {
-    await post('/api/blank', { aktion: 'schliessen' }); kiEl = null; fehler(''); laden();
+    await post('/api/blank', { aktion: 'schliessen' }); kiEl = null; anhaenge = []; trayZeigen(); fehler(''); laden();
   });
 
-  // Live-Antworten: derselbe Ereignis-Kanal wie Nova; wir hoeren nur die blank_*-Ereignisse.
+  // Live-Antworten: derselbe Ereignis-Kanal wie Nova; wir hoeren nur die blank_*-Ereignisse der KI.
+  // Die eigene (du-)Blase zeigen wir schon beim Senden selbst (wegen der Bild-Vorschauen).
   try {
     var es = new EventSource('/api/events?t=' + encodeURIComponent(TOKEN));
     es.onmessage = function (m) {
       var ev; try { ev = JSON.parse(m.data); } catch (e) { return; }
-      if (ev.type === 'blank_msg' && ev.rolle === 'du') { blase('du', ev.text || ''); kiEl = null; }
-      else if (ev.type === 'blank_chunk') {
+      if (ev.type === 'blank_chunk') {
         if (!kiEl) { kiEl = blase('ki', ''); }
         kiEl.textContent += (ev.text || ''); listeEl.scrollTop = listeEl.scrollHeight;
       } else if (ev.type === 'blank_done') { kiEl = null; }
