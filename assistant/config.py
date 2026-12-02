@@ -538,6 +538,10 @@ class Config:
     anthropic_api_key: str | None
     deepseek_api_key: str | None
     settings_file: Path | None = None  # tatsaechlich gelesene Einstellungsdatei
+    # Optionale, NUR lokale Persona-Erweiterung (config/persona-extra.md, per .gitignore ausgeschlossen):
+    # wird an die Persona angehaengt, falls vorhanden. Nie gebuendelt, nie im oeffentlichen Repo - so kann
+    # EIN bestimmter PC einen eigenen Stil/Zusatz haben, ohne dass es andere Installationen bekommen.
+    persona_extra_text: str = ""
     update: UpdateSettings = field(default_factory=UpdateSettings)
     style: StyleSettings = field(default_factory=StyleSettings)
     about: dict = field(default_factory=dict)  # "Ueber mich" (config/ueber_mich.json)
@@ -872,6 +876,8 @@ def load_config(project_root: Path | None = None) -> Config:
         voice=_merge(VoiceSettings(), raw.get("voice", {})),
         permissions=_merge(PermissionSettings(), raw.get("permissions", {})),
         persona_text=_read_text(config_dir / "persona.md") or _read_text(bundled / "persona.md"),
+        # nur lokal (config_dir), NIE aus dem gebuendelten Paket - bleibt auf genau diesem PC.
+        persona_extra_text=_read_text(config_dir / "persona-extra.md") or "",
         values_text=_read_text(config_dir / "werte.md") or _read_text(bundled / "werte.md"),
         project_root=root,
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY"),

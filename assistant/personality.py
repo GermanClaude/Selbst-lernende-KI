@@ -170,6 +170,10 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
     from .profil import about_block, alters_block, style_block
 
     persona = config.persona_text.strip() or "(Keine Persona-Datei gefunden.)"
+    # Optionale, nur lokale Persona-Erweiterung (config/persona-extra.md) an die Persona anhaengen.
+    persona_extra = (getattr(config, "persona_extra_text", "") or "").strip()
+    if persona_extra:
+        persona = persona + "\n\n" + persona_extra
     values = config.values_text.strip() or "(Keine Werte-Datei gefunden.)"
     about = about_block(config.about)
 

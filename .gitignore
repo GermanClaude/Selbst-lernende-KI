@@ -13,6 +13,7 @@ venv/
 .env
 config/settings.toml
 config/permissions.toml
+config/persona-extra.md
 
 # Laufzeitdaten der KI (Gedaechtnis, Logs, Quarantaene, Arbeitsordner)
 data/
