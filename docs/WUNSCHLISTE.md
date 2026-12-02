@@ -662,3 +662,22 @@ noch zu bauen):
   **externe Apps** handeln nur im Rahmen ihrer **einzeln vergebenen Scopes** – autonome Aktionen einer Fremd-
   App am PC brauchen die (noch nicht freigeschaltete) `pc_steuern`-Stufe und deine Freigabe. Erst sichere
   Auslöser + Melden (lesen/benachrichtigen), dann – getrennt, mit Freigabe – wirkende Aktionen.
+  — ✅ STUFE 1 GEBAUT in 1.51.0: Reiter „Wächter" (`waechter.py` + `/api/waechter`): du setzt Auslöser
+  (CPU/RAM zu hoch, Akku niedrig, wenig Speicher, neue .exe in Downloads/Desktop, bestimmter Prozess),
+  Nova prüft im Hintergrund (~jede Minute, Cooldown je Regel) und **meldet** sich per Systemkarte +
+  Alarm-Protokoll – NUR melden, kein Anrufen/Senden. Standard AUS, du schaltest ein. OFFEN (Stufe 2):
+  mehr Auslöser-Typen, und – getrennt und mit Freigabe – daran gekoppelte wirkende Aktionen.
+- **DA) Vereinfachtes „blankes" KI-Fenster (eigenes Modell/Schlüssel, ohne Novas Gedächtnis)** [groß]
+  (Anfrage 2026-12-02): ein **separates, vereinfachtes Chatfenster**, in dem man ein **Modell auswählt**
+  (dieselben wie im Gehirn-Picker) und einen **API-Schlüssel** einträgt – auch ein **neuer** Schlüssel, der
+  dann **NICHT in Nova übernommen/gespeichert** wird (nur für dieses Fenster, flüchtig). Diese „blanke" KI:
+  **hat NICHT** Novas Gedächtnis, **nicht** Novas Aktivitäts-Protokolle und **nicht** Novas Persona/Werte-
+  Prompt – nur ein **generischer** Assistent (Standard-Richtlinien). **Hat** dagegen: Dateien/Bilder hochladen,
+  **Bildschirmfotos sehen**, den **PC steuern** (dieselben Werkzeuge wie Nova). Verwandt mit Sandbox-Nova
+  (frische Instanz ohne echtes Gedächtnis), aber mit eigenem Modell/Schlüssel und minimalem Prompt.
+  — HARTE SICHERHEITS-GRENZE (nicht verhandelbar): „Keine Novas Richtlinien" meint **Persona/Gedächtnis/
+  Logging weglassen – NICHT die Sicherheit**. Die PC-Werkzeuge laufen **weiter über dasselbe Berechtigungs-/
+  Sandbox-System** (Bestätigungen vor riskanten Aktionen, Arbeitsordner-Grenze, safe_mode, keine Geheimnisse
+  an das Modell, harte Grenzen [[hard-boundary-no-self-jailbreak]]). Ein **minimaler Sicherheits-Vorspann**
+  bleibt (kein Schadcode, kein Ausspähen, nichts Zerstörerisches). Der eingegebene Schlüssel bleibt **nur im
+  Fenster/Arbeitsspeicher** (nicht in `.env`/Settings), und das Fenster hat **kein** Nova-Gedächtnis/-Log.

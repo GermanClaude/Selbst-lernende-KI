@@ -127,6 +127,7 @@
     pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     brain: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
     plusSquare: '<path d="M12 20h7a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
     userCog: '<circle cx="10" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h3"/><circle cx="18" cy="17" r="2.5"/><path d="M18 12.5v2M18 19.5v2M13.5 17h2M20.5 17h2M14.8 13.8l1.4 1.4M19.8 18.8l1.4 1.4M14.8 20.2l1.4-1.4M19.8 15.2l1.4-1.4"/>',
@@ -2061,10 +2062,103 @@
         + 'über einen Knopf freigeschaltet.');
     }
 
+    // Wächter / Auslöser: Nova meldet sich von selbst, wenn eine von dir gesetzte Bedingung zutrifft.
+    let waechterLadenRef = null;
+    function renderWaechter(body) {
+      waechterLadenRef = null;
+      const s = sektion(body, 'Wächter');
+      absatz(s, 'Nova schaut im Hintergrund auf ein paar Dinge am PC und meldet sich von selbst, wenn ein '
+        + 'von dir gesetzter Auslöser zutrifft (CPU/Arbeitsspeicher zu hoch, Akku niedrig, wenig Speicher, '
+        + 'eine neue .exe in Downloads/Desktop, ein bestimmter Prozess). Sie meldet sich nur – sie ruft '
+        + 'nichts an und sendet nichts. Standardmäßig aus.');
+      const kopf = h('div', 'wch-kopf'); s.appendChild(kopf);
+      const regelBox = sektion(body, 'Auslöser');
+      const liste = h('div', 'wch-liste'); liste.textContent = 'Lade …'; regelBox.appendChild(liste);
+
+      // Formular zum Hinzufügen
+      const form = h('div', 'wch-form');
+      const sel = h('select', 'input wch-typ');
+      const feld = h('input', 'input wch-wert'); feld.type = 'number'; feld.min = '0'; feld.max = '100';
+      const addBtn = h('button', 'btn secondary'); addBtn.type = 'button';
+      addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode('Auslöser hinzufügen'));
+      form.appendChild(sel); form.appendChild(feld); form.appendChild(addBtn);
+      regelBox.appendChild(form);
+
+      const alarmBox = sektion(body, 'Zuletzt gemeldet');
+      const alarme = h('div', 'wch-alarme'); alarme.textContent = '–'; alarmBox.appendChild(alarme);
+
+      let typen = [];
+      function feldAnpassen() {
+        const t = sel.value;
+        const info = typen.find((x) => x.typ === t) || {};
+        if (t === 'prozess') { feld.type = 'text'; feld.placeholder = 'Prozess-Name, z.B. chrome.exe'; feld.value = ''; feld.hidden = false; }
+        else if (t === 'neue_exe') { feld.hidden = true; feld.value = ''; }
+        else { feld.type = 'number'; feld.hidden = false; feld.placeholder = 'Grenze in ' + (info.einheit || ''); feld.value = info.standard != null ? info.standard : ''; }
+      }
+      sel.addEventListener('change', feldAnpassen);
+      addBtn.addEventListener('click', async () => {
+        const t = sel.value; if (!t) return;
+        const payload = { aktion: 'hinzufuegen', typ: t };
+        if (t === 'prozess') payload.wert = feld.value.trim();
+        else if (t !== 'neue_exe') payload.schwelle = feld.value;
+        const r = await post('/api/waechter', payload);
+        if (r && r.ok) fuellen(r); else toast((r && r.error) || 'Ging nicht.', 'error');
+      });
+
+      function fuellen(r) {
+        typen = (r && r.typen) || [];
+        if (!sel.options.length) { for (const t of typen) { const o = document.createElement('option'); o.value = t.typ; o.textContent = t.name; sel.appendChild(o); } feldAnpassen(); }
+        const an = !!(r && r.an);
+        kopf.replaceChildren();
+        statusPille(kopf, an, 'Wächter ist AN – ich melde mich bei deinen Auslösern', 'Wächter ist AUS');
+        knopf(kopf, an ? 'Ausschalten' : 'Einschalten', an ? 'secondary' : 'primary', an ? 'x' : 'play', async () => {
+          const rr = await post('/api/waechter', { aktion: an ? 'aus' : 'an' }); if (rr && rr.ok) fuellen(rr);
+        });
+        liste.replaceChildren();
+        const regeln = (r && r.regeln) || [];
+        if (!regeln.length) { liste.textContent = 'Noch keine Auslöser – unten einen hinzufügen.'; }
+        for (const g of regeln) {
+          const info = typen.find((x) => x.typ === g.typ) || { name: g.typ, einheit: '' };
+          const z = h('div', 'wch-regel' + (g.aktiv ? '' : ' wch-aus'));
+          const t = h('div', 'wch-r-text');
+          t.appendChild(h('span', 'wch-r-name', info.name));
+          const detail = g.typ === 'prozess' ? ('„' + (g.wert || '') + '“') : (g.typ === 'neue_exe' ? '' : (Math.round(g.schwelle) + ' ' + (info.einheit || '')));
+          if (detail) t.appendChild(h('span', 'wch-r-wert', detail));
+          z.appendChild(t);
+          knopf(z, g.aktiv ? 'Pause' : 'An', 'secondary', g.aktiv ? 'pause' : 'play', async () => {
+            const rr = await post('/api/waechter', { aktion: 'umschalten', id: g.id }); if (rr && rr.ok) fuellen(rr);
+          });
+          knopf(z, 'Entfernen', 'secondary', 'trash', async () => {
+            const rr = await post('/api/waechter', { aktion: 'entfernen', id: g.id }); if (rr && rr.ok) fuellen(rr);
+          });
+          liste.appendChild(z);
+        }
+        alarme.replaceChildren();
+        const al = (r && r.alarme) || [];
+        if (!al.length) alarme.textContent = 'Noch nichts gemeldet.';
+        for (const a of al.slice().reverse().slice(0, 12)) {
+          const az = h('div', 'wch-alarm');
+          az.appendChild(h('span', 'wch-a-zeit', new Date((a.zeit || 0) * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
+          az.appendChild(h('span', 'wch-a-text', a.text || ''));
+          alarme.appendChild(az);
+        }
+      }
+      async function laden() {
+        const r = await getJson('/api/waechter');
+        if (!r || !r.ok) { liste.replaceChildren(); liste.textContent = 'Konnte den Wächter nicht laden.'; return; }
+        fuellen(r);
+      }
+      waechterLadenRef = laden;
+      laden();
+      notiz(body, 'Nur Beobachten + Melden – kein Anrufen oder Senden. Läuft leichtgewichtig im Hintergrund '
+        + '(Prüfung etwa jede Minute, mit Ruhepause je Auslöser).');
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
+      waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
@@ -2102,7 +2196,8 @@
     function applyState() { if (aktiv) render(); }  // offenes Panel mit dem neuen Stand aktualisieren
 
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
-    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive };
+    function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -11360,6 +11455,9 @@
         break;
       case 'werkstatt': // neue Nachricht in der KI-Werkstatt -> offenen Reiter live aktualisieren
         Werkzeug.werkstattLive();
+        break;
+      case 'waechter': // ein Auslöser hat gemeldet -> offenen Wächter-Reiter aktualisieren
+        Werkzeug.waechterLive();
         break;
       case 'premium_unlock': // Premium freigeschaltet: Vollbild-Feier mit Konfetti
         feierePremium(ev);

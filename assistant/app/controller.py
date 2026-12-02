@@ -3785,6 +3785,131 @@ class AppController(CLI):
             return {"ok": True, "widerrufen": n, **self.zugaenge_zustand()}
         return {"ok": False, "error": "Unbekannte Aktion."}
 
+    # -- Waechter / Ausloeser (Roadmap CZ, Stufe 1): beobachten + MELDEN (kein Senden/Anrufen) --------
+    def waechter_zustand(self) -> dict:
+        from .. import waechter
+        return {"ok": True, **waechter.zustand(self.config.project_root)}
+
+    def waechter_aktion(self, body: dict) -> dict:
+        from .. import waechter
+        root = self.config.project_root
+        akt = str((body or {}).get("aktion") or "")
+        if akt in ("an", "aus"):
+            waechter.an_setzen(root, akt == "an")
+            if akt == "an":
+                self._waechter_tick()   # gleich einmal schauen (und EXE-Grundstand merken)
+            return self.waechter_zustand()
+        if akt == "hinzufuegen":
+            waechter.hinzufuegen(root, str((body or {}).get("typ") or ""),
+                                 (body or {}).get("schwelle"), str((body or {}).get("wert") or ""))
+            return self.waechter_zustand()
+        if akt == "entfernen":
+            waechter.entfernen(root, str((body or {}).get("id") or ""))
+            return self.waechter_zustand()
+        if akt == "umschalten":
+            waechter.umschalten(root, str((body or {}).get("id") or ""))
+            return self.waechter_zustand()
+        return {"ok": False, "error": "Unbekannte Aktion."}
+
+    def _waechter_snapshot(self) -> dict:
+        """Ein harmloser Schnappschuss: CPU/RAM/Akku (systemstatus), freier Speicher, neue .exe in
+        Downloads/Desktop, laufende Prozess-Namen (best effort). Nur lesen, nichts aendern."""
+        from .. import waechter
+        from ..systemstatus import messen
+        snap: dict = {}
+        try:
+            m = messen()
+            snap.update({"cpu": m.get("cpu"), "ram": m.get("ram"), "akku": m.get("akku"),
+                         "am_netz": m.get("am_netz")})
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            import shutil
+            frei = shutil.disk_usage(str(Path.home())).free
+            snap["speicher_gb"] = round(frei / (1024 ** 3), 1)
+        except Exception:  # noqa: BLE001
+            pass
+        # neue .exe: Downloads + Desktop; beim ERSTEN Mal nur merken (kein Fehlalarm)
+        try:
+            root = self.config.project_root
+            gefunden = set()
+            for ordner in (Path.home() / "Downloads", Path.home() / "Desktop"):
+                try:
+                    for p in ordner.glob("*.exe"):
+                        gefunden.add(str(p))
+                except OSError:
+                    pass
+            gesehen = waechter.gesehen_exe(root)
+            snap["neue_exe"] = [Path(p).name for p in sorted(gefunden - gesehen)] if gesehen else []
+            if gefunden != gesehen:
+                waechter.gesehen_exe_setzen(root, gefunden)
+        except Exception:  # noqa: BLE001
+            snap["neue_exe"] = []
+        try:
+            snap["prozesse"] = self._prozess_namen()
+        except Exception:  # noqa: BLE001
+            snap["prozesse"] = set()
+        return snap
+
+    @staticmethod
+    def _prozess_namen() -> set:
+        """Laufende Prozess-Namen (best effort: psutil, sonst tasklist auf Windows, sonst leer)."""
+        try:
+            import psutil   # type: ignore
+            return {(p.info.get("name") or "").lower() for p in psutil.process_iter(["name"])}
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            import subprocess
+            if sys.platform.startswith("win"):
+                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                     timeout=8).stdout
+                namen = set()
+                for zeile in out.splitlines():
+                    if zeile.startswith('"'):
+                        namen.add(zeile.split('","')[0].strip('"').lower())
+                return namen
+        except Exception:  # noqa: BLE001
+            pass
+        return set()
+
+    def _waechter_tick(self) -> None:
+        """Einmal pruefen: feuernde Ausloeser melden (Systemkarte) + ins Alarm-Protokoll."""
+        from ..anzeige import schoen
+        from .. import waechter
+        root = self.config.project_root
+        d = waechter.zustand(root)
+        if not d["an"] or not d["regeln"]:
+            self._waechter_snapshot()   # trotzdem den EXE-Grundstand pflegen
+            return
+        snap = self._waechter_snapshot()
+        gefeuert = waechter.pruefen(d["regeln"], snap)
+        if not gefeuert:
+            return
+        texte = [g["text"] for g in gefeuert]
+        for g in gefeuert:
+            self._notice("\U0001F514 Waechter – " + schoen(g["text"]), "warn")
+        self._event({"type": "waechter"})
+        waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=[schoen(t) for t in texte])
+
+    def _waechter_starten(self) -> None:
+        if self.__dict__.get("_waechter_thread") is not None:
+            return
+        stop = self._stop_watch
+
+        def schleife() -> None:
+            from .. import waechter
+            root = self.config.project_root
+            while not stop.wait(60.0):          # jede Minute kurz schauen (nur, wenn eingeschaltet)
+                try:
+                    if waechter.an_ist(root):
+                        self._waechter_tick()
+                except Exception:  # noqa: BLE001 - darf Nova nie stoppen
+                    logger.exception("Waechter")
+
+        self._waechter_thread = threading.Thread(target=schleife, name="waechter", daemon=True)
+        self._waechter_thread.start()
+
     def _werkstatt_nova_antwort(self) -> None:
         """Nova antwortet im Hintergrund in der Werkstatt (ask_once, keine Werkzeuge). Nur eine Antwort
         gleichzeitig; Schleifen-Schutz gegen endloses KI<->KI-Pingpong."""
@@ -4114,6 +4239,7 @@ class AppController(CLI):
         self._premium_laden()     # Nova Premium (geschlossen), falls freigeschaltet
         self._zeitplan_starten()  # geplante Aufgaben (auch ohne dass jemand die App offen hat)
         self._proaktiv_starten()  # proaktive Meldungen (nur wenn eingeschaltet + Premium)
+        self._waechter_starten()  # Waechter/Ausloeser (CZ): meldet sich bei selbst gesetzten Bedingungen
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)

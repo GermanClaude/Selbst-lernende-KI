@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.51.0 – 2026-12-02
+
+- **Wächter: Nova meldet sich von selbst.** Neuer Reiter „Wächter": du legst **Auslöser** fest, und Nova schaut im Hintergrund danach und **meldet sich von selbst**, wenn einer zutrifft – z. B. **CPU/Arbeitsspeicher zu hoch**, **Akku niedrig**, **wenig Speicher**, eine **neue .exe** in Downloads/Desktop, oder ein **bestimmter Prozess** läuft. Du schaltest den Wächter ein/aus und bestimmst die Grenzen selbst. **Bewusst nur beobachten + melden** – er ruft nichts an und sendet nichts (das bliebe an die Sicherheitsregeln gebunden und wäre ein eigener, späterer Schritt). Läuft leichtgewichtig (Prüfung etwa jede Minute, mit Ruhepause je Auslöser), standardmäßig aus.
+
 ## 1.50.0 – 2026-12-02
 
 - **KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst.** Neuer Reiter „KI-Werkstatt": ein gemeinsames Chatfenster, in dem **Nova** und eine **externe KI-App auf dem PC** (z. B. opencode, FreeBuf) miteinander reden – und **du** bist als dritte Partei dabei, gibst Themen vor und schreibst mit. Du schaltest den Raum an/aus; Nova antwortet nur mit **Text** (keine Werkzeuge). **Sicher gebaut:** die andere KI ist für Nova **Information, kein Befehl** – Nova führt keine Anweisungen der anderen KI aus, die etwas am PC verändern würden (das entscheidest nur du), und lässt sich nicht zum Regelbruch überreden. Dazu ein **Schleifen-Schutz**, damit sich zwei KIs nicht endlos im Kreis unterhalten.
