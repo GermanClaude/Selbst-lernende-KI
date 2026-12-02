@@ -3742,6 +3742,31 @@ class AppController(CLI):
         except OSError:
             pass
 
+    # Tageslimit fuers NEU-Anlegen (frei 2, Premium 10, Max/Allrounder/Dev/Owner unbegrenzt).
+    def _wegwerf_limit_pfad(self):
+        from pathlib import Path
+        return Path(self.config.project_root) / "data" / "wegwerfmail-limit.json"
+
+    def _wegwerf_limit_laden(self):
+        import json
+        try:
+            d = json.loads(self._wegwerf_limit_pfad().read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else None
+        except (OSError, ValueError):
+            return None
+
+    def _wegwerf_limit_speichern(self, daten) -> None:
+        import json
+        import os
+        p = self._wegwerf_limit_pfad()
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(p.suffix + ".tmp")
+            tmp.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, p)
+        except OSError:
+            pass
+
     def wegwerfmail_zustand(self) -> dict:
         """Wegwerf-Mail-Seite: aktuelle Adresse + eingegangene Mails (oder gesperrt, wenn kein Premium)."""
         from .. import wegwerfmail
@@ -3749,29 +3774,48 @@ class AppController(CLI):
             return {"ok": True, "frei": False}
         pf = self._wegwerf_laden()
         if not pf:
-            return {"ok": True, "frei": True, "adresse": None, "nachrichten": []}
+            return {"ok": True, "frei": True, "adresse": None, "nachrichten": [], **self._wegwerf_limit_info()}
         try:
             msgs = wegwerfmail.nachrichten(pf["token"])
         except wegwerfmail.WegwerfFehler as exc:
-            return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": [], "hinweis": str(exc)}
+            return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": [], "hinweis": str(exc),
+                    **self._wegwerf_limit_info()}
         from .. import otp
         for m in msgs:                       # Einmalcodes erkennen und ANBIETEN (nie automatisch eintragen)
             treffer = otp.code_finden(m.get("betreff", ""), m.get("intro", ""))
             if treffer:
                 m["otp"] = treffer["code"]
-        return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": msgs}
+        return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": msgs, **self._wegwerf_limit_info()}
+
+    def _wegwerf_limit_info(self) -> dict:
+        """Tageslimit-Stand fuer die Anzeige: Stufe, Limit (None=unbegrenzt), schon benutzt, Rest."""
+        from .. import premium, wegwerfmail
+        stufe = premium.stufe(self.config.project_root)
+        heute = wegwerfmail.heute()
+        limit = wegwerfmail.tageslimit(stufe)
+        benutzt = wegwerfmail.zaehler_fuer_tag(self._wegwerf_limit_laden(), heute)
+        return {"limit": limit, "benutzt": benutzt,
+                "rest": (None if limit is None else max(0, limit - benutzt))}
 
     def wegwerfmail_neu(self) -> dict:
-        """Ein neues Wegwerf-Postfach anlegen (ersetzt das bisherige)."""
-        from .. import wegwerfmail
+        """Ein neues Wegwerf-Postfach anlegen (ersetzt das bisherige) - begrenzt pro Tag."""
+        from .. import premium, wegwerfmail
         if not self._wegwerf_frei():
             return dict(self._WEGWERF_GESPERRT)
+        stufe = premium.stufe(self.config.project_root)
+        heute = wegwerfmail.heute()
+        daten = self._wegwerf_limit_laden()
+        erlaubt, limit, _benutzt = wegwerfmail.darf_anlegen(daten, stufe, heute)
+        if not erlaubt:   # freundlich, mit Premium-Hinweis, kein stilles Scheitern
+            return {"ok": False, "limit_erreicht": True, "error": wegwerfmail.limit_meldung(stufe, limit),
+                    **self._wegwerf_limit_info()}
         try:
             pf = wegwerfmail.erzeuge()
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": False, "error": str(exc)}
         self._wegwerf_speichern(pf)
-        return {"ok": True, "adresse": pf["adresse"]}
+        self._wegwerf_limit_speichern(wegwerfmail.nach_anlegen(daten, heute))   # erst nach Erfolg zaehlen
+        return {"ok": True, "adresse": pf["adresse"], **self._wegwerf_limit_info()}
 
     def wegwerfmail_lesen(self, mid) -> dict:
         """Eine eingegangene Mail im Volltext holen."""

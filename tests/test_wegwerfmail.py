@@ -116,3 +116,75 @@ def test_flow_mit_premium(tmp_path, monkeypatch):
     assert m["ok"] and "1234" in m["nachricht"]["text"]
     # lokal gespeichert (fuer Neuladen)
     assert (tmp_path / "data" / "wegwerfmail.json").exists()
+
+
+# -- Tageslimit fuers Neu-Anlegen (frei 2, Premium 10, Max unbegrenzt; nur das Anlegen ist begrenzt) --
+def test_tageslimit_stufen_und_reset():
+    assert WM.tageslimit(None) == 2 and WM.tageslimit("premium") == 10
+    for s in ("max", "allrounder", "dev", "owner"):
+        assert WM.tageslimit(s) is None
+    heute = "2026-12-03"
+    assert WM.darf_anlegen({"datum": heute, "neu": 1}, None, heute)[0] is True
+    assert WM.darf_anlegen({"datum": heute, "neu": 2}, None, heute)[0] is False
+    # Tageswechsel: alter Zaehler zaehlt nicht mehr
+    assert WM.zaehler_fuer_tag({"datum": "2026-12-02", "neu": 2}, heute) == 0
+    assert WM.darf_anlegen({"datum": "2026-12-02", "neu": 2}, None, heute)[0] is True
+    assert WM.nach_anlegen({"datum": heute, "neu": 2}, heute) == {"datum": heute, "neu": 3}
+
+
+def test_limit_meldung_wirbt_ohne_befehl():
+    m = WM.limit_meldung(None, 2)
+    assert "10 pro Tag" in m and "unbegrenzt" in m
+    for befehl in ("/novaaiupdate", "/premium", "novaaiupdate"):   # Freischalt-Befehl NICHT nennen
+        assert befehl not in m
+
+
+def _nur_anlegen(monkeypatch):
+    monkeypatch.setattr(WM, "erzeuge", lambda http=None: {
+        "adresse": "x@wegwerf.test", "token": "JWT-x@wegwerf.test", "passwort": "x"})
+
+
+def test_frei_erlaubt_2_pro_tag(tmp_path, monkeypatch):
+    from assistant import premium as PM
+    monkeypatch.setattr(PM, "stufe", lambda root, *a, **k: None)
+    _nur_anlegen(monkeypatch)
+    ctl = _ctl(tmp_path)
+    assert ctl.wegwerfmail_neu()["ok"] is True
+    assert ctl.wegwerfmail_neu()["ok"] is True
+    dritter = ctl.wegwerfmail_neu()
+    assert dritter["ok"] is False and dritter["limit_erreicht"] is True and "Premium" in dritter["error"]
+    z = ctl.wegwerfmail_zustand()
+    assert z["limit"] == 2 and z["rest"] == 0 and z["benutzt"] == 2
+
+
+def test_premium_erlaubt_10(tmp_path, monkeypatch):
+    from assistant import premium as PM
+    monkeypatch.setattr(PM, "stufe", lambda root, *a, **k: "premium")
+    _nur_anlegen(monkeypatch)
+    ctl = _ctl(tmp_path)
+    for _ in range(10):
+        assert ctl.wegwerfmail_neu()["ok"] is True
+    assert ctl.wegwerfmail_neu()["ok"] is False   # 11. abgelehnt
+
+
+def test_max_ist_unbegrenzt(tmp_path, monkeypatch):
+    from assistant import premium as PM
+    monkeypatch.setattr(PM, "stufe", lambda root, *a, **k: "max")
+    _nur_anlegen(monkeypatch)
+    ctl = _ctl(tmp_path)
+    for _ in range(15):
+        assert ctl.wegwerfmail_neu()["ok"] is True
+    z = ctl.wegwerfmail_zustand()
+    assert z["limit"] is None and z["rest"] is None
+
+
+def test_tageswechsel_setzt_zurueck(tmp_path, monkeypatch):
+    from assistant import premium as PM
+    monkeypatch.setattr(PM, "stufe", lambda root, *a, **k: None)
+    _nur_anlegen(monkeypatch)
+    monkeypatch.setattr(WM, "heute", lambda: "2026-12-03")
+    ctl = _ctl(tmp_path)
+    assert ctl.wegwerfmail_neu()["ok"] and ctl.wegwerfmail_neu()["ok"]
+    assert ctl.wegwerfmail_neu()["ok"] is False          # 2/Tag aufgebraucht
+    monkeypatch.setattr(WM, "heute", lambda: "2026-12-04")   # neuer Tag
+    assert ctl.wegwerfmail_neu()["ok"] is True

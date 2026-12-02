@@ -1888,11 +1888,19 @@
         const btns = h('div', 'wz-btns');
         knopf(btns, r.adresse ? 'Neues Postfach' : 'Postfach anlegen', 'primary', 'mail', async () => {
           const rn = await post('/api/wegwerfmail', { action: 'neu' });
-          if (!rn || !rn.ok) toast((rn && rn.error) || 'Ging gerade nicht.', 'error');
-          else { toast('Neues Postfach: ' + rn.adresse, 'ok'); laden(); }
+          if (rn && rn.ok) { toast('Neues Postfach: ' + rn.adresse, 'ok'); laden(); }
+          else if (rn && rn.limit_erreicht) { toast(rn.error, 'ok'); laden(); }   // Tageslimit: freundlich, kein Fehler
+          else toast((rn && rn.error) || 'Ging gerade nicht.', 'error');
         });
         if (r.adresse) knopf(btns, 'Aktualisieren', 'secondary', 'refresh', () => laden());
         box.appendChild(btns);
+        if (typeof r.limit !== 'undefined') {
+          const txt = (r.limit === null)
+            ? 'Neue Postfächer: unbegrenzt. Bestehende kannst du immer nutzen.'
+            : ('Neue Postfächer heute: noch ' + (r.rest != null ? r.rest : 0) + ' von ' + r.limit
+               + '. Bestehende kannst du immer nutzen.');
+          notiz(box, txt);
+        }
         if (r.hinweis) notiz(box, r.hinweis);
         if (r.adresse) {
           const liste = h('div', 'wm-liste');

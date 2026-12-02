@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.72.0 – 2026-12-03
+
+- **Wegwerf-E-Mail jetzt für alle frei – mit fairem Tageslimit.** Die Wegwerf-Mail ist nicht mehr nur Premium: Jeder kann sie nutzen. Begrenzt wird nur das **Neu-Anlegen** von Adressen pro Tag – bestehende Postfächer kannst du **jederzeit** weiter nutzen (wechseln, lesen, löschen). Ohne Premium: **2 neue Adressen pro Tag**, mit Premium **10 pro Tag**, mit Premium Max (bzw. Allrounder/Entwickler/Owner) **unbegrenzt**. Der Zähler wird jeden Tag um Mitternacht zurückgesetzt. Ist das Tageslimit erreicht, bekommst du einen freundlichen Hinweis statt einer Fehlermeldung. Der Reiter zeigt dir außerdem, wie viele du heute noch hast.
+
 ## 1.71.0 – 2026-12-03
 
 - **Bildschirm-Texterkennung ohne Virenscanner-Fehlalarm.** Wenn Nova den Bildschirm „liest" (Texterkennung, um z. B. auf einen bestimmten Text zu klicken), hat Windows Defender bisher gelegentlich fälschlich Alarm geschlagen („HackTool"), weil die alte Aufnahme-Technik (ein PowerShell-Befehl) wie ein bekanntes Hacker-Werkzeug aussah. Nova nimmt den Bildschirm jetzt über die saubere Bibliothek **mss** auf – gleiches Ergebnis, aber **kein Fehlalarm** mehr. Fehlt mss, nutzt Nova automatisch weiter den alten Weg, damit alles ohne Zusatz-Installation läuft. (Für Technik-Interessierte: betrifft die Texterkennung in der PC-Steuerung; die Bildgröße/Rückgabe bleibt gleich.)

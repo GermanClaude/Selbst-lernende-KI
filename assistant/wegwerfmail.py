@@ -111,3 +111,59 @@ def nachricht(token: str, mid: str, http=None) -> dict:
             "betreff": m.get("subject") or "(kein Betreff)",
             "datum": m.get("createdAt") or "",
             "text": text}
+
+
+# ---------------------------------------------------------------- Tageslimit fuer NEUE Postfaecher
+# Auf Besitzer-Wunsch ist die Wegwerf-Mail fuer alle frei - begrenzt wird NUR das Neu-Anlegen pro Tag.
+# Bestehende Postfaecher bleiben jederzeit nutzbar (wechseln, lesen, loeschen).
+#   frei (kein Premium): 2/Tag · Premium: 10/Tag · Premium Max/Allrounder/Entwickler/Owner: unbegrenzt.
+_UNBEGRENZT = ("max", "allrounder", "dev", "owner")
+
+
+def heute() -> str:
+    """Heutiges Datum (Ortszeit) als 'JJJJ-MM-TT' - der Zaehler wird pro Kalendertag gefuehrt."""
+    from datetime import date
+    return date.today().isoformat()
+
+
+def tageslimit(stufe: str | None) -> int | None:
+    """Wie viele NEUE Postfaecher pro Tag erlaubt sind. None = unbegrenzt."""
+    if stufe in _UNBEGRENZT:
+        return None
+    if stufe == "premium":
+        return 10
+    return 2
+
+
+def zaehler_fuer_tag(daten, heute_: str) -> int:
+    """Wie viele heute schon angelegt wurden (bei Tageswechsel 0 - robust gegen altes Datum)."""
+    if isinstance(daten, dict) and daten.get("datum") == heute_:
+        try:
+            return max(0, int(daten.get("neu") or 0))
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def darf_anlegen(daten, stufe: str | None, heute_: str) -> tuple[bool, int | None, int]:
+    """Darf heute noch ein Postfach angelegt werden? -> (erlaubt, limit_oder_None, schon_benutzt)."""
+    limit = tageslimit(stufe)
+    benutzt = zaehler_fuer_tag(daten, heute_)
+    return (limit is None or benutzt < limit), limit, benutzt
+
+
+def nach_anlegen(daten, heute_: str) -> dict:
+    """Den Tageszaehler nach einem erfolgreichen Anlegen hochzaehlen (mit Tageswechsel-Reset)."""
+    return {"datum": heute_, "neu": zaehler_fuer_tag(daten, heute_) + 1}
+
+
+def limit_meldung(stufe: str | None, limit: int | None) -> str:
+    """Freundliche, ehrliche Meldung wenn das Tageslimit erreicht ist - mit Premium-Hinweis,
+    aber OHNE den Freischalt-Befehl zu nennen (Besitzer-Wunsch)."""
+    if limit is None:
+        return "Fuer heute ist das Tageslimit erreicht."
+    if stufe == "premium":
+        return (f"Fuer heute sind deine {limit} Wegwerf-Adressen angelegt. "
+                "Premium Max hebt das Limit ganz auf - dann sind es beliebig viele pro Tag.")
+    return (f"Fuer heute sind deine {limit} kostenlosen Wegwerf-Adressen angelegt. "
+            "Premium schaltet 10 pro Tag frei, Premium Max unbegrenzt.")
