@@ -1124,7 +1124,7 @@
   const micBtn = byId('mic-btn');
   const composer = byId('composer');
 
-  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
+  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', grok: 'Grok (xAI)', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
   const fmtInt = (n) => (Number(n) || 0).toLocaleString('de-DE');
   function fmtEur(v) {
     v = Number(v) || 0;
@@ -9417,13 +9417,14 @@
     { id: 'venice', name: 'Venice AI', info: 'unzensiert, sieht Bilder, nutzt Werkzeuge', url: 'https://venice.ai/settings/api' },
     { id: 'nanogpt', name: 'NanoGPT', info: 'unzensiert, sieht Bilder – Zahlung per Google Pay oder Karte', url: 'https://nano-gpt.com/api' },
     { id: 'mammouth', name: 'Mammouth AI', info: 'ein Schlüssel, viele Modelle (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral …)', url: 'https://mammouth.ai/app/account/settings/api' },
+    { id: 'grok', name: 'Grok (xAI)', info: 'die Grok-Modelle von xAI (OpenAI-kompatibel); Schlüssel beginnt mit „xai-“', url: 'https://console.x.ai' },
     { id: 'strata', name: 'Strata (kostenlos, auf deinem PC)', info: 'lokale KI-Engine – gratis, ohne Schlüssel; große Modelle mit wenig VRAM. Installieren, dann „strata launch“.',
       url: 'https://github.com/Niko1221/Strata', needsKey: false },
     { id: 'ollama', name: 'Ollama (kostenlos, auf deinem PC)', info: 'kostenlos, läuft auf deinem PC – ohne Schlüssel, ohne Internet',
       url: HL.OLLAMA_DOWNLOAD, needsKey: false },
   ];
-  const SU_TOPUP = { deepseek: 'https://platform.deepseek.com/top_up', claude: 'https://console.anthropic.com/settings/billing', gemini: 'https://aistudio.google.com/apikey', openai: 'https://platform.openai.com/settings/organization/billing', abliteration: 'https://abliteration.ai', venice: 'https://venice.ai/settings/billing', nanogpt: 'https://nano-gpt.com' };
-  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', mammouth: 'sparkles', strata: 'monitor', ollama: 'monitor' };
+  const SU_TOPUP = { deepseek: 'https://platform.deepseek.com/top_up', claude: 'https://console.anthropic.com/settings/billing', gemini: 'https://aistudio.google.com/apikey', openai: 'https://platform.openai.com/settings/organization/billing', abliteration: 'https://abliteration.ai', venice: 'https://venice.ai/settings/billing', nanogpt: 'https://nano-gpt.com', grok: 'https://console.x.ai' };
+  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', mammouth: 'sparkles', grok: 'zap', strata: 'monitor', ollama: 'monitor' };
   const su = {
     where: '',          // '' | 'modal' | 'pane'
     welcome: false, data: null, sel: '', loading: false, gen: 0, reqGen: 0, checking: false, result: null,
@@ -9489,7 +9490,7 @@
   /** Ohne Antwort vom Server: die beiden bekannten Gehirne (aus dem Zustand). */
   function fallbackSetup() {
     const low = String(state.provider || '').toLowerCase();
-    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' || low === 'mammouth' ? low : 'claude';
+    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' || low === 'mammouth' || low === 'grok' ? low : 'claude';
     return {
       provider: cur,
       providers: SU_FALLBACK.map((p) => Object.assign({ needsKey: true }, p, {
@@ -10003,6 +10004,7 @@
     else if (p.id === 'venice') li('Erstelle unter ', b('venice.ai → Settings → API'), ' einen Schlüssel und lade etwas Guthaben auf. Venice-Schlüssel haben kein festes Präfix – füge ihn einfach hier ein, während Venice AI ausgewählt ist.');
     else if (p.id === 'openrouter') li('Erstelle unter ', b('openrouter.ai/keys'), ' einen Schlüssel (beginnt mit „sk-or-“). Gratis-Modelle sind nach ANFRAGEN pro Tag begrenzt (50, bzw. 1000 nach einmaligem 10-$-Kauf) – kein fester Token-Topf. Füge den Schlüssel hier ein, während OpenRouter ausgewählt ist.');
     else if (p.id === 'groq') li('Erstelle unter ', b('console.groq.com/keys'), ' einen Schlüssel (beginnt mit „gsk_“). Groq ist gratis, sehr schnell und nutzt Werkzeuge. Füge ihn hier ein, während Groq ausgewählt ist.');
+    else if (p.id === 'grok') li('Erstelle unter ', b('console.x.ai'), ' einen Schlüssel (beginnt mit „xai-“) und lade bei xAI etwas Guthaben auf. Standard-Modell ist grok-4.7; günstiger geht grok-4.3. Füge den Schlüssel hier ein, während Grok ausgewählt ist.');
     else if (p.id === 'nanogpt') li('Erstelle unter ', b('nano-gpt.com → API'), ' einen Schlüssel und lade Guthaben auf – das geht ', b('per Google Pay oder Karte (Stripe)'), ' oder Krypto, kein Krypto-Zwang (erste Kartenzahlung ab 1 $, danach ab 5 $). Der Schlüssel hat kein festes Präfix – füge ihn hier ein, während NanoGPT ausgewählt ist.');
     else if (p.id === 'claude') li('Guthaben (Credits) lädst du unter ', b('„Billing“'), ' auf.');
   }
@@ -10167,7 +10169,7 @@
   function suDetect() {
     const v = suInput.value.trim();
     if (v.length < 20 || !su.data) return;
-    const want = /^sk-ant-/.test(v) ? 'claude' : /^(AQ\.|AIza)/.test(v) ? 'gemini' : /^ak_/.test(v) ? 'abliteration' : /^sk-(proj|svcacct|admin)-/.test(v) ? 'openai' : /^sk-or-/.test(v) ? 'openrouter' : /^gsk_/.test(v) ? 'groq' : /^sk-/.test(v) ? 'deepseek' : '';
+    const want = /^sk-ant-/.test(v) ? 'claude' : /^(AQ\.|AIza)/.test(v) ? 'gemini' : /^ak_/.test(v) ? 'abliteration' : /^sk-(proj|svcacct|admin)-/.test(v) ? 'openai' : /^sk-or-/.test(v) ? 'openrouter' : /^gsk_/.test(v) ? 'groq' : /^xai-/.test(v) ? 'grok' : /^sk-/.test(v) ? 'deepseek' : '';
     const p = want && su.data.providers.find((x) => x.id === want);
     if (!p || want === su.sel) return;
     su.sel = want;

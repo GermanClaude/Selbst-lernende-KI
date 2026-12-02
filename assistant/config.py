@@ -41,6 +41,11 @@ DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MAMMOUTH_MODEL = "mammouth-recommended"   # Aggregator-Standard (waehlt selbst ein gutes Modell)
 MAMMOUTH_BASE_URL = "https://api.mammouth.ai/v1"
+# Grok (xAI): OpenAI-kompatibel. xAI benennt Modelle oft um - "grok-4.7" ist der aktuelle Flaggschiff-Name
+# (Stand Ende 2026; alte Namen wie grok-4 leiten automatisch auf das aktuelle Modell um). Pruefe die genaue
+# ID notfalls unter docs.x.ai; jede per Schluessel erreichbare ID ist erlaubt (eigene Modell-ID eintragbar).
+DEFAULT_GROK_MODEL = "grok-4.7"
+GROK_BASE_URL = "https://api.x.ai/v1"
 DEFAULT_STRATA_MODEL = "qwen3.8-flash-next"
 STRATA_BASE_URL = "http://127.0.0.1:8080/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
@@ -230,6 +235,17 @@ class MammouthSettings:
 
 
 @dataclass
+class GrokSettings:
+    # Grok (xAI): OpenAI-kompatibel. Adresse https://api.x.ai/v1. Modell-ID frei waehlbar (jede per
+    # Schluessel erreichbare ID); Standard "grok-4.7" (xAI benennt oft um - notfalls docs.x.ai pruefen).
+    model: str = DEFAULT_GROK_MODEL
+    base_url: str = GROK_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
 class StrataSettings:
     # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Konto/Schluessel. Mit 'strata launch'
     # starten; Modell-IDs = Namen der geladenen Modelle. Grosse MoE-Modelle laufen mit wenig VRAM, weil nur
@@ -356,6 +372,10 @@ class PriceSettings:
     mammouth_input: float = 2.0
     mammouth_cache_hit: float = 2.0
     mammouth_output: float = 10.0
+    # Grok (xAI): grobe Schaetzung fuer das Flaggschiff (guenstigere Modelle wie grok-4.3 kosten weniger).
+    grok_input: float = 3.0
+    grok_cache_hit: float = 0.75
+    grok_output: float = 15.0
     # Strata: laeuft lokal auf deinem PC - kostet nichts.
     strata_input: float = 0.0
     strata_cache_hit: float = 0.0
@@ -384,6 +404,8 @@ class PriceSettings:
             return (self.groq_input, self.groq_cache_hit, self.groq_output)
         if provider == "mammouth":
             return (self.mammouth_input, self.mammouth_cache_hit, self.mammouth_output)
+        if provider == "grok":
+            return (self.grok_input, self.grok_cache_hit, self.grok_output)
         if provider == "strata":
             return (self.strata_input, self.strata_cache_hit, self.strata_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
@@ -646,6 +668,8 @@ class Config:
     groq_api_key: str | None = None
     mammouth: MammouthSettings = field(default_factory=MammouthSettings)  # Aggregator: ein Schluessel, viele Modelle
     mammouth_api_key: str | None = None
+    grok: GrokSettings = field(default_factory=GrokSettings)  # Grok (xAI), OpenAI-kompatibel
+    grok_api_key: str | None = None
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
@@ -683,6 +707,8 @@ class Config:
             return self.groq.model
         if provider == "mammouth":
             return self.mammouth.model
+        if provider == "grok":
+            return self.grok.model
         if provider == "strata":
             return self.strata.model
         return self.claude.model
@@ -710,6 +736,8 @@ class Config:
             return self.groq_api_key
         if self.active_provider == "mammouth":
             return self.mammouth_api_key
+        if self.active_provider == "grok":
+            return self.grok_api_key
         return self.deepseek_api_key if self.active_provider == "deepseek" else self.anthropic_api_key
 
     @property
@@ -915,6 +943,7 @@ def load_config(project_root: Path | None = None) -> Config:
     openrouter = _merge(OpenrouterSettings(), raw.get("openrouter", {}))
     groq = _merge(GroqSettings(), raw.get("groq", {}))
     mammouth = _merge(MammouthSettings(), raw.get("mammouth", {}))
+    grok = _merge(GrokSettings(), raw.get("grok", {}))
     strata = _merge(StrataSettings(), raw.get("strata", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
@@ -938,15 +967,17 @@ def load_config(project_root: Path | None = None) -> Config:
             groq.model = os.environ["KI_MODEL"]
         elif wanted == "mammouth":
             mammouth.model = os.environ["KI_MODEL"]
+        elif wanted == "grok":
+            grok.model = os.environ["KI_MODEL"]
         elif wanted == "strata":
             strata.model = os.environ["KI_MODEL"]
         else:
             claude.model = os.environ["KI_MODEL"]
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
-                          normalisiere_gemini, normalisiere_groq, normalisiere_nanogpt, normalisiere_openai,
-                          normalisiere_mammouth, normalisiere_openrouter, normalisiere_ollama,
-                          normalisiere_strata, normalisiere_venice)
+                          normalisiere_gemini, normalisiere_grok, normalisiere_groq, normalisiere_nanogpt,
+                          normalisiere_openai, normalisiere_mammouth, normalisiere_openrouter,
+                          normalisiere_ollama, normalisiere_strata, normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
     normalisiere_claude(claude)
@@ -959,6 +990,7 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_openrouter(openrouter)
     normalisiere_groq(groq)
     normalisiere_mammouth(mammouth)
+    normalisiere_grok(grok)
     normalisiere_strata(strata)
 
     cfg = Config(
@@ -1007,6 +1039,8 @@ def load_config(project_root: Path | None = None) -> Config:
         groq_api_key=os.environ.get("GROQ_API_KEY") or None,
         mammouth=mammouth,
         mammouth_api_key=os.environ.get("MAMMOUTH_API_KEY") or None,
+        grok=grok,
+        grok_api_key=os.environ.get("XAI_API_KEY") or os.environ.get("GROK_API_KEY") or None,
         strata=strata,
         tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
@@ -1020,7 +1054,7 @@ def load_config(project_root: Path | None = None) -> Config:
             "openai": cfg.openai_api_key, "abliteration": cfg.abliteration_api_key,
             "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
             "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key,
-            "mammouth": cfg.mammouth_api_key}
+            "mammouth": cfg.mammouth_api_key, "grok": cfg.grok_api_key}
     active = cfg.active_provider
     if active not in ("ollama", "strata") and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)

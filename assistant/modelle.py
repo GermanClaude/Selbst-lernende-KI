@@ -131,6 +131,12 @@ OPENROUTER_MODELLE = [
     {"id": "meta-llama/llama-3.3-70b-instruct:free", "name": "Llama 3.3 70B (gratis)", "kurz": "orllama",
      "info": "gratis ueber OpenRouter", "tempo": "mittel",
      "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    # Inkling 2 Mini von Thinking Machines: offene Gewichte, kein eigener Anbieter-Endpunkt (Zugang nur ueber
+    # Tinker/Playground oder Fremd-Hoster). Hier ueber OpenRouter nutzbar (Slug geprueft am 03.12.2026),
+    # grosser Kontext, sieht Bilder. Lokal selbst betreiben geht ueber Strata (siehe STRATA_MODELLE).
+    {"id": "thinkingmachines/inkling-2-mini", "name": "Inkling 2 Mini (Thinking Machines)", "kurz": "orinkling",
+     "info": "offenes Modell von Thinking Machines ueber OpenRouter, grosser Kontext, sieht Bilder", "tempo": "mittel",
+     "preis": (0.1, 0.1, 0.4), "sieht_bilder": True, "denkt": False},
 ]
 
 # Groq: gratis und sehr schnell (OpenAI-kompatibel). Werkzeugfaehige Modelle. Jede erreichbare ID ist erlaubt.
@@ -188,6 +194,21 @@ MAMMOUTH_MODELLE = [
      "preis": (1.4, 1.4, 4.4), "sieht_bilder": False, "denkt": False},
 ]
 
+# Grok (xAI): OpenAI-kompatibel, Adresse https://api.x.ai/v1. xAI benennt Modelle oft um - die Namen hier
+# sind der Stand Ende 2026; alte Namen (z.B. grok-4) leiten automatisch auf das aktuelle Modell um. Jede per
+# Schluessel erreichbare ID ist erlaubt - gib notfalls die genaue ID von docs.x.ai ein. Preise grob geschaetzt.
+GROK_MODELLE = [
+    {"id": "grok-4.7", "name": "Grok 4.7 (xAI, Flaggschiff)", "kurz": "grok",
+     "info": "das staerkste Grok-Modell von xAI - der Standard", "tempo": "schnell",
+     "preis": (3.0, 0.75, 15.0), "sieht_bilder": False, "denkt": False},
+    {"id": "grok-4.6", "name": "Grok 4.6 (xAI)", "kurz": "grok46",
+     "info": "stark und etwas guenstiger als das Flaggschiff", "tempo": "schnell",
+     "preis": (2.0, 0.5, 10.0), "sieht_bilder": False, "denkt": False},
+    {"id": "grok-4.3", "name": "Grok 4.3 (xAI, guenstig)", "kurz": "grok43",
+     "info": "guenstig und schnell, fuer viele Anfragen", "tempo": "sehr schnell",
+     "preis": (0.2, 0.05, 0.5), "sieht_bilder": False, "denkt": False},
+]
+
 # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Schluessel. Modell-IDs = Namen der
 # geladenen Modelle; jede erreichbare ID ist erlaubt. Standard: qwen3.8-flash-next.
 STRATA_MODELLE = [
@@ -220,7 +241,8 @@ OLLAMA_MODELLE = _ollama_modelle()
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
            "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "groq": GROQ_MODELLE,
-           "mammouth": MAMMOUTH_MODELLE, "strata": STRATA_MODELLE, "ollama": OLLAMA_MODELLE}
+           "mammouth": MAMMOUTH_MODELLE, "grok": GROK_MODELLE, "strata": STRATA_MODELLE,
+           "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
 DENKTIEFEN = {
@@ -269,6 +291,9 @@ DENKTIEFEN = {
     ],
     "mammouth": [
         ("aus", "schnell", "antwortet direkt - je nach gewaehltem Modell"),
+    ],
+    "grok": [
+        ("aus", "schnell", "antwortet direkt - Grok denkt je nach Modell selbst, ohne Extra-Stufe"),
     ],
     "strata": [
         ("aus", "schnell", "antwortet direkt - laeuft lokal, Tempo je nach PC und Modell"),
@@ -712,6 +737,27 @@ def normalisiere_groq(g) -> None:
         g.temperature = 0.7
 
 
+def normalisiere_grok(g) -> None:
+    """Unsinnige Werte aus [grok] abfangen. Modell-IDs duerfen frei sein (jede per Schluessel erreichbare
+    xAI-ID, z.B. 'grok-4.7', 'grok-4.3'). Adresse muss https:// sein."""
+    from .config import DEFAULT_GROK_MODEL, GROK_BASE_URL
+
+    if not isinstance(g.model, str) or not g.model.strip():
+        g.model = DEFAULT_GROK_MODEL
+    g.model = g.model.strip()
+    g.denken = "aus"
+    if not isinstance(g.base_url, str) or not g.base_url.startswith("https://"):
+        g.base_url = GROK_BASE_URL
+    try:
+        g.max_tokens = min(32768, max(512, int(g.max_tokens)))
+    except (TypeError, ValueError):
+        g.max_tokens = 8192
+    try:
+        g.temperature = min(2.0, max(0.0, float(g.temperature)))
+    except (TypeError, ValueError):
+        g.temperature = 0.7
+
+
 def normalisiere_mammouth(m) -> None:
     """Unsinnige Werte aus [mammouth] abfangen. Modell-IDs duerfen frei sein (Aggregator - jede ID moeglich,
     z.B. 'claude-opus-5-5', 'gpt-6-luna'). Adresse muss https:// sein."""
@@ -761,7 +807,7 @@ def normalisiere_strata(s) -> None:
 
 
 _EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter",
-                      "groq", "mammouth", "strata"}
+                      "groq", "mammouth", "grok", "strata"}
 
 
 def _gueltige_modell_id(model: str) -> bool:
@@ -875,7 +921,7 @@ def waehle(config, provider: str | None = None, model: str | None = None,
 _GEHIRN_NAME = {"claude": "Claude", "deepseek": "DeepSeek", "gemini": "Gemini", "openai": "ChatGPT",
                 "abliteration": "Abliteration AI", "venice": "Venice AI", "nanogpt": "NanoGPT",
                 "openrouter": "OpenRouter", "groq": "Groq", "mammouth": "Mammouth AI",
-                "strata": "Strata", "ollama": "Ollama"}
+                "grok": "Grok (xAI)", "strata": "Strata", "ollama": "Ollama"}
 
 
 def _ollama_fehlt(config, modell: str, http=None) -> str:

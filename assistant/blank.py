@@ -30,6 +30,7 @@ KEY_ATTR = {
     "claude": "anthropic_api_key", "deepseek": "deepseek_api_key", "gemini": "gemini_api_key",
     "openai": "openai_api_key", "abliteration": "abliteration_api_key", "venice": "venice_api_key",
     "nanogpt": "nanogpt_api_key", "openrouter": "openrouter_api_key", "groq": "groq_api_key",
+    "mammouth": "mammouth_api_key", "grok": "grok_api_key",
 }
 OHNE_SCHLUESSEL = ("ollama",)
 

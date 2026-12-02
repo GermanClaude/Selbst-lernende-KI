@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.73.0 – 2026-12-03
+
+- **Neu: Grok (xAI) als Gehirn.** Du kannst Nova jetzt auch mit den **Grok-Modellen von xAI** betreiben. Such dir unter „Gehirn & Schlüssel" **Grok (xAI)** aus, füge deinen xAI-Schlüssel ein (er beginnt mit „xai-") – fertig. Füge einfach einen „xai-"-Schlüssel in den Chat ein, erkennt Nova ihn automatisch und schaltet auf Grok um. Standard ist **grok-4.7** (das stärkste Grok-Modell); wer es günstiger mag, stellt **grok-4.3** ein. Ein eigenes Modell geht auch: Da xAI die Namen gerne ändert, kannst du jede Modell-ID eintragen, die dein Schlüssel erreicht (notfalls den aktuellen Namen bei xAI nachschauen). Ohne Schlüssel bekommst du einen freundlichen Hinweis, wie du einen bekommst – kein Zwang.
+- **Inkling 2 Mini (Thinking Machines) jetzt auswählbar.** Das offene Modell *Inkling 2 Mini* kannst du jetzt direkt in der Modell-Liste anklicken: **gehostet über OpenRouter** (ein OpenRouter-Schlüssel genügt) oder **lokal/gratis über Strata** auf deinem eigenen PC. Thinking Machines bietet selbst keinen fertigen Schlüssel-Zugang an – darum läuft es über diese beiden bewährten Wege, ganz ohne neuen Anbieter.
+
 ## 1.72.0 – 2026-12-03
 
 - **Wegwerf-E-Mail jetzt für alle frei – mit fairem Tageslimit.** Die Wegwerf-Mail ist nicht mehr nur Premium: Jeder kann sie nutzen. Begrenzt wird nur das **Neu-Anlegen** von Adressen pro Tag – bestehende Postfächer kannst du **jederzeit** weiter nutzen (wechseln, lesen, löschen). Ohne Premium: **2 neue Adressen pro Tag**, mit Premium **10 pro Tag**, mit Premium Max (bzw. Allrounder/Entwickler/Owner) **unbegrenzt**. Der Zähler wird jeden Tag um Mitternacht zurückgesetzt. Ist das Tageslimit erreicht, bekommst du einen freundlichen Hinweis statt einer Fehlermeldung. Der Reiter zeigt dir außerdem, wie viele du heute noch hast.
