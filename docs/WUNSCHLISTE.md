@@ -576,6 +576,11 @@ noch zu bauen):
     Koppeln, nicht einbetten – AGPL, s. o.). Deckt auch CW (Bild/Video) mit ab. FLAG: „uncensored" ist
     dual-use – Jugendschutz/illegale-Inhalte-Grenzen der App bleiben; Integration = Provider-Anbindung, **kein**
     Nova-Jailbreak [[hard-boundary-no-self-jailbreak]].
+    — ✅ VORBEREITET in 1.48.0 (lose gekoppelt, AGPL-sicher): LU läuft als eigenständige App; Nova spricht
+    nur ihre **lokale OpenAI-kompatible API** an. Umgesetzt über den bestehenden Ollama-/Lokal-Pfad + neues
+    optionales **Token** (`[ollama] token`, Feld im Setup). Nutzung: Adresse `http://127.0.0.1:8129/v1` +
+    Token aus LU (Settings → Voice & Remote → Local API) + geladenes Modell. KEIN AGPL-Code eingebettet.
+    OFFEN: eigener Provider-Name/Logo „Locally Uncensored" (statt über „Ollama/Erweitert") + Bild/Video (CW).
   - **CU2) `KeygraphHQ/shannon` (KI-Pentester) → NUR Owner.** <https://github.com/KeygraphHQ/shannon> ·
     TypeScript · **AGPL-3.0** · „AI pentester for web apps & APIs – analysiert Quellcode, findet Angriffsvektoren,
     führt echte Exploits aus, um Lücken zu belegen." FLAG: **nur gegen eigene bzw. ausdrücklich autorisierte

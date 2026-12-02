@@ -634,3 +634,42 @@ def test_meldung_nennt_keine_falsche_adresse():
     kind, message = schluessel.classify(ollama.OllamaFehler(
         ollama.NICHT_ERREICHBAR.format(adresse="http://pc2:11434"), "offline"), "ollama")
     assert "http://pc2:11434" in message
+
+
+# ---------------------------------------------------------------------------
+# Lokaler OpenAI-kompatibler Server mit Token (z.B. Locally Uncensored auf :8129/v1)
+# ---------------------------------------------------------------------------
+def _bau_provider(tmp_path, cfg):
+    from assistant.memory import Memory
+    from assistant.permissions import PermissionManager
+    from assistant.tools import ToolContext, build_registry
+    mem = Memory(tmp_path / "m.sqlite3")
+    pm = PermissionManager(cfg.permissions, tmp_path, confirm_fn=lambda m, r: True)
+    ctx = ToolContext(permissions=pm, memory=mem)
+    return OllamaProvider(cfg, "S", build_registry(), ctx, client=None)
+
+
+def test_lokaler_openai_server_nutzt_token(tmp_path, cfg):
+    pytest.importorskip("openai")
+    cfg.ollama.adresse = "http://127.0.0.1:8129/v1"   # Locally Uncensored
+    cfg.ollama.token = "lu-geheim-123"
+    prov = _bau_provider(tmp_path, cfg)
+    assert type(prov.client).__name__ == "OpenAI"
+    assert str(prov.client.api_key) == "lu-geheim-123"       # unser Token, nicht der Platzhalter
+    assert ollama.ist_openai_adresse(cfg.ollama.adresse)
+
+
+def test_lokaler_openai_ohne_token_platzhalter(tmp_path, cfg):
+    pytest.importorskip("openai")
+    cfg.ollama.adresse = "http://localhost:1234/v1"   # LM Studio ohne Auth
+    cfg.ollama.token = ""
+    prov = _bau_provider(tmp_path, cfg)
+    assert str(prov.client.api_key) == "ollama"              # Platzhalter, kein echtes Token noetig
+
+
+def test_token_wird_normalisiert():
+    from types import SimpleNamespace
+    o = SimpleNamespace(model="llama3", adresse="http://localhost:11434", token=12345,
+                        denken="aus", kontext=16384, max_tokens=8192)
+    modelle.normalisiere_ollama(o)
+    assert o.token == ""        # Unsinn (keine Zeichenkette) -> leer, kein Absturz

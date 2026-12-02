@@ -2997,7 +2997,8 @@ class AppController(CLI):
         return {"ok": self.ollama_lader.abbrechen()}
 
     def ollama_adresse(self, data: dict) -> dict:
-        """POST /api/ollama/adresse {"adresse"}: nur http(s); leer = Standard."""
+        """POST /api/ollama/adresse {"adresse", "token"?}: nur http(s); leer = Standard. 'token' ist
+        optional fuer einen OpenAI-kompatiblen LOKALEN Server mit Auth (z.B. Locally Uncensored)."""
         from .. import ollama
 
         try:
@@ -3006,6 +3007,10 @@ class AppController(CLI):
             return {"ok": False, "error": schoen(str(exc))}
         try:
             save_setting(self.config.project_root, "ollama", "adresse", toml_string(adresse))
+            if "token" in (data or {}):           # Token nur anfassen, wenn mitgeschickt
+                token = str(data.get("token") or "").strip()
+                save_setting(self.config.project_root, "ollama", "token", toml_string(token))
+                self.config.ollama.token = token
         except OSError:
             return {"ok": False, "error": schoen("Konnte die Einstellung nicht speichern.")}
         self.config.ollama.adresse = adresse

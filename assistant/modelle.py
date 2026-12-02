@@ -313,6 +313,9 @@ def normalisiere_ollama(ollama) -> None:
     ollama.model = ollama.model.strip()
     if not isinstance(ollama.adresse, str) or not ollama.adresse.strip():
         ollama.adresse = DEFAULT_OLLAMA_ADRESSE
+    if not isinstance(getattr(ollama, "token", ""), str):
+        ollama.token = ""
+    ollama.token = (ollama.token or "").strip()
     ollama.denken = _ollama_stufe(ollama.denken) or "aus"
     for key, default, low, high in (("kontext", 16384, 2048, 262144), ("max_tokens", 8192, 256, 131072)):
         try:

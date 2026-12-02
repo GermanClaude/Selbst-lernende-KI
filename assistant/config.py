@@ -216,9 +216,14 @@ class GroqSettings:
 @dataclass
 class OllamaSettings:
     # Ollama: kostenlose Modelle auf deinem PC (https://ollama.com). Kein Schluessel noetig.
-    # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio).
+    # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio
+    # ODER "Locally Uncensored": lokale App mit Chat/Bild/Video; ihre lokale API liegt auf
+    # http://127.0.0.1:8129/v1 und braucht ein TOKEN - das kommt dann in 'token').
     adresse: str = DEFAULT_OLLAMA_ADRESSE
     model: str = DEFAULT_OLLAMA_MODEL
+    # Optionales Token fuer einen OpenAI-kompatiblen LOKALEN Server, der Auth verlangt (z.B. Locally
+    # Uncensored). Leer = kein Token (normales Ollama/LM Studio braucht keins). Nur lokal gespeichert.
+    token: str = ""
     # Nachdenken vor der Antwort: aus (schnell) | an (gruendlich, nur Modelle, die das koennen)
     denken: str = "aus"
     # Wie viel sich das Modell auf einmal merken kann (Token). System-Prompt und Werkzeuge

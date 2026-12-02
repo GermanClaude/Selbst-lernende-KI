@@ -1310,7 +1310,16 @@
                          autocapitalize="off" autocorrect="off" placeholder="http://localhost:11434" aria-describedby="so-adresse-hint">
                   <button class="btn small secondary" id="so-adresse-save" type="button">Speichern</button>
                 </div>
-                <p class="su-hint" id="so-adresse-hint">Normalerweise nicht ändern. Leer = http://localhost:11434. Ein OpenAI-kompatibler Server wie LM Studio geht auch, z.B. http://localhost:1234/v1.</p>
+                <p class="su-hint" id="so-adresse-hint">Normalerweise nicht ändern. Leer = http://localhost:11434. Ein OpenAI-kompatibler Server wie LM Studio geht auch, z.B. http://localhost:1234/v1 – oder „Locally Uncensored“ auf http://127.0.0.1:8129/v1 (dann unten das Token eintragen).</p>
+              </div>
+              <div class="field">
+                <label class="field-label" for="so-token">Token (nur falls der lokale Server eins verlangt)</label>
+                <div class="so-row">
+                  <input class="input" id="so-token" type="password" maxlength="400" autocomplete="off" spellcheck="false"
+                         autocapitalize="off" autocorrect="off" placeholder="leer lassen bei Ollama/LM Studio">
+                  <button class="btn small secondary" id="so-token-save" type="button">Speichern</button>
+                </div>
+                <p class="su-hint">Nur nötig für lokale Server mit Anmeldung wie „Locally Uncensored“ (Token in deren Einstellungen → Voice &amp; Remote → Local API). Bleibt nur auf deinem PC.</p>
               </div>
             </div>
           </details>

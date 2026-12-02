@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.48.0 – 2026-12-02
+
+- **Lokale KI-Studios mit Anmeldung als Gehirn – u. a. „Locally Uncensored".** Nova kann sich jetzt mit lokalen, OpenAI-kompatiblen Servern verbinden, die ein **Token** verlangen. Konkret heißt das: die kostenlose App **Locally Uncensored** (lokaler Chat + Bild/Video, läuft komplett auf deinem PC) lässt sich als **Gehirn** anbinden – trag unter „Gehirn & Schlüssel → Ollama → Erweitert" einfach die Adresse `http://127.0.0.1:8129/v1` und das **Token** aus deren Einstellungen ein. **Sauber getrennt:** Nova spricht die App nur über ihre lokale Schnittstelle an und bettet keinen fremden Code ein (wichtig wegen deren AGPL-Lizenz). Normales Ollama/LM Studio braucht weiterhin kein Token.
+
 ## 1.47.0 – 2026-12-02
 
 - **Einmalcodes aus der Wegwerf-Mail – erkannt und angeboten (sicher).** Wenn in deinem Wegwerf-Postfach eine Mail mit einem **Bestätigungs-/Einmalcode** (OTP, 2FA) ankommt, erkennt Nova den Code automatisch und zeigt ihn dir **groß mit einem „Kopieren"-Knopf** an. **Wichtig und bewusst so:** Nova **trägt den Code nie von selbst** irgendwo ein – schon gar nicht im Hintergrund. Ein Einmalcode ist der zweite Sicherheitsfaktor; den letzten Schritt machst immer du. (Erste, sichere Stufe des größeren Mail-/OTP-Wunsches; echte Mail-Postfächer anzubinden ist der nächste, eigene Schritt.)

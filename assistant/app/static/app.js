@@ -10020,6 +10020,22 @@
     renderOllama();
   }
 
+  async function soSaveToken() {
+    if (so.busy) return;
+    const adr = byId('so-adresse'); const tok = byId('so-token');
+    if (!adr || !tok) return;
+    so.busy = 'token'; renderOllama();
+    const r = await post('/api/ollama/adresse', { adresse: adr.value.trim(), token: tok.value });
+    so.busy = '';
+    if (r.ok) {
+      tok.value = '';   // nicht im Feld stehen lassen (wie ein Passwort)
+      toast('Token gespeichert.', 'ok', 3000);
+      const d = HL.normOllama(r.ollama);
+      if (d) { so.data = d; so.loadedAt = performance.now(); }
+    } else toast(str(r.error).trim() || 'Konnte das Token nicht speichern.', 'error', 6000);
+    renderOllama();
+  }
+
   byId('so-refresh').addEventListener('click', () => soLoad());
   byId('so-models').addEventListener('keydown', (e) => arrowRadio(e, byId('so-models'), (b) => soPick(b.dataset.id)));
   byId('so-adresse').addEventListener('input', (e) => { e.target.dataset.dirty = '1'; });
@@ -10027,6 +10043,7 @@
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); soSaveAddress(); }
   });
   byId('so-adresse-save').addEventListener('click', soSaveAddress);
+  if (byId('so-token-save')) byId('so-token-save').addEventListener('click', soSaveToken);
   function soCustom() {
     const input = byId('so-custom');
     const name = HL.ollamaName(input.value);
