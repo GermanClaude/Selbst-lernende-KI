@@ -47,6 +47,39 @@ def _eingefroren() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
+# Offline-Transkriptionsmodelle (faster-whisper): klein = schnell, gross = genauer - aber langsamer,
+# groesserer Download und mehr RAM. Deutsch profitiert spuerbar von 'medium'/'large-v3'. Beim ersten
+# Mal wird das Modell einmalig heruntergeladen. Genau DIE eine Einstellung (voice.whisper_modell) gilt
+# fuer die Spracheingabe UND den Mitschnitt.
+WHISPER_MODELLE = ("tiny", "base", "small", "medium", "large-v3")
+# Freundliche Stufen -> Modell. 'schnell' = schnell/ungenauer, 'genau' = guter Mittelweg, 'beste' = bestes.
+WHISPER_STUFEN = {"schnell": "base", "genau": "medium", "langsam": "medium",
+                  "beste": "large-v3", "maximal": "large-v3", "best": "large-v3"}
+
+
+def modell_fuer_stufe(stufe: str) -> str:
+    """Freundliche Stufe ('schnell'/'genau'/'beste') -> faster-whisper-Modellname."""
+    return WHISPER_STUFEN.get((stufe or "").strip().lower(), "base")
+
+
+def stufe_fuer_modell(modell: str) -> str:
+    """Modellname -> Stufe (fuer die Anzeige)."""
+    m = (modell or "").strip().lower()
+    if m in ("tiny", "base"):
+        return "schnell"
+    if m.startswith("large") or m in ("distil-large-v3", "large-v3-turbo"):
+        return "beste"
+    return "genau"   # small / medium
+
+
+def modell_normalisieren(modell: str) -> str:
+    """Nur bekannte/plausible Modellnamen zulassen, sonst 'base' (die KI soll nie Unsinn laden)."""
+    m = (modell or "").strip()
+    if m in WHISPER_MODELLE or m in ("large-v2", "large", "distil-large-v3", "large-v3-turbo", "small.en", "medium.en"):
+        return m
+    return "base"
+
+
 # ---------------------------------------------------------------------------
 #  Reine Logik (ohne Audio/Modelle) - gut testbar
 # ---------------------------------------------------------------------------
@@ -210,10 +243,12 @@ class MitschnittStatus:
 class Mitschnitt:
     """Nimmt in Haeppchen auf und transkribiert lokal, bis stop(). Schreibt laufend ins Transkript."""
 
-    def __init__(self, ordner: Path, sprache: str = "de", chunk_sekunden: float = 30.0):
+    def __init__(self, ordner: Path, sprache: str = "de", chunk_sekunden: float = 30.0,
+                 modell: str = "small"):
         self.ordner = Path(ordner)
         self.sprache = sprache or "de"
         self.chunk_sekunden = max(5.0, float(chunk_sekunden))
+        self.modell = modell_normalisieren(modell)   # gleiches Modell wie die Spracheingabe
         self.status = MitschnittStatus()
         self.namen: dict[str, str] = {}
         self.segmente: list[Segment] = []
@@ -311,9 +346,9 @@ class Mitschnitt:
             self.status.laeuft = False
             return
         try:
-            self._whisper = WhisperModel("small", device="cpu", compute_type="int8")
+            self._whisper = WhisperModel(self.modell, device="cpu", compute_type="int8")
         except Exception as exc:  # noqa: BLE001
-            self.status.fehler = f"Whisper-Modell nicht ladbar: {exc}"
+            self.status.fehler = f"Whisper-Modell '{self.modell}' nicht ladbar: {exc}"
             self.status.laeuft = False
             return
         if self.status.quelle in ("system", "beides") and diarisierung_moeglich():

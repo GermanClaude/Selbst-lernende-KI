@@ -1610,6 +1610,19 @@
       }
       s.appendChild(btns);
       if (laeuft && st.letzte) { const l = sektion(body, 'Zuletzt gehört'); absatz(l, '„' + String(st.letzte).slice(0, 180) + '“'); }
+
+      // Transkriptions-Qualität umschalten (gilt auch für die Spracheingabe). Größer = genauer, aber
+      // langsamer + größerer Download. Wirkt ab der nächsten Aufnahme.
+      const q = sektion(body, 'Qualität der Transkription');
+      absatz(q, 'Schnell = kleines Modell (flott, etwas ungenauer). Genau = guter Mittelweg (empfohlen für '
+        + 'Deutsch). Beste = größtes Modell (am genauesten, dafür langsamer und ein größerer Download beim '
+        + 'ersten Mal). Gilt auch für die Spracheingabe (F2).');
+      const qb = h('div', 'wz-btns');
+      knopf(qb, 'Schnell', 'secondary', 'zap', () => befehl('/sprache schnell'));
+      knopf(qb, 'Genau', 'secondary', 'check', () => befehl('/sprache genau'));
+      knopf(qb, 'Beste', 'secondary', 'sparkles', () => befehl('/sprache beste'));
+      q.appendChild(qb);
+
       notiz(body, 'Bitte nur mitschneiden, wenn alle Beteiligten einverstanden sind.');
     }
 

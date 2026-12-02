@@ -620,3 +620,7 @@ noch zu bauen):
   schneller bei fast gleicher Güte); (3) ehrlich dazuschreiben: größer = **genauer, aber langsamer + größerer
   Download + mehr RAM**, Modell wird beim ersten Mal geladen. Alternativen zum Prüfen: distil-whisper,
   whisper.cpp, Vosk (offline, klein). Deutsch profitiert spürbar von medium/large.
+  — ✅ ERLEDIGT in 1.49.0: eine Einstellung (`voice.whisper_modell`) für Spracheingabe UND Mitschnitt;
+  Schalter **Schnell (base) / Genau (medium) / Beste (large-v3)** per Knopf im Mitschnitt-Reiter und per
+  `/sprache schnell|genau|beste`; Mitschnitt nutzt jetzt die Einstellung (vorher fest „small"). OFFEN
+  (optional): Alternativen distil-whisper/whisper.cpp/Vosk, pro-Nutzung-Tuning.

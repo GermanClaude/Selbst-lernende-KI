@@ -454,8 +454,9 @@ class VoiceSettings:
     # Spracherkennung: "auto" (Google, falls vorhanden, sonst Whisper),
     # "whisper" (offline, faster-whisper) oder "google" (online, kostenlos).
     erkennung: str = "auto"
-    # Offline-Transkriptionsmodell (faster-whisper): "tiny"/"base" = schnell, "small"/"medium" = genauer
-    # (aber langsamer). Umschalten in der App mit /sprache schnell | /sprache genau.
+    # Offline-Transkriptionsmodell (faster-whisper), gilt fuer Spracheingabe UND Mitschnitt:
+    # "tiny"/"base" = schnell, "small"/"medium" = genauer, "large-v3" = am genauesten (aber langsamer +
+    # groesserer Download + mehr RAM). Umschalten: /sprache schnell | /sprache genau | /sprache beste.
     whisper_modell: str = "base"
     sprache: str = "de"
     # Live-Sprachmodus (Jarvis): Mitschrift waehrend des Sprechens (Vosk, offline),

@@ -3556,24 +3556,28 @@ class CLI:
             else:
                 self.voice_out.enabled = False
                 print(_c("Vorlesen ist AUS.", CYAN))
-        elif sub in ("schnell", "genau", "tempo", "langsam"):
+        elif sub in ("schnell", "genau", "beste", "maximal", "best", "tempo", "langsam"):
             from ..config import save_setting, toml_string
+            from ..mitschnitt import modell_fuer_stufe, stufe_fuer_modell
             if sub == "tempo":
                 jetzt = (self.config.voice.whisper_modell or "base").lower()
-                modus = "schnell" if jetzt in ("tiny", "base") else "genau"
-                print(_c(f"Transkriptions-Tempo: {modus} (Modell '{jetzt}'). "
-                         "Umstellen: /sprache schnell  oder  /sprache genau", CYAN))
+                print(_c(f"Transkriptions-Qualitaet: {stufe_fuer_modell(jetzt)} (Modell '{jetzt}'). "
+                         "Umstellen: /sprache schnell | /sprache genau | /sprache beste", CYAN))
                 return
-            modell = "base" if sub == "schnell" else "small"
+            modell = modell_fuer_stufe(sub)
             try:
                 save_setting(self.config.project_root, "voice", "whisper_modell", toml_string(modell))
                 self.config.voice.whisper_modell = modell
                 if hasattr(self.voice_capture, "_whisper"):
                     self.voice_capture._whisper = None   # beim naechsten Mal mit neuem Modell laden
+                if getattr(self, "mitschnitt", None) is not None and not self.mitschnitt.status.laeuft:
+                    self.mitschnitt = None                # Mitschnitt nutzt dann auch das neue Modell
             except Exception as exc:  # noqa: BLE001
                 print(_c(f"Konnte die Einstellung nicht speichern: {exc}", YELLOW)); return
-            wie = "schneller, etwas ungenauer" if sub == "schnell" else "genauer, dafuer etwas langsamer"
-            print(_c(f"Spracheingabe auf '{sub}' gestellt (Whisper-Modell '{modell}' - {wie}). "
+            wie = {"schnell": "schnell, etwas ungenauer",
+                   "genau": "guter Mittelweg - empfohlen fuer Deutsch",
+                   "beste": "am genauesten, dafuer langsamer + groesserer Download"}.get(stufe_fuer_modell(modell), "")
+            print(_c(f"Transkription auf '{stufe_fuer_modell(modell)}' gestellt (Whisper-Modell '{modell}' - {wie}). "
                      "Gilt ab der naechsten Aufnahme (beim ersten Mal wird das Modell kurz geladen).", CYAN))
         elif sub in ("an", "aus"):
             self._toggle_voice()
@@ -3758,7 +3762,8 @@ class CLI:
 
         if self.mitschnitt is None:
             ordner = self.config.workspace_path / "mitschnitte"
-            self.mitschnitt = Mitschnitt(ordner, sprache=self.config.voice.sprache or "de")
+            self.mitschnitt = Mitschnitt(ordner, sprache=self.config.voice.sprache or "de",
+                                         modell=self.config.voice.whisper_modell or "small")
         return self.mitschnitt
 
     def _mitschnitt_start(self, quelle: str = "beides") -> dict:

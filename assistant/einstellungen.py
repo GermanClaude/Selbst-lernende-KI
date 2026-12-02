@@ -17,7 +17,7 @@ SCHEMA = [
     ("voice", "live_genau", "Live-Mitschrift genauer (etwas langsamer)", "bool", None),
     ("voice", "unterbrechen", "Dazwischenreden stoppt Nova", "bool", None),
     ("voice", "erkennung", "Spracherkennung", "choice", ["auto", "whisper", "google"]),
-    ("voice", "whisper_modell", "Transkriptions-Modell (offline)", "choice", ["tiny", "base", "small", "medium"]),
+    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, gross=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3"]),
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "max_werkzeug_runden", "Max. Werkzeug-Schritte pro Nachricht (0 = unbegrenzt)", "int", None),

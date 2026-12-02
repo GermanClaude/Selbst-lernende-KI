@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.49.0 – 2026-12-02
+
+- **Transkription: schnell ↔ genau umschaltbar.** Die Spracherkennung (Spracheingabe F2 **und** Mitschnitt) läuft lokal mit Whisper. Du kannst jetzt zwischen **Schnell** (kleines Modell, flott), **Genau** (guter Mittelweg – für Deutsch empfohlen) und **Beste** (größtes Modell, am genauesten, dafür langsamer und ein größerer Download beim ersten Mal) wählen. Direkt im **Mitschnitt-Reiter** per Knopf, oder mit **`/sprache schnell` | `/sprache genau` | `/sprache beste`**. Wichtig: der **Mitschnitt** nutzt jetzt dieselbe Einstellung (vorher war er fest aufs kleine Modell eingestellt) – wer besseres Deutsch will, stellt einmal auf „Genau" oder „Beste".
+
 ## 1.48.0 – 2026-12-02
 
 - **Lokale KI-Studios mit Anmeldung als Gehirn – u. a. „Locally Uncensored".** Nova kann sich jetzt mit lokalen, OpenAI-kompatiblen Servern verbinden, die ein **Token** verlangen. Konkret heißt das: die kostenlose App **Locally Uncensored** (lokaler Chat + Bild/Video, läuft komplett auf deinem PC) lässt sich als **Gehirn** anbinden – trag unter „Gehirn & Schlüssel → Ollama → Erweitert" einfach die Adresse `http://127.0.0.1:8129/v1` und das **Token** aus deren Einstellungen ein. **Sauber getrennt:** Nova spricht die App nur über ihre lokale Schnittstelle an und bettet keinen fremden Code ein (wichtig wegen deren AGPL-Lizenz). Normales Ollama/LM Studio braucht weiterhin kein Token.
