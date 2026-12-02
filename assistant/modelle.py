@@ -146,6 +146,20 @@ GROQ_MODELLE = [
      "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
 ]
 
+# Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Schluessel. Modell-IDs = Namen der
+# geladenen Modelle; jede erreichbare ID ist erlaubt. Standard: qwen3.8-flash-next.
+STRATA_MODELLE = [
+    {"id": "qwen3.8-flash-next", "name": "Qwen3.8 Flash-Next (Strata, lokal)", "kurz": "strataqwen",
+     "info": "grosses MoE-Modell, laeuft dank Experten-Streaming mit wenig VRAM - der Standard",
+     "tempo": "je nach PC", "preis": (0.0, 0.0, 0.0), "sieht_bilder": True, "denkt": False},
+    {"id": "inkling-2-mini", "name": "Inkling 2 Mini (Strata, lokal)", "kurz": "stratainkling",
+     "info": "kleineres, schnelles lokales Modell", "tempo": "je nach PC",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    {"id": "hy4-flash", "name": "Tencent Hy4-Flash (Strata, lokal)", "kurz": "stratahy4",
+     "info": "schnelles lokales Modell von Tencent", "tempo": "je nach PC",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+]
+
 # DeepSeek-Modell, das Bilder ansieht: beschreibt sie fuer Modelle ohne Augen (V4 Pro).
 DEEPSEEK_SEHMODELL = "deepseek-flash"
 
@@ -164,7 +178,7 @@ OLLAMA_MODELLE = _ollama_modelle()
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
            "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "groq": GROQ_MODELLE,
-           "ollama": OLLAMA_MODELLE}
+           "strata": STRATA_MODELLE, "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
 DENKTIEFEN = {
@@ -210,6 +224,9 @@ DENKTIEFEN = {
     ],
     "groq": [
         ("aus", "schnell", "antwortet direkt - Groq-Modelle sind auf Tempo ausgelegt"),
+    ],
+    "strata": [
+        ("aus", "schnell", "antwortet direkt - laeuft lokal, Tempo je nach PC und Modell"),
     ],
 }
 
@@ -650,7 +667,33 @@ def normalisiere_groq(g) -> None:
         g.temperature = 0.7
 
 
-_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter", "groq"}
+def normalisiere_strata(s) -> None:
+    """Unsinnige Werte aus [strata] abfangen. base_url darf http://127.0.0.1 sein (lokal); Modell-IDs locker
+    (= Namen der geladenen Modelle)."""
+    from .config import DEFAULT_STRATA_MODEL, STRATA_BASE_URL
+
+    if not isinstance(s.model, str) or not s.model.strip():
+        s.model = DEFAULT_STRATA_MODEL
+    s.model = s.model.strip()
+    s.denken = "aus"
+    if not isinstance(s.base_url, str) or not (s.base_url.startswith("http://") or s.base_url.startswith("https://")):
+        s.base_url = STRATA_BASE_URL
+    try:
+        s.max_tokens = min(32768, max(512, int(s.max_tokens)))
+    except (TypeError, ValueError):
+        s.max_tokens = 8192
+    try:
+        s.temperature = min(2.0, max(0.0, float(s.temperature)))
+    except (TypeError, ValueError):
+        s.temperature = 0.7
+    try:
+        s.kontext = min(200000, max(4096, int(s.kontext)))
+    except (TypeError, ValueError):
+        s.kontext = 16384
+
+
+_EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter",
+                      "groq", "strata"}
 
 
 def _gueltige_modell_id(model: str) -> bool:
@@ -763,7 +806,7 @@ def waehle(config, provider: str | None = None, model: str | None = None,
 
 _GEHIRN_NAME = {"claude": "Claude", "deepseek": "DeepSeek", "gemini": "Gemini", "openai": "ChatGPT",
                 "abliteration": "Abliteration AI", "venice": "Venice AI", "nanogpt": "NanoGPT",
-                "openrouter": "OpenRouter", "ollama": "Ollama"}
+                "openrouter": "OpenRouter", "groq": "Groq", "strata": "Strata", "ollama": "Ollama"}
 
 
 def _ollama_fehlt(config, modell: str, http=None) -> str:

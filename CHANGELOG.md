@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.64.0 – 2026-12-02
+
+- **Neues Gehirn: Strata (lokal & kostenlos).** Du kannst jetzt **Strata** als Gehirn wählen – eine lokale KI-Engine (wie Ollama/LM Studio), die **ohne Konto und ohne Schlüssel** auf deinem PC läuft (`strata launch`, Adresse `http://127.0.0.1:8080/v1`). Besonderheit: große Modelle laufen auch mit wenig Grafikspeicher, weil nur die gerade aktiven Teile in die GPU geladen werden. Wähle es über „Gehirn & Schlüssel" oder `/gehirn strata`. Läuft Strata gerade nicht, bekommst du einen **freundlichen Hinweis** („starte es mit `strata launch`") statt einer Fehlermeldung.
+
 ## 1.63.0 – 2026-12-02
 
 - **Nova ist von Haus aus sorgfältiger.** Vier Helfer sind jetzt **standardmäßig an** (vorher optional): **Geld-Doppelblick** (Beträge zweimal gegenrechnen), **Widerspruchs-Wächter** (meldet Widersprüche zum Gemerkten), **Selbstprüfung** (größere Ergebnisse gegen die Aufgabe prüfen) und **Auftrags-Mappe** (bei großen Aufträgen eine Mappe mit Aufgabe/Stand/Ergebnis anlegen). Jeder lässt sich in den Einstellungen wieder abschalten.

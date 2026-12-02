@@ -39,6 +39,8 @@ DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_STRATA_MODEL = "qwen3.8-flash-next"
+STRATA_BASE_URL = "http://127.0.0.1:8080/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 DEFAULT_OLLAMA_ADRESSE = "http://localhost:11434"
 
@@ -214,6 +216,22 @@ class GroqSettings:
 
 
 @dataclass
+class StrataSettings:
+    # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Konto/Schluessel. Mit 'strata launch'
+    # starten; Modell-IDs = Namen der geladenen Modelle. Grosse MoE-Modelle laufen mit wenig VRAM, weil nur
+    # die aktiven Experten in die GPU gestreamt werden. Adresse http://127.0.0.1:8080/v1.
+    model: str = DEFAULT_STRATA_MODEL
+    base_url: str = STRATA_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+    # Nur noetig, wenn du Strata von aussen erreichbar machst; bei rein lokalem Betrieb leer. Nur lokal.
+    token: str = ""
+    # Wie viel sich das Modell auf einmal merken kann (Token). Mehr = mehr Arbeitsspeicher.
+    kontext: int = 16384
+
+
+@dataclass
 class OllamaSettings:
     # Ollama: kostenlose Modelle auf deinem PC (https://ollama.com). Kein Schluessel noetig.
     # Adresse des Ollama-Servers (nur http/https). ".../v1" = OpenAI-kompatibler Server (z.B. LM Studio
@@ -305,6 +323,10 @@ class PriceSettings:
     groq_input: float = 0.0
     groq_cache_hit: float = 0.0
     groq_output: float = 0.0
+    # Strata: laeuft lokal auf deinem PC - kostet nichts.
+    strata_input: float = 0.0
+    strata_cache_hit: float = 0.0
+    strata_output: float = 0.0
     usd_zu_eur: float = 0.92
 
     def for_provider(self, provider: str) -> tuple[float, float, float]:
@@ -327,6 +349,8 @@ class PriceSettings:
             return (self.openrouter_input, self.openrouter_cache_hit, self.openrouter_output)
         if provider == "groq":
             return (self.groq_input, self.groq_cache_hit, self.groq_output)
+        if provider == "strata":
+            return (self.strata_input, self.strata_cache_hit, self.strata_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
 
 
@@ -448,17 +472,17 @@ class ConversationSettings:
     # (Wunsch d, Lizenz-Zusatz)
     still_modus: bool = False
     # Geld-Doppelblick: wenn an, rechnet Nova Geldbetraege/Rechnungen/Summen ein zweites Mal gegen,
-    # bevor sie ein Ergebnis nennt, und weist auf Abweichungen hin. Standard aus. (Wunsch i, Lizenz-Zusatz)
-    geld_doppelblick: bool = False
+    # bevor sie ein Ergebnis nennt, und weist auf Abweichungen hin. (Wunsch i; Standard AN auf Owner-Wunsch)
+    geld_doppelblick: bool = True
     # Widerspruchs-Waechter: wenn an, meldet Nova, wenn eine neue Aussage ihrem gespeicherten Wissen
-    # widerspricht, statt es stillschweigend zu uebernehmen. Standard aus. (Wunsch h, Lizenz-Zusatz)
-    widerspruch_melden: bool = False
+    # widerspricht, statt es stillschweigend zu uebernehmen. (Wunsch h; Standard AN auf Owner-Wunsch)
+    widerspruch_melden: bool = True
     # Selbstpruefung: wenn an, prueft Nova ein groesseres Ergebnis in einem zweiten Durchgang gegen die
-    # Aufgabe und nennt kurz den Beleg oder was offen bleibt. Standard aus. (Wunsch b, Lizenz-Zusatz)
-    selbstpruefung: bool = False
+    # Aufgabe und nennt kurz den Beleg oder was offen bleibt. (Wunsch b; Standard AN auf Owner-Wunsch)
+    selbstpruefung: bool = True
     # Auftrags-Mappe: wenn an, legt Nova bei groesseren Auftraegen eine Mappe im Arbeitsordner an
-    # (Aufgabe, Zwischenstaende, Ergebnis mit Belegen). Standard aus. (Wunsch c, Lizenz-Zusatz)
-    auftrags_mappe: bool = False
+    # (Aufgabe, Zwischenstaende, Ergebnis mit Belegen). (Wunsch c; Standard AN auf Owner-Wunsch)
+    auftrags_mappe: bool = True
 
 
 @dataclass
@@ -580,6 +604,7 @@ class Config:
     openrouter_api_key: str | None = None
     groq: GroqSettings = field(default_factory=GroqSettings)
     groq_api_key: str | None = None
+    strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -613,13 +638,17 @@ class Config:
             return self.openrouter.model
         if provider == "groq":
             return self.groq.model
+        if provider == "strata":
+            return self.strata.model
         return self.claude.model
 
     @property
     def api_key(self) -> str | None:
-        """Der Schluessel des aktiven Providers. Ollama braucht keinen ("ollama" = Platzhalter)."""
+        """Der Schluessel des aktiven Providers. Ollama/Strata brauchen keinen (Platzhalter)."""
         if self.active_provider == "ollama":
             return "ollama"
+        if self.active_provider == "strata":
+            return self.strata.token.strip() if self.strata.token.strip() else "strata"
         if self.active_provider == "gemini":
             return self.gemini_api_key
         if self.active_provider == "openai":
@@ -644,8 +673,8 @@ class Config:
 
     @property
     def kostenlos(self) -> bool:
-        """Kostet das aktive Gehirn nichts? (Ollama laeuft auf dem eigenen PC.)"""
-        return self.active_provider == "ollama"
+        """Kostet das aktive Gehirn nichts? (Ollama/Strata laufen auf dem eigenen PC.)"""
+        return self.active_provider in ("ollama", "strata")
 
     @property
     def compact_threshold(self) -> int:
@@ -838,6 +867,7 @@ def load_config(project_root: Path | None = None) -> Config:
     nanogpt = _merge(NanogptSettings(), raw.get("nanogpt", {}))
     openrouter = _merge(OpenrouterSettings(), raw.get("openrouter", {}))
     groq = _merge(GroqSettings(), raw.get("groq", {}))
+    strata = _merge(StrataSettings(), raw.get("strata", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
         if wanted == "deepseek":
@@ -858,12 +888,15 @@ def load_config(project_root: Path | None = None) -> Config:
             openrouter.model = os.environ["KI_MODEL"]
         elif wanted == "groq":
             groq.model = os.environ["KI_MODEL"]
+        elif wanted == "strata":
+            strata.model = os.environ["KI_MODEL"]
         else:
             claude.model = os.environ["KI_MODEL"]
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
                           normalisiere_gemini, normalisiere_groq, normalisiere_nanogpt, normalisiere_openai,
-                          normalisiere_openrouter, normalisiere_ollama, normalisiere_venice)
+                          normalisiere_openrouter, normalisiere_ollama, normalisiere_strata,
+                          normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
     normalisiere_claude(claude)
@@ -875,6 +908,7 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_nanogpt(nanogpt)
     normalisiere_openrouter(openrouter)
     normalisiere_groq(groq)
+    normalisiere_strata(strata)
 
     cfg = Config(
         provider=provider,
@@ -920,6 +954,7 @@ def load_config(project_root: Path | None = None) -> Config:
         openrouter_api_key=os.environ.get("OPENROUTER_API_KEY") or None,
         groq=groq,
         groq_api_key=os.environ.get("GROQ_API_KEY") or None,
+        strata=strata,
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
@@ -932,7 +967,7 @@ def load_config(project_root: Path | None = None) -> Config:
             "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
             "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key}
     active = cfg.active_provider
-    if active != "ollama" and not keys.get(active):
+    if active not in ("ollama", "strata") and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)
         if other:
             cfg.provider.aktiv = other

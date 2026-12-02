@@ -90,6 +90,14 @@ PROVIDERS = {
         "prefix": "",
         "ohne_schluessel": True,
     },
+    "strata": {
+        "name": "Strata (kostenlos, auf deinem PC)",
+        "env": "",
+        "info": "lokale Inferenz-Engine \u2013 gratis, ohne Schluessel; grosse Modelle mit wenig VRAM (\u201astrata launch\u2018)",
+        "url": "https://github.com/Niko1221/Strata",
+        "prefix": "",
+        "ohne_schluessel": True,
+    },
 }
 
 _KEY = re.compile(r"(?<![A-Za-z0-9_\-])(sk-[A-Za-z0-9_\-]{20,}|gsk_[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ak_[A-Za-z0-9_\-]{20,})(?![A-Za-z0-9_\-])")
@@ -382,6 +390,15 @@ def setup(config, key: str | None = None, provider: str | None = None, test: boo
         return {"ok": False, "kind": "other", "message": f"Unbekanntes Gehirn '{provider}'.", "provider": provider}
     if provider == "ollama":
         return setup_ollama(config, pruefen=test, http=http)
+    if provider == "strata":
+        # Lokale Engine, kein Schluessel noetig. Nur umschalten; ob Strata laeuft, zeigt sich beim Antworten
+        # (dann kommt eine freundliche "starte 'strata launch'"-Meldung).
+        changed = config.active_provider != "strata"
+        if changed:
+            set_provider(config, "strata")
+        return {"ok": True, "kind": "ok", "provider": "strata", "changed_provider": changed,
+                "message": "Gespeichert: Strata ist jetzt mein Gehirn (laeuft lokal, kein Schluessel). "
+                           "Falls noch nicht geschehen, starte Strata im Terminal mit 'strata launch'."}
     key = (key or "").strip() or key_of(config, provider)
     name = PROVIDERS[provider]["name"]
     if not key:
