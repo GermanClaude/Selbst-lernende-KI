@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.74.0 – 2026-12-03
+
+- **Neu: „Lokale Stimme" – realistisch vorlesen, komplett offline & gratis.** Unter „Stimme" gibt es jetzt die Option **Lokale Stimme**. Sie läuft ohne Konto und ohne Internet und sucht sich automatisch die beste Stufe, die dein PC schafft: **1.** *Chatterbox* (sehr natürliche Stimme – braucht eine Grafikkarte und einen einmaligen Download von ca. 1 GB), **2.** *Piper* (gute Stimme, läuft auf jedem Rechner, ~60 MB), **3.** die eingebaute Windows-Stimme als letzter Rückfall – so entsteht nie Stille. Den großen Chatterbox-Download startest du selbst per Knopf „Beste lokale Stimme laden" (oder `/stimme lokal installieren`); bis dahin klingt „lokal" wie Piper bzw. die freie Stimme. **Ehrlich & fair:** Es ist eine **künstliche** Stimme mit **anderer Klangfarbe** als bei anderen Anbietern – **keine** nachgemachte echte Person, kein fremdes Stimmpaket. Ein Wasserzeichen bleibt eingeschaltet. Die bezahlten Cloud-Stimmen (OpenAI/ElevenLabs/Fish Audio) bleiben wie bisher freiwillig.
+
 ## 1.73.0 – 2026-12-03
 
 - **Neu: Grok (xAI) als Gehirn.** Du kannst Nova jetzt auch mit den **Grok-Modellen von xAI** betreiben. Such dir unter „Gehirn & Schlüssel" **Grok (xAI)** aus, füge deinen xAI-Schlüssel ein (er beginnt mit „xai-") – fertig. Füge einfach einen „xai-"-Schlüssel in den Chat ein, erkennt Nova ihn automatisch und schaltet auf Grok um. Standard ist **grok-4.7** (das stärkste Grok-Modell); wer es günstiger mag, stellt **grok-4.3** ein. Ein eigenes Modell geht auch: Da xAI die Namen gerne ändert, kannst du jede Modell-ID eintragen, die dein Schlüssel erreicht (notfalls den aktuellen Namen bei xAI nachschauen). Ohne Schlüssel bekommst du einen freundlichen Hinweis, wie du einen bekommst – kein Zwang.

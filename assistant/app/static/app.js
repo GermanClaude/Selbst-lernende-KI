@@ -3144,7 +3144,43 @@
       keyRow.hidden = true;
     }
     if (st.aktiv === 'elevenlabs') byId('stimme-key').placeholder = 'ElevenLabs-Schlüssel einfügen';
-    byId('stimme-sub').textContent = sub;
+    // Lokale Stimme: aktive Stufe anzeigen + optionalen Chatterbox-Download anbieten.
+    const subEl = byId('stimme-sub');
+    let btn = byId('stimme-lokal-install');
+    if (st.aktiv === 'lokal') {
+      const ls = aktiv.lokal_status || {};
+      const beste = (ls.beste || 'frei');
+      const stufenName = { chatterbox: 'Chatterbox (realistisch, GPU)', piper: 'Piper (lokal, CPU)', frei: 'freie Computerstimme' }[beste] || beste;
+      sub = 'Offline, ohne Konto. Aktive Stufe: ' + stufenName + '.';
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'stimme-lokal-install';
+        btn.className = 'mini';
+        btn.style.marginTop = '6px';
+        btn.addEventListener('click', lokalStimmeLaden);
+        subEl.insertAdjacentElement('afterend', btn);
+      }
+      if (aktiv.braucht_download) {
+        const cb = ls.chatterbox || {};
+        btn.textContent = 'Beste lokale Stimme laden (~' + (cb.ungefaehr_mb || 1024) + ' MB, einmalig)';
+        btn.disabled = false;
+        btn.hidden = false;
+        if (!cb.gpu) sub += ' Hinweis: Für die beste Stufe (Chatterbox) braucht es eine Grafikkarte (GPU).';
+      } else {
+        btn.hidden = true;
+      }
+    } else if (btn) {
+      btn.hidden = true;
+    }
+    subEl.textContent = sub;
+  }
+
+  async function lokalStimmeLaden() {
+    const btn = byId('stimme-lokal-install');
+    if (btn) { btn.disabled = true; btn.textContent = 'Lädt … (läuft im Hintergrund)'; }
+    const r = await post('/api/stimme', { action: 'lokal_installieren' });
+    if (r && r.ok) toast('Download der lokalen Stimme läuft im Hintergrund – ich melde mich, wenn sie bereit ist.', 'info');
+    else if (r && r.error) toast(r.error, 'error');
   }
 
   async function loadElevenVoices() {

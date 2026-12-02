@@ -75,6 +75,11 @@ Ersetzungen auf künftige Transkripte) · Pegel-/Rauschkalibrierung · Korrigier
 kokoro-onnx + soundfile mitbundeln (onnxruntime schon dabei) · Install-Fluss in der .exe nur Modell-Download
 statt pip · Ein-Klick „Herunterladen & einrichten" im Stimmen-Panel · „Anhören" ehrlich (noch-nicht-eingerichtet) ·
 (optional) Piper (größere Build-Hürde: espeak-Daten).
+- **Lokale Stimme „James-Art" (Auftrag 6)** — ✅ in 1.74.0: Stimm-Option „lokal", offline/gratis, mit
+  automatischem Rückfall Chatterbox (GPU, ~1 GB) → Piper (CPU) → Windows-Stimme. Andere Klangfarbe als James,
+  kein Klonen, Wasserzeichen an, Integritäts-Manifest mit echter SHA-256. OFFEN: echte Chatterbox-Inferenz +
+  1-GB-Download muss der Besitzer auf einem GPU-Rechner gegenhören (in der Build-Umgebung nicht prüfbar);
+  Auftrag 7 (Ideen aus der James-Analyse) folgt als eigene Datei.
 
 **Separat / lokal:** Generator 1.26.0 (Temp-Fix) bauen + verschlüsseln + `.enc` ausliefern – braucht dein
 Generator-Passwort. [Teil von M]

@@ -3602,7 +3602,9 @@ class AppController(CLI):
         """Alles, was die App fuer die Stimmen-Auswahl braucht."""
         from .. import voice as voicemod
 
+        from .. import stimme_lokal
         keys = self.config.stimme_keys
+        lokal_status = stimme_lokal.stufen_status()
         optionen = []
         for e in voicemod.STIMMEN:
             hat = True if e.get("kostenlos") else bool(keys.get(e["id"]))
@@ -3610,12 +3612,20 @@ class AppController(CLI):
                 bereit = voicemod.kokoro_verfuegbar()
             elif e["id"] == "piper":
                 bereit = voicemod.piper_verfuegbar()
+            elif e["id"] == "lokal":
+                bereit = True   # faellt immer sauber auf Piper/frei zurueck
             else:
                 bereit = hat
-            optionen.append({"id": e["id"], "name": e["name"], "info": e["info"],
-                             "kostenlos": bool(e.get("kostenlos")), "preis": e.get("preis", ""),
-                             "hat_schluessel": hat, "bereit": bereit,
-                             "braucht_download": e["id"] in ("kokoro", "piper") and not bereit})
+            # "lokal" ist immer nutzbar; "braucht_download" zeigt nur, dass die BESTE Stufe (Chatterbox)
+            # noch nicht da ist (optionaler Upgrade-Download ~1 GB).
+            braucht = (e["id"] in ("kokoro", "piper") and not bereit) or \
+                      (e["id"] == "lokal" and not lokal_status["chatterbox"]["bereit"])
+            eintrag = {"id": e["id"], "name": e["name"], "info": e["info"],
+                       "kostenlos": bool(e.get("kostenlos")), "preis": e.get("preis", ""),
+                       "hat_schluessel": hat, "bereit": bereit, "braucht_download": braucht}
+            if e["id"] == "lokal":
+                eintrag["lokal_status"] = lokal_status
+            optionen.append(eintrag)
         return {
             "aktiv": self.config.voice.stimme or "frei",
             "name": self.config.voice.stimme_name or "",
@@ -3654,6 +3664,28 @@ class AppController(CLI):
             return {"ok": True, "state": self.state()}
         if aktion == "laden":  # ElevenLabs-Stimmen des Kontos
             return {"ok": True, "stimmen": self._eleven_stimmen_liste()}
+        if aktion == "lokal_installieren":   # Beste lokale Stimme (Chatterbox) einmalig holen (~1 GB)
+            from .. import stimme_lokal
+            if getattr(self, "_lokal_install_laeuft", False):
+                return {"ok": True, "gestartet": True, "schon_am_laufen": True}
+            self._lokal_install_laeuft = True
+            self._notice("Richte die beste lokale Stimme ein (Chatterbox, Paket + Modell ~1 GB, einmalig) - "
+                         "das kann ein paar Minuten dauern. Bis dahin nutze ich die Piper- bzw. freie Stimme.", "info")
+
+            def _einrichten():
+                try:
+                    ok, msg = stimme_lokal.installiere()
+                    self._notice(msg, "info" if ok else "warn")
+                    if ok:
+                        self._state_changed()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Lokale Stimme einrichten ging nicht: %s", exc)
+                    self._notice(f"Die lokale Stimme liess sich nicht einrichten: {exc}", "warn")
+                finally:
+                    self._lokal_install_laeuft = False
+
+            threading.Thread(target=_einrichten, name="stimme-lokal-install", daemon=True).start()
+            return {"ok": True, "gestartet": True}
         if aktion == "test":
             from ..voice import VoiceOutput
 

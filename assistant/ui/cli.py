@@ -3644,8 +3644,8 @@ class CLI:
         from .. import voice as voicemod
 
         s = self._STIMME_ALIAS.get((stimme or "").strip().lower(), (stimme or "").strip().lower())
-        if s not in ("frei", "kokoro", "piper", "openai", "elevenlabs"):
-            raise ValueError(f"Unbekannte Stimme '{stimme}'. Moeglich: frei, kokoro, piper, openai, elevenlabs.")
+        if s not in ("frei", "lokal", "kokoro", "piper", "openai", "elevenlabs"):
+            raise ValueError(f"Unbekannte Stimme '{stimme}'. Moeglich: frei, lokal, kokoro, piper, openai, elevenlabs.")
         self.config.voice.stimme = s
         save_setting(self.config.project_root, "voice", "stimme", toml_string(s))
         if name:
@@ -3708,17 +3708,20 @@ class CLI:
                 "Hallo, so klinge ich mit dieser Stimme.")
             print(_c("Test gesprochen (wenn die Stimme eingerichtet ist).", GREY))
             return
-        if sub in ("kokoro", "koko", "piper") and args[1:2] and args[1].lower() in ("installieren", "einrichten", "laden"):
-            groesse = "~330 MB" if sub in ("kokoro", "koko") else "~60 MB"
+        if sub in ("kokoro", "koko", "piper", "lokal") and args[1:2] and args[1].lower() in ("installieren", "einrichten", "laden"):
+            groesse = {"kokoro": "~330 MB", "koko": "~330 MB", "piper": "~60 MB"}.get(sub, "~1,0 GB")
             print(_c(f"Richte {sub} ein (Paket + Stimme {groesse}, einmalig) - das dauert etwas …", GREY))
 
             def _fort(name, done, total):
                 pct = int(done / total * 100) if total else 0
-                print(_c(f"\r  {name}: {pct}%  ({done // 1048576}/{total // 1048576} MB)   ", GREY),
-                      end="", flush=True)
+                print(_c(f"\r  {name}: {pct}%  ({done}/{total})   ", GREY), end="", flush=True)
 
-            einrichten = voicemod.install_piper if sub == "piper" else voicemod.install_kokoro
-            ok, msg = einrichten(fortschritt=_fort)
+            if sub == "lokal":
+                from .. import stimme_lokal
+                ok, msg = stimme_lokal.installiere(fortschritt=_fort)
+            else:
+                einrichten = voicemod.install_piper if sub == "piper" else voicemod.install_kokoro
+                ok, msg = einrichten(fortschritt=_fort)
             print()
             print(_c(msg, GREEN if ok else YELLOW))
             return

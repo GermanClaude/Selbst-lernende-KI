@@ -839,6 +839,10 @@ def install_piper(run=None, fetch=None, fortschritt=None, voice: str = "") -> tu
 STIMMEN = [
     {"id": "frei", "provider": "lokal", "name": "Frei (Computerstimme)", "kostenlos": True,
      "info": "die eingebaute Stimme deines PCs - gratis, offline, ohne Konto"},
+    {"id": "lokal", "provider": "lokal", "name": "Lokale Stimme (offline, automatisch beste)", "kostenlos": True,
+     "info": "komplett offline, ohne Konto: nimmt automatisch die beste verfuegbare lokale Stimme - "
+             "Chatterbox (realistisch, braucht GPU + einmaligen Download ~1 GB), sonst Piper (CPU, ~60 MB), "
+             "sonst die freie Computerstimme. Kuenstliche Stimme, kein Klonen echter Personen."},
     {"id": "kokoro", "provider": "kokoro", "name": "Kokoro (lokal, realistisch)", "kostenlos": True,
      "info": "realistische Stimme komplett offline auf deinem PC (Kokoro-82M) - gratis, ohne Konto. "
              "Einmaliger Download (~330 MB). Englisch top, Deutsch mit leichtem Akzent."},
@@ -1114,6 +1118,95 @@ class PiperSpeaker(CloudSpeaker):
                          sprache=self.language)
 
 
+# -- Chatterbox (lokale Stufe A, GPU) -----------------------------------------
+_chatterbox_cache: dict = {}
+
+
+def _chatterbox_laden():
+    """Laedt das Chatterbox-Multilingual-V3-Modell aus dem geprueften lokalen Ordner (einmal, gecacht).
+    Braucht das Paket 'chatterbox-tts' + eine CUDA-GPU. Wirft, wenn etwas fehlt (Aufrufer faellt dann zurueck)."""
+    from . import stimme_lokal
+
+    modell = _chatterbox_cache.get("modell")
+    if modell is None:
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+        ordner = str(stimme_lokal.chatterbox_dir())
+        try:
+            modell = ChatterboxMultilingualTTS.from_local(ordner, device="cuda")
+        except TypeError:
+            modell = ChatterboxMultilingualTTS.from_local(ckpt_dir=ordner, device="cuda")
+        _chatterbox_cache["modell"] = modell
+    return modell
+
+
+def chatterbox_pcm(text: str, tempo: float = 1.0, sprache: str = "de") -> bytes:  # noqa: ARG001
+    """Erzeugt lokal PCM (24 kHz, 16 bit, mono) mit Chatterbox. Nutzt - wenn vorhanden - eine EIGENE,
+    frei lizenzierte Referenz-WAV des Nutzers, sonst die neutrale Standardstimme (kein Klonen)."""
+    import numpy as np
+
+    from . import stimme_lokal
+
+    modell = _chatterbox_laden()
+    ref = stimme_lokal.referenz_wav()
+    sprach_id = (sprache or stimme_lokal.CHATTERBOX_SPRACHE_STANDARD or "de").strip().lower()[:2]
+    kwargs = {"language_id": sprach_id}
+    if ref is not None:
+        kwargs["audio_prompt_path"] = str(ref)
+    wav = modell.generate(text, **kwargs)
+    # wav ist ein torch-Tensor [1, N] oder [N] in float [-1, 1]; Rate = modell.sr.
+    try:
+        import torch
+
+        if isinstance(wav, torch.Tensor):
+            wav = wav.detach().cpu().float().numpy()
+    except Exception:  # noqa: BLE001
+        pass
+    samples = np.asarray(wav, dtype="float32").reshape(-1)
+    rate = int(getattr(modell, "sr", KOKORO_RATE) or KOKORO_RATE)
+    if rate and rate != KOKORO_RATE and len(samples):
+        idx = (np.arange(0, len(samples), rate / KOKORO_RATE)).astype(int)
+        samples = samples[idx[idx < len(samples)]]
+    return (np.clip(samples, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
+
+
+class ChatterboxSpeaker(CloudSpeaker):
+    """Beste lokale Stimme (Chatterbox Multilingual V3, GPU). Erzeugt PCM 24 kHz, kein Konto/Schluessel.
+    available=True nur, wenn Paket + GPU + gepruefte Modelldateien da sind (sonst faellt build_speaker auf
+    Piper bzw. die freie Stimme zurueck)."""
+
+    def __init__(self, settings, language: str = "de", http=None):
+        import queue as queue_mod
+        import threading
+
+        from . import stimme_lokal
+
+        self.provider = "chatterbox"
+        self.key = ""
+        self.settings = settings
+        self.language = language
+        self._http = http
+        self._queue = queue_mod.Queue()
+        self._idle = threading.Event()
+        self._idle.set()
+        self.completed = 0
+        self._generation = 0
+        self._pending = 0
+        self._stop = False
+        self._lock = threading.Lock()
+        self._stream = None
+        self._voice_id = ""
+        self.available = stimme_lokal.chatterbox_bereit() and (self._http is not None or _importable("sounddevice"))
+        self._thread = None
+        if self.available:
+            self._thread = threading.Thread(target=self._run, name="stimme-chatterbox", daemon=True)
+            self._thread.start()
+
+    def _synthesize(self, text: str) -> bytes:
+        return chatterbox_pcm(text, tempo=float(getattr(self.settings, "stimme_tempo", 1.0) or 1.0),
+                              sprache=self.language)
+
+
 def build_speaker(settings, keys: dict | None = None, language: str = "de", http=None):
     """Baut die passende Stimme: realistisch (Kokoro lokal, oder OpenAI/ElevenLabs mit Schluessel) wenn
     gewaehlt und verfuegbar, sonst die kostenlose Computerstimme. Faellt immer sauber auf 'frei' zurueck."""
@@ -1121,6 +1214,20 @@ def build_speaker(settings, keys: dict | None = None, language: str = "de", http
     stimme = (getattr(settings, "stimme", "") or "frei").strip().lower()
     provider = {"chatgpt": "openai", "eleven": "elevenlabs", "11labs": "elevenlabs",
                 "koko": "kokoro", "fish": "fishaudio", "fishaudio": "fishaudio"}.get(stimme, stimme)
+    if provider == "lokal":
+        # "lokal" = automatisch die beste verfuegbare Stufe: A Chatterbox (GPU) -> B Piper (CPU) -> C frei.
+        from . import stimme_lokal
+
+        stufe = stimme_lokal.beste_stufe()
+        if stufe == "chatterbox":
+            spk = ChatterboxSpeaker(settings, language, http=http)
+            if spk.available:
+                return spk
+        if stufe in ("chatterbox", "piper"):
+            spk = PiperSpeaker(settings, language, http=http)
+            if spk.available:
+                return spk
+        return Speaker(language)
     if provider == "kokoro":
         spk = KokoroSpeaker(settings, language, http=http)
         if spk.available:
