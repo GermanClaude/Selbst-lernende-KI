@@ -684,5 +684,20 @@ noch zu bauen):
   — ✅ GEBAUT in 1.52.0: Reiter „Blanke KI" (`blank.py` + `/api/blank`): Modell + Schlüssel wählen
   (Schlüssel nur im Speicher), eigener Provider mit minimalem Prompt, **PC-Werkzeuge** (Dateien/Shell/
   Computer/Bildschirmfoto/Web/Apps) unter **derselben** PermissionManager/Sandbox, **kein** Nova-Gedächtnis,
-  **kein** Aktivitäts-Log, eigener Verlauf; „Schließen" wirft Provider+Schlüssel aus dem Speicher. OFFEN:
-  Datei-/Bild-Upload ins Fenster (Backend nimmt `images` schon an), echter eigener Fenster-Modus.
+  **kein** Aktivitäts-Log, eigener Verlauf; „Schließen" wirft Provider+Schlüssel aus dem Speicher.
+  — ✅ ABGESCHLOSSEN: eigener Fenster-Modus (1.53.0), vollständig von Nova entkoppelt/leerer Prompt (1.54.0),
+  Datei-/Bild-Upload + Strg+V (1.55.0).
+
+- **DB) „Reverse Engineer Anything" (REA) integrieren** [groß, owner-only, sicherheits-/rechtssensibel] —
+  Öffentliches Projekt **`morluto/rea`** (Website `rea.tools`, npm-Paket `rea-agents`, **Lizenz: MIT** →
+  permissiv, anders als die AGPL-Sachen). REA ist **ein MCP-Server** zum Reverse Engineering: analysiert
+  native Binaries (per Ghidra/IDA/Hopper/Kuna → Pseudocode+Assembler), JavaScript-/Electron-Apps,
+  .NET-Assemblies, Websites, Android-Apps, Firmware sowie aufgezeichnete Laufzeit-/Netzaktivität; dazu eine
+  Terminal-CLI. *Status: geplant.*
+  — EINBAU-WEG: als **MCP-Konnektor** über Novas vorhandenes Konnektoren/MCP-System (lose gekoppelt, kein
+  Code einbetten; `npx rea-agents setup`). Voraussetzung Node.js/npm; tiefe native Analyse braucht separat
+  installierte (teils kommerzielle) Decompiler.
+  — HARTE GRENZEN: **nur für den Owner** freischalten; **nur legale Nutzung** (eigene/ausdrücklich
+  freigegebene Software, Interoperabilität, Softwareerhaltung) — **kein** Knacken fremder/geschützter
+  Software; Lizenzen kommerzieller Tools einhalten. ⚠️ Es kursieren **gefälschte Kopien/Trojaner** → nur aus
+  offizieller Quelle (`morluto/rea`, `rea.tools`, npm `rea-agents`) beziehen, nie von Mirrors.
