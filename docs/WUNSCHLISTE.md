@@ -559,21 +559,33 @@ noch zu bauen):
 - **CS) Datei-Wiederherstellung** (jedes Format, Video/Bild) – vgl. AF (realistische Grenzen beachten).
 - **CT) Agenten/Packstart-Pakete überdenken:** Ideen optimieren, vieles **kostenlos** anbieten (unfair,
   dafür Geld zu verlangen) – besonders Smart Home (inkl. Stromquellen/-anschlüsse deaktivieren).
-- **CU) Drei GitHub-Projekte integrieren** [groß, teils sensibel] (Anfrage 2026-12-02): OFFEN für alle drei:
-  genaue **Repo-URL/Owner** + ein Blick in den Code, BEVOR etwas eingebunden wird (keine Fremd-Integration
-  ungeprüft).
-  - **CU1) `purple-double-d` (Uncensored AI) → als weiteres Gehirn/Provider, für ALLE** (nicht owner-only),
-    alle ihre Funktionen mit einbetten. UMSETZUNG: wie das bestehende Muster `assistant/providers/
-    abliteration_provider.py` (eigener Provider + Modell-Eintrag + Schlüssel in `.env`). KLÄREN: ist das eine
-    API (Basis-URL/Schlüssel) oder ein **lokales** Modell (dann über Ollama-Weg)? FLAG: „uncensored" ist
-    dual-use – Jugendschutz/illegale-Inhalte-Grenzen der App bleiben; die Integration ist eine
-    Provider-Anbindung, **kein** Nova-Jailbreak (die harte Grenze bleibt [[hard-boundary-no-self-jailbreak]]).
-  - **CU2) `Shannon` (Pen-Testing) → NUR Owner** (Owner-Key nötig, nicht für normale/Premium-Nutzer). FLAG:
-    Pentest **nur** gegen eigene/ausdrücklich autorisierte Systeme bzw. ein Lab (wie AH) – kein Einsatz gegen
-    fremde Ziele.
-  - **CU3) `Open Outreach` → NUR Owner.** KLÄREN: was genau macht es? „Outreach" kann Massen-Kontaktaufnahme
-    bedeuten → dann Grenzen gegen Spam/Missbrauch nötig (keine unaufgeforderte Massen-Ansprache). Erst Zweck
-    klären, dann owner-only einbauen.
+- **CU) Drei GitHub-Projekte integrieren** [groß, teils sensibel] (Anfrage 2026-12-02; **Links/Lizenzen
+  recherchiert 2026-12-02**): vor jedem Einbau Repo-Code ansehen (keine Fremd-Integration ungeprüft).
+  **⚠️ WICHTIGSTE GEMEINSAME HÜRDE – LIZENZ:** CU1 und CU2 stehen unter **AGPL-3.0** (starkes Copyleft, inkl.
+  Netz-Nutzung §13). Wer AGPL-Code **einbettet** und das Produkt als Dienst/Download anbietet, muss den
+  **gesamten zugehörigen Quellcode unter AGPL offenlegen** – das steht in direktem Widerspruch zu Novas Ziel,
+  den eigenen Code **geschlossen/geschützt** zu halten (siehe CL). „Owner-only" ändert daran nichts, sobald
+  verteilt/als Dienst betrieben wird. Konsequenz: **nicht in Novas Repo einbetten.** Sauber ist nur lose
+  Kopplung – Nova spricht die Tools als **eigenständige, getrennt installierte Programme über deren lokale
+  API** an (Nova bleibt ein separates Werk). Selbst das ist bei AGPL §13 nicht völlig risikofrei → vor einem
+  echten Einbau **anwaltlich klären**. Apache-2.0 (CU3) ist unkritisch.
+  - **CU1) `PurpleDoubleD/locally-uncensored` → als weiteres Gehirn, für ALLE** (nicht owner-only).
+    <https://github.com/PurpleDoubleD/locally-uncensored> · TypeScript · **AGPL-3.0** · lokale All-in-one-
+    Desktop-App (Chat + **Bild- & Video-Erzeugung** + Coding-Agent, Windows/Linux, lokale Modelle, kein Docker/
+    Cloud). KEINE reine Modell-Datei → Anbindung nur über ihre **lokale API** als zusätzliches Gehirn (loses
+    Koppeln, nicht einbetten – AGPL, s. o.). Deckt auch CW (Bild/Video) mit ab. FLAG: „uncensored" ist
+    dual-use – Jugendschutz/illegale-Inhalte-Grenzen der App bleiben; Integration = Provider-Anbindung, **kein**
+    Nova-Jailbreak [[hard-boundary-no-self-jailbreak]].
+  - **CU2) `KeygraphHQ/shannon` (KI-Pentester) → NUR Owner.** <https://github.com/KeygraphHQ/shannon> ·
+    TypeScript · **AGPL-3.0** · „AI pentester for web apps & APIs – analysiert Quellcode, findet Angriffsvektoren,
+    führt echte Exploits aus, um Lücken zu belegen." FLAG: **nur gegen eigene bzw. ausdrücklich autorisierte
+    Systeme/ein Lab** (wie AH) – niemals gegen fremde Ziele. Plus AGPL-Hürde (s. o.) → lose koppeln, nicht
+    einbetten.
+  - **CU3) `eracle/OpenOutreach` (B2B-Lead-Gen) → NUR Owner.** <https://github.com/eracle/OpenOutreach> ·
+    Python · **Apache-2.0** (lizenzrechtlich unkritisch). Agent beschreibt dein Produkt, findet passende
+    Personen und **schreibt ihnen Kalt-Akquise-Mails aus deinem Postfach**. FLAG (hart): **Serien-Kaltakquise**
+    – nur mit klaren Grenzen: DSGVO/Einwilligung beachten, **kein Massen-Spam**, Rate-Limits, Opt-out/Abmeldung,
+    kein Versand ohne ausdrückliche Freigabe. Nova versendet nichts automatisch.
 - **CV) Repo-/Datei-Privatsphäre** [wichtig, Besitzer-Entscheidung]: Sorge, dass sensible Dateien nicht
   öffentlich sind. STAND geprüft: die **`.env` ist bereits per `.gitignore` ausgeschlossen und NICHT im
   Git** – Schlüssel/Secrets sind also nicht öffentlich. OFFEN/Entscheidung: die **owner-only-Tools
@@ -583,6 +595,8 @@ noch zu bauen):
   Updater/Release-Action hängen dran) – das macht der **Besitzer selbst**, Nova/KI stellt die Sichtbarkeit
   nicht eigenmächtig um. Bei Bedarf: separater privater Repo für die sensiblen Teile.
 - **CW) `Open Generative AI` (Open-Source-„Higgsfield") in Nova einbauen** [groß] (Anfrage 2026-12-02):
+  **HINWEIS:** Bild/Video-Erzeugung ist bereits von **CU1 (`locally-uncensored`)** mit abgedeckt – falls CW
+  ein anderes Projekt meint, bitte Repo-Link nachreichen; sonst ggf. mit CU1 zusammenlegen.
   generative Medien-Erzeugung (Higgsfield = KI-**Bild/Video**-Generierung) als Funktion in Nova. Passt zu
   den vorhandenen Bild-Werkzeugen (`bildgenerator.py`/`bild_tools.py`) und dem geplanten **Video-Studio**
   (Premium). OFFEN/KLÄREN vor dem Bau: genaue **Repo-URL/Owner**; **was** wird erzeugt (Bilder, Video,
