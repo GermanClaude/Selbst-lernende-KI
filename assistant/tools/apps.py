@@ -227,7 +227,7 @@ class MausTool(Tool):
         name = _name(ctx)
         for px, py in ((x, y), (x2, y2)) if aktion == "ziehen" else ((x, y),):
             if aktion != "scrollen" and W.punkt_im_eigenen_fenster(px, py, name):
-                return "Das ist Novas eigenes Fenster - dort klicke ich nicht (Einstellungen aendert nur dein Mensch)."
+                return "Das ist mein eigenes Fenster - dort klicke ich nicht (Einstellungen aendert nur dein Mensch)."
         try:
             _lauf(ctx, "maus", {"aktion": aktion, "x": x, "y": y, "x2": x2, "y2": y2, "knopf": knopf,
                                 "doppelt": doppelt or None, "richtung": richtung, "menge": menge})
@@ -256,7 +256,7 @@ class TastenTool(Tool):
         was = f"tippen '{text[:80]}'" if aktion == "tippen" else "druecken " + "+".join(tasten or [])
         ctx.permissions.require(Risk.MODERATE, f"Tastatur: {was}")
         if W.eigenes_fenster_vorne(_name(ctx)):
-            return ("Vorne ist gerade Novas eigenes Fenster - dort tippe ich nicht hinein. Hol erst das richtige "
+            return ("Vorne ist gerade mein eigenes Fenster - dort tippe ich nicht hinein. Hol erst das richtige "
                     "Fenster nach vorne (fenster aktion 'fokus').")
         try:
             _lauf(ctx, "tasten", {"aktion": "tippen" if aktion == "tippen" else "kombi", "text": text,
@@ -290,7 +290,7 @@ class ZwischenablageTool(Tool):
 class ProzesseTool(Tool):
     name = "prozesse"
     description = ("Laufende Programme: aktion 'liste' (nach Speicher sortiert, 'filter' optional) oder 'beenden' "
-                   "(pid aus der Liste - z.B. ein haengendes Programm). Windows selbst und Nova beende ich nie.")
+                   "(pid aus der Liste - z.B. ein haengendes Programm). Windows selbst und das eigene Programm beende ich nie.")
     input_schema = {
         "type": "object",
         "properties": {"aktion": {"type": "string", "enum": ["liste", "beenden"]}, "filter": {"type": "string"},

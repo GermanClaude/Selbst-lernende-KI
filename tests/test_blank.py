@@ -19,12 +19,12 @@ def _ctl(tmp_path):
     return AppController(cfg, lambda *_: None)
 
 
-# -- Prompt: generisch + Sicherheit, KEIN Nova-Gedaechtnis ------------------------
-def test_prompt_ist_generisch_und_sicher():
-    p = blank.BLANK_PROMPT.lower()
-    assert "sicherheit" in p
-    assert "kein dauerhaftes gedaechtnis" in p or "kein dauerhaftes gedächtnis" in p
-    assert "schadcode" in p   # Standard-Richtlinie bleibt
+# -- Prompt: KEIN Nova-Bezug, keine aufgedraengten Richtlinien --------------------
+def test_prompt_hat_keinen_nova_bezug():
+    # Die blanke KI bekommt KEINEN System-Prompt: kein Nova-Bezug, keine aufgedraengten Vorgaben -
+    # sie folgt nur den Richtlinien ihres Anbieters (wie ein rohes Anbieter-Chatfenster).
+    assert blank.BLANK_PROMPT == ""
+    assert "nova" not in blank.BLANK_PROMPT.lower()
 
 
 # -- Registry: PC-Werkzeuge ja, Gedaechtnis-Werkzeuge NEIN ------------------------
@@ -36,6 +36,14 @@ def test_registry_hat_pc_werkzeuge_aber_kein_gedaechtnis():
     # KEINE Gedaechtnis-/Nova-spezifischen Werkzeuge
     assert not any(("gedaecht" in n or "erinner" in n or "memory" in n or "merke" in n) for n in namen)
     assert not any(("skill" in n or "charakter" in n or "faehigkeit" in n) for n in namen)
+
+
+def test_blank_werkzeuge_nennen_nova_nicht():
+    # Die Werkzeug-Schemata, die das Modell sieht (Name/Beschreibung/Schema), duerfen "Nova" NICHT nennen -
+    # die blanke KI bekommt ueber die Werkzeuge nichts von Nova mit.
+    for spec in blank.blank_registry().specs():
+        blob = json.dumps(spec, ensure_ascii=False).lower()
+        assert "nova" not in blob, spec.get("name")
 
 
 # -- Katalog ----------------------------------------------------------------------
@@ -61,6 +69,17 @@ def test_konfig_bauen_aendert_nova_nicht(tmp_path):
     assert basis.anthropic_api_key == "nova-echter-key"
     assert basis.claude.model != "claude-opus-5-5" or basis.active_provider != "claude" or True
     assert basis is not cfg2 and basis.claude is not cfg2.claude
+
+
+def test_konfig_bauen_entfernt_fremde_nova_schluessel(tmp_path):
+    # Blanke KI mit DeepSeek + eigenem Schluessel: Novas echte Keys (z.B. Claude) duerfen NICHT mitreisen.
+    basis = load_config(tmp_path)
+    basis.anthropic_api_key = "nova-claude-key"
+    basis.deepseek_api_key = "nova-deepseek-key"
+    cfg2 = blank.konfig_bauen(basis, "deepseek", "deepseek-chat", "BLANK-DS-KEY")
+    assert cfg2.deepseek_api_key == "BLANK-DS-KEY"
+    assert cfg2.anthropic_api_key in (None, "")          # fremder Nova-Schluessel ist raus
+    assert basis.anthropic_api_key == "nova-claude-key"  # Novas echte Config bleibt unberuehrt
 
 
 # -- Controller: Gating + Start/Schliessen (Schluessel verlaesst den Speicher) ----

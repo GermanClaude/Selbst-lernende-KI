@@ -199,7 +199,7 @@ class MouseClickTool(Tool):
         from .. import windows_steuerung as W
 
         if W.punkt_im_eigenen_fenster(x, y, _ki_name(ctx)):
-            return "Das ist Novas eigenes Fenster - dort klicke ich nicht (Einstellungen aendert nur dein Mensch)."
+            return "Das ist mein eigenes Fenster - dort klicke ich nicht (Einstellungen aendert nur dein Mensch)."
         pyautogui, err = _load_pyautogui()
         if err and W.verfuegbar():   # ohne pyautogui: Windows-Bordmittel
             try:
@@ -235,7 +235,7 @@ class TypeTextTool(Tool):
         from .. import windows_steuerung as W
 
         if W.eigenes_fenster_vorne(_ki_name(ctx)):
-            return "Vorne ist Novas eigenes Fenster - dort tippe ich nicht hinein. Erst das richtige Fenster nach vorne holen."
+            return "Vorne ist mein eigenes Fenster - dort tippe ich nicht hinein. Erst das richtige Fenster nach vorne holen."
         pyautogui, err = _load_pyautogui()
         if err and W.verfuegbar():
             try:
@@ -272,7 +272,7 @@ class HotkeyTool(Tool):
         from .. import windows_steuerung as W
 
         if W.eigenes_fenster_vorne(_ki_name(ctx)):
-            return "Vorne ist Novas eigenes Fenster - dort druecke ich keine Tasten. Erst das richtige Fenster nach vorne holen."
+            return "Vorne ist mein eigenes Fenster - dort druecke ich keine Tasten. Erst das richtige Fenster nach vorne holen."
         pyautogui, err = _load_pyautogui()
         if err and W.verfuegbar():
             try:

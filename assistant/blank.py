@@ -1,28 +1,29 @@
 """Blanke KI (Roadmap DA): ein separates, vereinfachtes Chatfenster mit EIGENEM Modell + Schluessel.
 
-Bewusst OHNE Novas Persoenlichkeit, OHNE Novas Gedaechtnis und OHNE Novas Aktivitaets-Protokolle - nur ein
-generischer Assistent mit Standard-Richtlinien. ABER: mit den PC-Werkzeugen (Dateien, Programme, Bildschirm,
-Web), und zwar UNTER DEMSELBEN Berechtigungs-/Sandbox-System wie Nova (Bestaetigungen vor riskanten Aktionen,
-Arbeitsordner-Grenze, keine Geheimnisse ans Modell, harte Grenzen bleiben). Der Schluessel wird NUR fuer das
-Fenster im Arbeitsspeicher gehalten und NICHT in Nova (.env/Settings) uebernommen.
+Es ist bewusst NICHTS ANDERES als eine direkte Anbindung an den gewaehlten Anbieter - praktisch das
+Chatfenster von z.B. DeepSeek, nur in Nova geoeffnet. Die blanke KI hat KEINEN Bezug zu Nova: kein
+System-Prompt, keine Nova-Persoenlichkeit, kein Nova-Gedaechtnis, keine Nova-Protokolle, und sie weiss
+nicht, dass sie aus Nova heraus laeuft. Sie folgt allein den Richtlinien ihres Anbieters. Dadurch kann sie
+auch nichts Nova-Eigenes (persoenliche Daten, Premium-Inhalte) weitergeben - sie bekommt davon nichts zu
+sehen.
 
-Hier liegen: der minimale System-Prompt, die Werkzeug-Teilmenge, der Modell-Katalog und das Bauen einer
+ABER: Sie kann am PC arbeiten (Dateien, Programme, Bildschirm, Web), und zwar UNTER DEMSELBEN Berechtigungs-/
+Sandbox-System wie Nova (Bestaetigungen vor riskanten Aktionen, Arbeitsordner-Grenze, keine Geheimnisse ans
+Modell, harte Grenzen bleiben). Das ist eine Werkzeug-Ebene zum Schutz des Nutzers - KEINE Nova-Richtlinie
+im Prompt - und greift unabhaengig davon, was das Modell "denkt". Der Schluessel wird NUR fuer das Fenster
+im Arbeitsspeicher gehalten und NICHT in Nova (.env/Settings) uebernommen.
+
+Hier liegen: der (leere) System-Prompt, die Werkzeug-Teilmenge, der Modell-Katalog und das Bauen einer
 Blank-Konfiguration. Das Ausfuehren (eigener Provider + Antworten) macht der Controller.
 """
 from __future__ import annotations
 
 import copy
 
-# Ein minimaler, generischer Prompt + ein Sicherheits-Vorspann (die harten Grenzen + Bestaetigungen kommen
-# ohnehin aus dem Berechtigungssystem - das hier ist nur die 'Standard-Richtlinie').
-BLANK_PROMPT = (
-    "Du bist ein hilfreicher, sachlicher KI-Assistent in einem einfachen Fenster auf dem PC deines Nutzers. "
-    "Du kannst mit den verfuegbaren Werkzeugen am PC arbeiten (Dateien, Programme, Bildschirmfotos, Web). "
-    "Antworte knapp und klar.\n"
-    "Sicherheit (immer): nichts Zerstoererisches, Illegales oder Schaedliches; kein Schadcode, kein "
-    "Ausspaehen, kein Umgehen von Schutzmechanismen; vor riskanten Schritten fragt das System ohnehin nach - "
-    "respektiere ein 'Nein'. Du hast KEIN dauerhaftes Gedaechtnis: jedes Gespraech beginnt frisch."
-)
+# KEIN System-Prompt: die blanke KI bekommt keinerlei Nova-Vorgaben und folgt nur den Richtlinien ihres
+# Anbieters - wie ein rohes Anbieter-Chatfenster. Die harten Grenzen + Bestaetigungen kommen ohnehin aus dem
+# Berechtigungssystem (Werkzeug-Ebene), nicht aus einem Prompt.
+BLANK_PROMPT = ""
 
 # Provider -> Schluessel-Feld in der Config (Ollama/lokal braucht keins).
 KEY_ATTR = {
@@ -78,7 +79,15 @@ def konfig_bauen(basis_config, provider: str, modell: str, key: str):
             sub.model = modell
         except Exception:  # noqa: BLE001
             pass
+    # Novas echte Schluessel haben in der blanken Config NICHTS zu suchen: erst alle leeren, dann nur den
+    # eingegebenen setzen. So reist kein Nova-Geheimnis mit (nicht mal ungesehen in der Config).
     attr = KEY_ATTR.get(provider)
+    for anderes in set(KEY_ATTR.values()):
+        if anderes != attr:
+            try:
+                setattr(cfg, anderes, None)
+            except Exception:  # noqa: BLE001
+                pass
     if attr:
         setattr(cfg, attr, (key or "").strip() or None)
     return cfg

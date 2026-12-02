@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.54.0 – 2026-12-02
+
+- **Blanke KI jetzt wirklich losgelöst von Nova.** Die blanke KI bekommt **keinen System-Prompt** mehr und **keinerlei Nova-Vorgaben**: sie weiß nicht, dass sie aus Nova läuft, hat keine Nova-Persönlichkeit, kein Nova-Gedächtnis, keine Nova-Protokolle – sie folgt **allein den Richtlinien ihres Anbieters** (praktisch das Chatfenster von z. B. DeepSeek, nur in Nova geöffnet). Novas echte API-Schlüssel **reisen nicht mehr mit** (nur der eingegebene Schlüssel, der ohnehin nicht gespeichert wird). Auch die **PC-Werkzeuge nennen Nova nicht mehr**, sodass die fremde KI über die Werkzeuge nichts Nova-Eigenes erfährt. **Unverändert – zu deinem Schutz, nicht als Nova-Vorgabe ans Modell:** die PC-Aktionen laufen weiter über dasselbe lokale Berechtigungs-System (Rückfragen vor riskanten/unumkehrbaren Aktionen, Arbeitsordner-Grenze, keine Geheimnisse ans Modell). Das ist ein Sicherheitsnetz für dich und sagt dem Modell nichts über Nova.
+
 ## 1.53.0 – 2026-12-02
 
 - **Blanke KI öffnet jetzt ein eigenes Fenster statt eines Seitenreiters.** Ein Klick auf „Blanke KI" in der Seitenleiste macht die schlichte Extra-KI in einem **eigenen Programmfenster** auf (im Browser-Modus in einem neuen Tab) – getrennt von Nova, mit viel Platz und klar als eigene Sache erkennbar. Inhalt und Sicherheit bleiben gleich: eigenes Modell & Schlüssel (wird **nicht** in Nova gespeichert), **kein** Nova-Gedächtnis/Protokoll/keine Persönlichkeit, aber PC-Werkzeuge unter **demselben Sicherheits-System** (Rückfragen, Arbeitsordner-Grenze, keine Geheimnisse ans Modell). Ein zweiter Klick holt das schon offene Fenster nach vorne, statt ein weiteres aufzumachen.

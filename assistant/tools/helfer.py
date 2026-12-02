@@ -239,7 +239,7 @@ _WMO = {0: "klar", 1: "ueberwiegend klar", 2: "teils bewoelkt", 3: "bedeckt", 45
 def _json_holen(url: str, holen=None) -> dict:
     if holen is not None:
         return holen(url)
-    req = urllib.request.Request(url, headers={"User-Agent": "Nova-Assistent"})
+    req = urllib.request.Request(url, headers={"User-Agent": "KI-Assistent"})
     with urllib.request.urlopen(req, timeout=12) as r:
         return json.loads(r.read(2_000_000).decode("utf-8"))
 
