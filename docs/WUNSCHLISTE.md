@@ -473,3 +473,85 @@ noch zu bauen):
 > (3) Lizenznehmern Reverse-Engineering/Nachbau untersagen (bindet nur sie). Der Lizenztext ist laut eigenem
 > Vorwort eine **Vorlage** und sollte vor scharfen neuen Klauseln **anwaltlich geprüft** werden. Deshalb hier
 > nur erfasst – die Lizenzdateien selbst wurden bewusst **nicht** umgeschrieben.
+
+## Dritte große Vision (Stand 2026-12-02): große Sammlung (erfasst, überwiegend NICHT jetzt gebaut)
+
+> Vom Besitzer als langer Ideenstrom durchgegeben. Verlustfrei als To-do erfasst; vieles ist GROSS,
+> SICHERHEITS- oder RECHTS-sensibel und wird je einzeln & beaufsichtigt gebaut. Wo nötig stehen **ehrliche
+> Grenzen** dabei. Reihenfolge/Priorität offen.
+
+- **CA) Webcrawler-Ausbau + „Stalk-Modus"** [groß, SEHR sensibel]: Crawler sollen **Bilder/Profilbilder
+  auslesen und analysieren**, Hauptsuchbegriffe analysieren und daraus **je Crawler eigene Aufträge**
+  ableiten, am Ende einen **Gesamtbericht als TXT auf den Desktop** legen. Zugriff auf **öffentliche**
+  Social-Media-Profile (Discord/Twitter/Instagram/TikTok …) und alles öffentlich/legal Auffindbare über
+  eine Person, inkl. „Deep Web" (= tief verschachtelte öffentliche Seiten). **EHRLICHE GRENZE:** Ein
+  allgemeiner „alles über eine namentlich genannte Person"-Stalk-Modus ist rechtlich und ethisch heikel
+  (DSGVO/Persönlichkeitsrecht, Plattform-AGB, Missbrauch für Stalking/Doxxing). Baubar nur als **rechtssichere,
+  abgesicherte OSINT** (nur wirklich öffentliche Quellen, keine Umgehung von Login/AGB/Rate-Limits,
+  Quellenangabe, Zweckbindung, keine Gesichtserkennungs-Zuordnung fremder Personen), **nicht** als
+  unbegrenzter Personen-Profiler. Nur für Owner (siehe CB).
+- **CB) Webcrawler nur für Owner** [klein]: die Webcrawler-Funktion nur für Owner freischalten – nicht für
+  normale und **nicht** für Premium-Nutzer.
+- **CC) Preisvergleichs-Crawler (Geizhals-artig)** [groß, owner-only]: nach einem Produkt (z. B. „S26 Ultra")
+  das ganze Web + Ausland/Interkontinental-Shops durchsuchen, Versand/Zoll einrechnen, nur **seriöse, legale**
+  Shops, nach Preis filtern, Treffer verlinken. KI-gestützte Suche, eigenes Teilprogramm.
+- **CC2) Testläufe/Sicherheitstest der ganzen App** [laufend]: App auf Bugs/Schwachstellen, Signup-Fähigkeit
+  aller Dienste, Störungen durch Hintergrundprozesse und Wachwort-Funktion testen. (Stand: `pytest` grün,
+  1850 Tests.) Ein tiefer Live-/Pentest mit echten API-Schlüsseln ist ein eigener, beaufsichtigter Lauf.
+- **CD) Charakter „Sicherheitsbeauftragter"** [groß, sehr sensibel] – inhaltlich = AW als Rolle: voller
+  PC-Zugriff bei Bedarf, schreibt Anti-Malware-Programme (EXE/nach Bedarf), hält Standard-Schutzdateien vor
+  (Anti-Phishing/Trojaner/Spyware), läuft optional als Hintergrundprozess, scannt Downloads aus unverifizierten
+  Quellen (Mod-Menüs, Browser) und EXE (auch Windows-signierte, präventiv, abschaltbar; Steam ausgenommen),
+  liest Antiviren-Daten (Malwarebytes/Avira/Avast), prüft Datenausgänge auf fremde Adressen, verfolgt zurück,
+  sichert Beweise für die Polizei, prüft VPN/Verschlüsselung, Benachrichtigungen + Maßnahmen (auto oder
+  bestätigt). **GRENZEN wie AW:** kein Gegenangriff, kein Zurückhacken, kein VPN-Durchbruch, kein
+  Auto-Löschen; **selbst geschriebener Code läuft nur sandboxed/mit Freigabe** (harte Grenze – kein
+  ungeprüfter Selbst-Code [[hard-boundary-no-self-jailbreak]]).
+- **CE) Charakter „Modifizierer"** [groß]: modifiziert beliebige Apps nach Nutzerwunsch (**nur legal**) –
+  AUSSER **Nova selbst**: keine Jailbreak-/Umgehungsversuche an Nova, Nova weigert sich konsequent (passt zur
+  harten Grenze). Erkennt je Aufgabe (Coden/Sicherheit …) das beste verfügbare Modell und **empfiehlt** den
+  Wechsel (DeepSeek/Ollama/ChatGPT/Gemini/Claude), Auswahl bleibt beim User.
+- **CF) Weitere Charaktere:** Software-/Hardware-**Berater**, **Lehrer** (lehrt Themen, stellt Aufgaben/
+  Tests, lernt mit), **Bot-Ersteller** (Bots für jeden Dienst/Zweck, z. B. Discord), **Gerätemanager**
+  (Specs, unnötige Hintergrundprozesse dauerhaft aus/unterdrücken, Tiefen-Deinstallierer à la Revo inkl.
+  Ableger-Prozesse, Hardware-Wartung/-Empfehlungen/-Erinnerungen), **Einkäufer** (Empfehlungen),
+  Spielentwicklungs-Bündel (mehrere Charaktere gebündelt). Charaktere sollen **kombinierbar** sein (mehrere
+  zu einem neuen Agenten zusammenfügen).
+- **CG) HauptNova-Datentresor** [mittel, PRO-Sicherheit]: alle Daten in **einer Datei, die der User NICHT
+  einsehen** kann; er kann per Prompt nur **einzelne Inhalte löschen** lassen (z. B. „lösch, dass ich am
+  … Geburtstag habe"). Zweck: Schutz vor Jailbreak-/Bearbeitungsversuchen. (Passt zur harten Grenze.)
+- **CH) Slash-/Gleich-Menü aufräumen:** `/` nur für **echte Befehle** (die etwas ausführen), `=` für
+  **Einrichtung/Anmeldung** (z. B. `=shodan.io key`), sortiert/übersichtlich; eine Liste möglicher Anmeldungen.
+- **CI) Skill-Marktplatz:** Nutzer tauschen Skills; auch **Sandbox-Versionen** können laden. Eine
+  Marktplatz-Nova **prüft stündlich** (auch schon geprüfte Inhalte) auf Jailbreak/AGB-Verstoß; Download-Nova
+  prüft beim Laden. Nichts wird hochgeladen, bevor es geprüft ist.
+- **CJ) Oberfläche:** Seitenmenü **aufräumen** (übersichtlicher/geordneter). Seitenfenster (Automaton,
+  Werkzeug-Reiter …) auf Wunsch als **eigenes Fenster neben Nova** statt als Seitenpanel.
+- **CK) Layout/Design total individualisierbar:** „**Calminium**"-Transparenzmodus (App wie der Desktop-
+  Hintergrund / durchscheinend). Themes **aus dem Web** (Bilder möglichst ohne Wasserzeichen, z. B. „Wald",
+  „Bundeswehr-Tarn") für Hintergrund/Chat/Nachrichten/Seitenleiste, Schrift bleibt **lesbar**; ausnahmslos
+  alles am Aussehen änderbar (Farben, Layout, Schriftzug). Layouts **veröffentlichbar** auf dem Marktplatz
+  (Kasten „öffentlich? ja/nein" am Nachrichtenende), vorher auf AGB/Jailbreak **geprüft**.
+- **CL) Lizenz verschärfen + Impressum** [rechtlich]: möglichst **nichts kopierbar** (auch nicht Layout/
+  Funktionen/ähnliche Funktionen), Replika quasi unmöglich. **EHRLICHE GRENZE (wie AV):** reine Ideen/
+  Funktionen lassen sich rechtlich **nicht** per Nutzungslizenz monopolisieren; umsetzbar sind Schutz der
+  Ausdrucksform, Marken, Reverse-Engineering-Verbot für Lizenznehmer, Prior-Art-Doku. **Impressum:** keine
+  Privatadresse angeben (Optionen später besprechen, z. B. Zustellbevollmächtigter/Dienstleister).
+- **CM) Über-Nacht-/System-Verwaltung** [groß]: bei Dauerbetrieb verwaltet Nova Systemeinstellungen, **schont
+  den PC**, Laufzeit in Tagen + Ein/Aus-Zeiten einstellbar, auf Wunsch **aus dem Ruhemodus aufwecken**.
+- **CN) Passwort-Manager** [mittel, sicherheitssensibel]: Popup „Passwort speichern?" wie im Browser (Teil
+  des Hintergrundprozesses), speichert Benutzername/Passwort – **KEINE Bank-/Zahlungs-/PayPal-Daten** (bleiben
+  manuell); beim nächsten Login **Auto-Ausfüllen**, der letzte Bestätigungsklick bleibt beim User. Braucht
+  einen stark verschlüsselten lokalen Tresor.
+- **CO) Code-Generator (Nutzer-Version):** verschlüsselten Code an andere Endgeräte senden, nur dort
+  entschlüsselbar (zwei „Obermodelle", Eigen-Verschlüsselung + KI-Zusatzschicht). (Nicht zu verwechseln mit
+  dem internen Premium-Codegenerator.)
+- **CP) Uhr/Zeit/Wetter-Tagesbrief** [klein]: Uhrzeit, Tag, Wetter, kurze Tagesregeln.
+- **CQ) Zwei Nova-Nutzer verbinden** [groß]: zwei Nutzer koppeln ihre Assistenten ins selbe Gespräch, die
+  beiden Novas reden/kommunizieren und tauschen sich aus.
+- **CR) Anfängerfreundlichkeit + Modi:** Onboarding fragt **Erfahrungslevel** (absoluter Anfänger …
+  KI-Profi), danach **Advanced-Modus** mit Feineinstellungen für Profis. **Sandbox-Versionen OHNE** Alters-/
+  Daten-Abfrage (nerven bei vielen Sandboxes – die Sandbox ist ja nur die Variante ohne Gedächtnis).
+- **CS) Datei-Wiederherstellung** (jedes Format, Video/Bild) – vgl. AF (realistische Grenzen beachten).
+- **CT) Agenten/Packstart-Pakete überdenken:** Ideen optimieren, vieles **kostenlos** anbieten (unfair,
+  dafür Geld zu verlangen) – besonders Smart Home (inkl. Stromquellen/-anschlüsse deaktivieren).
