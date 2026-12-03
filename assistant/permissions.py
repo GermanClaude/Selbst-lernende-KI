@@ -22,10 +22,20 @@ freischaltest, und mit einem Netz darunter.
 from __future__ import annotations
 
 import enum
+import logging
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
+
+logger = logging.getLogger("ki.permissions")
+
+# Verschleierungs-/Umgehungsmuster in Shell-Befehlen (Auftrag 10, S3): codierte Befehle und versteckte
+# Fenster verbergen, was wirklich laeuft. Nie still verwerfen - immer mit klarer Meldung.
+_VERSCHLEIERT = (
+    "-encodedcommand", "/encodedcommand", "-enc ", " -e ", "frombase64string",
+    "cmd /k", "cmd.exe /k", "-windowstyle hidden", "-w hidden", "-noprofile -enc",
+)
 
 from .config import PermissionSettings
 from .freigaben import OHNE_RUECKFRAGE, VOLLER_ZUGRIFF
@@ -392,6 +402,20 @@ class PermissionManager:
                         pass
             else:
                 return Decision(False, "Programm hat sich geaendert - vom Nutzer nicht gestartet. " + warnung)
+        # S3: verschleierte/codierte Befehle (z.B. -EncodedCommand, cmd /k, verstecktes Fenster) nie
+        # stillschweigend ausfuehren. Owner/Vollzugriff bleibt handlungsfaehig - aber es wird protokolliert.
+        if any(m in lowered for m in _VERSCHLEIERT):
+            logger.warning("Verschleierter Shell-Befehl erkannt: %s", command)   # immer melden, nie still
+            meldung = ("ACHTUNG: Dieser Befehl ist verschleiert/codiert (z.B. -EncodedCommand, cmd /k oder "
+                       "verstecktes Fenster) - was wirklich laeuft, ist nicht direkt lesbar. Nur zulassen, "
+                       "wenn DU ihn bewusst so willst:\n    " + command)
+            if self.settings.vollzugriff:
+                return Decision(True)     # Entwickler/Owner: Vollzugriff bleibt, steht aber im Protokoll
+            if self.away:
+                return Decision(False, meldung + "\n" + _away_denied())
+            if self.confirm_fn(meldung, Risk.DANGEROUS):
+                return Decision(True)
+            return Decision(False, "Verschleierter Befehl - vom Nutzer nicht erlaubt.")
         # Vollzugriff hebt auch die Sperrliste auf - dann ist wirklich jeder Befehl erlaubt.
         if not self.settings.vollzugriff:
             for pattern in self.settings.shell_denylist:
