@@ -1087,6 +1087,7 @@
   }
   function spurBody(b) { b = b || {}; if (aktiveSpur !== 'haupt') b.spur = aktiveSpur; return b; }
   let busy = false;
+  let wzBudget = { benutzt: 0, budget: 0 };  // Werkzeug-Budget-Skala fuer die Statuszeile
   let connected = false;
   let everConnected = false;
   let ended = false; // Ereignis "bye": die KI wurde beendet
@@ -3309,6 +3310,13 @@
     sendBtn.setAttribute('aria-label', label);
   }
 
+  // Kleine Werkzeug-Budget-Skala fuer die Statuszeile, z.B. " · Werkzeuge 2/6".
+  function wzSkala() {
+    if (!wzBudget || !wzBudget.benutzt) return '';
+    return wzBudget.budget > 0
+      ? ' · Werkzeuge ' + wzBudget.benutzt + '/' + wzBudget.budget
+      : ' · Werkzeuge ' + wzBudget.benutzt;
+  }
   function updateStatus() {
     const st = byId('status');
     let s = 'ready';
@@ -3317,7 +3325,7 @@
     else if (!connected) { s = everConnected ? 'off' : 'connecting'; t = everConnected ? 'Getrennt' : 'Verbinde …'; }
     else if (voice.phase === 'recording' || voice.phase === 'starting' || voice.phase === 'remote') { s = 'rec'; t = 'Hört zu …'; }
     else if (voice.phase === 'stopping' || voice.phase === 'remote-rec') { s = 'busy'; t = 'Erkennt Sprache …'; }
-    else if (busy) { s = 'busy'; t = 'Arbeitet …'; }
+    else if (busy) { s = 'busy'; t = 'Arbeitet …' + wzSkala(); }
     else if (speakingOn) { s = 'busy'; t = 'Liest vor …'; }
     st.dataset.s = s;
     byId('status-text').textContent = t;
@@ -11844,6 +11852,11 @@
         ensureReply().agent(ev.phase, ev.role, ev.task ? String(ev.task) : '');
         rs.phase = 'working';
         moodSync();
+        break;
+      case 'budget':
+        // Werkzeug-Budget-Skala in der Statuszeile (Auftrag 7, Punkt 1): "Werkzeuge 2/6".
+        wzBudget = { benutzt: Number(ev.benutzt) || 0, budget: Number(ev.budget) || 0 };
+        updateStatus();
         break;
       case 'info': {
         const t = String(ev.text || '');

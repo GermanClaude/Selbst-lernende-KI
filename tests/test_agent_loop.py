@@ -115,6 +115,7 @@ def test_tool_rounds_do_not_trigger_compaction(tmp_path):
     cfg, mem, reg, ctx = _setup(tmp_path)
     cfg.economy.aktiv = True
     cfg.economy.verlauf_kompakt_nach = 24
+    cfg.conversation.werkzeug_budget = 0   # dieser Test prueft die Kompaktierung, nicht das Budget
     prov = AnthropicProvider(cfg, "SYSTEM", reg, ctx, client=AnthroClient(turns))
     brain = Brain(cfg, mem, reg, ctx, provider=prov)
     brain.respond("Lies das Projekt")

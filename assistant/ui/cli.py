@@ -2719,6 +2719,46 @@ class CLI:
         print(_c("Aendern z.B.: /denken schnell  bzw.  /denken gruendlich. Schneller antworten = weniger "
                  "nachdenken; fuer schwere Aufgaben lieber gruendlich.", GREY))
 
+    def _budget_command(self, args: list[str]) -> None:
+        """Werkzeug-Budget pro Antwort anzeigen/setzen (Auftrag 7, Punkt 1)."""
+        from .. import einstellungen, kraftstufe
+        conv = self.config.conversation
+        if not args:
+            b = int(getattr(conv, "werkzeug_budget", 0) or 0)
+            jetzt = "unbegrenzt" if b <= 0 else str(b)
+            print(_c(f"\nWerkzeug-Budget: {jetzt} Werkzeugaufrufe pro Antwort "
+                     f"(Kraftstufe: {kraftstufe.label(conv.kraftstufe)}).", BOLD))
+            print(_c("Aendern: /budget <zahl> (1-20, 0 = unbegrenzt). Oder eine Kraftstufe waehlen: "
+                     "/kraftstufe sparflamme | normal | volle_kraft", GREY))
+            return
+        res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
+                                      "werkzeug_budget", args[0])
+        if not res.get("ok"):
+            print(_c(res.get("error") or "Bitte eine ganze Zahl (1-20, 0 = unbegrenzt).", YELLOW))
+            return
+        b = int(res["wert"])
+        print(_c(f"Werkzeug-Budget gesetzt: {'unbegrenzt' if b <= 0 else b} Werkzeugaufrufe pro Antwort.", GREEN))
+
+    def _kraftstufe_command(self, args: list[str]) -> None:
+        """Kraftstufe anzeigen/setzen (Sparflamme/Normalbetrieb/Volle Kraft) - setzt zugleich das Budget."""
+        from .. import einstellungen, kraftstufe
+        conv = self.config.conversation
+        if not args:
+            print(_c(f"\nKraftstufe: {kraftstufe.label(conv.kraftstufe)} "
+                     f"(Budget {int(getattr(conv, 'werkzeug_budget', 0) or 0)}).", BOLD))
+            for key, data in kraftstufe.STUFEN.items():
+                mark = "->" if key == kraftstufe.normalisiere_stufe(conv.kraftstufe) else "  "
+                print(_c(f"{mark} {data['label']:<16} Budget {data['budget']:<3} {data['beschreibung']}", CYAN))
+            print(_c("Aendern z.B.: /kraftstufe sparflamme  bzw.  /kraftstufe volle_kraft", GREY))
+            return
+        res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
+                                      "kraftstufe", args[0])
+        if not res.get("ok"):
+            print(_c(res.get("error") or "Erlaubt: sparflamme, normal, volle_kraft.", YELLOW))
+            return
+        print(_c(f"Kraftstufe gesetzt: {res.get('label')} (Budget {res.get('werkzeug_budget')}). "
+                 "Gilt ab der naechsten Antwort.", GREEN))
+
     # -- Ollama (kostenlos, auf deinem PC) --------------------------------------------
     def _ollama_command(self, args: list[str]) -> None:
         from .. import ollama
@@ -3266,6 +3306,10 @@ class CLI:
             self._ollama_command(cmd.split()[1:])
         elif base in ("/denken", "/denktiefe", "/effort"):
             self._think_command(cmd.split()[1:])
+        elif base in ("/budget", "/werkzeugbudget", "/werkzeug-budget"):
+            self._budget_command(cmd.split()[1:])
+        elif base in ("/kraftstufe", "/kraft", "/stufe"):
+            self._kraftstufe_command(cmd.split()[1:])
         elif base == "/terminal":
             print(_c("Du bist schon im Terminal. In die App: /app", CYAN))
         elif base in ("/tutorial", "/tour"):

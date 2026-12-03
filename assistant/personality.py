@@ -292,6 +292,9 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "heisst das: nochmal gegen die Anforderung lesen, nicht nur 'sieht gut aus'.\n\n"
     ) if getattr(config.conversation, "selbstpruefung", False) else ""
 
+    from . import kraftstufe as _kstufe
+    kraftstufe_block = _kstufe.prompt_block(getattr(config.conversation, "kraftstufe", "normal"))
+
     auftrag_block = (
         "=== AUFTRAGS-MAPPE IST AN ===\n"
         "Bei groesseren oder mehrstufigen Auftraegen leg im Arbeitsordner eine eigene Mappe an (z.B. "
@@ -317,6 +320,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + widerspruch_block
         + selbstpruef_block
         + auftrag_block
+        + kraftstufe_block
         + _MENSCHLICHER_TON
         + _EMOTIONS_VERSTAENDNIS
         + _SPAR_SKILLS

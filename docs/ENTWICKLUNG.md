@@ -16,6 +16,36 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.75.0 (Werkzeug-Budget + Kraftstufe, Auftrag 7 Punkt 1 - Hauptwunsch):** Harte Obergrenze an
+  EINZELNEN Werkzeugaufrufen pro Antwort (normaler Chat), Standard 6, 1..20, 0 = unbegrenzt - gilt fuer
+  JEDES Gehirn, weil die Durchsetzung in der gemeinsamen Provider-Basis sitzt. NEU `assistant/kraftstufe.py`
+  (reine Logik): `budget_klemmen` (0 od. 1..20), `normalisiere_stufe`, `budget_fuer_stufe`/`stufe_fuer_budget`,
+  `prompt_block` (System-Prompt-Zusatz je Stufe), `anzeige` ("Werkzeuge n/m"), `budget_satz`
+  ("Werkzeug-Budget erreicht (6/6) - soll ich weitermachen?"), Konstante `BUDGET_SKIP`. `config.conversation`
+  += `werkzeug_budget: int = 6`, `kraftstufe: str = "normal"`; `load_config` klemmt/normalisiert beide.
+  **Durchsetzung** in `providers/base.py`: `_budget_start/_budget_frei/_budget_zaehlen/_budget_voll/_budget_satz`
+  + Felder `_wz_budget/_wz_zaehler/budget_voll`; respond-Signatur (abstrakt + deepseek + anthropic + ollama)
+  um `werkzeug_budget` erweitert. In `deepseek_provider` (= 9 OpenAI-kompatible Gehirne) UND `anthropic_provider`
+  (Claude) prueft die Werkzeug-Schleife VOR jedem Einzelaufruf `_budget_frei()` (sonst `BUDGET_SKIP` als
+  tool-Antwort, Aufruf NICHT ausgefuehrt - API verlangt trotzdem eine Antwort auf jeden tool_call/tool_use),
+  zaehlt sonst hoch; nach der Runde haelt `_budget_voll()` an (Budget-Satz + break). `brain.py respond`:
+  Budget NUR im normalen Chat (`max_tool_rounds is None`) - AFK/Agenten/Live-Sehen geben ein eigenes
+  `max_tool_rounds` vor und bleiben unbegrenzt; bei `provider.budget_voll` KEIN automatisches Weiterarbeiten
+  (die KI hat ja schon gefragt). **Kraftstufe** = Sammelprofil (Sparflamme 3 / Normalbetrieb 6 / Volle Kraft 15):
+  setzt das Budget und haengt ueber `personality.build_system_prompt` (`kraftstufe_block`, nach `auftrag_block`)
+  einen Denk-Tiefe/Laenge-Hinweis ein (normal = leer) - aendert NICHT die manuellen Stil-/Denk-Einstellungen,
+  nur das WIE, und gilt so automatisch fuer alle Gehirne. **Bedienung:** `einstellungen.py` SCHEMA +
+  Kraftstufe (choice) + Werkzeug-Budget (int) mit Sonderfall in `schreiben` (Kraftstufe setzt zugleich das
+  Budget; Budget wird 0..20 geklemmt statt der generischen int-Grenze). CLI `/budget <n>` + `/kraftstufe <stufe>`
+  (`_budget_command`/`_kraftstufe_command`, nutzen `einstellungen.schreiben`). **Statuszeile:** Controller
+  emittiert bei jedem HAUPT-Werkzeug (Agenten zaehlen nicht) ein Event `{"type":"budget",benutzt,budget}` +
+  einmal 0/Budget zu Beginn (nur normaler Chat, nicht AFK/Sehen); `app.js` `case 'budget'` + `wzSkala()`
+  haengt " · Werkzeuge n/m" an den „Arbeitet …"-Status. Tests `test_kraftstufe.py` (14: Logik, Laden/Klemmen,
+  Panel-Kopplung, Prompt-Block, Durchsetzung DeepSeek inkl. Batch-Einzelgrenze + Anthropic). Angepasste
+  Fremd-Tests mit Begruendung: `test_brain.py`/`test_vision.py` Fakes nehmen `werkzeug_budget` (neue
+  Schnittstelle, Bild-Fake protokolliert es bewusst nicht), `test_agent_loop` setzt Budget 0 (prueft
+  Kompaktierung, nicht das Budget). OFFEN (Auftrag 7): Punkte 2-6 (Seitenleiste, Rechnungszettel,
+  Signaturpruefung/Journal, Stimme-Feinschliff, Stiller Modus beim Spielen).
 - **1.74.0 (Lokale Stimme „James-Art", Auftrag 6):** Neue Stimm-Option `lokal` (offline, ohne Schluessel),
   die automatisch die beste verfuegbare Stufe nimmt: **A Chatterbox Multilingual V3** (Resemble AI, MIT; via
   `chatterbox-tts` + CUDA-GPU + einmaliger HF-Download ~1 GB) -> **B Piper** (CPU, war schon da) -> **C frei**

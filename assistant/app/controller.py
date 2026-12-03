@@ -913,6 +913,10 @@ class AppController(CLI):
                 elif m := _TOOL_LINE.match(line):
                     self._event({"type": "tool", "name": m.group(1), "agent": None, "detail": m.group(2) or ""})
                     self._live_hook("tool")
+                    # Werkzeug-Budget-Skala mitzaehlen (nur Haupt-Werkzeuge; Agenten zaehlen nicht).
+                    self._wz_benutzt = getattr(self, "_wz_benutzt", 0) + 1
+                    self._event({"type": "budget", "benutzt": self._wz_benutzt,
+                                 "budget": getattr(self, "_wz_budget_anzeige", 0)})
                 elif m := _AGENT_START.match(line):
                     self._event({"type": "agent", "phase": "start", "role": m.group(1), "task": m.group(2)})
                     self._live_hook("tool")
@@ -2072,6 +2076,12 @@ class AppController(CLI):
             model_text = self._mit_fehler_hinweis(text, model_text)
         self._event({"type": "start"})
         self._answer_parts: list[str] = []
+        # Werkzeug-Budget-Skala fuer die Statuszeile (Auftrag 7, Punkt 1): nur im normalen Chat,
+        # nicht bei AFK-Schritten oder Live-Sehen (die haben eigene Grenzen).
+        self._wz_benutzt = 0
+        self._wz_budget_anzeige = (int(getattr(self.config.conversation, "werkzeug_budget", 0) or 0)
+                                   if not sehen and not as_notice else 0)
+        self._event({"type": "budget", "benutzt": 0, "budget": self._wz_budget_anzeige})
         try:
             self.brain.provider.quota_erschoepft = False   # frisch messen (fuer die Fallback-Kette)
         except Exception:  # noqa: BLE001

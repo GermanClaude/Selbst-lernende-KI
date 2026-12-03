@@ -20,6 +20,8 @@ SCHEMA = [
     ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, gross=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3"]),
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
+    ("conversation", "kraftstufe", "Kraftstufe (setzt Budget + Denk-Tiefe/Länge)", "choice", ["sparflamme", "normal", "volle_kraft"]),
+    ("conversation", "werkzeug_budget", "Werkzeug-Budget pro Antwort (1–20, 0 = unbegrenzt)", "int", None),
     ("conversation", "max_werkzeug_runden", "Max. Werkzeug-Schritte pro Nachricht (0 = unbegrenzt)", "int", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
@@ -53,6 +55,30 @@ def lesen(config) -> list[dict]:
 def schreiben(root, config, section: str, key: str, wert) -> dict:
     """Eine Einstellung sicher setzen - NUR aus dem Schema. Gibt {ok, wert} oder {ok:False, error}."""
     from .config import save_setting, toml_string
+
+    # Sonderfaelle Auftrag 7, Punkt 1: Kraftstufe setzt zugleich das Budget; das Budget selbst wird
+    # auf 0..20 geklemmt (nicht die generische int-Grenze bis 1 Mio.).
+    if section == "conversation" and key == "kraftstufe":
+        from . import kraftstufe as kstufe
+        stufe = kstufe.normalisiere_stufe(wert)
+        budget = kstufe.budget_fuer_stufe(stufe)
+        try:
+            save_setting(root, "conversation", "kraftstufe", toml_string(stufe))
+            save_setting(root, "conversation", "werkzeug_budget", str(budget))
+            config.conversation.kraftstufe = stufe
+            config.conversation.werkzeug_budget = budget
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+        return {"ok": True, "wert": stufe, "werkzeug_budget": budget, "label": kstufe.label(stufe)}
+    if section == "conversation" and key == "werkzeug_budget":
+        from . import kraftstufe as kstufe
+        budget = kstufe.budget_klemmen(wert)
+        try:
+            save_setting(root, "conversation", "werkzeug_budget", str(budget))
+            config.conversation.werkzeug_budget = budget
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+        return {"ok": True, "wert": budget}
 
     passend = next((s for s in SCHEMA if s[0] == section and s[1] == key), None)
     if passend is None:

@@ -219,6 +219,10 @@ class LLMProvider(ABC):
         self.usage = Usage()
         self.hit_limit = False          # hat die letzte Antwort am Schritt-Limit aufgehoert?
         self.quota_erschoepft = False   # letzter API-Fehler = Guthaben/Kontingent leer (fuer Fallback-Kette)
+        # Werkzeug-Budget (Auftrag 7, Punkt 1): harte Obergrenze an Werkzeugaufrufen pro Antwort.
+        self._wz_budget = 0             # aktives Budget dieser Antwort (0 = aus/unbegrenzt)
+        self._wz_zaehler = 0            # schon genutzte Werkzeugaufrufe dieser Antwort
+        self.budget_voll = False        # letzte Antwort am Werkzeug-Budget angehalten?
         self.last_text = ""             # Text der letzten Modell-Antwort (z.B. Bericht eines Agenten)
         self.wait_fn: Callable[[], None] | None = None  # "denkt nach"-Anzeige der Oberflaeche
         # Stopp-Knopf der App: von einem anderen Thread gesetzt, hier regelmaessig geprueft.
@@ -252,9 +256,11 @@ class LLMProvider(ABC):
         announce_limit: bool = True,
         allow_tools: bool = True,
         bilder: list | None = None,
+        werkzeug_budget: int | None = None,
     ) -> str:
         """Eine Nachricht beantworten. `bilder` (list[assistant.bilder.Bild]) haengt Bilder an
-        diese eine Nachricht an - schon verkleinert, sie werden danach nie mehr veraendert."""
+        diese eine Nachricht an - schon verkleinert, sie werden danach nie mehr veraendert.
+        `werkzeug_budget`: harte Obergrenze an Werkzeugaufrufen fuer diese Antwort (0/None = aus)."""
 
     # -- Abbrechen mit Strg+C ------------------------------------------------
     def history_snapshot(self) -> int:
@@ -388,6 +394,36 @@ class LLMProvider(ABC):
         if not wert or int(wert) <= 0:
             return 1_000_000          # 0 = unbegrenzt: praktisch kein Limit (sehr hoher Sicherheits-Deckel)
         return max(1, int(wert))
+
+    # -- Werkzeug-Budget (Auftrag 7, Punkt 1) -------------------------------
+    # Zaehlt EINZELNE Werkzeugaufrufe pro Antwort und haelt bei Erreichen des Budgets an, statt
+    # stumm weiterzuarbeiten. Sitzt hier in der Basis -> gilt fuer JEDES Gehirn (DeepSeek-Muster
+    # fuer die 9 OpenAI-kompatiblen Gehirne UND Anthropic/Claude rufen dieselben Helfer auf).
+    def _budget_start(self, werkzeug_budget: int | None) -> int:
+        """Budget dieser Antwort festlegen und Zaehler nullen. Rueckgabe: aktives Budget (0 = aus)."""
+        from .. import kraftstufe
+        self._wz_zaehler = 0
+        self.budget_voll = False
+        self._wz_budget = kraftstufe.budget_klemmen(werkzeug_budget) if werkzeug_budget else 0
+        return self._wz_budget
+
+    def _budget_frei(self) -> bool:
+        """Darf noch ein Werkzeug laufen? True, solange Budget aus ODER noch nicht erreicht."""
+        return not self._wz_budget or self._wz_zaehler < self._wz_budget
+
+    def _budget_zaehlen(self) -> None:
+        self._wz_zaehler += 1
+
+    def _budget_voll(self) -> bool:
+        """Budget erreicht? (Nach einer Werkzeug-Runde pruefen, dann anhalten.)"""
+        if self._wz_budget and self._wz_zaehler >= self._wz_budget:
+            self.budget_voll = True
+            return True
+        return False
+
+    def _budget_satz(self) -> str:
+        from .. import kraftstufe
+        return kraftstufe.budget_satz(self._wz_budget)
 
     def _exec_tool(self, name: str, tool_input: Any) -> tuple[str | ToolOutput, bool]:
         """Fuehrt ein Werkzeug aus und kuerzt die Ausgabe im Sparmodus.
