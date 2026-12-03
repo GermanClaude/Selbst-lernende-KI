@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.76.0 – 2026-12-03
+
+- **Neues Aussehen: eigenes Nova-Zeichen, neuer Startbildschirm, neue „Kugel".** Nova hat jetzt ein **eigenes Symbol** – einen leuchtenden Stern (eine „Nova" ist ein hell aufleuchtender Stern) statt des bisherigen Buchstabens. Das Zeichen steckt im **App-Symbol** (das Icon der KI.exe und im Fenstertitel) und überall dort, wo früher der Buchstabe stand.
+- **Schöner Startbildschirm beim Hochfahren.** Beim Starten siehst du jetzt eine ruhige, animierte Begrüßung: der Nova-Stern leuchtet auf, dahinter ziehen sanfte Farbwolken, darunter „Nova" und eine Ladeanzeige. Der Startbildschirm **deckt alles ab** – man sieht nicht aus Versehen schon den leeren Chat dahinter – und blendet sich weich aus, sobald Nova bereit ist.
+- **Die „Kugel" (Sphäre) sieht jetzt anders aus – weg vom Jarvis-Look.** Die kreisenden Lichtbögen um die Kugel (die stark an Film-KIs erinnerten) sind weg. Stattdessen hat die Kugel jetzt einen feinen **Stern-Glanz** mit hellem Kern – technischer und eigenständiger, aber weiterhin freundlich und ruhig. Sie reagiert wie gewohnt (atmet, denkt, hört zu, spricht), nur eben als „Stern" statt als Reaktor-Kugel.
+
 ## 1.75.0 – 2026-12-03
 
 - **Neu: Werkzeug-Budget – Nova fragt nach, statt endlos weiterzuwerkeln.** Du kannst jetzt festlegen, **wie viele Werkzeug-Schritte Nova in EINER Antwort höchstens machen darf**, bevor sie kurz innehält und fragt, ob sie weitermachen soll. Standard sind **6**. Ist das Budget aufgebraucht, schreibt Nova klar „Werkzeug-Budget erreicht (6/6) – soll ich weitermachen?" – ein einfaches „weiter" genügt dann. So läuft nichts mehr unbemerkt aus dem Ruder, und du behältst die Kontrolle (und die Kosten im Griff). Einstellen kannst du es unter **Einstellungen** oder im Chat mit **`/budget 10`** (1–20, oder 0 = unbegrenzt). Während Nova arbeitet, siehst du oben in der Statuszeile eine kleine Anzeige wie **„Werkzeuge 2/6"**.

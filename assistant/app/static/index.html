@@ -6,24 +6,20 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <title>KI</title>
-  <link rel="icon" id="favicon" href="data:,">
+  <link rel="icon" id="favicon" type="image/svg+xml" href="/static/nova.svg">
   <link rel="stylesheet" href="/static/app.css">
   <link id="custom-css" rel="stylesheet" href="/custom.css">
 </head>
 <body>
 
-<!-- Animierter Startbildschirm: Aurora, wirbelnde Sphaere, umkreisende Lichtpunkte; blendet aus, wenn bereit -->
+<!-- Animierter Startbildschirm: Nova-Stern zuendet auf (Strahlen, Schockwellen); blendet aus, wenn bereit -->
 <div id="splash" aria-hidden="true">
   <div class="splash-aurora"><i></i><i></i><i></i></div>
   <div class="splash-stage">
-    <div class="splash-orb">
-      <span class="splash-halo"></span>
-      <span class="splash-halo h2"></span>
-      <span class="splash-orbit o1"><b></b></span>
-      <span class="splash-orbit o2"><b></b></span>
-      <span class="splash-orbit o3"><b></b></span>
-      <span class="splash-core"><em></em></span>
-    </div>
+    <span class="nv-flare"></span>
+    <span class="nv-wave"></span>
+    <span class="nv-wave w2"></span>
+    <img class="nv-star" src="/static/nova.svg" alt="" width="196" height="196" decoding="async">
   </div>
   <div class="splash-name" id="splash-name">Nova</div>
   <div class="splash-sub">wird gestartet<span class="splash-dots"><i>.</i><i>.</i><i>.</i></span></div>

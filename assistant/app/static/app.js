@@ -669,24 +669,47 @@
       ctx.strokeStyle = light ? hsla(hue + 24 * hs, 60 * sat, 30, 0.2) : hsla(hue - 30 * hs, 80 * sat, 82, 0.18);
       ctx.stroke();
 
-      // 5. Kreisen (erkennt Sprache)
-      if (P.spin > 0.02) {
-        const rr = R0 * 1.2;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = Math.max(1.1 * dpr, R0 * 0.0102);
-        const l = light ? 50 : 78;
-        for (let k = 0; k < 2; k++) {
-          const a0 = M.t * 3.1 + k * Math.PI;
+      // 5. Nova-Glanz: ein feiner 4-strahliger Sternfunke statt kreisender Jarvis-Boegen.
+      //    Immer leise da (gibt dem Orb den Stern-Charakter), heller beim Denken/Sprechen/Erkennen.
+      {
+        const shine = 0.26 + 0.42 * P.glow + 1.1 * e + 0.9 * M.kick + 0.5 * P.bright + 0.7 * P.spin;
+        if (shine > 0.04) {
+          const l = light ? 66 : 90;
+          const lang = R0 * (1.46 + 0.5 * Math.min(1.3, e * b) + 0.2 * P.spin);
+          const kurz = lang * 0.52;
+          const dicke = Math.max(1 * dpr, R0 * 0.05);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.globalCompositeOperation = 'lighter';
+          // kurze Diagonalstrahlen (x), dann die langen Hauptstrahlen (+)
+          const strahlen = [[Math.PI / 4, kurz, 0.5], [-Math.PI / 4, kurz, 0.5], [0, lang, 1], [Math.PI / 2, lang, 1]];
+          for (const [ang, len, w] of strahlen) {
+            ctx.rotate(ang);
+            const g = ctx.createLinearGradient(-len, 0, len, 0);
+            const a = Math.min(0.5, (w === 1 ? 0.2 : 0.12) * shine);
+            g.addColorStop(0, hsla(hue, 92 * sat, l, 0));
+            g.addColorStop(0.5, hsla(hue - 8 * hs, 96 * sat, l, a));
+            g.addColorStop(1, hsla(hue, 92 * sat, l, 0));
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(-len, 0);
+            ctx.lineTo(0, -dicke * w);
+            ctx.lineTo(len, 0);
+            ctx.lineTo(0, dicke * w);
+            ctx.closePath();
+            ctx.fill();
+            ctx.rotate(-ang);
+          }
+          // heiss leuchtender Kernpunkt
+          const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R0 * 0.6);
+          cg.addColorStop(0, 'rgba(255,255,255,' + Math.min(0.85, 0.38 + 0.5 * shine).toFixed(3) + ')');
+          cg.addColorStop(0.45, hsla(hue, 96 * sat, 86, Math.min(0.5, 0.26 * shine)));
+          cg.addColorStop(1, hsla(hue, 96 * sat, 80, 0));
+          ctx.fillStyle = cg;
           ctx.beginPath();
-          ctx.arc(cx, cy, rr, a0, a0 + 1.05);
-          if (ctx.createConicGradient) {
-            const cg = ctx.createConicGradient(a0, cx, cy);
-            cg.addColorStop(0, hsla(hue, 90 * sat, l, 0));
-            cg.addColorStop(0.167, hsla(hue, 90 * sat, l, 0.75 * P.spin));
-            cg.addColorStop(0.17, hsla(hue, 90 * sat, l, 0));
-            ctx.strokeStyle = cg;
-          } else ctx.strokeStyle = hsla(hue, 90 * sat, l, 0.5 * P.spin);
-          ctx.stroke();
+          ctx.arc(0, 0, R0 * 0.6, 0, TAU);
+          ctx.fill();
+          ctx.restore();
         }
       }
       // 6. feiner, umlaufender Ring (arbeitet mit Werkzeugen)
@@ -1173,12 +1196,22 @@
     return '#' + rgb.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
   }
 
-  function setFavicon(letter) {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="' + cssColor('--grad-a', '#6366f1') + '"/><stop offset="1" stop-color="' +
-      cssColor('--grad-b', '#a855f7') + '"/></linearGradient></defs>' +
-      '<rect width="64" height="64" rx="18" fill="url(#g)"/><text x="32" y="43" font-family="Segoe UI,Arial,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">' +
-      esc(letter) + '</text></svg>';
+  function setFavicon(_letter) {
+    // Nova-Symbol: ein leuchtender Stern (Nova = aufleuchtender Stern) auf verlaufendem Abzeichen.
+    // Bewusst KEIN Buchstabe und kein Jarvis-Ring - ein eigenstaendiges, wiedererkennbares Zeichen.
+    const a = cssColor('--grad-a', '#6366f1');
+    const b = cssColor('--grad-b', '#a855f7');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>' +
+      '<radialGradient id="c" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#fff" stop-opacity="0.5"/>' +
+      '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect width="64" height="64" rx="18" fill="url(#g)"/>' +
+      '<path d="M32 8 Q36 28 56 32 Q36 36 32 56 Q28 36 8 32 Q28 28 32 8 Z" fill="#fff"/>' +
+      '<circle cx="32" cy="32" r="10" fill="url(#c)"/>' +
+      '<path d="M48 11 Q49.4 17 55 18.5 Q49.4 20 48 26 Q46.6 20 41 18.5 Q46.6 17 48 11 Z" fill="#fff" opacity="0.9"/>' +
+      '</svg>';
     byId('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
   }
 

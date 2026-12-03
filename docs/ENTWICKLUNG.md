@@ -16,6 +16,26 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.76.0 (Nova-Marke: Symbol + Startbildschirm + Sphaere weg vom Jarvis-Look):** Eigenes Nova-Zeichen
+  (leuchtender 4-strahliger Stern mit heissem Kern + Zweitfunke, Verlauf indigo->violett). NEU
+  `assistant/app/static/nova.svg` (Mark mit Glow + feinen Strahlen; dient als Favicon-Startwert in
+  `index.html` `<link rel="icon" type="image/svg+xml" href="/static/nova.svg">` und als Splash-Hero).
+  `app.js setFavicon()` zeichnet jetzt den Stern (statt des Buchstabens) als data-URI (nutzt weiter
+  `--grad-a/--grad-b`). **App-Icon der .exe:** `packaging/ki.ico` neu erzeugt (Nova-Stern auf verlaufendem
+  Abzeichen, Groessen 16..256) - die Spec band `ki.ico` schon ein, also bekommen KI.exe + KI-App.exe das
+  neue Icon automatisch (Generator-Skript war einmalig via PIL, liegt nicht im Repo). **Startbildschirm**
+  (`#splash`) von Jarvis-Optik (gekippte Umlaufbahnen mit Lichtpunkten, wirbelnder Reaktor-Kern) auf einen
+  **Nova-Ausbruch** umgebaut: `nova.svg` als `.nv-star` (langsame Drehung `nvSpin` + sanftes Pulsieren
+  `nvPulse`), Kernleuchten `.nv-flare`, zwei ausgehende Schockwellen `.nv-wave` (`nvWave`, KEINE
+  Umlaufbahn); Aurora/Name/Ladebalken bleiben; Premium-Gold via `hue-rotate`-Filter auf dem Stern. Deckt
+  den Chat weiter voll ab (position:fixed, z-index 9999, deckender Verlauf), blendet aus wie bisher
+  (`hideSplash`). Reduced-motion blendet nur noch `.nv-wave` aus. **Sphaere** (`sphere`-Canvas-Engine):
+  die kreisenden Jarvis-Boegen (fruehere Sektion 5 „Kreisen", konische Farbverlaeufe) ENTFERNT und durch
+  einen **4-strahligen Stern-Glanz** ersetzt (additive Licht-Spindeln + heisser Kernpunkt, Intensitaet
+  `shine` aus glow/e/kick/bright und dem alten `spin`-Parameter) - gibt dem Orb Stern-Charakter statt
+  Reaktor-Kugel; alle Gemuetszustaende/Hooks (atmen/denken/zuhoeren/sprechen, Pegel, Ring, Wellen)
+  unveraendert. Rein Frontend (JS/CSS/HTML/SVG/ICO), keine Python-Aenderung; im echten Browser gegengesehen
+  (Splash hell+dunkel, Icon, Idle-Orb), UI-Invariante `test_oberflaeche` gruen.
 - **1.75.0 (Werkzeug-Budget + Kraftstufe, Auftrag 7 Punkt 1 - Hauptwunsch):** Harte Obergrenze an
   EINZELNEN Werkzeugaufrufen pro Antwort (normaler Chat), Standard 6, 1..20, 0 = unbegrenzt - gilt fuer
   JEDES Gehirn, weil die Durchsetzung in der gemeinsamen Provider-Basis sitzt. NEU `assistant/kraftstufe.py`

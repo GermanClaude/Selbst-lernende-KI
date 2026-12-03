@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Nova">
+  <defs>
+    <linearGradient id="nv-star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b9b2ff"/>
+      <stop offset="0.5" stop-color="#8b7bff"/>
+      <stop offset="1" stop-color="#c56bff"/>
+    </linearGradient>
+    <radialGradient id="nv-core" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nv-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8b7bff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8b7bff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- weiches Leuchten -->
+  <circle cx="64" cy="64" r="56" fill="url(#nv-glow)"/>
+  <!-- feine, strahlenfoermige Lichter (Nova = aufleuchtender Stern) -->
+  <g stroke="url(#nv-star)" stroke-width="2.4" stroke-linecap="round" opacity="0.55">
+    <line x1="64" y1="18" x2="64" y2="30"/>
+    <line x1="64" y1="98" x2="64" y2="110"/>
+    <line x1="18" y1="64" x2="30" y2="64"/>
+    <line x1="98" y1="64" x2="110" y2="64"/>
+    <line x1="34" y1="34" x2="41" y2="41"/>
+    <line x1="87" y1="87" x2="94" y2="94"/>
+    <line x1="94" y1="34" x2="87" y2="41"/>
+    <line x1="41" y1="87" x2="34" y2="94"/>
+  </g>
+  <!-- Nova-Stern (4-strahliger Funke) -->
+  <path d="M64 20 Q71 57 108 64 Q71 71 64 108 Q57 71 20 64 Q57 57 64 20 Z" fill="url(#nv-star)"/>
+  <!-- heiss leuchtender Kern -->
+  <circle cx="64" cy="64" r="20" fill="url(#nv-core)"/>
+  <!-- kleiner Zweitfunke -->
+  <path d="M97 24 Q100 35 111 38 Q100 41 97 52 Q94 41 83 38 Q94 35 97 24 Z" fill="#ffffff" opacity="0.9"/>
+</svg>
