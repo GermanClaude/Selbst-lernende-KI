@@ -1132,3 +1132,26 @@ def test_failed_update_is_told_at_the_next_start(app):
     events = _events_until(server, "notice")
     assert "nicht eingesetzt" in events[-1]["text"] and events[-1]["level"] == "warn"
     assert ctl.updater.take_install_failure() is None  # nur einmal
+
+
+def test_rechnungszettel_erscheint_einmal_bei_grosser_aufgabe(app):
+    # Mehr als 3 Werkzeugschritte -> genau EIN Rechnungszettel mit ehrlichen Angaben (nichts erfunden).
+    script = [(anthro_msg([tool_use_block("system_info", f"t{i}", {})], stop_reason="tool_use"), [])
+              for i in range(4)] + [(anthro_msg([text_block("fertig")]), [])]
+    server = app(script, safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "mach ganz viel"})
+    events = _events_until(server, "done")
+    rech = [e for e in events if e["type"] == "rechnung"]
+    assert len(rech) == 1                              # genau EINMAL
+    text = rech[0]["text"]
+    assert "Werkzeugschritte" in text and "Tokens" in text   # ehrliche Angaben, nichts erfunden
+    assert "4 Werkzeugschritte" in text                      # die echten Schritte
+
+
+def test_kein_rechnungszettel_bei_kleiner_aufgabe(app):
+    script = [(anthro_msg([tool_use_block("system_info", "t1", {})], stop_reason="tool_use"), []),
+              (anthro_msg([text_block("fertig")]), [])]
+    server = app(script, safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "nur kurz"})
+    events = _events_until(server, "done")
+    assert not [e for e in events if e["type"] == "rechnung"]   # zu klein -> kein Zettel

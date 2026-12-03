@@ -1,10 +1,9 @@
-"""Werkzeug-Budget + Kraftstufe (Auftrag 7, Punkt 1).
+"""Kraftstufe (nur Denk-Tiefe/Antwortlaenge) + unbegrenzte Werkzeuge.
 
-Prueft die reine Logik, das Laden/Speichern, den System-Prompt-Block und - am wichtigsten -
-die harte Durchsetzung in BEIDEN Provider-Schleifen (DeepSeek-Muster = 9 Gehirne, Anthropic = Claude).
+Korrektur 03.12.2026: Es gibt KEIN Werkzeug-Budget mehr. Die Kraftstufe steuert nur das WIE
+(knapp/gruendlich) ueber einen System-Prompt-Block, NICHT die Zahl der Werkzeugaufrufe. Einzige
+Bremse ist die Sackgassen-Erkennung (siehe test_sackgasse.py) - sie haelt NIE an.
 """
-from pathlib import Path
-
 from assistant import kraftstufe as K
 from assistant.config import load_config
 from assistant.memory import Memory
@@ -29,28 +28,13 @@ def test_normalisiere_stufe():
     assert K.normalisiere_stufe(None) == "normal"
 
 
-def test_budget_klemmen():
-    assert K.budget_klemmen(6) == 6
-    assert K.budget_klemmen(0) == 0        # unbegrenzt
-    assert K.budget_klemmen(-5) == 0
-    assert K.budget_klemmen(99) == K.BUDGET_MAX
-    assert K.budget_klemmen("abc") == K.BUDGET_STANDARD
-
-
-def test_budget_fuer_stufe_und_rueckweg():
-    assert K.budget_fuer_stufe("sparflamme") == 3
-    assert K.budget_fuer_stufe("normal") == 6
-    assert K.budget_fuer_stufe("volle_kraft") == 15
-    assert K.stufe_fuer_budget(3) == "sparflamme"
-    assert K.stufe_fuer_budget(15) == "volle_kraft"
-    assert K.stufe_fuer_budget(7) is None   # benutzerdefiniert
-
-
-def test_anzeige_und_satz():
-    assert K.anzeige(2, 6) == "Werkzeuge 2/6"
-    assert K.anzeige(2, 0) == "Werkzeuge 2"   # unbegrenzt
-    satz = K.budget_satz(6)
-    assert "6/6" in satz and "weitermachen" in satz.lower()
+def test_skala_und_anzeige():
+    assert K.stufe_nr("sparflamme") == 1
+    assert K.stufe_nr("normal") == 2
+    assert K.stufe_nr("volle_kraft") == 3
+    assert K.skala("normal") == {"stufe": "normal", "label": "Normalbetrieb", "nr": 2, "von": 3}
+    assert "2/3" in K.skala_text("normal")
+    assert K.anzeige(4) == "Werkzeuge 4"          # nur ein Zaehler, keine Obergrenze
 
 
 def test_prompt_block_nur_abweichende_stufen():
@@ -59,39 +43,49 @@ def test_prompt_block_nur_abweichende_stufen():
     assert "VOLLE KRAFT" in K.prompt_block("volle_kraft")
 
 
+def test_kein_budget_mehr_in_der_api():
+    for weg in ("budget_fuer_stufe", "budget_klemmen", "budget_satz", "stufe_fuer_budget",
+                "BUDGET_SKIP", "BUDGET_MAX", "BUDGET_STANDARD"):
+        assert not hasattr(K, weg), f"{weg} sollte entfernt sein"
+    # Die Kraftstufe traegt auch kein 'budget'-Feld mehr.
+    assert all("budget" not in daten for daten in K.STUFEN.values())
+
+
 # -- Laden / Normalisieren ---------------------------------------------------
 def test_defaults():
     cfg = load_config()
-    assert cfg.conversation.werkzeug_budget == 6
     assert cfg.conversation.kraftstufe == "normal"
+    assert cfg.conversation.sackgasse is True
+    assert not hasattr(cfg.conversation, "werkzeug_budget")   # Budget-Feld ist weg
 
 
-def test_load_config_klemmt_und_normalisiert(tmp_path):
+def test_alte_settings_werden_ignoriert(tmp_path):
     cfgdir = tmp_path / "config"
     cfgdir.mkdir()
+    # Ein altes settings.toml mit werkzeug_budget darf NICHT mehr greifen und auch nicht abstuerzen.
     (cfgdir / "settings.toml").write_text(
         "[conversation]\nwerkzeug_budget = 99\nkraftstufe = \"voll\"\n", encoding="utf-8")
     cfg = load_config(tmp_path)
-    assert cfg.conversation.werkzeug_budget == K.BUDGET_MAX   # 99 -> 20
-    assert cfg.conversation.kraftstufe == "volle_kraft"       # "voll" -> volle_kraft
+    assert cfg.conversation.kraftstufe == "volle_kraft"        # "voll" -> normalisiert
+    assert not hasattr(cfg.conversation, "werkzeug_budget")    # alter Schluessel wird ignoriert
 
 
-# -- Einstellungen-Panel: Kopplung Kraftstufe <-> Budget ---------------------
-def test_einstellungen_kraftstufe_setzt_budget(tmp_path):
+# -- Einstellungen-Panel -----------------------------------------------------
+def test_einstellungen_kraftstufe_nur_stufe(tmp_path):
     from assistant import einstellungen
     cfg = load_config(tmp_path)
     res = einstellungen.schreiben(tmp_path, cfg, "conversation", "kraftstufe", "sparflamme")
     assert res["ok"] and res["wert"] == "sparflamme"
     assert cfg.conversation.kraftstufe == "sparflamme"
-    assert cfg.conversation.werkzeug_budget == 3    # Kraftstufe setzt zugleich das Budget
+    assert not hasattr(cfg.conversation, "werkzeug_budget")    # kein Budget-Nebeneffekt mehr
 
 
-def test_einstellungen_budget_wird_geklemmt(tmp_path):
+def test_einstellungen_sackgasse_schalter(tmp_path):
     from assistant import einstellungen
     cfg = load_config(tmp_path)
-    res = einstellungen.schreiben(tmp_path, cfg, "conversation", "werkzeug_budget", 50)
-    assert res["ok"] and res["wert"] == K.BUDGET_MAX
-    assert cfg.conversation.werkzeug_budget == K.BUDGET_MAX
+    res = einstellungen.schreiben(tmp_path, cfg, "conversation", "sackgasse", False)
+    assert res["ok"] and res["wert"] is False
+    assert cfg.conversation.sackgasse is False
 
 
 # -- System-Prompt -----------------------------------------------------------
@@ -106,7 +100,7 @@ def test_system_prompt_bekommt_kraftstufe(tmp_path):
     mem.close()
 
 
-# -- Durchsetzung DeepSeek (= 9 OpenAI-kompatible Gehirne) -------------------
+# -- Durchsetzung DeepSeek (= OpenAI-kompatible Gehirne) ---------------------
 def _ds(tmp_path, scripted):
     cfg = load_config(tmp_path)
     cfg.provider.aktiv = "deepseek"
@@ -122,39 +116,28 @@ def _ds_tool_turn():
     return [ds_toolcall_chunk(0, tid="c", name="system_info", args_fragment="{}"), ds_usage_chunk()]
 
 
-def test_deepseek_budget_haelt_an(tmp_path):
-    # Jede Runde will ein Werkzeug; Budget 3 -> nach genau 3 Aufrufen Schluss mit klarem Satz.
-    scripted = [_ds_tool_turn() for _ in range(6)]
+def test_deepseek_viele_werkzeuge_laufen_ohne_stopp(tmp_path):
+    # 22 Werkzeugschritte am Stueck + Schlusstext: ALLE laufen durch, kein Anhalten, kein Budget-Satz.
+    scripted = [_ds_tool_turn() for _ in range(22)] + [[ds_text_chunk("fertig"), ds_usage_chunk()]]
     prov, mem = _ds(tmp_path, scripted)
-    out = prov.respond("mach was", werkzeug_budget=3)
+    out = prov.respond("mach ganz viel", sackgasse=True)
     tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
-    assert len(tool_msgs) == 3                 # harte Grenze eingehalten
-    assert prov.budget_voll is True
-    assert "3/3" in out and "weitermachen" in out.lower()
+    assert len(tool_msgs) == 22                 # unbegrenzt - keine Obergrenze gegriffen
+    assert "fertig" in out
+    assert "weitermachen" not in out.lower() and "budget" not in out.lower()
+    # Dieselben Aufrufe im Kreis -> Sackgasse wurde bemerkt, hat aber NICHT gebremst.
+    assert prov._sackgasse.notizen
     mem.close()
 
 
-def test_deepseek_budget_aus_laeuft_durch(tmp_path):
-    # Budget 0 (aus): arbeitet bis zur Textantwort, kein Budget-Satz.
-    scripted = [_ds_tool_turn(), _ds_tool_turn(), [ds_text_chunk("fertig"), ds_usage_chunk()]]
+def test_deepseek_sackgasse_abschaltbar(tmp_path):
+    scripted = [_ds_tool_turn() for _ in range(5)] + [[ds_text_chunk("ok"), ds_usage_chunk()]]
     prov, mem = _ds(tmp_path, scripted)
-    out = prov.respond("mach was", werkzeug_budget=0)
-    assert prov.budget_voll is False
-    assert "fertig" in out and "weitermachen" not in out.lower()
-    mem.close()
-
-
-def test_deepseek_budget_pro_einzelaufruf_im_batch(tmp_path):
-    # Zwei parallele Werkzeuge in EINER Runde, Budget 1: erstes laeuft, zweites wird uebersprungen.
-    turn = [ds_toolcall_chunk(0, tid="a", name="system_info", args_fragment="{}"),
-            ds_toolcall_chunk(1, tid="b", name="system_info", args_fragment="{}"),
-            ds_usage_chunk()]
-    prov, mem = _ds(tmp_path, [turn, [ds_text_chunk("x"), ds_usage_chunk()]])
-    prov.respond("mach was", werkzeug_budget=1)
+    prov.respond("mach was", sackgasse=False)
     tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
-    assert len(tool_msgs) == 2                                  # beide beantwortet (API-Pflicht)
-    assert any(m["content"] == K.BUDGET_SKIP for m in tool_msgs)  # aber einer NICHT ausgefuehrt
-    assert prov.budget_voll is True
+    assert len(tool_msgs) == 5
+    assert not prov._sackgasse.notizen                       # aus = kein Hinweis
+    assert all("Sackgasse" not in str(m["content"]) for m in tool_msgs)
     mem.close()
 
 
@@ -169,12 +152,13 @@ def _anth(tmp_path, scripted):
     return prov, mem
 
 
-def test_anthropic_budget_haelt_an(tmp_path):
+def test_anthropic_viele_werkzeuge_laufen_ohne_stopp(tmp_path):
     tool_turn = (anthro_msg([tool_use_block("system_info", "t", {})], stop_reason="tool_use"), [])
-    scripted = [tool_turn for _ in range(5)]
+    end_turn = (anthro_msg([text_block("fertig")], stop_reason="end_turn"), [])
+    scripted = [tool_turn for _ in range(22)] + [end_turn]
     prov, mem = _anth(tmp_path, scripted)
-    out = prov.respond("mach was", werkzeug_budget=2)
-    assert prov.client.messages.calls == 2     # nach 2 Werkzeug-Runden Schluss
-    assert prov.budget_voll is True
-    assert "2/2" in out and "weitermachen" in out.lower()
+    out = prov.respond("mach ganz viel", sackgasse=True)
+    assert prov.client.messages.calls == 23       # 22 Werkzeug-Runden + Schlussrunde, kein Stopp
+    assert "fertig" in out
+    assert prov._sackgasse.notizen                # Sackgasse bemerkt, aber nicht gebremst
     mem.close()

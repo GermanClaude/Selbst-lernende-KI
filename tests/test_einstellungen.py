@@ -27,9 +27,9 @@ def test_schreiben_choice_validiert(tmp_path):
 
 def test_schreiben_int_grenzen(tmp_path):
     cfg = load_config(tmp_path)
-    r = E.schreiben(tmp_path, cfg, "conversation", "max_werkzeug_runden", "5")
-    assert r["ok"] and r["wert"] == 5 and cfg.conversation.max_werkzeug_runden == 5
-    assert not E.schreiben(tmp_path, cfg, "conversation", "max_werkzeug_runden", "abc")["ok"]
+    r = E.schreiben(tmp_path, cfg, "conversation", "compact_after_messages", "5")
+    assert r["ok"] and r["wert"] == 5 and cfg.conversation.compact_after_messages == 5
+    assert not E.schreiben(tmp_path, cfg, "conversation", "compact_after_messages", "abc")["ok"]
 
 
 def test_gefaehrliche_oder_unbekannte_einstellung_abgelehnt(tmp_path):

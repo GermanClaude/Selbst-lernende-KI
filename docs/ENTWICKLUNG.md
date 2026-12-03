@@ -16,6 +16,34 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.86.0 (Auftrag 8 "James-Ideen", Prioritaet 1 P1.1-P1.4 - eigene Umsetzung, KEIN Code/Text uebernommen):**
+  Additiv + eine Verhaltensaenderung (kein Werkzeug-Limit mehr). Statusdetails: `workspace/auftrag-james/CLAUDE-STATUS.md`.
+  - **P1.1 Werkzeuge unbegrenzt + Sackgassen-Erkennung statt Budget.** Werkzeug-Budget komplett entfernt
+    (keine Zahlengrenze, kein Stopp, keine Rueckfrage, auch nicht im AFK). NEU `assistant/sackgasse.py`:
+    `Sackgasse(aktiv, schwelle=3)` mit `signatur(name,args)` (json sort_keys + sha256), `ergebnis_marke(output)`,
+    `beobachte(name,args,output)->str|None` - gibt NUR einen Hinweis zurueck, wenn DERSELBE Aufruf mit
+    DEMSELBEN Ergebnis die Schwelle erreicht; haelt NIE an. `providers/base.py`: `_sackgasse_start(aktiv)` +
+    `_sackgasse_pruefen(name,args,output)` (ersetzt die alten `_budget_*`); deepseek/anthropic haengen den
+    Hinweis an die Werkzeugausgabe (`output = f"{output}{hinweis}"`), ollama reicht `sackgasse` durch.
+    `brain.respond`: `sackgasse_an = getattr(conv,"sackgasse",True)`, kein budget-Break mehr. `config.py`:
+    `werkzeug_budget` raus, `sackgasse: bool = True` rein. `einstellungen.py` SCHEMA: budget + max_werkzeug_runden
+    raus, `conversation.sackgasse` rein. `kraftstufe.py`: alles zu "budget" entfernt (nur noch label/stufe_nr/
+    beschreibung/prompt + `skala`/`anzeige`). `cli.py`: `/budget` zeigt nur noch "unbegrenzt" + Sackgassen-Status.
+  - **P1.2 Rechnungszettel.** NEU `assistant/rechnungszettel.py`: `ist_gross(schritte,dauer_s)` (>3 Schritte ODER
+    >=30 s), `zettel(...)->str|None` (ehrlich: fehlende Zahl -> "unbekannt", kostenlos -> "kostenlos", Agenten
+    sortiert/ohne Doppelte). `controller.py`: misst Schritte/Zeit/Tokens/Kosten/Agenten pro Antwort und sendet
+    nach grossen Aufgaben genau EIN `{"type":"rechnung","text":...}`-Event; `app.js` rendert es als Info-Zeile.
+  - **P1.3 Kraftstufe von der Werkzeugzahl entkoppelt** (siehe P1.1 kraftstufe.py): steuert nur Denk-Tiefe & Laenge.
+  - **P1.4 Aenderungsjournal mit Rueckgaengig.** NEU `assistant/journal.py`: `Journal(root)` unter `<arbeit>/.journal/`
+    (journal.jsonl + sicherungen/), `aufzeichnen(pfad,aktion,grund,vorher,nachher)` sichert den alten Stand,
+    `zurueck(nr)` stellt byte-genau wieder her (oder verschiebt eine Neuanlage in die Sicherung - nie hartes
+    Loeschen), `protokolliere(...)` ist die fehlertolerante Hilfe. `tools/filesystem.py`: schreiben/anhaengen/
+    bearbeiten/loeschen rufen `_journal_merken(...)`. `cli.py`: `/journal` (Liste) + `/journal zurueck <nr>`.
+    `server.py`: POST `/api/journal` -> `controller.journal_aktion(body)` (fuer den spaeteren Protokoll-Reiter, P3).
+  - FALLE: `max_werkzeug_runden` ist aus dem Einstellungen-SCHEMA raus -> `test_einstellungen.test_schreiben_int_grenzen`
+    nutzt jetzt `compact_after_messages` als Beispiel-Int. Voll: 2144 passed, 27 skipped (1 Netz-Test flaky WinError 10054).
+  - OFFEN in Auftrag 8: Prioritaet 2 (P2.1 Freigabe-Ablaufdatum, P2.2 Signaturpruefung externer Programme,
+    P2.3 Kontingent/Kostenwarnung), Prioritaet 3 (UI P3.1-P3.5, inkl. Protokoll-Reiter fuers Journal).
 - **1.85.0 (AFK-Modus: Nachrichten als Zusatz-Auftraege statt Beenden, Nutzerwunsch):** Additiv.
   Verhaltensaenderung: eine normale Nachricht im laufenden AFK beendet ihn NICHT mehr, sondern ist ein
   Zusatz-Auftrag; Ende nur per Knopf "Ich bin zurueck" (POST /api/afk {action:"stop"}, war schon da)

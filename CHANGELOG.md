@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.86.0 – 2026-12-03
+
+- **Werkzeuge ohne Limit – aber mit Schutz vor Endlosschleifen.** Nova darf jetzt in einer Antwort **so viele Schritte machen, wie die Aufgabe braucht** – es gibt keine Zahlengrenze mehr und kein „Budget", auch nicht, wenn sie allein weiterarbeitet. Damit sie sich dabei nicht im Kreis dreht, gibt es eine **Sackgassen-Erkennung**: Versucht sie immer wieder genau dasselbe mit genau demselben Ergebnis, bekommt sie einen Hinweis, wechselt den Ansatz und macht weiter – **angehalten wird sie nie**. Viele *verschiedene* Schritte sind nie ein Grund zu bremsen. Abschaltbar in den Einstellungen (*Sackgassen-Erkennung*).
+- **Kraftstufe heißt wieder nur Denk-Tiefe.** Die Kraftstufe (Sparflamme / Normal / Volle Kraft) steuert jetzt **nur noch, wie gründlich Nova nachdenkt und wie ausführlich sie antwortet** – sie begrenzt nicht mehr die Zahl der Werkzeuge.
+- **Rechnungszettel nach größeren Aufgaben.** Nach einer größeren Aufgabe (viele Schritte oder längere Arbeit) schreibt Nova eine kurze, **ehrliche Schlusszeile**: wie viele Schritte, wie lange, wie viele Tokens und – wenn bekannt – die Kosten. Fehlt eine Zahl, steht da ehrlich „unbekannt" statt einer erfundenen Null; bei kostenlosen Modellen steht „kostenlos".
+- **Änderungsjournal mit Rückgängig.** Jede Dateiänderung, die Nova vornimmt (schreiben, anhängen, bearbeiten, löschen), wird mitgeschrieben – mit dem alten Stand in einer Sicherung. Du kannst **jede einzelne Änderung byte-genau zurücknehmen** (im Terminal `/journal` und `/journal zurueck <nr>`). Gelöscht wird dabei nie etwas hart: Zurücknehmen stellt den alten Stand wieder her oder legt eine neu angelegte Datei in die Sicherung.
+
 ## 1.85.0 – 2026-12-03
 
 - **AFK-Modus: dazwischenreden, ohne ihn zu beenden.** Bisher hat jede Nachricht während des AFK-Modus bedeutet „ich bin zurück" und alles gestoppt. Jetzt ist das anders:

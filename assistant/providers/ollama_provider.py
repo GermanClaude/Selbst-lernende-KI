@@ -147,7 +147,7 @@ class OllamaProvider(DeepSeekProvider):
     # -- Hauptschleife ------------------------------------------------------
     def respond(self, user_text: str, on_text: StreamFn | None = None, max_tool_rounds: int | None = None,
                 announce_limit: bool = True, allow_tools: bool = True, bilder: list | None = None,
-                werkzeug_budget: int | None = None) -> str:
+                sackgasse: bool = True) -> str:
         self.hit_limit = False
         self._client_pruefen()
         if self.client is not None:
@@ -168,7 +168,7 @@ class OllamaProvider(DeepSeekProvider):
         kwargs = {"bilder": bilder} if bilder else {}
         return super().respond(user_text, on_text=on_text, max_tool_rounds=max_tool_rounds,
                                announce_limit=announce_limit, allow_tools=allow_tools,
-                               werkzeug_budget=werkzeug_budget, **kwargs)
+                               sackgasse=sackgasse, **kwargs)
 
     def _think_level(self) -> str:
         if self._thinking_off or "thinking" not in self._caps_or_empty():

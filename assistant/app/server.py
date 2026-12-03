@@ -798,6 +798,8 @@ class AppServer:
                     return self._json(ctl.stimme_api(body))
                 if url.path == "/api/update":
                     return self._json(ctl.check_update_now())
+                if url.path == "/api/journal":         # Aenderungsjournal: liste / zuruecknehmen (P1.4)
+                    return self._json(ctl.journal_aktion(body or {}))
                 if url.path == "/api/ollama/laden":
                     return self._json(ctl.ollama_laden(body))
                 if url.path == "/api/ollama/abbrechen":

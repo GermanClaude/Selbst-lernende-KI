@@ -1,62 +1,53 @@
-"""Werkzeug-Budget und Kraftstufe (Auftrag 7, Punkt 1 - Hauptwunsch).
+"""Kraftstufe: ein Schalter fuer "sparsam <-> volle Kraft".
 
-Reine Logik ohne Seiteneffekte, damit leicht testbar und von ueberall nutzbar:
+Reine Logik ohne Seiteneffekte, damit leicht testbar und von ueberall nutzbar.
 
-* Werkzeug-Budget = harte Obergrenze, wie viele EINZELNE Werkzeugaufrufe die KI in EINER
-  Antwort (normaler Chat) hoechstens machen darf, bevor sie anhaelt und fragt, ob sie
-  weitermachen soll. Standard 6, sinnvoll 1..20, 0 = unbegrenzt. Gilt fuer JEDES Gehirn,
-  weil die Durchsetzung in der gemeinsamen Provider-Schleife sitzt.
-* Kraftstufe = Sammelprofil. Es setzt das Budget UND steuert zusaetzlich ueber einen
-  System-Prompt-Block, wie knapp bzw. gruendlich die KI arbeitet (Denk-Tiefe/Antwortlaenge).
-  Drei Stufen: Sparflamme (3), Normalbetrieb (6), Volle Kraft (15).
+WICHTIG (Korrektur 03.12.2026): Die Kraftstufe steuert NUR das WIE - Denk-Tiefe und
+Antwortlaenge - ueber einen System-Prompt-Block. Sie begrenzt NICHT die Zahl der
+Werkzeugaufrufe. Es gibt kein Werkzeug-Budget mehr: Nova darf so viele Werkzeuge nutzen,
+wie die Aufgabe braucht (siehe assistant/sackgasse.py fuer die einzige, zahllose Bremse -
+die Sackgassen-Erkennung).
 
-Hinweis: Der Prompt-Block aendert nur das WIE (knapp/gruendlich). Die harte Grenze ist das
-Budget - die greift bei jedem Gehirn gleich, egal was im Prompt steht.
+Drei Stufen:
+* Sparflamme      - schnell + knapp (denkt knapp, antwortet kurz)
+* Normalbetrieb   - ausgewogen (Standard, kein Zusatz)
+* Volle Kraft     - sehr gruendlich + ausfuehrlich
 """
 from __future__ import annotations
 
-BUDGET_MIN = 1
-BUDGET_MAX = 20
-BUDGET_STANDARD = 6
-
 STANDARD = "normal"
-
-# Kurzer Hinweis, der als Werkzeug-Ergebnis zurueckkommt, wenn ein Aufruf das Budget
-# gesprengt haette und deshalb NICHT ausgefuehrt wurde (die API braucht trotzdem eine Antwort
-# auf jeden angefragten Aufruf).
-BUDGET_SKIP = "Werkzeug-Budget erreicht - dieser Aufruf wurde nicht mehr ausgefuehrt."
 
 _SPARFLAMME_PROMPT = (
     "=== KRAFTSTUFE: SPARFLAMME ===\n"
-    "Arbeite betont sparsam. Nimm den kuerzesten Weg, nutze moeglichst wenige Werkzeuge, denke "
-    "knapp statt ausfuehrlich und halte die Antwort kurz und auf den Punkt. Lies nur, was du "
-    "wirklich brauchst, und verzichte auf ausschweifende Erklaerungen.\n\n"
+    "Arbeite betont sparsam im DENKEN und in der ANTWORT (nicht bei den Werkzeugen - die bleiben "
+    "unbegrenzt). Nimm den kuerzesten Gedankenweg, denke knapp statt ausfuehrlich und halte die "
+    "Antwort kurz und auf den Punkt. Verzichte auf ausschweifende Erklaerungen.\n\n"
 )
 _VOLLE_KRAFT_PROMPT = (
     "=== KRAFTSTUFE: VOLLE KRAFT ===\n"
-    "Du darfst dir Zeit und Raum nehmen: gruendlich nachdenken, ruhig mehrere Werkzeuge "
-    "einsetzen, Dinge sorgfaeltig pruefen und eine ausfuehrliche, vollstaendige Antwort geben. "
-    "Vollstaendigkeit und Qualitaet gehen hier vor Knappheit.\n\n"
+    "Du darfst dir Zeit und Raum nehmen: gruendlich nachdenken, Dinge sorgfaeltig pruefen und eine "
+    "ausfuehrliche, vollstaendige Antwort geben. Vollstaendigkeit und Qualitaet gehen hier vor "
+    "Knappheit.\n\n"
 )
 
-# Reihenfolge = Anzeige-Reihenfolge (sparsam -> stark).
+# Reihenfolge = Anzeige-Reihenfolge (sparsam -> stark). stufe_nr 1..3 fuer die kleine Skala.
 STUFEN: dict[str, dict] = {
     "sparflamme": {
         "label": "Sparflamme",
-        "budget": 3,
-        "beschreibung": "Wenig Werkzeuge, knappe Antworten - spart Token und Zeit.",
+        "stufe_nr": 1,
+        "beschreibung": "Knappes Denken, kurze Antworten - schnell. (Werkzeuge bleiben unbegrenzt.)",
         "prompt": _SPARFLAMME_PROMPT,
     },
     "normal": {
         "label": "Normalbetrieb",
-        "budget": BUDGET_STANDARD,
+        "stufe_nr": 2,
         "beschreibung": "Ausgewogen - der Standard.",
         "prompt": "",
     },
     "volle_kraft": {
         "label": "Volle Kraft",
-        "budget": 15,
-        "beschreibung": "Viele Werkzeuge erlaubt, gruendlich und ausfuehrlich.",
+        "stufe_nr": 3,
+        "beschreibung": "Sehr gruendliches Denken, ausfuehrliche Antworten. (Werkzeuge bleiben unbegrenzt.)",
         "prompt": _VOLLE_KRAFT_PROMPT,
     },
 }
@@ -76,31 +67,13 @@ def normalisiere_stufe(stufe) -> str:
     return s if s in STUFEN else STANDARD
 
 
-def budget_klemmen(n) -> int:
-    """Budget auf einen gueltigen Wert bringen: 0 = unbegrenzt, sonst 1..20."""
-    try:
-        n = int(n)
-    except (TypeError, ValueError):
-        return BUDGET_STANDARD
-    if n <= 0:
-        return 0
-    return max(BUDGET_MIN, min(BUDGET_MAX, n))
-
-
-def budget_fuer_stufe(stufe) -> int:
-    return int(STUFEN[normalisiere_stufe(stufe)]["budget"])
-
-
 def label(stufe) -> str:
     return STUFEN[normalisiere_stufe(stufe)]["label"]
 
 
-def stufe_fuer_budget(n) -> str | None:
-    """Welche Stufe hat genau dieses Budget? (sonst None = benutzerdefiniert)"""
-    for key, data in STUFEN.items():
-        if data["budget"] == n:
-            return key
-    return None
+def stufe_nr(stufe) -> int:
+    """Platz der Stufe auf der Skala: 1 (Sparflamme) .. 3 (Volle Kraft)."""
+    return int(STUFEN[normalisiere_stufe(stufe)]["stufe_nr"])
 
 
 def prompt_block(stufe) -> str:
@@ -108,14 +81,18 @@ def prompt_block(stufe) -> str:
     return STUFEN[normalisiere_stufe(stufe)]["prompt"]
 
 
-def anzeige(benutzt: int, budget: int) -> str:
-    """Kleine Skala fuer die Statuszeile, z.B. 'Werkzeuge 2/6' (0 = unbegrenzt: 'Werkzeuge 2')."""
-    if budget and int(budget) > 0:
-        return f"Werkzeuge {int(benutzt)}/{int(budget)}"
+def skala(stufe) -> dict:
+    """Kleine Skala fuer die Statuszeile (nicht als Modellname): welche Stufe von 3."""
+    s = normalisiere_stufe(stufe)
+    return {"stufe": s, "label": label(s), "nr": stufe_nr(s), "von": len(STUFEN)}
+
+
+def skala_text(stufe) -> str:
+    """Dieselbe Skala als kurzer Text fuers Terminal, z.B. 'Kraft: Normalbetrieb (2/3)'."""
+    s = skala(stufe)
+    return f"Kraft: {s['label']} ({s['nr']}/{s['von']})"
+
+
+def anzeige(benutzt: int) -> str:
+    """Kleine Werkzeug-Anzeige fuer die Statuszeile - NUR ein Zaehler, keine Obergrenze mehr."""
     return f"Werkzeuge {int(benutzt)}"
-
-
-def budget_satz(budget: int) -> str:
-    """Der klare Satz, mit dem Nova am Budget anhaelt (statt stumm weiterzumachen)."""
-    return (f"Werkzeug-Budget erreicht ({int(budget)}/{int(budget)}) - soll ich weitermachen? "
-            "Schreib einfach 'weiter', dann bleibe ich mit weiteren Schritten dran.")

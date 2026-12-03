@@ -114,9 +114,9 @@ class AnthropicProvider(LLMProvider):
         announce_limit: bool = True,
         allow_tools: bool = True,
         bilder: list | None = None,
-        werkzeug_budget: int | None = None,
+        sackgasse: bool = True,
     ) -> str:
-        self._budget_start(werkzeug_budget)
+        self._sackgasse_start(sackgasse)
         start = len(self.messages)
         if bilder:
             # Einmal beim Ankommen gebaut und danach nie mehr veraendert (append-only).
@@ -184,17 +184,16 @@ class AnthropicProvider(LLMProvider):
             for i, block in enumerate(tool_uses):
                 if truncated and i == len(tool_uses) - 1:
                     output, is_error = TRUNCATED_TOOL_ERROR, True
-                elif not self._budget_frei():
-                    # Werkzeug-Budget erreicht: diesen Aufruf NICHT mehr ausfuehren (jeder tool_use
-                    # braucht trotzdem ein tool_result, sonst lehnt die API die naechste Anfrage ab).
-                    from .. import kraftstufe
-                    output, is_error = kraftstufe.BUDGET_SKIP, False
                 else:
-                    self._budget_zaehlen()
+                    # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
                     if on_text:
                         _det = werkzeug_detail(block.name, block.input)
                         on_text(f"\n  … nutze Werkzeug: {block.name}{(' · ' + _det) if _det else ''}\n")
                     output, is_error = self._exec_tool(block.name, block.input)
+                    # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
+                    hinweis = self._sackgasse_pruefen(block.name, block.input, output)
+                    if hinweis:
+                        output = f"{output}{hinweis}" if isinstance(output, str) else output
                 tool_results.append(
                     {
                         "type": "tool_result",
@@ -204,13 +203,6 @@ class AnthropicProvider(LLMProvider):
                     }
                 )
             self.messages.append({"role": "user", "content": tool_results})
-            if self._budget_voll():
-                # Werkzeug-Budget erreicht: klar anhalten und fragen, statt weiterzumachen.
-                satz = self._budget_satz()
-                final_parts.append(satz)
-                if on_text:
-                    on_text("\n" + satz + "\n")
-                break
         else:
             # Schritt-Limit erreicht: Bescheid geben statt stumm aufzuhoeren.
             self.hit_limit = True

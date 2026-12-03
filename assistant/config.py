@@ -545,14 +545,14 @@ class ConversationSettings:
     # Beispiel: "deepseek ollama" oder "deepseek, strata". Nur Gehirne mit Schluessel oder lokale
     # (ollama/strata) springen ein. Bei nicht laufendem lokalem Gehirn kommt ein freundlicher Hinweis.
     fallback_kette: str = ""
-    # Werkzeug-Budget: so viele EINZELNE Werkzeugaufrufe darf die KI in EINER Antwort (normaler Chat)
-    # hoechstens machen, bevor sie anhaelt und fragt, ob sie weitermachen soll. Standard 6, sinnvoll
-    # 1..20, 0 = unbegrenzt. Gilt fuer JEDES Gehirn (Durchsetzung in der gemeinsamen Provider-Schleife).
-    # Betrifft nur den normalen Chat - AFK/Agenten/Live-Sehen haben ihre eigenen Grenzen.
-    # (Auftrag 7, Punkt 1 - Hauptwunsch von Master)
-    werkzeug_budget: int = 6
-    # Kraftstufe: Sammelprofil. Setzt das Budget und steuert zusaetzlich ueber den System-Prompt die
-    # Denk-Tiefe/Antwortlaenge. "sparflamme" (Budget 3, knapp), "normal" (6), "volle_kraft" (15, ausfuehrlich).
+    # Werkzeuge sind UNBEGRENZT (Korrektur 03.12.2026): kein Budget, keine Zahlengrenze pro Antwort,
+    # auch nicht im AFK-Modus. Nova nutzt so viele VERSCHIEDENE Werkzeuge, wie die Aufgabe braucht.
+    # Einzige Bremse: die Sackgassen-Erkennung (assistant/sackgasse.py). Sie begrenzt nicht die Menge,
+    # sondern stupst nur an, wenn sich DERSELBE Aufruf mit denselben Parametern und demselben Ergebnis
+    # im Kreis dreht. Hier nur der An/Aus-Schalter dafuer.
+    sackgasse: bool = True
+    # Kraftstufe: steuert NUR Denk-Tiefe/Antwortlaenge ueber einen System-Prompt-Block (NICHT die
+    # Werkzeugzahl). "sparflamme" (knapp), "normal" (Standard), "volle_kraft" (gruendlich/ausfuehrlich).
     kraftstufe: str = "normal"
 
 
@@ -1056,10 +1056,9 @@ def load_config(project_root: Path | None = None) -> Config:
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
     )
-    # Werkzeug-Budget / Kraftstufe auf gueltige Werte bringen (Auftrag 7, Punkt 1).
+    # Kraftstufe auf einen gueltigen Wert bringen (Werkzeuge sind unbegrenzt - kein Budget mehr).
     from . import kraftstufe as _kstufe
     cfg.conversation.kraftstufe = _kstufe.normalisiere_stufe(cfg.conversation.kraftstufe)
-    cfg.conversation.werkzeug_budget = _kstufe.budget_klemmen(cfg.conversation.werkzeug_budget)
     # Eingestelltes Gehirn ohne Schluessel, das andere hat einen (z.B. nur DEEPSEEK_API_KEY in
     # .env, aber aktiv = "claude"): automatisch das Gehirn nehmen, fuer das es einen Schluessel gibt.
     # Ollama braucht keinen Schluessel - es wird nur genommen, wenn du es selbst gewaehlt hast.

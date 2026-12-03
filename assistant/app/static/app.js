@@ -2931,6 +2931,7 @@
   function applyState(s) {
     if (!s || typeof s !== 'object') return;
     state = s;
+    updateStatus();   // Statuszeile (u.a. Kraftstufe-Skala) sofort aktualisieren
     const name = kiName();
     const letter = initial();
     sehenTitel();
@@ -3345,22 +3346,28 @@
     sendBtn.setAttribute('aria-label', label);
   }
 
-  // Kleine Werkzeug-Budget-Skala fuer die Statuszeile, z.B. " · Werkzeuge 2/6".
+  // Kleine Werkzeug-Anzeige fuer die Statuszeile - nur ein Zaehler, KEINE Obergrenze mehr.
   function wzSkala() {
     if (!wzBudget || !wzBudget.benutzt) return '';
-    return wzBudget.budget > 0
-      ? ' · Werkzeuge ' + wzBudget.benutzt + '/' + wzBudget.budget
-      : ' · Werkzeuge ' + wzBudget.benutzt;
+    return ' · Werkzeuge ' + wzBudget.benutzt;
+  }
+  // Kleine Kraftstufe-Skala fuer die Statuszeile (nicht der Modellname), z.B. " · ●●○ Normalbetrieb".
+  function kraftSkala() {
+    const k = state && state.kraftstufe;
+    if (!k || !k.von) return '';
+    let dots = '';
+    for (let i = 1; i <= k.von; i++) dots += (i <= k.nr ? '●' : '○');
+    return ' · ' + dots + ' ' + (k.label || '');
   }
   function updateStatus() {
     const st = byId('status');
     let s = 'ready';
-    let t = 'Bereit';
+    let t = 'Bereit' + kraftSkala();
     if (ended) { s = 'off'; t = 'Beendet'; }
     else if (!connected) { s = everConnected ? 'off' : 'connecting'; t = everConnected ? 'Getrennt' : 'Verbinde …'; }
     else if (voice.phase === 'recording' || voice.phase === 'starting' || voice.phase === 'remote') { s = 'rec'; t = 'Hört zu …'; }
     else if (voice.phase === 'stopping' || voice.phase === 'remote-rec') { s = 'busy'; t = 'Erkennt Sprache …'; }
-    else if (busy) { s = 'busy'; t = 'Arbeitet …' + wzSkala(); }
+    else if (busy) { s = 'busy'; t = 'Arbeitet …' + wzSkala() + kraftSkala(); }
     else if (speakingOn) { s = 'busy'; t = 'Liest vor …'; }
     st.dataset.s = s;
     byId('status-text').textContent = t;
@@ -12100,6 +12107,12 @@
         if (/^Live-Mitschrift/i.test(t)) jvSetupInfo(t, 'info');
         if (reply) reply.info(t);
         else addInfoLine(t); // ausserhalb einer Antwort keine leere Blase mit Tipp-Punkten
+        break;
+      }
+      case 'rechnung': {
+        // Ehrliche Schlusszeile nach groesseren Aufgaben (P1.2) - als dezente Info-Zeile.
+        const rt = String(ev.text || '');
+        if (reply) reply.info(rt); else addInfoLine(rt);
         break;
       }
       case 'done':

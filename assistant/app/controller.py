@@ -288,6 +288,7 @@ class AppController(CLI):
         usage = self.brain.usage
         _usd, eur = self.brain.cost()
         problem = self.voice_capture.problem() if self.config.voice.f2_aufnahme else None
+        from .. import kraftstufe as _kstufe
         return {
             "name": self.config.ki.name,
             "meaning": self.config.ki.bedeutung,
@@ -295,6 +296,8 @@ class AppController(CLI):
             "provider": self.config.active_provider,
             "model": self.config.active_model,
             "model_name": schoen(kurzbeschreibung(self.config)),
+            # Kleine Kraftstufe-Skala fuer die Statuszeile (nicht der Modellname): nr von von.
+            "kraftstufe": _kstufe.skala(self.config.conversation.kraftstufe),
             "busy": self.busy,
             "spur": self.spur,   # welche parallele Chat-Spur dieser Zustand ist ("haupt" = die urspruengliche)
             "max_bilder": max(1, int(self.config.bilder.max_bilder_pro_nachricht or 10)),
@@ -910,6 +913,7 @@ class AppController(CLI):
                 if m := _AGENT_TOOL.match(line):
                     self._event({"type": "tool", "name": m.group(2), "agent": m.group(1), "detail": m.group(3) or ""})
                     self._live_hook("tool")
+                    self._agenten_merken(m.group(1))          # beteiligte Agenten fuer den Rechnungszettel
                 elif m := _TOOL_LINE.match(line):
                     self._event({"type": "tool", "name": m.group(1), "agent": None, "detail": m.group(2) or ""})
                     self._live_hook("tool")
@@ -920,6 +924,7 @@ class AppController(CLI):
                 elif m := _AGENT_START.match(line):
                     self._event({"type": "agent", "phase": "start", "role": m.group(1), "task": m.group(2)})
                     self._live_hook("tool")
+                    self._agenten_merken(m.group(1))          # beteiligte Agenten fuer den Rechnungszettel
                 elif m := _AGENT_END.match(line):
                     self._event({"type": "agent", "phase": "end", "role": m.group(1), "task": ""})
                 elif m := _INFO_LINE.match(line):
@@ -2091,12 +2096,16 @@ class AppController(CLI):
             model_text = self._mit_fehler_hinweis(text, model_text)
         self._event({"type": "start"})
         self._answer_parts: list[str] = []
-        # Werkzeug-Budget-Skala fuer die Statuszeile (Auftrag 7, Punkt 1): nur im normalen Chat,
-        # nicht bei AFK-Schritten oder Live-Sehen (die haben eigene Grenzen).
+        # Werkzeug-Zaehler fuer die Statuszeile: nur ein Zaehler, KEINE Obergrenze mehr (Werkzeuge
+        # sind unbegrenzt). budget = 0 heisst "kein Limit" -> die Oberflaeche zeigt nur "Werkzeuge N".
         self._wz_benutzt = 0
-        self._wz_budget_anzeige = (int(getattr(self.config.conversation, "werkzeug_budget", 0) or 0)
-                                   if not sehen and not as_notice else 0)
-        self._event({"type": "budget", "benutzt": 0, "budget": self._wz_budget_anzeige})
+        self._wz_budget_anzeige = 0
+        self._event({"type": "budget", "benutzt": 0, "budget": 0})
+        # Rechnungszettel (P1.2): Start-Werte fuer die ehrliche Schlusszeile messen (nie geschaetzt).
+        self._agenten_namen = set()
+        _rz_start = time.perf_counter()
+        _rz_tok0 = int(getattr(self.brain.usage, "total_tokens", 0) or 0)
+        _rz_eur0 = round(self.brain.cost()[1], 6)
         try:
             self.brain.provider.quota_erschoepft = False   # frisch messen (fuer die Fallback-Kette)
         except Exception:  # noqa: BLE001
@@ -2159,11 +2168,38 @@ class AppController(CLI):
         self.history.append({"role": "assistant", "text": "".join(self._answer_parts) or answer,
                              "zeit": time.time()})   # zeit: nur fuer die Anzeige
         self._event({"type": "thinking", "on": False})
+        if not sehen and not as_notice:
+            self._rechnungszettel(_rz_start, _rz_tok0, _rz_eur0)   # P1.2: ehrliche Schlusszeile
         self._event({"type": "done"})
         self._last_answer = "".join(self._answer_parts) or answer
         speak = not as_notice or (sehen and self.sehen.regeln.sprechen)
         if self.voice_out.enabled and not self._jarvis_active() and speak:
             threading.Thread(target=self._speak_aloud, args=(answer,), daemon=True).start()
+
+    def _agenten_merken(self, name: str) -> None:
+        """Beteiligte Agenten dieser Antwort sammeln (fuer den Rechnungszettel P1.2)."""
+        name = str(name or "").strip()
+        if name and hasattr(self, "_agenten_namen"):
+            self._agenten_namen.add(name)
+
+    def _rechnungszettel(self, start_s: float, tok0: int, eur0: float) -> None:
+        """P1.2: ehrliche Schlusszeile nach groesseren Aufgaben - genau einmal, nie erfundene Werte.
+        Fehlt eine Zahl (z.B. Tokens bei lokalen Gehirnen), steht dort 'unbekannt' bzw. 'kostenlos'."""
+        from .. import rechnungszettel as RZ
+        schritte = int(getattr(self, "_wz_benutzt", 0) or 0)
+        dauer = max(0.0, time.perf_counter() - float(start_s or 0.0))
+        tok_delta = int(getattr(self.brain.usage, "total_tokens", 0) or 0) - int(tok0 or 0)
+        eur_delta = round(self.brain.cost()[1], 6) - round(float(eur0 or 0.0), 6)
+        kostenlos = bool(getattr(self.config, "kostenlos", False))
+        zeile = RZ.zettel(
+            schritte, dauer,
+            tokens=(tok_delta if tok_delta > 0 else None),            # 0/negativ -> "unbekannt"
+            kosten_eur=(round(eur_delta, 4) if (not kostenlos and eur_delta > 0) else None),
+            agenten=sorted(getattr(self, "_agenten_namen", set()) or set()),
+            kostenlos=kostenlos,
+        )
+        if zeile:
+            self._event({"type": "rechnung", "text": zeile})
 
     def _speak_aloud(self, answer: str) -> None:
         """Vorlesen am PC (Schalter 'Vorlesen') - die Sphaere spricht mit."""
@@ -3773,6 +3809,50 @@ class AppController(CLI):
         if root:
             aktivitaet.leeren(root)
         return {"ok": True}
+
+    # -- Aenderungsjournal (Auftrag 8, P1.4) -------------------------------------
+    def journal_aktion(self, body: dict) -> dict:
+        """Protokoll-Reiter: Dateiaenderungen auflisten und einzeln zuruecknehmen.
+
+        {"aktion":"liste"}         -> die letzten Eintraege (neueste zuerst).
+        {"aktion":"zurueck","nr":N} -> Eintrag N byte-genau zuruecknehmen.
+        Es wird nie etwas hart geloescht: Zuruecknehmen stellt aus der Sicherung wieder her oder
+        verschiebt eine neu angelegte Datei in die Sicherung.
+        """
+        from .. import journal as _journal
+        jrnl = _journal.Journal(self.permissions.workspace_root)
+        aktion = str((body or {}).get("aktion") or "liste")
+
+        if aktion in ("zurueck", "rueckgaengig", "undo"):
+            try:
+                nr = int((body or {}).get("nr"))
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "Welchen Eintrag? Bitte eine Nummer angeben."}
+            try:
+                res = jrnl.zurueck(nr)
+            except _journal.JournalFehler as fehler:
+                return {"ok": False, "error": str(fehler)}
+            res["eintraege"] = self._journal_liste(jrnl)
+            return res
+
+        return {"ok": True, "eintraege": self._journal_liste(jrnl)}
+
+    def _journal_liste(self, jrnl) -> list[dict]:
+        """Die letzten 50 Journal-Eintraege fuer die Oberflaeche aufbereiten (neueste zuerst)."""
+        eintraege = jrnl.eintraege()[-50:]
+        aus: list[dict] = []
+        for e in reversed(eintraege):
+            from pathlib import Path as _P
+            aus.append({
+                "nr": e.get("nr"),
+                "zeit": e.get("zeit"),
+                "aktion": e.get("aktion", ""),
+                "grund": e.get("grund", ""),
+                "datei": _P(str(e.get("pfad", "?"))).name,
+                "pfad": str(e.get("pfad", "")),
+                "umkehrbar": bool(e.get("sicherung")) or e.get("groesse_vorher") is None,
+            })
+        return aus
 
     # -- Wegwerf-E-Mail (Premium-Funktion premium_wegwerf_email) ------------------
     _WEGWERF_GESPERRT = {"ok": False, "error": "Wegwerf-E-Mail ist eine Premium-Funktion. Schalte Premium "

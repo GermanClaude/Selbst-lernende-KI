@@ -19,9 +19,9 @@ class FakeProvider(LLMProvider):
         self.usage = Usage(input_full_tokens=100, cache_hit_tokens=50, output_tokens=25)
 
     def respond(self, user_text, on_text=None, max_tool_rounds=25, announce_limit=True,
-                werkzeug_budget=None, **kwargs):
+                sackgasse=True, **kwargs):
         self._len += 2
-        self.last_budget = werkzeug_budget
+        self.last_sackgasse = sackgasse
         if on_text:
             on_text("Antwort")
         return "Antwort"

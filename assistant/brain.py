@@ -97,9 +97,10 @@ class Brain:
         conv = self.config.conversation
         extra = max(0, int(conv.automatisch_weiter or 0) if auto_continue is None else int(auto_continue))
         rounds_limit = conv.max_werkzeug_runden if max_tool_rounds is None else max_tool_rounds
-        # Werkzeug-Budget (Auftrag 7, Punkt 1) nur im NORMALEN Chat (max_tool_rounds ist None).
-        # AFK/Agenten/Live-Sehen geben ein eigenes max_tool_rounds vor und bleiben unbegrenzt.
-        budget = int(getattr(conv, "werkzeug_budget", 0) or 0) if max_tool_rounds is None else 0
+        # Werkzeuge sind UNBEGRENZT - es gibt kein Budget mehr, weder im Chat noch im AFK-Modus.
+        # Einzige Bremse ist die Sackgassen-Erkennung, die NIE anhaelt (sie haengt nur einen Hinweis
+        # an die Werkzeug-Ausgabe, wenn sich derselbe Aufruf im Kreis dreht). Abschaltbar.
+        sackgasse_an = bool(getattr(conv, "sackgasse", True))
         parts: list[str] = []
         text = user_text
         for part in range(extra + 1):
@@ -110,12 +111,10 @@ class Brain:
                 on_text=on_text,
                 max_tool_rounds=rounds_limit,
                 announce_limit=(part == extra),
-                werkzeug_budget=budget,
+                sackgasse=sackgasse_an,
                 **mit_bildern,
             )
             parts.append(answer)
-            if getattr(self.provider, "budget_voll", False):
-                break  # Werkzeug-Budget erreicht: NICHT automatisch weiter - die KI hat schon gefragt.
             if not getattr(self.provider, "hit_limit", False) or part == extra:
                 break
             if on_text:

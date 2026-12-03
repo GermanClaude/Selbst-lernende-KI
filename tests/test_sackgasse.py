@@ -1,0 +1,56 @@
+"""Sackgassen-Erkennung - die einzige Werkzeug-Bremse (ohne Zahlengrenze).
+
+Grundsatz: Werkzeuge sind unbegrenzt. Nur wenn sich DERSELBE Aufruf (gleicher Name + gleiche
+Parameter) mit DEMSELBEN Ergebnis im Kreis dreht, kommt ein Hinweis - der Lauf wird NIE gestoppt.
+"""
+from assistant.sackgasse import Sackgasse, signatur, ergebnis_marke, WIEDERHOLUNGEN
+
+
+def test_erst_ab_der_schwelle_ein_hinweis():
+    s = Sackgasse(schwelle=3)
+    assert s.beobachte("lese_datei", {"pfad": "a.txt"}, "Fehler X") is None   # 1
+    assert s.beobachte("lese_datei", {"pfad": "a.txt"}, "Fehler X") is None   # 2
+    hinweis = s.beobachte("lese_datei", {"pfad": "a.txt"}, "Fehler X")        # 3 -> Sackgasse
+    assert hinweis is not None
+    low = hinweis.lower()
+    assert "sackgasse" in low and "wechsle den ansatz" in low
+    assert s.notizen                                   # als Notiz vermerkt
+
+
+def test_viele_verschiedene_aufrufe_bremsen_nie():
+    s = Sackgasse(schwelle=3)
+    for i in range(50):
+        assert s.beobachte("lese_datei", {"pfad": f"datei_{i}.txt"}, "Inhalt") is None
+    assert not s.notizen                               # verschiedene Parameter = keine Sackgasse
+
+
+def test_gleicher_aufruf_aber_anderes_ergebnis_zaehlt_getrennt():
+    s = Sackgasse(schwelle=3)
+    # Gleiche Parameter, aber jedes Mal ein anderes Ergebnis -> kein Im-Kreis-Drehen.
+    assert s.beobachte("status", {}, "A") is None
+    assert s.beobachte("status", {}, "B") is None
+    assert s.beobachte("status", {}, "C") is None
+    assert not s.notizen
+
+
+def test_abschaltbar():
+    s = Sackgasse(aktiv=False, schwelle=2)
+    for _ in range(10):
+        assert s.beobachte("x", {}, "immer gleich") is None
+    assert not s.notizen
+
+
+def test_signatur_ist_parameter_reihenfolge_egal():
+    assert signatur("t", {"a": 1, "b": 2}) == signatur("t", {"b": 2, "a": 1})
+    assert signatur("t", {"a": 1}) != signatur("t", {"a": 2})
+    assert signatur("t", {}) != signatur("u", {})
+
+
+def test_ergebnis_marke_unterscheidet_inhalte():
+    assert ergebnis_marke("gleich") == ergebnis_marke("gleich")
+    assert ergebnis_marke("fehler A") != ergebnis_marke("fehler B")
+
+
+def test_standard_schwelle_ist_klein_aber_nicht_eins():
+    assert WIEDERHOLUNGEN >= 2            # ein einzelner Wiederholer ist noch keine Sackgasse
+    assert Sackgasse(schwelle=1).schwelle >= 2   # wird auf mindestens 2 angehoben

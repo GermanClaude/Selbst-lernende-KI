@@ -350,9 +350,9 @@ class RecordingProvider(LLMProvider):
         self.hit = hit
 
     def respond(self, user_text, on_text=None, max_tool_rounds=25, announce_limit=True, **kwargs):
-        # werkzeug_budget wird seit Auftrag 7 bei jedem Teil mitgegeben; fuer diesen Bild-Test
-        # irrelevant (eigene Tests in test_kraftstufe.py), daher nicht mitprotokollieren.
-        kwargs.pop("werkzeug_budget", None)
+        # sackgasse wird bei jedem Teil mitgegeben (Sackgassen-Erkennung an/aus); fuer diesen
+        # Bild-Test irrelevant, daher nicht mitprotokollieren.
+        kwargs.pop("sackgasse", None)
         self.calls.append((user_text, kwargs))
         self.hit_limit = self.hit and len(self.calls) == 1
         return "Teil"

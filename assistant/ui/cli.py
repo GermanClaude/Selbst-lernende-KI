@@ -2720,35 +2720,28 @@ class CLI:
                  "nachdenken; fuer schwere Aufgaben lieber gruendlich.", GREY))
 
     def _budget_command(self, args: list[str]) -> None:
-        """Werkzeug-Budget pro Antwort anzeigen/setzen (Auftrag 7, Punkt 1)."""
-        from .. import einstellungen, kraftstufe
+        """Es gibt kein Werkzeug-Budget mehr - Werkzeuge sind unbegrenzt (Korrektur 03.12.2026)."""
+        from .. import kraftstufe
         conv = self.config.conversation
-        if not args:
-            b = int(getattr(conv, "werkzeug_budget", 0) or 0)
-            jetzt = "unbegrenzt" if b <= 0 else str(b)
-            print(_c(f"\nWerkzeug-Budget: {jetzt} Werkzeugaufrufe pro Antwort "
-                     f"(Kraftstufe: {kraftstufe.label(conv.kraftstufe)}).", BOLD))
-            print(_c("Aendern: /budget <zahl> (1-20, 0 = unbegrenzt). Oder eine Kraftstufe waehlen: "
-                     "/kraftstufe sparflamme | normal | volle_kraft", GREY))
-            return
-        res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
-                                      "werkzeug_budget", args[0])
-        if not res.get("ok"):
-            print(_c(res.get("error") or "Bitte eine ganze Zahl (1-20, 0 = unbegrenzt).", YELLOW))
-            return
-        b = int(res["wert"])
-        print(_c(f"Werkzeug-Budget gesetzt: {'unbegrenzt' if b <= 0 else b} Werkzeugaufrufe pro Antwort.", GREEN))
+        sack = "an" if bool(getattr(conv, "sackgasse", True)) else "aus"
+        print(_c("\nWerkzeuge sind unbegrenzt - es gibt kein Budget und keine Zahlengrenze mehr, "
+                 "auch nicht im AFK-Modus.", BOLD))
+        print(_c(f"Einzige Bremse ist die Sackgassen-Erkennung ({sack}): dreht sich derselbe Aufruf "
+                 "mit demselben Ergebnis im Kreis, bekommt Nova einen Hinweis und wechselt den Ansatz - "
+                 "angehalten wird nie. Ab-/anschalten in den Einstellungen (sackgasse).", GREY))
+        print(_c(f"Die Kraftstufe ({kraftstufe.label(conv.kraftstufe)}) steuert nur Denk-Tiefe und "
+                 "Antwortlaenge: /kraftstufe sparflamme | normal | volle_kraft", GREY))
 
     def _kraftstufe_command(self, args: list[str]) -> None:
-        """Kraftstufe anzeigen/setzen (Sparflamme/Normalbetrieb/Volle Kraft) - setzt zugleich das Budget."""
+        """Kraftstufe anzeigen/setzen (Sparflamme/Normalbetrieb/Volle Kraft) - nur Denk-Tiefe & Laenge."""
         from .. import einstellungen, kraftstufe
         conv = self.config.conversation
         if not args:
-            print(_c(f"\nKraftstufe: {kraftstufe.label(conv.kraftstufe)} "
-                     f"(Budget {int(getattr(conv, 'werkzeug_budget', 0) or 0)}).", BOLD))
+            print(_c(f"\n{kraftstufe.skala_text(conv.kraftstufe)} - steuert nur Denk-Tiefe und "
+                     "Antwortlaenge (nicht die Werkzeugzahl).", BOLD))
             for key, data in kraftstufe.STUFEN.items():
                 mark = "->" if key == kraftstufe.normalisiere_stufe(conv.kraftstufe) else "  "
-                print(_c(f"{mark} {data['label']:<16} Budget {data['budget']:<3} {data['beschreibung']}", CYAN))
+                print(_c(f"{mark} {data['label']:<16} {data['beschreibung']}", CYAN))
             print(_c("Aendern z.B.: /kraftstufe sparflamme  bzw.  /kraftstufe volle_kraft", GREY))
             return
         res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
@@ -2756,8 +2749,44 @@ class CLI:
         if not res.get("ok"):
             print(_c(res.get("error") or "Erlaubt: sparflamme, normal, volle_kraft.", YELLOW))
             return
-        print(_c(f"Kraftstufe gesetzt: {res.get('label')} (Budget {res.get('werkzeug_budget')}). "
-                 "Gilt ab der naechsten Antwort.", GREEN))
+        print(_c(f"Kraftstufe gesetzt: {res.get('label')}. Gilt ab der naechsten Antwort.", GREEN))
+
+    def _journal_command(self, args: list[str]) -> None:
+        """Aenderungsjournal anzeigen und einzelne Dateiaenderungen zuruecknehmen (Auftrag 8, P1.4)."""
+        from .. import journal as _journal
+        jrnl = _journal.Journal(self.permissions.workspace_root)
+        sub = args[0].lower() if args else ""
+
+        if sub in ("zurueck", "zurück", "rueckgaengig", "rückgängig", "undo"):
+            if len(args) < 2 or not args[1].lstrip("#").isdigit():
+                print(_c("Welchen Eintrag zuruecknehmen? z.B. /journal zurueck 3", YELLOW))
+                return
+            nr = int(args[1].lstrip("#"))
+            try:
+                res = jrnl.zurueck(nr)
+            except _journal.JournalFehler as fehler:
+                print(_c(str(fehler), YELLOW))
+                return
+            if res.get("byte_gleich"):
+                print(_c(f"Eintrag #{nr} zurueckgenommen - {res['pfad']} ist wieder im alten Stand "
+                         "(byte-genau).", GREEN))
+            else:
+                print(_c(f"Eintrag #{nr} zurueckgenommen - die Datei war neu angelegt und wurde wieder "
+                         "entfernt (in die Sicherung verschoben, nicht hart geloescht).", GREEN))
+            return
+
+        eintraege = jrnl.eintraege()
+        if not eintraege:
+            print(_c("\nNoch keine Dateiaenderungen im Journal.", CYAN))
+            return
+        print(_c("\nAenderungsjournal (neueste zuletzt) - zuruecknehmen mit /journal zurueck <nr>:", BOLD))
+        for e in eintraege[-20:]:
+            zeit = time.strftime("%d.%m. %H:%M", time.localtime(float(e.get("zeit", 0))))
+            name = Path(str(e.get("pfad", "?"))).name
+            print(_c(f"  #{e.get('nr'):>3}  {zeit}  {str(e.get('aktion','')):<22} {name}  "
+                     f"- {e.get('grund','')}", CYAN))
+        if len(eintraege) > 20:
+            print(_c(f"  ... ({len(eintraege) - 20} aeltere Eintraege nicht angezeigt)", GREY))
 
     # -- Ollama (kostenlos, auf deinem PC) --------------------------------------------
     def _ollama_command(self, args: list[str]) -> None:
@@ -3310,6 +3339,8 @@ class CLI:
             self._budget_command(cmd.split()[1:])
         elif base in ("/kraftstufe", "/kraft", "/stufe"):
             self._kraftstufe_command(cmd.split()[1:])
+        elif base in ("/journal", "/aenderungen", "/änderungen", "/rueckgaengig", "/rückgängig"):
+            self._journal_command(cmd.split()[1:])
         elif base == "/terminal":
             print(_c("Du bist schon im Terminal. In die App: /app", CYAN))
         elif base in ("/tutorial", "/tour"):

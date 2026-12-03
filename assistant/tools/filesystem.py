@@ -10,13 +10,31 @@ import shutil
 import time
 from pathlib import Path
 
-from .. import live_coding
+from .. import journal, live_coding
 from ..permissions import Risk
 from .base import Tool, ToolContext
 
 _MAX_READ_BYTES = 5_000_000
 _LINES_PER_READ = 400       # so viele Zeilen liefert datei_lesen hoechstens auf einmal
 _CHARS_PER_READ = 40_000    # ... und hoechstens so viele Zeichen
+
+
+def _journal_merken(ctx: ToolContext, path: Path, aktion: str, grund: str,
+                    vorher: bytes | None) -> None:
+    """Eine Dateiaenderung ins Aenderungsjournal schreiben (fehlertolerant).
+
+    `vorher` sind die Bytes VOR der Aenderung (None = Datei gab es nicht). Den Stand NACHHER lesen
+    wir hier frisch von der Platte. Ein Fehler darf die eigentliche Dateiaktion nie scheitern lassen -
+    darum ist `journal.protokolliere` selbst fehlertolerant, und auch das Lesen faengt Fehler ab.
+    """
+    root = getattr(getattr(ctx, "permissions", None), "workspace_root", None)
+    if root is None:
+        return
+    try:
+        nachher = path.read_bytes() if path.exists() else None
+    except OSError:
+        nachher = None
+    journal.protokolliere(root, path, aktion, grund, vorher, nachher)
 
 
 class ReadFileTool(Tool):
@@ -113,16 +131,19 @@ class WriteFileTool(Tool):
         else:
             action = "Ueberschreiben" if existed else "Neu anlegen"
         ctx.permissions.require(Risk.MODERATE, f"{action}: {path}")
+        vorher = path.read_bytes() if existed else None     # Stand VOR der Aenderung (fuers Journal)
         path.parent.mkdir(parents=True, exist_ok=True)
         if anhaengen:
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(inhalt)
+            _journal_merken(ctx, path, "anhaengen", action, vorher)
             try:
                 live_coding.zeige(path, path.read_text(encoding="utf-8", errors="replace"), "hängt an")
             except OSError:
                 pass
             return f"Angehaengt an {path} ({len(inhalt)} Zeichen, jetzt {path.stat().st_size} Bytes)"
         path.write_text(inhalt, encoding="utf-8")
+        _journal_merken(ctx, path, "schreiben", action, vorher)
         live_coding.zeige(path, inhalt, "erstellt" if not existed else "schreibt")
         return f"{'Aktualisiert' if existed else 'Erstellt'}: {path} ({len(inhalt)} Zeichen)"
 
@@ -155,8 +176,10 @@ class EditFileTool(Tool):
             return "Der zu ersetzende Text wurde nicht gefunden - nichts geaendert."
         if count > 1:
             return f"Der Text kommt {count}-mal vor; er muss eindeutig sein. Nichts geaendert."
+        vorher = text.encode("utf-8", "replace")            # Stand VOR der Aenderung (fuers Journal)
         neuer = text.replace(suchen, ersetzen, 1)
         path.write_text(neuer, encoding="utf-8")
+        _journal_merken(ctx, path, "bearbeiten", f"Bearbeiten: {path.name}", vorher)
         live_coding.zeige(path, neuer, "ändert")
         return f"Geaendert: {path}"
 
@@ -201,16 +224,19 @@ class DeleteFileTool(Tool):
     def run(self, ctx: ToolContext, pfad: str) -> str:
         path = ctx.permissions.resolve_path(pfad, must_exist=True)
         ctx.permissions.require(Risk.DANGEROUS, f"Loeschen: {path}")
+        vorher = path.read_bytes() if path.is_file() else None   # Stand VOR dem Loeschen (fuers Journal)
         if ctx.permissions.settings.use_quarantine:
             quarantine = ctx.permissions.workspace_root / ".papierkorb"
             quarantine.mkdir(parents=True, exist_ok=True)
             target = quarantine / f"{int(time.time())}_{path.name}"
             shutil.move(str(path), str(target))
+            _journal_merken(ctx, path, "loeschen", f"Loeschen: {path.name}", vorher)
             return f"In Quarantaene verschoben (wiederherstellbar): {target}"
         if path.is_dir():
             shutil.rmtree(path)
         else:
             path.unlink()
+        _journal_merken(ctx, path, "loeschen", f"Loeschen: {path.name}", vorher)
         return f"Endgueltig geloescht: {path}"
 
 

@@ -1,0 +1,78 @@
+"""Sackgassen-Erkennung - die EINZIGE Werkzeug-Bremse (ohne Zahlengrenze).
+
+Grundsatz (Master-Wunsch 03.12.2026): Es gibt KEINE Obergrenze fuer Werkzeugaufrufe - weder
+pro Nachricht noch im AFK-Modus, weder 6 noch 20 noch 100. Nova darf so viele VERSCHIEDENE
+Werkzeuge nutzen, wie die Aufgabe braucht; viele verschiedene Aufrufe sind NIE ein Grund zu
+bremsen.
+
+Die einzige Bremse ist das Erkennen einer Sackgasse: Kommt DERSELBE Aufruf (gleicher Name +
+gleiche Parameter) mehrfach mit DEMSELBEN Ergebnis/Fehler zurueck, dreht sich Nova im Kreis.
+Dann wird NICHT angehalten - stattdessen bekommt die KI einen klaren Hinweis an die
+Werkzeug-Ausgabe angehaengt ("wechsle den Ansatz"), und der Lauf geht weiter. Das ist keine
+Obergrenze fuer die Menge an Arbeit, sondern nur ein Anstupser gegen das Im-Kreis-Drehen.
+
+Reine Logik, keine Seiteneffekte - leicht testbar.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+# Ab so vielen IDENTISCHEN Vorkommen (gleicher Name + gleiche Parameter + gleiches Ergebnis)
+# gilt ein Aufruf als Sackgasse. Das ist KEINE Obergrenze fuer Werkzeuge, sondern erkennt nur
+# das Im-Kreis-Drehen desselben Aufrufs. Verschiedene Aufrufe zaehlen nie zusammen.
+WIEDERHOLUNGEN = 3
+
+
+def _kurz(text: str, grenze: int = 4000) -> str:
+    """Lange Ausgaben fuer den Vergleich kuerzen - es geht nur um 'gleich oder nicht'."""
+    text = str(text)
+    return text if len(text) <= grenze else text[:grenze]
+
+
+def signatur(name, args) -> str:
+    """Stabiler Fingerabdruck aus Name + Parametern (Reihenfolge egal)."""
+    try:
+        roh = json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        roh = str(args)
+    return hashlib.sha256((str(name) + "\x00" + roh).encode("utf-8", "replace")).hexdigest()
+
+
+def ergebnis_marke(output) -> str:
+    """Fingerabdruck des Ergebnisses/Fehlers (gekuerzt), um 'gleiches Ergebnis' zu erkennen."""
+    return hashlib.sha256(_kurz(output).encode("utf-8", "replace")).hexdigest()
+
+
+class Sackgasse:
+    """Beobachtet die Werkzeugaufrufe EINER Antwort und meldet Sackgassen - ohne zu bremsen."""
+
+    def __init__(self, aktiv: bool = True, schwelle: int = WIEDERHOLUNGEN):
+        self.aktiv = bool(aktiv)
+        # Mindestens 2: ein einzelner Wiederholer ist noch keine Sackgasse.
+        self.schwelle = max(2, int(schwelle))
+        self._zaehler: dict[str, dict[str, int]] = {}   # signatur -> {ergebnis-marke: Anzahl}
+        self.notizen: list[str] = []                     # was in dieser Antwort als Sackgasse auffiel
+
+    def beobachte(self, name, args, output) -> str | None:
+        """NACH dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn
+        genau dieser Aufruf mit denselben Parametern schon mehrfach dasselbe Ergebnis lieferte -
+        sonst None. Bremst NIE: der Hinweis wird nur an die Ausgabe angehaengt, der Lauf laeuft
+        weiter. Verschiedene Aufrufe stoeren einander nicht."""
+        if not self.aktiv:
+            return None
+        sig = signatur(name, args)
+        marke = ergebnis_marke(output)
+        eimer = self._zaehler.setdefault(sig, {})
+        eimer[marke] = eimer.get(marke, 0) + 1
+        anzahl = eimer[marke]
+        if anzahl < self.schwelle:
+            return None
+        self.notizen.append(f"{name}: {anzahl}x identisch (gleiche Parameter, gleiches Ergebnis)")
+        return (
+            f"\n\n[Sackgassen-Hinweis von Nova an sich selbst: Der Aufruf '{name}' kam jetzt "
+            f"{anzahl}-mal mit genau denselben Parametern UND demselben Ergebnis zurueck. "
+            "Wiederhole ihn NICHT noch einmal - wechsle den Ansatz: andere Parameter, ein anderes "
+            "Werkzeug, oder arbeite mit dem weiter, was du schon hast. Falls hier nichts mehr geht, "
+            "schreib kurz, woran es haengt, und mach mit dem naechsten Schritt weiter.]"
+        )

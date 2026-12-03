@@ -82,10 +82,10 @@ class DeepSeekProvider(LLMProvider):
         announce_limit: bool = True,
         allow_tools: bool = True,
         bilder: list | None = None,
-        werkzeug_budget: int | None = None,
+        sackgasse: bool = True,
     ) -> str:
         self.hit_limit = False
-        self._budget_start(werkzeug_budget)
+        self._sackgasse_start(sackgasse)
         if self.client is None:
             hint = self._install_hint()
             if on_text:
@@ -159,17 +159,15 @@ class DeepSeekProvider(LLMProvider):
                     # leeren Argumenten ausfuehren, sondern der KI erklaeren, was los ist.
                     output = TRUNCATED_TOOL_ERROR
                 else:
-                    if not self._budget_frei():
-                        # Werkzeug-Budget erreicht: diesen Aufruf NICHT mehr ausfuehren (die API
-                        # braucht trotzdem eine Antwort auf jeden angefragten Aufruf).
-                        from .. import kraftstufe
-                        output = kraftstufe.BUDGET_SKIP
-                    else:
-                        self._budget_zaehlen()
-                        if on_text:
-                            _det = werkzeug_detail(tc["name"], parsed)
-                            on_text(f"\n  … nutze Werkzeug: {tc['name']}{(' · ' + _det) if _det else ''}\n")
-                        output, _is_error = self._exec_tool(tc["name"], parsed)
+                    # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
+                    if on_text:
+                        _det = werkzeug_detail(tc["name"], parsed)
+                        on_text(f"\n  … nutze Werkzeug: {tc['name']}{(' · ' + _det) if _det else ''}\n")
+                    output, _is_error = self._exec_tool(tc["name"], parsed)
+                    # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
+                    hinweis = self._sackgasse_pruefen(tc["name"], parsed, output)
+                    if hinweis and isinstance(output, str):
+                        output = f"{output}{hinweis}"
                 output, images = aufteilen(output)
                 if images:
                     if self._sees_images():
@@ -184,13 +182,6 @@ class DeepSeekProvider(LLMProvider):
                 # Erst wenn alle Werkzeugaufrufe beantwortet sind (sonst lehnt die API ab):
                 # die Bilder als Nachricht hinterher - nur dort duerfen bei DeepSeek Bilder stehen.
                 self.messages.append({"role": "user", "content": _tool_image_content(tool_images)})
-            if self._budget_voll():
-                # Werkzeug-Budget erreicht: klar anhalten und fragen, statt weiterzumachen.
-                satz = self._budget_satz()
-                final_parts.append(satz)
-                if on_text:
-                    on_text("\n" + satz + "\n")
-                break
         else:
             # Schritt-Limit erreicht: Bescheid geben statt stumm aufzuhoeren.
             self.hit_limit = True
