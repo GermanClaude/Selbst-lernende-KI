@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.79.0 (Charakter "Musikmacher" + Musikerkennung + DAW-Finder, Nutzerwunsch):** Neuer Charakter
+  `musikmacher` in `profil.py` (Persona: Melodie vorsingen -> Noten, komponieren via vorhandenem
+  `musik_komponieren`, echtes Musikstudio per PC-Steuerung bedienen = Variante B, Singstimme ehrlich als
+  "noch nicht eingebaut/experimentell"). NEU `assistant/melodie.py` (Musikerkennung, KEINE Sprache):
+  reine Logik `hz_zu_midi`/`midi_zu_name` (C4=60, passt zu `midi.note_nummer`), `yin_tonhoehe`
+  (monophone YIN-Tonhoehe per Fenster: CMND + parabolische Verfeinerung, Bereich 70..1000 Hz),
+  `segmentiere` (Fenster-Tonfolge -> Noten/Pausen, kurze Toene fallen weg), `dauer_quantisieren`,
+  `zu_notation` ('C4/1 R/0.5 G4/2'); IO `dekodiere` (ffmpeg -> Mono-s16le-PCM -> numpy) und
+  `erkenne`/`erkenne_datei`. Braucht numpy + ffmpeg (beides optionale Extras). NEU
+  `assistant/musikstudio.py`: Katalog bekannter DAWs mit Pfadmustern (Program-Files-Platzhalter),
+  `finde_studios(sucher)` (Sucher injizierbar/testbar), `oeffne` (os.startfile), `vorschlag_text`
+  (kostenlose zum Nachinstallieren). NEU `assistant/tools/musikmacher_tool.py`: `melodie_erkennen`
+  (Aufnahme -> Noten + MIDI unter musik/) und `musikstudio_oeffnen`; registriert in `tools/__init__.py`.
+  `app.js`: CHAR_ICONS `musikmacher: 'music'` (Icon war schon da). Tests `tests/test_melodie.py` (14:
+  Tonhoehen-Mathe inkl. Round-trip, Segmentierung, YIN auf Sinuston, Erkennung einer Zweiton-Melodie,
+  DAW-Finder mit injiziertem Sucher, Charakter, Registrierung); zusaetzlich End-to-End gegengeprueft
+  (synthetische Summ-Melodie C4-E4-G4-C5 bzw. aus echter .wav -> korrekte Noten). OFFEN: Live-Aufnahme
+  direkt ueber das Mikro (statt Datei), Polyphonie, automatische Singstimmen-Synthese (DiffSinger & Co.),
+  DAW automatisch installieren statt nur oeffnen.
 - **1.78.0 (Charakter "Filmemacher" + Medien-Werkzeuge, Nutzerwunsch):** Neuer Charakter `filmemacher`
   in `profil.py` CHARACTERS (Persona: Zusammenschnitt-Workflow, Umwandeln von Datei/Link, Tonspuren,
   Werkzeuge selbst holen, echte Schnittprogramme sichtbar per PC-Steuerung bedienen = Variante B des

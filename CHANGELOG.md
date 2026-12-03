@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.79.0 – 2026-12-03
+
+- **Neuer Charakter: „Musikmacher & Produzent".** Wie der Filmemacher, nur für Musik (Einstellungen → Charakter):
+  - **Melodie vorsingen/-summen:** Nimm eine Melodie auf (Handy/Mikro) und Nova erkennt die **Tonhöhen** daraus (echte **Musikerkennung**, keine Spracherkennung), macht **Noten** und gleich ein **abspielbares MIDI-Stück** – mit beliebigen Instrumenten abspielbar. Klappt am besten mit ruhigem, deutlichem Summen auf „laaa" nah am Mikro; stimmt mal ein Ton nicht, bessert Nova ihn gezielt nach.
+  - **Komponieren:** Nova schreibt vollständige Stücke in Noten (bestehende Funktion) als MIDI.
+  - **Echtes Musikstudio bedienen:** Nova **findet ein Musikstudio (DAW)** auf dem PC (FL Studio, Ableton, Reaper, LMMS, Cakewalk, Studio One, MuseScore, Audacity, Cubase, Bitwig …), **öffnet** es und kann es dann **sichtbar am Bildschirm bedienen** (Instrumente wählen, Noten setzen, Spuren aufbauen). Ist keins da, nennt Nova kostenlose zum Nachinstallieren (z. B. LMMS).
+  - **Singende Stimme:** Ehrlich – eine **automatisch singende** KI-Stimme ist noch **nicht** eingebaut (das ist technisch anspruchsvoll). Heute geht: normale Sprachstimme sprechen lassen oder eine **echte Gesangsaufnahme** von dir einbauen/bearbeiten. Nova verspricht keine singende KI-Stimme, die es (noch) nicht gibt.
+
 ## 1.78.0 – 2026-12-03
 
 - **Neuer Charakter: „Filmemacher & Cutter".** Du kannst Nova jetzt in den **Filmemacher** verwandeln (unter Einstellungen → Charakter). Der ist fürs Video gemacht:
