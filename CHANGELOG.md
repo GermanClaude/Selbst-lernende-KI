@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.90.0 – 2026-12-03
+
+- **Schutz fremder Geheimnisse – überall, auch im Protokoll.** Nova macht Passwörter, Schlüssel und Tokens jetzt noch gründlicher unkenntlich: zusätzlich zu den bekannten Schlüssel-Formaten auch „Bearer …"-Tokens und benannte Angaben wie `api_key=`, `access_token:`, `client_secret:`. Neu ist ein Filter, der **jede Protokoll-Zeile säubert, bevor sie gespeichert wird** – so landen fremde Zugangsdaten nie in der Log-Datei. Das gilt für **alle** Stufen, auch im Entwickler-/Owner-Modus, denn es schützt Dritte.
+- **Verschleierte Befehle werden nicht mehr stillschweigend ausgeführt.** Codierte oder versteckte Befehle (z. B. `-EncodedCommand`, `cmd /k`, verstecktes Fenster) verbergen, was wirklich läuft. Nova erkennt sie und fragt vorher klar nach – mit dem vollen Befehl im Klartext. Im Abwesend-Modus werden sie abgelehnt. Voller Zugriff bleibt handlungsfähig, der Befehl steht dann aber im Protokoll. (Die Echtheitsprüfung externer Programme gab es schon; sie gilt ebenfalls für alle Stufen, nicht nur Premium.)
+
 ## 1.89.0 – 2026-12-03
 
 - **Weniger Tokens bei langen Listen.** Sehr lange Ausgaben blähen das Gespräch nicht mehr auf: Ordner-Listen zeigen höchstens 100 Einträge, laufende Programme höchstens 30 (die größten zuerst), Fensterlisten höchstens 80 – der Rest wird **ehrlich als „… N weitere" markiert**, nichts wird unterschlagen. Bei normalen, kurzen Listen ändert sich nichts.

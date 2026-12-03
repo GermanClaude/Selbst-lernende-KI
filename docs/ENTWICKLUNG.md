@@ -16,6 +16,24 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.90.0 (Auftrag 10 "Sicherheit fuer ALLE Stufen", nicht premium-gated):** Additiv, nichts Bestehendes
+  geschwaecht. Je Punkt einzeln committet (S2, S3).
+  - **S1/S4 (Echtheit externer Programme)** waren schon da (`assistant/echtheit.py`, Fingerabdruck SHA256+Groesse,
+    Trust-on-first-use, Warnung bei Aenderung; `pruefen_befehl` in `permissions.check_shell`). Greift fuer alle
+    Stufen -> kein Neubau, nur Nachweis in `test_echtheit.py`.
+  - **S2 Geheimnisse schwaerzen, ueberall.** `geheimnisse.py`: NEU `_BEARER` (schwaerzt den Token nach
+    "Bearer …"), `_BENANNT` um `api_key|apikey|access_token|refresh_token|client_secret|auth(orization)` erweitert
+    (AQ.-Praefix war schon drin). NEU `logging_setup._GeheimnisFilter` auf Datei- UND Konsolen-Handler:
+    `werte_schwaerzen(verschleiere(nachricht))` je Log-Zeile, bevor sie gespeichert wird -> fremde Schluessel
+    landen nie in ki.log. Gilt fuer ALLE Stufen, auch Owner/Entwickler (Schutz Dritter). Filterfehler duerfen
+    das Logging nie abwuergen (try/except, gibt immer True).
+  - **S3 verschleierte Befehle.** `permissions.py`: NEU `_VERSCHLEIERT` (-EncodedCommand, /encodedcommand, "-enc ",
+    " -e ", FromBase64String, cmd /k, -windowstyle hidden, -w hidden, -noprofile -enc). In `check_shell` VOR der
+    Denylist: erkannt -> `logger.warning` (immer melden, nie still). Vollzugriff/Owner bleibt handlungsfaehig
+    (aber protokolliert), AFK lehnt ab, sonst Rueckfrage mit vollem Befehl im Klartext.
+  - AUSGENOMMEN wie gefordert: Owner/Entwickler wird nicht ausgesperrt (voller Zugriff bleibt) - Protokollierung
+    und Schwaerzung laufen dort trotzdem mit.
+  - Tests: NEU `test_auftrag10_s2_schwaerzen.py` (4), `test_auftrag10_s3_befehle.py` (5). Voll: 2180 passed, 27 skipped.
 - **1.89.0 (Auftrag 9 "Tempo & Tokens" - ehrlich, nach Grundregel "Kuerzung kostet Qualitaet -> lassen und melden"):**
   Bericht: `workspace/auftrag-james/SELBSTTEST-BERICHT.md`. WICHTIGSTER BEFUND: Prompt-Caching
   (`cache_control: ephemeral` in anthropic_provider) ist schon aktiv -> den STATISCHEN System-Prompt zu
