@@ -12,14 +12,14 @@
 </head>
 <body>
 
-<!-- Animierter Startbildschirm: Nova-Stern zuendet auf (Strahlen, Schockwellen); blendet aus, wenn bereit -->
+<!-- Animierter Startbildschirm: Lichtteilchen fliegen zusammen und setzen sich zum Nova-Zeichen -->
 <div id="splash" aria-hidden="true">
   <div class="splash-aurora"><i></i><i></i><i></i></div>
   <div class="splash-stage">
     <span class="nv-flare"></span>
     <span class="nv-wave"></span>
     <span class="nv-wave w2"></span>
-    <img class="nv-star" src="/static/nova.svg" alt="" width="196" height="196" decoding="async">
+    <canvas class="nv-forge" width="420" height="420" aria-hidden="true"></canvas>
   </div>
   <div class="splash-name" id="splash-name">Nova</div>
   <div class="splash-sub">wird gestartet<span class="splash-dots"><i>.</i><i>.</i><i>.</i></span></div>

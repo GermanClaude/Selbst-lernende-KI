@@ -3730,10 +3730,19 @@ body.in-sandbox::after {
   position: fixed; inset: 0; z-index: 9999; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
   background: radial-gradient(1200px 700px at 50% 30%, #1a1430 0%, #0d0b18 55%, #07060d 100%);
-  opacity: 1; transition: opacity .7s ease;
+  opacity: 1; transition: opacity .62s ease .14s, transform .7s cubic-bezier(.4,0,.2,1), filter .6s ease;
 }
 :root:not([data-theme="dark"]) #splash { background: radial-gradient(1200px 700px at 50% 30%, #efeaff 0%, #e7e9f6 60%, #dfe2f0 100%); }
-#splash.gone { opacity: 0; pointer-events: none; }
+/* Uebergang: der Nova-Stern zuendet voll durch (burst), der Startbildschirm hebt sich sanft ab und
+   gibt den Blick auf die App frei, die darunter leicht heranzoomt (siehe .app-enter). */
+#splash.gone { opacity: 0; pointer-events: none; transform: scale(1.06); filter: blur(3px); }
+#splash.gone .nv-forge { animation: nvBurst .66s cubic-bezier(.3,0,.25,1) forwards; }
+#splash.gone .nv-flare { animation: none; transform: scale(2.3); opacity: 0; transition: transform .6s ease, opacity .6s ease; }
+#splash.gone .nv-wave { opacity: 0; transition: opacity .3s ease; }
+#splash.gone .splash-aurora,
+#splash.gone .splash-name,
+#splash.gone .splash-sub,
+#splash.gone .splash-bar { opacity: 0; transition: opacity .4s ease; }
 
 /* wabernde Aurora-Wolken im Hintergrund */
 .splash-aurora { position: absolute; inset: -20%; filter: blur(60px); opacity: .55; }
@@ -3744,11 +3753,10 @@ body.in-sandbox::after {
 
 .splash-stage { position: relative; width: 220px; height: 220px; display: grid; place-items: center; }
 
-/* Der Nova-Stern: dreht sich sehr langsam und pulsiert sanft (das "Aufleuchten"). */
-.nv-star {
-  position: relative; z-index: 2; width: 196px; height: 196px; display: block;
-  filter: drop-shadow(0 0 22px rgba(139,123,255,.65));
-  animation: nvSpin 26s linear infinite, nvPulse 2.6s ease-in-out infinite;
+/* Die Nova-Schmiede: Lichtteilchen fliegen zusammen und formen das Nova-Zeichen (per Canvas/JS). */
+.nv-forge {
+  position: relative; z-index: 2; width: 200px; height: 200px; display: block;
+  filter: drop-shadow(0 0 20px rgba(139,123,255,.5));
 }
 /* weiches Kernleuchten dahinter */
 .nv-flare {
@@ -3781,10 +3789,20 @@ body.in-sandbox::after {
   background: linear-gradient(90deg, transparent, #a78bfa, #7c3aed, transparent); animation: barSlide 1.4s ease-in-out infinite; }
 
 /* Premium: Stern & Leuchten in Gold */
-body.premium #splash .nv-star { filter: drop-shadow(0 0 24px rgba(240,192,0,.7)) hue-rotate(-250deg) saturate(1.3); }
+body.premium #splash .nv-forge { filter: drop-shadow(0 0 24px rgba(240,192,0,.7)) hue-rotate(-250deg) saturate(1.3); }
 body.premium #splash .nv-flare { background: radial-gradient(circle, rgba(255,215,0,.55) 0%, rgba(232,184,0,.3) 38%, transparent 70%); }
 body.premium #splash .nv-wave { border-color: rgba(240,192,0,.55); }
 body.premium #splash .splash-name { background: linear-gradient(90deg, #ffe79a, #e8b800, #fff3c0, #ffe79a); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; }
+
+/* Stern-Burst beim Uebergang: der Stern waechst auf und verglueht nach aussen. */
+@keyframes nvBurst {
+  0% { transform: scale(1); opacity: 1; filter: drop-shadow(0 0 22px rgba(139,123,255,.65)) brightness(1); }
+  45% { transform: scale(1.2); opacity: 1; filter: drop-shadow(0 0 44px rgba(197,107,255,.95)) brightness(1.5); }
+  100% { transform: scale(1.95); opacity: 0; filter: drop-shadow(0 0 60px rgba(197,107,255,.9)) brightness(1.8); }
+}
+/* App-Einzug: die App zoomt beim Freigeben ganz leicht in ihre Ruhelage und wird satt. */
+@keyframes appEnter { from { opacity: .5; transform: scale(1.014); } to { opacity: 1; transform: none; } }
+body.app-enter .app { animation: appEnter .68s cubic-bezier(.2,.8,.3,1) both; transform-origin: 50% 46%; }
 
 @keyframes nvSpin { to { transform: rotate(360deg); } }
 @keyframes nvPulse { 0%,100% { filter: drop-shadow(0 0 20px rgba(139,123,255,.55)) brightness(.96); transform: scale(.985); }
@@ -3802,6 +3820,10 @@ body.premium #splash .splash-name { background: linear-gradient(90deg, #ffe79a, 
   #splash * { animation: none !important; }
   .nv-wave { display: none; }
   .splash-aurora { opacity: .3; }
+  /* kein Zoom/Burst - nur ein ruhiges Ausblenden */
+  #splash.gone { transform: none; filter: none; }
+  #splash.gone .nv-forge { animation: none !important; opacity: 0; transition: opacity .4s ease; }
+  body.app-enter .app { animation: none; }
 }
 
 /* ===== Premium-Feier: Vollbild-Glueckwunsch mit Konfetti ===== */

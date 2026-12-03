@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.77.0 – 2026-12-03
+
+- **Der Startbildschirm setzt sich zum Nova-Zeichen zusammen.** Beim Hochfahren fliegen jetzt viele kleine Lichtteilchen von außen herein und **setzen sich Stück für Stück zum NovaAI-Zeichen zusammen** – das Monogramm entsteht wie aus einem Funkenschwarm und leuchtet dann als fertiges „Endprodukt". Danach **zündet es hell durch und wächst nach außen weg**, der ganze Startbildschirm hebt sich sanft an, und **gleichzeitig zoomt die App darunter ganz leicht in ihre Ruhelage** und wird satt sichtbar – ein fließender, ruhiger Übergang statt eines harten Umschaltens. Das Ganze passt sich Hell- und Dunkel-Design an. Wer Animationen reduziert hat (Windows-Einstellung „Animationen anzeigen" aus), sieht das Zeichen ruhig stehen und nur weich ausblenden.
+
 ## 1.76.0 – 2026-12-03
 
 - **Neues Aussehen: eigenes Nova-Zeichen, neuer Startbildschirm, neue „Kugel".** Nova hat jetzt ein **eigenes Symbol** – einen leuchtenden Stern (eine „Nova" ist ein hell aufleuchtender Stern) statt des bisherigen Buchstabens. Das Zeichen steckt im **App-Symbol** (das Icon der KI.exe und im Fenstertitel) und überall dort, wo früher der Buchstabe stand.

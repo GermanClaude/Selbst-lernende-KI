@@ -11439,11 +11439,170 @@
     splashWeg = true;
     const el = byId('splash');
     if (!el) return;
+    // Uebergang: App zieht leicht heran (app-enter), gleichzeitig hebt sich der Startbildschirm ab.
+    try { document.body.classList.add('app-enter'); } catch (_) {}
     el.classList.add('gone');
-    setTimeout(() => { try { el.remove(); } catch (_) {} }, 700);
+    setTimeout(() => { try { el.remove(); } catch (_) {} }, 760);
+    setTimeout(() => { try { document.body.classList.remove('app-enter'); } catch (_) {} }, 900);
   }
   // Sicherheitsnetz: der Startbildschirm verschwindet spaetestens nach 8 s, auch ohne Verbindung.
   setTimeout(hideSplash, 8000);
+
+  // --- Nova-Schmiede: Lichtteilchen fliegen zusammen und setzen sich zum Nova-Zeichen (Monogramm) ---
+  // Reine Frontend-Animation im Startbildschirm. Zielpunkte werden aus /static/nova-monogramm.png
+  // abgetastet; die Teilchen fliegen von aussen ein und bilden das fertige Zeichen ("Endprodukt").
+  (function novaForge() {
+    const cv = document.querySelector('#splash .nv-forge');
+    if (!cv) return;
+    const ctx = cv.getContext && cv.getContext('2d');
+    if (!ctx) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function isDark() {
+      const t = document.documentElement.getAttribute('data-theme');
+      if (t === 'dark') return true;
+      if (t === 'light') return false;
+      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    }
+
+    const CSS = 200;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(CSS * dpr);
+    cv.height = Math.round(CSS * dpr);
+    cv.style.width = CSS + 'px';
+    cv.style.height = CSS + 'px';
+    const W = cv.width, H = cv.height;
+
+    // Markenfarben links -> rechts (indigo -> violett -> magenta)
+    const COLS = [[139, 123, 255], [168, 85, 247], [197, 107, 255]];
+    function colAt(u) {
+      const a = u < 0.5 ? COLS[0] : COLS[1];
+      const b = u < 0.5 ? COLS[1] : COLS[2];
+      const v = u < 0.5 ? u / 0.5 : (u - 0.5) / 0.5;
+      return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v];
+    }
+    const easeOut = p => 1 - Math.pow(1 - p, 3);
+
+    // Glow-Sprites je Farb-Eimer vorrendern (schnell: drawImage statt Gradient je Teilchen)
+    const BUCKETS = 14, SP = Math.round(28 * dpr);
+    const glowSprites = [], discSprites = [];
+    for (let i = 0; i < BUCKETS; i++) {
+      const [r, g, b] = colAt(i / (BUCKETS - 1));
+      const gs = document.createElement('canvas'); gs.width = gs.height = SP;
+      const gc = gs.getContext('2d');
+      const grd = gc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
+      grd.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},1)`);
+      grd.addColorStop(0.5, `rgba(${r | 0},${g | 0},${b | 0},0.45)`);
+      grd.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},0)`);
+      gc.fillStyle = grd; gc.fillRect(0, 0, SP, SP);
+      glowSprites.push(gs);
+      const ds = document.createElement('canvas'); ds.width = ds.height = SP;
+      const dc = ds.getContext('2d');
+      const gr2 = dc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
+      gr2.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},1)`);
+      gr2.addColorStop(0.72, `rgba(${r | 0},${g | 0},${b | 0},1)`);
+      gr2.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},0)`);
+      dc.fillStyle = gr2; dc.fillRect(0, 0, SP, SP);
+      discSprites.push(ds);
+    }
+    const core = document.createElement('canvas'); core.width = core.height = SP;
+    const cc = core.getContext('2d');
+    const cgr = cc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
+    cgr.addColorStop(0, 'rgba(255,255,255,1)'); cgr.addColorStop(1, 'rgba(255,255,255,0)');
+    cc.fillStyle = cgr; cc.fillRect(0, 0, SP, SP);
+
+    let parts = [], t0 = null, running = true;
+    const ASSEMBLE = 1700;
+
+    function nowT() {
+      if (typeof window.__splashT === 'number') return window.__splashT;
+      if (t0 == null) return 0;
+      return performance.now() - t0;
+    }
+
+    function buildParticles(pts) {
+      const pad = W * 0.1, span = W - pad * 2;
+      const N = Math.min(pts.length, 980), step = pts.length / N;
+      parts = [];
+      for (let i = 0; i < N; i++) {
+        const s = pts[Math.floor(i * step)];
+        const ang = Math.random() * Math.PI * 2;
+        const rad = (0.55 + Math.random() * 0.8) * W * 0.6;
+        parts.push({
+          sx: W / 2 + Math.cos(ang) * rad, sy: H / 2 + Math.sin(ang) * rad,
+          tx: pad + s.x * span, ty: pad + s.y * span,
+          delay: Math.random() * 620, dur: 820 + Math.random() * 520,
+          bucket: Math.max(0, Math.min(BUCKETS - 1, Math.round(s.x * (BUCKETS - 1)))),
+          r: (0.85 + Math.random() * 1.15) * dpr,
+        });
+      }
+    }
+
+    function draw() {
+      if (!running) return;
+      if (!cv.isConnected) { running = false; return; }
+      const t = nowT(), dark = isDark();
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      const breathe = t > ASSEMBLE ? (1 + 0.012 * Math.sin((t - ASSEMBLE) / 560)) : 1;
+      const shimmer = t > ASSEMBLE ? ((t - ASSEMBLE) % 2600) / 2600 : -1;
+
+      for (let k = 0; k < parts.length; k++) {
+        const p = parts[k];
+        const local = (t - p.delay) / p.dur;
+        const e = easeOut(Math.max(0, Math.min(1, local)));
+        let x = p.sx + (p.tx - p.sx) * e, y = p.sy + (p.ty - p.sy) * e;
+        if (breathe !== 1) { x = W / 2 + (x - W / 2) * breathe; y = H / 2 + (y - H / 2) * breathe; }
+        const landed = e >= 0.999, fly = 1 - e;
+        const a = Math.min(1, Math.max(0, local * 2.2));
+        const r = p.r * (landed ? 1 : (1 + fly * 1.7));
+        let bright = dark ? (landed ? 0.8 : 1.0) : 1;
+        if (shimmer >= 0 && landed) {
+          const d = Math.abs((p.tx / W) - shimmer);
+          if (d < 0.12) bright += (dark ? 0.9 : 0.5) * (1 - d / 0.12);
+        }
+        const gr = r * 3.0;
+        if (dark) {
+          ctx.globalAlpha = Math.min(1, 0.5 * a * bright);
+          ctx.drawImage(glowSprites[p.bucket], x - gr, y - gr, gr * 2, gr * 2);
+          ctx.globalAlpha = Math.min(1, a * (landed ? 0.5 : 0.95));
+          const cr = r * 0.95;
+          ctx.drawImage(core, x - cr, y - cr, cr * 2, cr * 2);
+        } else {
+          ctx.globalAlpha = Math.min(1, a);
+          const dr = r * 1.25;
+          ctx.drawImage(discSprites[p.bucket], x - dr, y - dr, dr * 2, dr * 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    }
+
+    function start(pts) {
+      buildParticles(pts);
+      if (reduce) { window.__splashT = ASSEMBLE + 1; draw(); return; }
+      t0 = performance.now();
+      requestAnimationFrame(draw);
+    }
+
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const S = 150;
+        const off = document.createElement('canvas'); off.width = off.height = S;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0, S, S);
+        const data = octx.getImageData(0, 0, S, S).data;
+        const pts = [];
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          if (data[(y * S + x) * 4 + 3] > 70 && Math.random() < 0.72) pts.push({ x: x / (S - 1), y: y / (S - 1) });
+        }
+        for (let i = pts.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp; }
+        if (pts.length) start(pts);
+      } catch (_) { /* Abtasten fehlgeschlagen - Startbildschirm bleibt trotzdem nutzbar */ }
+    };
+    img.src = '/static/nova-monogramm.png';
+  })();
 
   function setConnected(ok) {
     connected = ok;

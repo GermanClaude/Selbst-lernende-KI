@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.77.0 (Startbildschirm: Teilchen setzen sich zum Nova-Zeichen zusammen + Uebergang in die App):**
+  Der Splash-Held ist nicht mehr ein statischer Stern, sondern eine **Partikel-Schmiede** auf Canvas:
+  NEU `assistant/app/static/nova-monogramm.png` (weisse Silhouette des NovaAI-Monogramms mit Alpha, aus
+  dem vom Nutzer gelieferten Logo erzeugt - nur das Symbol, Text entfernt). `index.html`: der
+  `<img class="nv-star">` wurde durch `<canvas class="nv-forge">` ersetzt. In `app.js` laeuft direkt beim
+  Laden (eigene IIFE nach `hideSplash`) die Schmiede: sie tastet `nova-monogramm.png` offscreen (150x150)
+  nach opaken Pixeln ab = Zielpunkte, baut ~980 Teilchen (Start auf einem Ring aussen, Ziel = Monogramm,
+  je zufaellige `delay`/`dur`), und animiert Start->Ziel mit `easeOutCubic`. Gerendert mit vorab erzeugten
+  Glow-/Kern-Sprites (drawImage statt Gradient je Teilchen -> schnell); auf Dunkel additiv
+  (`globalCompositeOperation='lighter'`, Glow + weisser Kern), auf Hell deckend (Markenfarben indigo->
+  violett->magenta nach Ziel-x). Nach dem Zusammensetzen (ASSEMBLE=1700ms) sanftes Atmen + ein
+  Schimmer-Band. Takt ueber `nowT()`, das `window.__splashT` beachtet (fuer deterministisches Abtasten/
+  Aufnehmen seekbar). Reduced-motion: Zeichen steht sofort (kein Fliegen). Uebergang wie geplant:
+  `hideSplash()` setzt `body.app-enter` dann `#splash.gone`; `@keyframes nvBurst` laesst jetzt das
+  **`.nv-forge`-Canvas** durchzuenden (.66s scale->1.95, opacity->0), Splash hebt sich ab
+  (`opacity:0; scale(1.06); blur(3px)`), `body.app-enter .app` zoomt via `@keyframes appEnter` leicht in
+  die Ruhelage. Rein Frontend (JS/CSS/HTML + 1 PNG-Asset), keine Python-Aenderung; im echten Browser in
+  Hell und Dunkel gegengesehen (Zusammensetzen, fertiges Zeichen, Burst) und als Vorschau-Video
+  gerendert; `test_oberflaeche` gruen, volle Testsuite gruen.
 - **1.76.0 (Nova-Marke: Symbol + Startbildschirm + Sphaere weg vom Jarvis-Look):** Eigenes Nova-Zeichen
   (leuchtender 4-strahliger Stern mit heissem Kern + Zweitfunke, Verlauf indigo->violett). NEU
   `assistant/app/static/nova.svg` (Mark mit Glow + feinen Strahlen; dient als Favicon-Startwert in
