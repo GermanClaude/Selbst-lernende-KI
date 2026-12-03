@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.85.0 (AFK-Modus: Nachrichten als Zusatz-Auftraege statt Beenden, Nutzerwunsch):** Additiv.
+  Verhaltensaenderung: eine normale Nachricht im laufenden AFK beendet ihn NICHT mehr, sondern ist ein
+  Zusatz-Auftrag; Ende nur per Knopf "Ich bin zurueck" (POST /api/afk {action:"stop"}, war schon da)
+  oder klarer Rueckmeldung. `abwesend.py`: NEU `sounds_like_back(text)` (+ `_BACK_PHRASE`, `_ohne_umlaute`)
+  - matcht die GANZE Nachricht gegen klare Rueckkehr-Floskeln ("bin wieder da", "zurueck", "wieder da",
+  "da bin ich wieder", "afk aus/ende/beenden", "back"), sonst False. `AfkSession` NEU Felder `eingaben`
+  (list), `wake` (Event), `_eingaben_lock`; Methoden `eingabe(text)` (anhaengen + wake.set) und
+  `eingaben_abholen()` (kopieren+leeren, wake.clear). `_pause` nimmt optionales `wake` und endet frueh,
+  wenn es gesetzt ist; `run_session` uebergibt `wake=session.wake` (neue Eingabe verkuerzt die Pause).
+  `controller.submit`: im laufenden AFK `rueckkehr = sent.startswith('/') or sounds_like_back(sent)`;
+  `back` nur bei Rueckkehr (altes Verhalten: stop_event, cancel, afk_ended), sonst `afk_auftrag` ->
+  `afk.eingabe(shown or sent)`, NICHT in die Warteschlange; zeigt die Blase (`_user_message(shown or
+  sent, ...)`) + kurze Notice, Antwort `{afk_auftrag:True}`. `_run_afk.one_round` holt `eingaben_abholen()`
+  und stellt sie dem Schritt als "[... KEINE Rueckkehr ...]" voran. Start-Notice + UI-Texte (index.html
+  Composer-Hinweis h-afk, afk-info back-Zeile) auf das neue Verhalten umgeschrieben. FALLE: `_mask_key`
+  liefert leeres `shown`, wenn nichts maskiert wurde -> immer `shown or sent` nehmen (sonst leere
+  Eingabe, verschluckt). Tests: `test_abwesend.py` +3 (sounds_like_back, eingaben/wake, _pause-wake),
+  `test_app.py` +1 (Zusatz-Auftrag im AFK) und `test_two_messages...` auf klare Rueckmeldung angepasst.
+  Voll: 2112 passed, 27 skipped.
 - **1.84.0 (AFK-Modus: eigene Zeit + "bis zur Rueckkehr", Nutzerwunsch):** Additiv. `abwesend.py`:
   NEU `dauer_minuten(text, now=None)` -> Minuten ab jetzt (0 = bis Rueckkehr/unbegrenzt, None = nicht
   erkannt); erkennt Stunden ("2", "1,5 Std", "2h"), Minuten ("90 min"), Uhrzeit ("18:00"/"18 Uhr",

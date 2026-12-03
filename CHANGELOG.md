@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.85.0 – 2026-12-03
+
+- **AFK-Modus: dazwischenreden, ohne ihn zu beenden.** Bisher hat jede Nachricht während des AFK-Modus bedeutet „ich bin zurück" und alles gestoppt. Jetzt ist das anders:
+  - **Nachrichten sind Zusatz-Aufträge:** Schreibst du mir etwas, während ich allein arbeite (z.B. „mach bitte auch eine Liste" oder „schau auch nach Hotels"), nehme ich das als **weiteren Auftrag** mit und **bleibe im AFK-Modus**. Deine Nachricht erscheint im Chat, und ich beziehe sie beim nächsten Schritt mit ein (du musst nicht bis zum nächsten Schritt warten – eine neue Nachricht weckt mich sofort).
+  - **Zurück nur, wenn du es wirklich willst:** Der AFK-Modus endet erst, wenn du oben auf **„Ich bin zurück"** klickst **oder** eine klare Rückmeldung schreibst wie **„bin wieder da"**, **„ich bin zurück"** oder **„zurück"**. So beendest du ihn nicht mehr aus Versehen, nur weil du mir schnell eine Anweisung geben wolltest.
+  - Kurze Versehen (ein Tastendruck, ein Mikrofon-Geräusch) beenden den Modus weiterhin nicht.
+
 ## 1.84.0 – 2026-12-03
 
 - **AFK-Modus: du bestimmst die Zeit genauer.** Wenn du weggehst und Nova allein weiterarbeiten lässt, kannst du jetzt neben den festen Zeiten (30 Min, 1 Std …) auch **selbst eingeben, wie lange** – genau wie beim eigenen Budget-Betrag:

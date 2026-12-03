@@ -499,6 +499,44 @@ def test_chosen_time_lets_time_not_steps_govern():
     assert unsinn.max_rounds == 1
 
 
+def test_sounds_like_back_only_on_a_clear_return():
+    from assistant.abwesend import sounds_like_back
+
+    for echt in ("bin wieder da", "Bin wieder da", "ich bin zurueck", "ich bin zurück", "zurueck",
+                 "zurück", "wieder da", "da bin ich wieder", "afk aus", "beende afk", "back",
+                 "ich bin wieder da!", "so, bin wieder da"):
+        assert sounds_like_back(echt), echt
+    for auftrag in ("mach weiter", "recherchiere Fluege", "ok", "hey nova", "A: bin zurueck",
+                    "geh zurueck zum vorherigen Punkt", "bin muede", "", "stop", "schreib mir eine Liste"):
+        assert not sounds_like_back(auftrag), auftrag
+
+
+def test_afk_eingaben_werden_gesammelt_und_wecken_die_pause():
+    s = AfkSession()
+    assert not s.wake.is_set()
+    s.eingabe("  mach bitte X  ")
+    s.eingabe("und dann Y")
+    assert s.wake.is_set()                                 # neue Eingabe weckt die Pause
+    assert s.eingaben_abholen() == ["mach bitte X", "und dann Y"]
+    assert not s.wake.is_set() and s.eingaben == []        # danach geleert
+    assert s.eingaben_abholen() == []
+    s.eingabe("   ")                                       # leer -> nichts
+    assert s.eingaben_abholen() == []
+
+
+def test_pause_endet_frueh_bei_neuer_eingabe():
+    import threading
+    import time as _t
+
+    from assistant.abwesend import _pause
+
+    wake, stop = threading.Event(), threading.Event()
+    threading.Thread(target=lambda: (_t.sleep(0.1), wake.set())).start()
+    start = _t.monotonic()
+    _pause(stop, 5.0, wake=wake)
+    assert _t.monotonic() - start < 2  # die Eingabe hat die Pause vorzeitig beendet
+
+
 def test_afk_tool_passes_hours_until_return_and_a_time():
     from assistant.tools.abwesenheit import AbwesenheitTool
     from assistant.tools.base import ToolContext

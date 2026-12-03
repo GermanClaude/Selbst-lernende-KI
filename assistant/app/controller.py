@@ -1081,11 +1081,13 @@ class AppController(CLI):
     def submit(self, text: str, interrupt: bool = False, images: Any = None, client_id: Any = None) -> dict:
         """Getippte Nachricht aus dem Fenster. Arbeitet die KI noch, kommt sie in die Warteschlange
         (interrupt=True: die laufende Antwort anhalten und diese gleich beantworten). Laeuft der
-        AFK-Modus, heisst jede Nachricht: Ich bin zurueck.
+        AFK-Modus, ist eine klare Rueckmeldung ("bin wieder da") oder der Knopf "Ich bin zurueck" das
+        Ende - jede andere Nachricht ist ein Zusatz-Auftrag, der AFK-Modus laeuft dann weiter.
 
         images = [{"name", "data": "data:image/...;base64,..."}] (Text darf dann leer sein): jedes
         Bild wird hier EINMAL geprueft und verkleinert und fuer die Anzeige abgelegt."""
         from ..bilder import BildFehler
+        from ..abwesend import sounds_like_back
 
         text = (text or "").strip()
         if text.lower() == "/show":
@@ -1154,16 +1156,23 @@ class AppController(CLI):
                     item = {"id": self._last_qid, "text": sent, "model_text": None, "shown": shown,
                             "bilder": bilder, "images": anzeigen, "client_id": cid}
                     afk = self._afk
-                    # Nur die ERSTE Nachricht beendet den AFK-Modus und kommt nach vorn; weitere,
-                    # die kommen, waehrend er noch endet, reihen sich normal dahinter ein.
-                    back = afk is not None and not afk.ended and not afk.stop_event.is_set()
+                    running_afk = afk is not None and not afk.ended and not afk.stop_event.is_set()
+                    # Im AFK-Modus beendet nur noch eine klare Rueckmeldung ("bin wieder da") oder der
+                    # Knopf "Ich bin zurueck" den Modus. Jede andere Nachricht ist ein ZUSATZ-AUFTRAG:
+                    # der AFK-Modus laeuft weiter, Nova zieht ihn beim naechsten Schritt mit ein.
+                    # (Ein Befehl mit / zaehlt wie eine Rueckkehr - du bedienst ja gerade die App.)
+                    rueckkehr = sent.startswith("/") or sounds_like_back(sent)
+                    back = running_afk and rueckkehr
+                    afk_auftrag = running_afk and not back
                     self._sehen_pending = None  # du bist dran - eine wartende Wortmeldung ist ueberholt
-                    if self._sehen_turn and not back:
+                    if self._sehen_turn and not back and not afk_auftrag:
                         # Nova meldet sich gerade von selbst: deine Nachricht geht vor, die Wortmeldung
                         # wird ganz zurueckgenommen (kein "abgebrochen" im Verlauf)
                         interrupt = True
                         self._drop_turn = True
-                    if back or interrupt:
+                    if afk_auftrag:
+                        afk.eingabe(shown or sent)  # direkt an die laufende Sitzung, NICHT in die Warteschlange
+                    elif back or interrupt:
                         self._queue.insert(self._front, item)
                         self._front += 1
                     elif len(self._queue) >= 20:
@@ -1177,6 +1186,12 @@ class AppController(CLI):
                     if back or interrupt:
                         self.brain.provider.cancel()  # unter der Sperre: trifft sicher die laufende Antwort
             if busy:
+                if afk_auftrag:
+                    # Deine Blase gleich zeigen und kurz bestaetigen, dass der AFK-Modus weiterlaeuft.
+                    self._user_message(shown or sent, anzeigen, cid)
+                    self._notice("Alles klar \u2013 ich bleibe im AFK-Modus und nehme das als Auftrag mit.", "afk")
+                    self._state_changed()
+                    return {"ok": True, "queued": True, "afk_auftrag": True, "id": item["id"]}
                 if back or interrupt:
                     self._cancel_rest()
                 if dropped:
@@ -2275,8 +2290,10 @@ class AppController(CLI):
                       " Ich loesche, ueberschreibe, verschicke und starte dabei nichts \u2013 das schreibe ich "
                       "dir als Vorschlag auf.")
             self._notice(f"AFK-Modus an \u2013 ich arbeite allein weiter ({dauer_txt}, ca. "
-                         f"{cost} EUR). {task}{grenze} Zurueck? Einfach eine Nachricht schreiben "
-                         "(eine kurze reicht nicht \u2013 ein Mikrofon-Geraeusch beendet den AFK-Modus nicht).", "afk")
+                         f"{cost} EUR). {task}{grenze} Du kannst mir zwischendurch Nachrichten schicken \u2013 "
+                         "die nehme ich als zusaetzliche Auftraege mit und bleibe im AFK-Modus. Zurueck bist "
+                         "du mit dem Knopf \u201eIch bin zurueck\u201c oder einer kurzen Rueckmeldung wie "
+                         "\u201ebin wieder da\u201c.", "afk")
             self._state_changed()
 
             def one_round(prompt: str) -> None:
@@ -2284,8 +2301,14 @@ class AppController(CLI):
                 if session.stop_event.is_set():
                     return
                 gesehen = self.sehen.afk_zeilen_nehmen()  # nur mit [sehen] bei_abwesenheit
-                self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=gesehen + prompt, as_notice=True,
-                             max_tool_rounds=session.max_tool_rounds)
+                auftraege = ""
+                neue = session.eingaben_abholen()  # hat dein Mensch zwischendurch etwas geschickt?
+                if neue:
+                    auftraege = ("[Dein Mensch hat dir geschrieben, waehrend du allein arbeitest - er ist noch "
+                                 "weg, es ist KEINE Rueckkehr. Beziehe das ab jetzt in deine Arbeit ein:]\n"
+                                 + "\n".join(f"- {e}" for e in neue) + "\n\n")
+                self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=gesehen + auftraege + prompt,
+                             as_notice=True, max_tool_rounds=session.max_tool_rounds)
 
             run_session(session, one_round, cost_eur=self.brain.cost_now_eur, on_update=self._state_changed,
                         cancel=self.brain.provider.cancel)

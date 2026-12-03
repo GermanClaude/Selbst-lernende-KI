@@ -118,6 +118,38 @@ def sounds_like_away(text: str) -> bool:
     return bool(_AWAY_PHRASE.search(text or ""))
 
 
+def _ohne_umlaute(text: str) -> str:
+    tausch = {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
+              "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}
+    return "".join(tausch.get(c, c) for c in text)
+
+
+# Klare Rueckmeldung "ich bin wieder da" (die ganze Nachricht, hoechstens mit kleiner Begruessung
+# davor) - NUR das (oder der Knopf) beendet den AFK-Modus. Alles andere ist ein Zusatz-Auftrag.
+_BACK_PHRASE = re.compile(
+    r"^(?:so|ok|okay|hey|hi|hallo|na|nova|ja|puh|sorry)?[\s,!.]*"
+    r"(?:"
+    r"(?:ich\s+)?bin(?:'?s)?\s+(?:jetzt\s+|dann\s+|mal\s+|nun\s+|wieder\s+)*(?:da|zurueck|hier)"
+    r"|(?:wieder|zurueck)\s+da"
+    r"|da\s+bin\s+ich(?:\s+(?:ja\s+)?wieder)?"
+    r"|zurueck"
+    r"|back"
+    r"|afk\s*(?:aus|ende|fertig|vorbei|stopp?|beenden)"
+    r"|(?:beende|stopp?|schliess|schliesse|mach)\s+(?:den\s+|das\s+)?afk(?:\s*(?:aus|ab))?"
+    r")"
+    r"[\s,!.]*$",
+    re.IGNORECASE,
+)
+
+
+def sounds_like_back(text: str) -> bool:
+    """True nur bei einer klaren Rueckmeldung ('bin wieder da', 'zurueck', 'afk aus' ...). Normale
+    Nachrichten im AFK-Modus sind Zusatz-Auftraege und beenden ihn NICHT - sie gehen an die laufende
+    Sitzung (AfkSession.eingabe). Zum Beenden: diese Rueckmeldung oder der Knopf 'Ich bin zurueck'."""
+    roh = _ohne_umlaute(str(text or "").strip())
+    return bool(roh) and bool(_BACK_PHRASE.match(roh))
+
+
 # AFK ohne Zeitlimit: ein so grosser Minutenwert, dass die Zeitgrenze praktisch nie greift
 # (dann bremsen nur noch Budget und "Ich bin zurueck"). 0 Minuten aus der App = unbegrenzt.
 UNBEGRENZT_MIN = 100 * 365 * 24 * 60
@@ -143,6 +175,28 @@ class AfkSession:
     ended: str = ""          # warum Schluss ist ("zurueck", "fertig", "zeit", "budget", "schritte", "fehler")
     limit_hit: str = ""      # vom Waechter mitten im Schritt erkannt ("zeit"/"budget")
     stop_event: threading.Event = field(default_factory=threading.Event)
+    eingaben: list[str] = field(default_factory=list)   # Zusatz-Auftraege, die der Mensch im AFK schickt
+    wake: threading.Event = field(default_factory=threading.Event, repr=False)  # weckt die Pause bei neuer Eingabe
+    _eingaben_lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+
+    def eingabe(self, text: str) -> None:
+        """Ein Zusatz-Auftrag vom Menschen (er bleibt dabei weg): merken und die Pause wecken,
+        damit der naechste Schritt ihn gleich einbezieht."""
+        text = str(text or "").strip()
+        if not text:
+            return
+        with self._eingaben_lock:
+            if len(self.eingaben) < 50:
+                self.eingaben.append(text[:2000])
+        self.wake.set()
+
+    def eingaben_abholen(self) -> list[str]:
+        """Die bisher eingegangenen Zusatz-Auftraege zurueckgeben und leeren (fuer den naechsten Schritt)."""
+        with self._eingaben_lock:
+            offen = list(self.eingaben)
+            self.eingaben.clear()
+        self.wake.clear()
+        return offen
 
     @property
     def minutes(self) -> int:
@@ -405,7 +459,7 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
             if session.limit_reached():
                 continue  # oben sauber beenden
             try:
-                _pause(session.stop_event, session.pause_seconds)
+                _pause(session.stop_event, session.pause_seconds, wake=session.wake)
             except KeyboardInterrupt:
                 session.stop_event.set()
     except KeyboardInterrupt:
@@ -422,10 +476,13 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
     return session.ended
 
 
-def _pause(event: threading.Event, seconds: float) -> None:
-    """Warten - in kleinen Schritten, damit Strg+C auch unter Windows sofort wirkt."""
+def _pause(event: threading.Event, seconds: float, wake: threading.Event | None = None) -> None:
+    """Warten - in kleinen Schritten, damit Strg+C auch unter Windows sofort wirkt. Eine neue
+    Eingabe des Menschen (wake) beendet die Pause frueher, damit der Zusatz-Auftrag gleich drankommt."""
     end = time.monotonic() + seconds
     while not event.is_set():
+        if wake is not None and wake.is_set():
+            return
         left = end - time.monotonic()
         if left <= 0:
             return

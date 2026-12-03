@@ -782,6 +782,27 @@ def test_a_message_ends_the_afk_mode(app):
     assert time.monotonic() - started < 10
 
 
+def test_a_normal_message_during_afk_is_an_extra_task(app):
+    # Eine normale Nachricht im AFK-Modus beendet ihn NICHT mehr - sie ist ein Zusatz-Auftrag,
+    # den der naechste Schritt mit einbezieht. Beenden nur per klarer Rueckmeldung oder Knopf.
+    server = app([(anthro_msg([text_block("Schritt eins")]), []),
+                  (anthro_msg([text_block("Schritt zwei - mit deinem Zusatzauftrag")]), [])])
+    ctl = server.controller
+    ctl.config.afk.pause_sekunden = 30  # nach Schritt 1 warten - bis du etwas schickst
+    _req(server, "/api/afk", {"action": "start", "auftrag": "recherchiere"})
+    _events_until(server, "done")
+    assert _req(server, "/api/state")[1]["afk"]["active"]
+    body = _req(server, "/api/send", {"text": "mach bitte auch eine Liste"})[1]
+    assert body.get("afk_auftrag") and not body.get("afk_ended")
+    _events_until(server, "done")  # der Zusatzauftrag weckt die Pause -> Schritt 2
+    assert _req(server, "/api/state")[1]["afk"]["active"]  # immer noch im AFK-Modus
+    users = [m["content"] for m in ctl.brain.provider.messages if m["role"] == "user" and isinstance(m["content"], str)]
+    assert any("mach bitte auch eine Liste" in u and "KEINE Rueckkehr" in u for u in users)
+    _req(server, "/api/afk", {"action": "stop"})  # der Knopf "Ich bin zurueck"
+    events = _events_until(server, "afk_report")
+    assert events[-1]["reason"] == "zurueck"
+
+
 def test_nova_starts_afk_mode_when_told(app):
     script = [(anthro_msg([tool_use_block("abwesenheit", "s1", {"aktion": "start", "auftrag": "Notizen ordnen"})],
                           stop_reason="tool_use"), []),
@@ -884,15 +905,15 @@ def test_two_messages_while_afk_ends_keep_their_order(app):
     ctl.config.afk.pause_sekunden = 30
     _req(server, "/api/afk", {"action": "start"})
     _events_until(server, "done")
-    first = _req(server, "/api/send", {"text": "A: bin zurueck"})[1]
+    first = _req(server, "/api/send", {"text": "bin zurueck"})[1]        # klare Rueckmeldung -> beendet AFK
     second = _req(server, "/api/send", {"text": "B: was hast du gemacht?"})[1]
     assert first["afk_ended"] and first["queued"]
     events = _events_until(server, "afk_report")
     events += _events_until(server, "done")
     events += _events_until(server, "done")
-    assert [t for t in _user_texts(events) if t[:2] in ("A:", "B:")] == ["A: bin zurueck", "B: was hast du gemacht?"]
+    assert [t for t in _user_texts(events) if t == "bin zurueck" or t[:2] == "B:"] == ["bin zurueck", "B: was hast du gemacht?"]
     users = [m["content"] for m in ctl.brain.provider.messages if m["role"] == "user" and isinstance(m["content"], str)]
-    a = next(u for u in users if u.endswith("A: bin zurueck"))
+    a = next(u for u in users if u.endswith("bin zurueck"))
     b = next(u for u in users if u.endswith("B: was hast du gemacht?"))
     assert a.startswith("[Dein Mensch ist zurueck") and not b.startswith("[Dein Mensch")
 
