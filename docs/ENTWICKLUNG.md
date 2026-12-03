@@ -35,6 +35,11 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.96.0 (Werkzeuglimit ganz weg):** `config.conversation.agent_runden` 40 -> 0 (unbegrenzt, wie der
+  Haupt-Loop `max_werkzeug_runden=0`). Helfer-Agenten (`brain.run_agent`) arbeiten jetzt bis fertig; bei 0
+  bleibt `hit_limit` False -> kein erzwungener Abschlussbericht, `run_agent` liefert `last_text`. Bremse
+  bleibt die Sackgassen-Erkennung, Stopp-Knopf haelt an. `team.py` STANDARD_RUNDEN bewusst unangetastet.
+  Owner-Wunsch 03.12.2026: keine Zahlengrenzen fuer Werkzeuge mehr.
 - **1.95.0 (Zwischenfrage - parallele Text-Nebenantwort):** Eine wartende Nachricht kann jetzt
   "nebenbei" beantwortet werden, waehrend die Hauptantwort ungestoert weiterlaeuft.
   - Neue Warteschlangen-Aktion `aside` (POST `/api/queue {action:"aside", id}`). `queue_action` nimmt die

@@ -515,8 +515,10 @@ class ConversationSettings:
     # Am Schritt-Limit automatisch so oft weiterarbeiten, bevor sie nachfragt
     # (0 = immer nachfragen). Strg+C haelt jederzeit an.
     automatisch_weiter: int = 3
-    # So viele Werkzeug-Schritte darf ein Agent (agent_beauftragen) machen.
-    agent_runden: int = 40
+    # So viele Werkzeug-Schritte darf ein Helfer-Agent (agent_beauftragen) machen.
+    # 0 = unbegrenzt (Standard, wie der Haupt-Loop) - der Agent arbeitet, bis er fertig ist;
+    # einzige Bremse ist die Sackgassen-Erkennung, der Stopp-Knopf haelt jederzeit an.
+    agent_runden: int = 0
     # Hintergrund-Modus: wenn an, uebernimmt Nova NICHT die echte Maus/Tastatur im Vordergrund
     # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
     # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)
