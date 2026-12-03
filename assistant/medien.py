@@ -292,6 +292,20 @@ def zusammenschneiden(dateien, ziel: str, arbeits_ordner=None) -> str:
     return ziel
 
 
+def trimmen(quelle: str, ziel: str, start: str = "", ende: str = "") -> str:
+    """Einen Clip vorne/hinten feiner schneiden (start/ende als Sekunden oder 'HH:MM:SS').
+    Gibt den Zielpfad zurueck."""
+    ffmpeg = finde_ffmpeg()
+    if ffmpeg is None:
+        raise MedienFehler("Fuer das Schneiden fehlt ffmpeg. " + INSTALL_HINWEIS)
+    if not str(start).strip() and not str(ende).strip():
+        raise MedienFehler("Sag mir, ab wann (start) und/oder bis wann (ende) ich schneiden soll "
+                           "(z.B. start=5, ende=12 oder '00:00:05').")
+    Path(ziel).parent.mkdir(parents=True, exist_ok=True)
+    _lauf(trim_args(ffmpeg, quelle, ziel, start=str(start).strip(), ende=str(ende).strip()), "Das Schneiden")
+    return ziel
+
+
 def tonspur(quelle: str, aktion: str, ziel: str) -> str:
     """aktion: 'nur_ton' (Ton als Audio herausziehen), 'ton_raus' (Video stumm),
     'stimme_entfernen' (Gesang/Stimme herausrechnen). Gibt den Zielpfad zurueck."""

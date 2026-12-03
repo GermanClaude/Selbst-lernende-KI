@@ -166,6 +166,103 @@ class TonspurBearbeitenTool(Tool):
         return f"Fertig - gespeichert: filme/{Path(pfad).name}"
 
 
+class VideoTrimmenTool(Tool):
+    name = "video_trimmen"
+    description = (
+        "Schneidet einen EINZELNEN Clip feiner zu - vorne und/oder hinten weg. quelle: Pfad zu einer "
+        "Videodatei im Arbeitsordner. start: ab wann behalten (Sekunden oder 'HH:MM:SS', leer = von "
+        "Anfang). ende: bis wann behalten (Sekunden oder 'HH:MM:SS', leer = bis Schluss). name: Name "
+        "des Ergebnisses. Das Ergebnis landet unter filme/ (mp4). Nutze es fuer praezise Schnitte an "
+        "einem Clip (fuers Zusammenfuegen mehrerer Clips nimm 'video_schneiden')."
+    )
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "quelle": {"type": "string", "description": "Pfad zur Videodatei im Arbeitsordner"},
+            "start": {"type": "string", "description": "Ab wann behalten (Sek. oder HH:MM:SS); leer = Anfang"},
+            "ende": {"type": "string", "description": "Bis wann behalten (Sek. oder HH:MM:SS); leer = Schluss"},
+            "name": {"type": "string", "description": "Name des Ergebnisses (ohne Endung)"},
+        },
+        "required": ["quelle"],
+    }
+
+    def run(self, ctx: ToolContext, quelle: str, start: str = "", ende: str = "", name: str = "") -> str:
+        from .. import medien
+
+        ordner = _arbeits_ordner(ctx)
+        if ordner is None:
+            return "Es gibt gerade keinen Arbeitsordner, in den ich das Ergebnis legen koennte."
+        try:
+            src = ctx.permissions.resolve_path(quelle, must_exist=True)
+        except Exception as exc:  # noqa: BLE001
+            return f"Die Datei finde ich nicht: {exc}"
+        stamm = (name.strip() or (Path(src).stem + "_schnitt"))
+        ziel = ordner / (stamm + ".mp4")
+        try:
+            pfad = medien.trimmen(str(src), str(ziel), start=start or "", ende=ende or "")
+        except medien.MedienFehler as exc:
+            return str(exc)
+        except Exception as exc:  # noqa: BLE001
+            return f"Das Schneiden ging schief: {exc}"
+        return f"Fertig - geschnitten: filme/{Path(pfad).name}"
+
+
+class SchnittprogrammTool(Tool):
+    name = "schnittprogramm"
+    description = (
+        "Findet, oeffnet oder installiert ein echtes Video-Schnittprogramm (fuer sichtbare, feine "
+        "Arbeit, die du danach am Bildschirm bedienst). aktion: 'suchen' (zeigt, was auf dem PC ist), "
+        "'oeffnen' (oeffnet eins - optional name, z.B. 'Shotcut') oder 'installieren' (holt ein "
+        "kostenloses per winget, Standard Shotcut - optional name). Erkennt u.a. Shotcut, Kdenlive, "
+        "OpenShot, DaVinci Resolve, Avidemux, Premiere. Nutze es, wenn dein Mensch in einem echten "
+        "Programm schneiden will oder noch keins hat."
+    )
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "aktion": {"type": "string", "description": "'suchen', 'oeffnen' oder 'installieren'"},
+            "name": {"type": "string", "description": "Optional: Wunsch-Programm, z.B. 'Shotcut'"},
+        },
+        "required": [],
+    }
+
+    def run(self, ctx: ToolContext, aktion: str = "suchen", name: str = "") -> str:
+        from .. import schnittstudio
+
+        a = (aktion or "suchen").strip().lower()
+        gefunden = schnittstudio.finde_editoren()
+
+        if a.startswith("install"):
+            ok, text = schnittstudio.installiere(name or "Shotcut")
+            return text
+
+        if a.startswith("oeffn") or a.startswith("open"):
+            if not gefunden:
+                return schnittstudio.vorschlag_text()
+            wunsch = (name or "").strip().lower()
+            ziel = None
+            if wunsch:
+                ziel = next(((n, p) for n, p in gefunden if wunsch in n.lower()), None)
+                if ziel is None:
+                    liste = ", ".join(n for n, _ in gefunden)
+                    return f"'{name}' habe ich nicht gefunden. Da ist aber: {liste}. Welches soll ich oeffnen?"
+            else:
+                ziel = gefunden[0]
+            try:
+                schnittstudio.oeffne(ziel[1])
+            except Exception as exc:  # noqa: BLE001
+                return f"Ich habe {ziel[0]} gefunden, konnte es aber nicht oeffnen: {exc}"
+            return (f"{ziel[0]} ist geoeffnet. Ich kann es jetzt am Bildschirm bedienen - sag mir, was "
+                    "geschnitten werden soll.")
+
+        # suchen / Standard
+        if not gefunden:
+            return schnittstudio.vorschlag_text()
+        liste = ", ".join(n for n, _ in gefunden)
+        return (f"Gefundene Schnittprogramme: {liste}. Sag 'oeffnen' (optional mit Name), dann starte ich "
+                "eins und bediene es am Bildschirm.")
+
+
 class FilmemacherEinrichtenTool(Tool):
     name = "filmemacher_einrichten"
     description = (
@@ -188,5 +285,7 @@ class FilmemacherEinrichtenTool(Tool):
 def register(registry) -> None:
     registry.register(MedienUmwandelnTool())
     registry.register(VideoSchneidenTool())
+    registry.register(VideoTrimmenTool())
     registry.register(TonspurBearbeitenTool())
+    registry.register(SchnittprogrammTool())
     registry.register(FilmemacherEinrichtenTool())

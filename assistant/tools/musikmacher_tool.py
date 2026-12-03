@@ -108,6 +108,53 @@ class MusikstudioOeffnenTool(Tool):
                 "fuer ein Stueck du moechtest (Stil, Stimmung, Instrumente), dann baue ich es auf.")
 
 
+class GesangErzeugenTool(Tool):
+    name = "gesang_erzeugen"
+    description = (
+        "EXPERIMENTELL: macht aus einer Melodie (Notenschrift wie 'C4/1 E4/1 G4/2', Dauer in Vierteln) "
+        "und einem Text einen einfachen, ROBOTERHAFTEN Gesang - die Computerstimme spricht Silbe fuer "
+        "Silbe und wird je Note auf die Tonhoehe gezogen. Das ist ein Grundgeruest, KEIN echter Gesangs-"
+        "Synthesizer (sag das ehrlich dazu). melodie: die Notenfolge. text: der Liedtext (Silben werden "
+        "auf die Noten verteilt; leer = 'la la la'). bpm: Tempo (Standard 100). titel: Dateiname. "
+        "Ergebnis: eine .wav unter gesang/. Braucht ffmpeg (holt der Filmemacher mit "
+        "'filmemacher_einrichten') und die lokale Sprachstimme."
+    )
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "melodie": {"type": "string", "description": "Notenfolge, z.B. 'C4/1 E4/1 G4/2 C5/2'"},
+            "text": {"type": "string", "description": "Liedtext (Silben werden auf die Noten verteilt); leer = 'la'"},
+            "bpm": {"type": "integer", "description": "Tempo in BPM (Standard 100)"},
+            "titel": {"type": "string", "description": "Name der Datei (ohne Endung)"},
+        },
+        "required": ["melodie"],
+    }
+
+    def run(self, ctx: ToolContext, melodie: str, text: str = "", bpm: int = 100, titel: str = "") -> str:
+        from .. import gesang
+
+        ws = getattr(ctx.permissions, "workspace_root", None)
+        if not ws:
+            return "Es gibt gerade keinen Arbeitsordner, in den ich den Gesang legen koennte."
+        ziel_ordner = Path(ws) / "gesang"
+        ziel_ordner.mkdir(parents=True, exist_ok=True)
+        sicher = "".join(c for c in (titel or "gesang") if c.isalnum() or c in " _-").strip() or "gesang"
+        ziel = ziel_ordner / f"{sicher}.wav"
+        try:
+            gesang.singe(melodie, text or "", str(ziel), bpm=bpm or 100)
+        except gesang.GesangFehler as exc:
+            return str(exc)
+        except ModuleNotFoundError:
+            return ("Fuer die Sprachstimme fehlt pyttsx3. Einmalig: pip install pyttsx3  "
+                    "(ffmpeg holt der Filmemacher mit 'filmemacher_einrichten').")
+        except Exception as exc:  # noqa: BLE001
+            return f"Der Gesang ging schief: {exc}"
+        return (f"Gesang erzeugt: gesang/{ziel.name}\n{gesang.HINWEIS}\n"
+                "Wenn der Text/die Silben nicht gut auf die Noten passen, sag mir die Stelle - "
+                "oder gib Text mit Bindestrichen zwischen den Silben vor, dann wird es sauberer.")
+
+
 def register(registry) -> None:
     registry.register(MelodieErkennenTool())
     registry.register(MusikstudioOeffnenTool())
+    registry.register(GesangErzeugenTool())

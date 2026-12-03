@@ -16,6 +16,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.81.0 (Singstimme-Grundgeruest + Filmemacher-Editor-Ausbau, Nutzerwunsch; Skelette):** Additiv.
+  **Gesang (experimentell):** NEU `assistant/gesang.py` - roboterhafter Gesang durch Umstimmen einer
+  gesprochenen Silbe je Note. Reine, getestete Logik: `midi_zu_frequenz`, `halbton_abstand`,
+  `tonhoehe_faktor` (2**(halbtoene/12)), `silben_zerlegen`/`_wort_silben` (grobe Silbentrennung nach
+  Vokalgruppen), `silben_auf_noten` (auffuellen/buendeln), `plan_gesang` (musik.noten_parsen ->
+  monophone (silbe, midi, dauer_sek), Pausen uebersprungen), ffmpeg-Argbauer `tonhoehe_filter`
+  (asetrate+aresample+atempo, `_atempo_kette` zerlegt >2/<0.5), `retune_args`, `concat_args`,
+  `concat_liste`. Runner `singe(...)` mit einspeisbarem `tts_zu_wav` (Standard pyttsx3.save_to_file)
+  und `lauf` (Standard subprocess), ffmpeg ueber `medien.finde_ffmpeg`. BASIS_MIDI=57 als
+  Sprech-Grundtonhoehe. NEU Werkzeug `gesang_erzeugen` (tools/musikmacher_tool.py) -> gesang/<titel>.wav.
+  Musikmacher-Persona ehrlich aktualisiert (einfacher Gesang da, natuerlicher Synth weiterhin nicht).
+  Tests `tests/test_gesang.py` (15, mit Fakes fuer TTS/ffmpeg). **Filmemacher-Editor-Ausbau:** NEU
+  Runner `medien.trimmen(quelle, ziel, start, ende)` (nutzt vorhandenes `trim_args`; meldet, wenn
+  weder start noch ende). NEU `assistant/schnittstudio.py` analog musikstudio: Katalog `EDITOREN`
+  (Shotcut/Kdenlive/OpenShot/DaVinci/Avidemux/VSDC/HitFilm/Premiere), `glob_muster`,
+  `finde_editoren(sucher)` (injizierbar), `oeffne`, `vorschlag_text`, und `installiere(name, run)` =
+  winget install (Runner injizierbar, `WINGET_IDS`, Standard Shotcut, winget-Pruefung nur im Echtlauf).
+  NEU Werkzeuge `video_trimmen` + `schnittprogramm` (suchen/oeffnen/installieren) in film_tool.py.
+  Filmemacher-Persona um Fein-Schnitt + Install erweitert. Tests `tests/test_schnittstudio.py` (10).
+  OFFEN: Gesang natuerlicher (echtes Singstimmen-Modell, Phonem-Timing, Vibrato), Live-Mikro-Aufnahme;
+  Editoren per Skript automatisiert statt nur geoeffnet/bedient.
 - **1.80.0 (KI-Team-Modus – mehrere Gehirne parallel, Nutzerwunsch; Grundgeruest):** Additiv, der
   Einzel-Gehirn-Fluss bleibt unangetastet. `build_provider()` in `assistant/providers/__init__.py` um
   optionalen Parameter `provider_name` erweitert (abwaertskompatibel: ohne ihn exakt wie bisher). Bei
