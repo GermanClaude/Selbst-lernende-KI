@@ -6994,7 +6994,7 @@
   const LONG_ABOUT = new Set(['interessen', 'projekte', 'wichtig', 'nicht', 'sonstiges']);
   const CHAR_ICONS = {
     freundlich: 'smile', sachlich: 'briefcase', butler: 'bowtie', mentor: 'cap',
-    kumpel: 'users', kreativ: 'palette', coach: 'flame', filmemacher: 'film', musikmacher: 'music', eigen: 'pen',
+    kumpel: 'users', kreativ: 'palette', coach: 'flame', filmemacher: 'film', musikmacher: 'music', team: 'users', eigen: 'pen',
   };
   const STYLE_INFO = {
     anrede: ['Anrede', 'Wie sie dich anspricht'],

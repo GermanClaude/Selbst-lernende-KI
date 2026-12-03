@@ -17,7 +17,25 @@ def build_provider(
     registry: ToolRegistry,
     tool_ctx: ToolContext,
     client: object | None = None,
+    provider_name: str | None = None,
 ) -> LLMProvider:
+    """Baut das aktive Gehirn.
+
+    provider_name (optional) erzwingt EIN bestimmtes Gehirn statt config.active_provider -
+    gebraucht vom KI-Team-Modus (mehrere Gehirne gleichzeitig). Dafuer wird eine flache
+    Kopie der Konfiguration mit gesetztem Gehirn gebaut, damit Modell, Schluessel und Preise
+    des Mitglieds zusammenpassen; die Original-Konfiguration bleibt unveraendert.
+    Ohne provider_name verhaelt sich die Funktion genau wie bisher (abwaertskompatibel).
+    """
+    if provider_name:
+        gewuenscht = provider_name.strip().lower()
+        if gewuenscht and gewuenscht != config.active_provider:
+            import copy as _copy
+
+            from ..config import ProviderSettings
+
+            config = _copy.copy(config)
+            config.provider = ProviderSettings(aktiv=gewuenscht)
     if config.active_provider == "ollama":
         from .ollama_provider import OllamaProvider
 

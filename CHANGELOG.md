@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.80.0 – 2026-12-03
+
+- **Neu: KI-Team-Modus – mehrere Gehirne arbeiten gleichzeitig.** Du kannst Nova jetzt ein ganzes **Team aus KIs** zusammenstellen und sie **gemeinsam an einer Aufgabe** arbeiten lassen (neuer Charakter „KI-Team-Leiter" unter Einstellungen → Charakter, oder einfach „lass das Team daran arbeiten" sagen):
+  - **Wer mitmacht:** das Gehirn, das gerade läuft (z. B. Ollama), **plus jedes weitere, für das du einen Schlüssel hinterlegt hast** (Claude, DeepSeek, Gemini, ChatGPT, Grok …). Hast du nur eins, sagt Nova das ehrlich und schlägt vor, ein zweites einzurichten.
+  - **Wie es läuft:** Nova ist der **Teamleiter**, **zerlegt deine Aufgabe in Teilaufgaben** und verteilt sie. Die Gehirne arbeiten dann **gleichzeitig (parallel)** – das ist schneller und bringt verschiedene Blickwinkel. Am Ende fügt Nova alles zu **einem Bericht** zusammen, **sauber je Gehirn beschriftet**, und zieht ein eigenes Fazit.
+  - **Wofür:** Brainstorming, Entwürfe, Vergleiche, eine Sache von mehreren Seiten prüfen lassen.
+  - **Ehrlich dazugesagt:** In dieser ersten Ausbaustufe **denken die Team-Gehirne nur mit** (ohne eigene Werkzeuge); das **Umsetzen am PC** (Dateien schreiben, Programme bedienen) macht Nova danach selbst. Ein **eigenes Team-Fenster neben Nova** ist der nächste Schritt – heute kommen die Ergebnisse im Chat.
+
 ## 1.79.0 – 2026-12-03
 
 - **Neuer Charakter: „Musikmacher & Produzent".** Wie der Filmemacher, nur für Musik (Einstellungen → Charakter):

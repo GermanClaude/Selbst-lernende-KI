@@ -16,6 +16,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.80.0 (KI-Team-Modus – mehrere Gehirne parallel, Nutzerwunsch; Grundgeruest):** Additiv, der
+  Einzel-Gehirn-Fluss bleibt unangetastet. `build_provider()` in `assistant/providers/__init__.py` um
+  optionalen Parameter `provider_name` erweitert (abwaertskompatibel: ohne ihn exakt wie bisher). Bei
+  gesetztem `provider_name` != aktiv wird eine **flache Kopie** der Config mit eigener
+  `ProviderSettings(aktiv=...)` gebaut, damit Modell/Schluessel/Preise des Mitglieds zusammenpassen und
+  die Original-Config unveraendert bleibt (jeder Provider liest ohnehin SEIN eigenes config-Feld, nicht
+  `active_provider`). NEU `assistant/team.py`: `verfuegbare_gehirne(config)` (aktives Gehirn immer zuerst,
+  dazu jedes mit hinterlegtem `*_api_key`; lokale ollama/strata nur als aktives), `gehirn_label`,
+  Datentypen `Teilaufgabe`/`Teilergebnis`/`TeamLauf`, reine Logik `plan_aus_json` (robust: zieht ersten
+  `[...]`-Block, unbekannte Gehirne -> Reihe, kaputtes JSON -> leer), `gleichverteilung` (Rueckfall: jedes
+  Gehirn die ganze Aufgabe), `aufteilungs_prompt`/`mitglied_prompt`, `bericht` (Zusammenfuehren je Gehirn),
+  und `team_ausfuehren(...)` (Lead teilt auf -> **parallele** Bearbeitung per `ThreadPoolExecutor`,
+  max. 5, `allow_tools=False` = reines Denken, Fehler eines Gehirns wird aufgefangen). `splitter` und
+  `provider_factory` sind **einspeisbar** (Tests ohne Netz). NEU `assistant/tools/team_tool.py`:
+  Werkzeug `ki_team` (holt config/registry aus `ctx.extra`, optional `gehirne`/`runden`), registriert in
+  `tools/__init__.py`. Neuer Charakter `team` ("KI-Team-Leiter") in `profil.py`; `app.js` CHAR_ICONS
+  `team: 'users'`. Tests `tests/test_team.py` (16: verfuegbare_gehirne, Label, plan_aus_json inkl.
+  Prosa/kaputt, Gleichverteilung, Bericht, team_ausfuehren mit Fakes inkl. Fehler-Auffang & Parallelitaet,
+  provider_name-Durchreichung, build_provider-Override ohne Mutation, Charakter, Registrierung). OFFEN
+  (spaetere Individualisierung): eigenes Team-Fenster/Panel neben Nova; Werkzeuge fuer Mitglieder +
+  Rueckkopplung zwischen den Gehirnen; Streaming der Teilergebnisse live statt am Ende gebuendelt.
 - **1.79.0 (Charakter "Musikmacher" + Musikerkennung + DAW-Finder, Nutzerwunsch):** Neuer Charakter
   `musikmacher` in `profil.py` (Persona: Melodie vorsingen -> Noten, komponieren via vorhandenem
   `musik_komponieren`, echtes Musikstudio per PC-Steuerung bedienen = Variante B, Singstimme ehrlich als
