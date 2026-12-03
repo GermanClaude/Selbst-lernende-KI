@@ -61,7 +61,7 @@ def test_controller_wegwerfmail_bietet_otp_an(tmp_path, monkeypatch):
     ctl = AppController(cfg, lambda *_: None)
     monkeypatch.setattr(ctl, "_wegwerf_frei", lambda: True)
     monkeypatch.setattr(ctl, "_wegwerf_laden", lambda: {"adresse": "a@b.c", "token": "t"})
-    monkeypatch.setattr(wegwerfmail, "nachrichten", lambda token, http=None: [
+    monkeypatch.setattr(wegwerfmail, "nachrichten", lambda token, http=None, server=None: [
         {"id": "1", "von": "service@x", "betreff": "Dein Code", "intro": "Dein Einmalcode lautet 998877.", "datum": "", "gesehen": False},
         {"id": "2", "von": "news@y", "betreff": "Angebot", "intro": "Nur heute 20 Prozent!", "datum": "", "gesehen": False},
     ])

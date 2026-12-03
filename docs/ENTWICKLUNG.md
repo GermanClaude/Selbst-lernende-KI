@@ -16,6 +16,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.92.0 (Kontoloser Modus - Nova ohne Anmeldung, Nutzerwunsch "so wenig externe Dienste wie moeglich"):**
+  Additiv, nichts bestehendes geaendert. Befund: Die kontolosen Pfade existieren alle schon (Ollama-Provider
+  voll ausgebaut; Bilder "auto" -> AI Horde ohne Konto; Wegwerf-Mail seit 1.91.0 anmeldefrei+robust) - es
+  fehlte nur ein zusammenfuehrender, auffindbarer Einstieg.
+  - NEU `assistant/kontolos.py`: `uebersicht(config, http=None)` fasst die drei Bausteine zusammen
+    (Gehirn=Ollama via `ollama.status`, Bilder=Horde ausser `cloudflare`/`auto+Key`, Mail=mail.tm/gw) zu
+    `{bereit, aktives_gehirn, aktiv_kostenlos, teile, schritte}`; `text()` macht lesbare Chat-Ausgabe mit
+    konkreten naechsten Befehlen (`/ollama starten`, `/ollama laden <std>`, `/modell ollama <m>`). Prueft nur,
+    installiert nichts (grosse Downloads bleiben bewusste Nutzeraktion). KOSTENLOSE_GEHIRNE = (ollama, strata).
+  - CLI: `/kontolos` (Alias `/ohneanmeldung`, `/anmeldefrei`) -> `_kontolos_command`. Hilfezeile ergaenzt.
+  - Controller: `kontolos_info()` (+`text`), Server-Route GET `/api/kontolos`, COMMANDS-Liste ergaenzt.
+  - Doku: NEU `docs/KONTOLOS.md` (Setup-Anleitung + ehrliche Grenzen: eingehende Mail braucht Mailserver,
+    starkes Cloud-Gehirn braucht Schluessel).
+  - Tests: NEU test_kontolos.py (9, inkl. Controller-Endpunkt; Ollama-Status ausgetauscht).
 - **1.91.0 (Wegwerf-E-Mail robuster + ehrlicher, weiterhin ANMELDEFREI):** Nutzerwunsch "so wenig externe
   Anmeldungen wie moeglich, moeglichst alles in der App". Wegwerf-Mail braucht zwingend einen Mailserver im
   Netz (Post von aussen), aber OHNE Konto/Schluessel. Live-Befund: mail.tm lieferte HTTP 429 (Drosselung),

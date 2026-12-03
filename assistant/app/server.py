@@ -411,6 +411,8 @@ class AppServer:
                     return self._json(ctl.bewertungen())
                 if url.path == "/api/ollama":
                     return self._json(ctl.ollama_info())
+                if url.path == "/api/kontolos":
+                    return self._json(ctl.kontolos_info())
                 if url.path.startswith("/api/bild/"):
                     return self._bild(url.path[len("/api/bild/"):])
                 return self._deny(404)

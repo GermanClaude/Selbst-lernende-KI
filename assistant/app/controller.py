@@ -90,6 +90,7 @@ COMMANDS = [
     ("/sprache einrichten", "Spracheingabe installieren"),
     ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth AI, Grok (xAI), Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
     ("/ollama", "Ollama: kostenlose KI auf deinem PC (Stand, Modelle laden)"),
+    ("/kontolos", "laeuft Nova ganz ohne Anmeldung? (Ollama + AI Horde + Wegwerf-Mail) + naechste Schritte"),
     ("/sprachmodus", "einfach reden, live (frueher Jarvis-Modus)"),
     ("/afk", "ich bin weg - die KI arbeitet allein weiter (mit Bericht)"),
     ("/abgleich", "Gedaechtnis zwischen PC und Cloud-Nova abgleichen"),
@@ -3273,6 +3274,14 @@ class AppController(CLI):
         info["model_name"] = schoen(kurzbeschreibung(self.config, "ollama"))
         info["kontext"] = int(self.config.ollama.kontext)
         return info
+
+    def kontolos_info(self) -> dict:
+        """GET /api/kontolos: Kann Nova ganz ohne Anmeldung laufen (Ollama + AI Horde + Wegwerf-Mail)?
+        Liefert Bereitschaft je Baustein und die naechsten Schritte - rein informativ, aendert nichts."""
+        from .. import kontolos
+        u = kontolos.uebersicht(self.config, http=self._ollama_http)
+        u["text"] = kontolos.text(self.config, http=self._ollama_http)
+        return {"ok": True, **u}
 
     def ollama_laden(self, data: dict) -> dict:
         """POST /api/ollama/laden {"model"}: im Hintergrund herunterladen; Fortschritt als Ereignis

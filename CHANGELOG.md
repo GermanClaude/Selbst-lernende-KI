@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.92.0 – 2026-12-03
+
+- **Neuer Befehl `/kontolos`: Nova ganz ohne Anmeldung.** Er zeigt auf einen Blick, ob Nova komplett ohne Konto und ohne API-Schlüssel laufen kann – mit lokalem Gehirn (**Ollama**), Bildern über **AI Horde** und **Wegwerf-Mail** (alle anmeldefrei). Fehlt noch etwas (z. B. Ollama ist nicht installiert oder kein Modell geladen), nennt Nova die genauen nächsten Schritte als fertige Befehle zum Kopieren. Eine kurze Anleitung dazu steht in `docs/KONTOLOS.md`.
+- **Ehrlich dabei:** Nova sagt auch klar, was technisch nicht ganz ohne externen Dienst geht – eingehende E-Mail braucht immer einen Mailserver im Netz (aber ohne Anmeldung), und ein starkes Cloud-Gehirn braucht einen Schlüssel. Alles andere läuft anmeldefrei.
+
 ## 1.91.0 – 2026-12-03
 
 - **Wegwerf-E-Mail läuft zuverlässiger – ganz ohne Anmeldung.** Die temporäre Adresse nutzt weiterhin einen kostenlosen, anmeldefreien Dienst (mail.tm). Neu: Ist der Dienst gerade überlastet, wartet Nova kurz und versucht es erneut – und weicht bei Bedarf automatisch auf einen baugleichen Ausweichserver (mail.gw) aus, ebenfalls ohne Konto. Jedes Postfach merkt sich, auf welchem Server es liegt, damit Lesen und Abrufen immer am richtigen Ort nachfragen.

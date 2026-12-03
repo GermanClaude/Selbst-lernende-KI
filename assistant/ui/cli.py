@@ -61,6 +61,7 @@ Sonderbefehle (mit '/' beginnen):
   /ollama laden <modell> - ein Modell fuer Ollama herunterladen (z.B. /ollama laden qwen3.5:4b)
   /ollama adresse <url>  - andere Adresse fuer Ollama (Standard: http://localhost:11434)
   /ollama starten     - das installierte Ollama starten
+  /kontolos           - laeuft Nova ganz ohne Anmeldung? (Ollama + AI Horde + Wegwerf-Mail) + naechste Schritte
   /afk [Betrag] [Auftrag] - ich bin weg: die KI arbeitet allein weiter, z.B. /afk 0,30€ ...
                        (Strg+C = zurueck)
   /spiel              - Spielmodus: Stand und Hilfe (Nova spielt Einzelspieler-Spiele wie Manor Lords)
@@ -2877,6 +2878,12 @@ class CLI:
         print(_c(selbsttest.zusammenfassung(ergebnis), farbe))
 
     # -- Ollama (kostenlos, auf deinem PC) --------------------------------------------
+    def _kontolos_command(self) -> None:
+        """Zeigt, ob Nova ganz ohne Anmeldung laufen kann (Ollama + AI Horde + Wegwerf-Mail)."""
+        from .. import kontolos
+        farbe = GREEN if kontolos.uebersicht(self.config, http=getattr(self, "_ollama_http", None))["bereit"] else CYAN
+        print(_c(kontolos.text(self.config, http=getattr(self, "_ollama_http", None)), farbe))
+
     def _ollama_command(self, args: list[str]) -> None:
         from .. import ollama
         from ..modelle import kurzbeschreibung
@@ -3421,6 +3428,8 @@ class CLI:
             self._model_command(cmd.split()[1:])
         elif base == "/ollama":
             self._ollama_command(cmd.split()[1:])
+        elif base in ("/kontolos", "/ohneanmeldung", "/anmeldefrei"):
+            self._kontolos_command()
         elif base in ("/denken", "/denktiefe", "/effort"):
             self._think_command(cmd.split()[1:])
         elif base in ("/budget", "/werkzeugbudget", "/werkzeug-budget"):
