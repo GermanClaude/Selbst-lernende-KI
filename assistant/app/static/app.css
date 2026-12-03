@@ -1559,6 +1559,10 @@ body.show-an { scroll-padding-top: 120px; }
 .afk-own-label { font-size: 0.9em; color: var(--text-2, var(--muted, inherit)); white-space: nowrap; }
 .afk-own-input { width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .afk-own-unit { color: var(--text-2, var(--muted, inherit)); }
+.afk-own-time { flex-direction: column; align-items: stretch; gap: 6px; }
+.afk-own-time .afk-own { margin-top: 0; }
+.afk-own-time .afk-own-label { width: 6.5em; }
+.afk-own-when { width: auto; flex: 1; text-align: left; }
 .afk-hint { margin: 6px 0 0; font-size: 0.85em; color: var(--text-2, var(--muted, inherit)); }
 .afk-hint[hidden] { display: none; }
 .afk-info {

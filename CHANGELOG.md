@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.84.0 – 2026-12-03
+
+- **AFK-Modus: du bestimmst die Zeit genauer.** Wenn du weggehst und Nova allein weiterarbeiten lässt, kannst du jetzt neben den festen Zeiten (30 Min, 1 Std …) auch **selbst eingeben, wie lange** – genau wie beim eigenen Budget-Betrag:
+  - **Eigene Zeit:** Gib entweder **Stunden** ein (z.B. `3` oder `1,5`) **oder** wähle **Datum und Uhrzeit** (bis wann Nova arbeiten soll), höchstens 24 Stunden.
+  - **Bis ich zurück bin:** Eine Option, bei der Nova **einfach weiterarbeitet, bis du zurückkommst** (also eine Nachricht schreibst). Dann bremst nur noch dein Budget.
+  - **Wichtig behoben:** Eine auf **Stunden** gestellte Abwesenheit hört jetzt wirklich erst nach der Zeit (oder beim Budget) auf – vorher konnte sie schon nach wenigen Schritten stehen bleiben, obwohl noch viel Zeit übrig war.
+  - Nova kann die Dauer auch **im Gespräch** setzen, wenn du es ihr sagst („arbeite bis 18 Uhr“, „zwei Stunden“, „bis ich zurück bin“).
+
 ## 1.83.0 – 2026-12-03
 
 - **Neuer Charakter: „3D-Macher & Drucker-Helfer".** Nova kann jetzt einfache 3D-Modelle in genau den Maßen bauen, die du willst, und beim 3D-Druck helfen (unter Einstellungen → Charakter):

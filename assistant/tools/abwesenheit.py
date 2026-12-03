@@ -1,7 +1,7 @@
 """Werkzeug fuer den AFK-Modus (siehe assistant/abwesend.py)."""
 from __future__ import annotations
 
-from ..abwesend import AfkSession
+from ..abwesend import AfkSession, dauer_minuten
 from ..permissions import Risk
 from .base import Tool, ToolContext
 
@@ -13,9 +13,13 @@ class AbwesenheitTool(Tool):
         "dass er jetzt weg/AFK/laenger nicht da ist und du solange weitermachen sollst (auftrag = woran, "
         "falls genannt; minuten = wie lange, falls genannt; euro = Hoechstbetrag in Euro, falls genannt, z.B. "
         "0.3 fuer '30 Cent') - der Modus beginnt nach deiner Antwort; sag ihm "
-        "kurz, was du vorhast. Waehrend des AFK-Modus: 'notiz' (Zwischenergebnis), 'vorschlag' (etwas, das "
-        "du nicht allein tun darfst - z.B. loeschen, ueberschreiben, ausfuehren, verschicken, kaufen), 'frage' "
-        "(an ihn, wenn er zurueck ist), 'fertig' (alles Sinnvolle erledigt; text = kurze Zusammenfassung)."
+        "kurz, was du vorhast. Zur Dauer gibt es ausser 'minuten' auch: 'stunden' (z.B. 2.5 fuer zweieinhalb "
+        "Stunden), 'bis' (ein Zeitpunkt als Text, z.B. '18:00', '18 Uhr', '03.12. 18 Uhr', '2026-12-03 18:00') "
+        "und 'bis_rueckkehr' (true = so lange weitermachen, bis dein Mensch zurueck ist; nur das Budget bremst "
+        "dann noch). Nimm hoechstens eine dieser Angaben. Waehrend des AFK-Modus: 'notiz' (Zwischenergebnis), "
+        "'vorschlag' (etwas, das du nicht allein tun darfst - z.B. loeschen, ueberschreiben, ausfuehren, "
+        "verschicken, kaufen), 'frage' (an ihn, wenn er zurueck ist), 'fertig' (alles Sinnvolle erledigt; "
+        "text = kurze Zusammenfassung)."
     )
     input_schema = {
         "type": "object",
@@ -24,13 +28,16 @@ class AbwesenheitTool(Tool):
             "text": {"type": "string"},
             "auftrag": {"type": "string"},
             "minuten": {"type": "integer"},
+            "stunden": {"type": "number"},
+            "bis": {"type": "string"},
+            "bis_rueckkehr": {"type": "boolean"},
             "euro": {"type": "number"},
         },
         "required": ["aktion"],
     }
 
     def run(self, ctx: ToolContext, aktion: str, text: str = "", auftrag: str = "", minuten: int = 0,
-            euro: float = 0) -> str:
+            stunden: float = 0, bis: str = "", bis_rueckkehr: bool = False, euro: float = 0) -> str:
         session: AfkSession | None = ctx.extra.get("afk_session")
         active = session is not None and not session.ended
         if aktion == "start":
@@ -40,7 +47,17 @@ class AbwesenheitTool(Tool):
             if starter is None:
                 return "Der AFK-Modus geht hier nicht."
             ctx.permissions.require(Risk.SAFE, "AFK-Modus vormerken")
-            if starter(auftrag or text, minuten or None, euro if euro and euro > 0 else None) is False:
+            # Dauer: nichts angegeben -> None (Standard); 0 -> bis zur Rueckkehr (unbegrenzt).
+            gewuenscht = minuten or None
+            if bis_rueckkehr:
+                gewuenscht = 0
+            elif stunden and stunden > 0:
+                gewuenscht = max(1, int(round(stunden * 60)))
+            elif bis:
+                erkannt = dauer_minuten(bis)
+                if erkannt is not None:
+                    gewuenscht = erkannt
+            if starter(auftrag or text, gewuenscht, euro if euro and euro > 0 else None) is False:
                 return ("Nicht vorgemerkt: Dein Mensch hat inzwischen schon weitergeschrieben - er ist also noch da. "
                         "Kuemmere dich um seine Nachricht; den AFK-Modus kann er jederzeit neu starten.")
             return ("Vorgemerkt: Nach dieser Antwort beginnt der AFK-Modus. Sag deinem Menschen kurz, woran du "

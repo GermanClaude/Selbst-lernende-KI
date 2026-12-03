@@ -880,6 +880,20 @@
       <div class="afk-pick">
         <span class="field-label" id="afk-dur-label">Dauer <span class="opt">höchstens</span></span>
         <div class="segctl afk-seg" id="afk-dur" role="radiogroup" aria-labelledby="afk-dur-label"></div>
+        <div class="afk-own afk-own-time" id="afk-dur-ownbox" hidden>
+          <label class="afk-own">
+            <span class="afk-own-label">Stunden</span>
+            <input class="input afk-own-input" id="afk-dur-own" type="text" inputmode="decimal" maxlength="5"
+                   autocomplete="off" placeholder="z. B. 3 oder 1,5" aria-describedby="afk-dur-hint">
+            <span class="afk-own-unit">Std.</span>
+          </label>
+          <label class="afk-own">
+            <span class="afk-own-label">… oder bis</span>
+            <input class="input afk-own-input afk-own-when" id="afk-dur-when" type="datetime-local"
+                   autocomplete="off" aria-describedby="afk-dur-hint">
+          </label>
+        </div>
+        <p class="afk-hint" id="afk-dur-hint" hidden>Gib entweder Stunden ein oder wähle Datum und Uhrzeit (höchstens 24 Std.). „Bis ich zurück bin“ läuft weiter, bis du etwas schreibst – dann bremst nur noch das Budget.</p>
       </div>
       <div class="afk-pick">
         <span class="field-label" id="afk-bud-label">Budget <span class="opt">höchstens, für mein Denken</span></span>

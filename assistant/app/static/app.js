@@ -5859,7 +5859,7 @@
   //  Bericht ZWEIMAL (notice level "afk" und Ereignis afk_report) – gezeigt wird EINE Karte:
   //  die Notice baut sie (so auch beim Neuladen aus dem Verlauf), afk_report "bestaetigt" sie nur.
   // =====================================================================
-  const AFK_DUR = [[30, '30 Min'], [60, '1 Std'], [120, '2 Std'], [240, '4 Std'], [480, '8 Std'], [720, '12 Std'], [0, 'Unbegrenzt']];
+  const AFK_DUR = [[30, '30 Min'], [60, '1 Std'], [120, '2 Std'], [240, '4 Std'], [480, '8 Std'], [720, '12 Std'], [-1, 'Eigene Zeit'], [0, 'Bis ich zurück bin']];
   const AFK_BUD = [[0.1, '0,10 €'], [0.25, '0,25 €'], [0.5, '0,50 €'], [1, '1 €'], [-1, 'Eigener']];
   const AFK_BUD_KEY = 'nova.afk.budget';  // zuletzt gewaehlter Betrag (nur Bequemlichkeit, darf fehlen)
   const AFK_TALK = 'Lass uns die Vorschläge durchgehen.';
@@ -5921,7 +5921,42 @@
   }
   const afkDur = byId('afk-dur');
   const afkBud = byId('afk-bud');
-  afkSegs(afkDur, AFK_DUR, (v) => { afk.dur = v; afkMark(afkDur, v); });
+  const afkDurOwnBox = byId('afk-dur-ownbox');
+  const afkDurOwn = byId('afk-dur-own');
+  const afkDurWhen = byId('afk-dur-when');
+  /** Dauer waehlen; bei "Eigene Zeit" (-1) das Feld fuer Stunden/Zeitpunkt zeigen. */
+  function afkPickDur(v, focusOwn) {
+    afk.dur = v;
+    afkMark(afkDur, v);
+    const own = v === -1;
+    afkDurOwnBox.hidden = !own;
+    byId('afk-dur-hint').hidden = !own;
+    if (own && focusOwn) afkDurOwn.focus();
+  }
+  afkSegs(afkDur, AFK_DUR, (v) => afkPickDur(v, true));
+  /** Eigene Stunden: "3", "1,5", "2.5 Std" -> Zahl (oder NaN). */
+  function afkDurHours() {
+    const t = String(afkDurOwn.value || '').replace(/std\.?|stunden?|h/gi, '').trim().replace(',', '.');
+    return /^\d{1,2}(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+  }
+  /** Minuten fuer /api/afk: Preset bzw. 0 (bis Rueckkehr) direkt; bei "Eigene Zeit" aus
+   *  Zeitpunkt (gewinnt) oder Stunden berechnet, hoechstens 24 Std. NaN = ungueltig. */
+  function afkDuration() {
+    if (afk.dur !== -1) return afk.dur;
+    const when = String(afkDurWhen.value || '').trim();
+    if (when) {
+      const t = new Date(when).getTime();
+      if (!Number.isFinite(t)) return NaN;
+      const mins = Math.ceil((t - Date.now()) / 60000);
+      if (mins < 1) return NaN;               // Zeitpunkt liegt nicht in der Zukunft
+      return Math.min(mins, 24 * 60);
+    }
+    const hrs = afkDurHours();
+    if (!(hrs >= 0.1 && hrs <= 24)) return NaN;
+    return Math.max(5, Math.min(24 * 60, Math.round(hrs * 60)));
+  }
+  afkDurOwn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAfk(); } });
+  afkDurWhen.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAfk(); } });
   const afkOwn = byId('afk-bud-own');
   const afkOwnBox = byId('afk-bud-ownbox');
   function afkPickBud(v, focusOwn) {
@@ -5950,8 +5985,9 @@
     closeSidebar();
     closeCmdPop();
     afk.back = document.activeElement;
-    afk.dur = 120;
-    afkMark(afkDur, afk.dur);
+    afkDurOwn.value = '';
+    afkDurWhen.value = '';
+    afkPickDur(120, false);
     const last = afkRemembered();
     if (AFK_BUD.some(([v]) => v === last)) { afkOwn.value = ''; afkPickBud(last, false); }
     else { afkOwn.value = String(last).replace('.', ','); afkPickBud(-1, false); }
@@ -5995,6 +6031,13 @@
   async function submitAfk() {
     if (afk.sending || amodal.hidden) return;
     afkErr.hidden = true;
+    const minuten = afkDuration();
+    if (!Number.isFinite(minuten) || minuten < 0) {
+      afkErr.textContent = 'Bitte gültige Stunden (z. B. 3) oder einen Zeitpunkt in der Zukunft wählen.';
+      afkErr.hidden = false;
+      (String(afkDurWhen.value || '').trim() ? afkDurWhen : afkDurOwn).focus();
+      return;
+    }
     const budget = afkBudget();
     if (!(budget >= 0.01 && budget <= 50)) {
       afkErr.textContent = 'Bitte einen Betrag zwischen 0,01 € und 50 € eingeben, z. B. 0,30.';
@@ -6004,7 +6047,7 @@
     }
     afkRemember(budget);
     afkSending(true);
-    const r = await post('/api/afk', { action: 'start', auftrag: afkTask.value.trim(), minuten: afk.dur, budget });
+    const r = await post('/api/afk', { action: 'start', auftrag: afkTask.value.trim(), minuten, budget });
     if (amodal.hidden) { // inzwischen geschlossen (z.B. KI beendet)
       afk.sending = false;
       if (r.ok) afkTask.value = '';

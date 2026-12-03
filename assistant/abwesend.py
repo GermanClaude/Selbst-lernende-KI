@@ -18,6 +18,7 @@ Starts bleiben auch dann gesperrt. Nachgefragt wird nie (es ist ja niemand da, d
 """
 from __future__ import annotations
 
+import datetime as _dt
 import math
 import re
 import threading
@@ -235,9 +236,84 @@ def budget_abtrennen(text: str) -> tuple[float | None, str]:
     return None, text.strip()
 
 
+# Freitext-Dauer: "unbegrenzt"/"bis ich zurueck bin" -> 0 (bis zur Rueckkehr).
+_RUECKKEHR = re.compile(
+    r"\b(unbegrenzt|rueckkehr|zur(?:ue|ü)ck|wiederkomm|wieder\s*da|offenes?\s*ende|ohne\s*(?:zeit)?limit)\b",
+    re.IGNORECASE,
+)
+_NUR_MINUTEN = re.compile(r"^\s*(\d{1,4})\s*(?:min|minute|minuten|m)\b", re.IGNORECASE)
+_NUR_STUNDEN = re.compile(r"^\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:h|std\.?|stunde|stunden)?\s*$", re.IGNORECASE)
+_ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2})(?::(\d{2}))?")
+_DEUTSCH = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\D{0,6}?(\d{1,2})(?::(\d{2}))?\s*(?:uhr)?", re.IGNORECASE)
+_UHRZEIT = re.compile(r"^\s*(?:um\s*)?(\d{1,2})(?::(\d{2}))?\s*uhr\b|^\s*(\d{1,2}):(\d{2})\s*$", re.IGNORECASE)
+
+
+def _ab_jetzt(ziel: _dt.datetime, jetzt: _dt.datetime, *, darf_morgen: bool) -> int | None:
+    """Minuten von jetzt bis ziel (aufgerundet). Liegt die Uhrzeit heute schon in der
+    Vergangenheit, darf (bei reiner Uhrzeit) der naechste Tag genommen werden."""
+    if darf_morgen and ziel <= jetzt:
+        ziel = ziel + _dt.timedelta(days=1)
+    sekunden = (ziel - jetzt).total_seconds()
+    if sekunden <= 0:
+        return None
+    return max(1, math.ceil(sekunden / 60))
+
+
+def dauer_minuten(text, now: float | None = None) -> int | None:
+    """Freitext zu Minuten ab jetzt. 0 = bis zur Rueckkehr (unbegrenzt). None = nicht erkannt.
+
+    Erkennt Stunden ("2", "2h", "1,5 Std"), Minuten ("90 min"), Uhrzeit ("18:00", "18 Uhr"),
+    Datum + Uhrzeit ("2026-12-03 18:00", "03.12.2026 18:00", "3.12. 18 Uhr")."""
+    roh = str(text or "").strip()
+    if not roh:
+        return None
+    if _RUECKKEHR.search(roh):
+        return 0
+    jetzt = _dt.datetime.fromtimestamp(now if now is not None else time.time())
+    treffer = _ISO.search(roh)
+    if treffer:
+        j, mo, t, st, mi = treffer.groups()
+        try:
+            return _ab_jetzt(_dt.datetime(int(j), int(mo), int(t), int(st), int(mi or 0)), jetzt, darf_morgen=False)
+        except ValueError:
+            return None
+    treffer = _DEUTSCH.search(roh)
+    if treffer:
+        t, mo, j, st, mi = treffer.groups()
+        jahr = jetzt.year if j is None else (2000 + int(j) if int(j) < 100 else int(j))
+        try:
+            return _ab_jetzt(_dt.datetime(jahr, int(mo), int(t), int(st), int(mi or 0)), jetzt,
+                             darf_morgen=j is None)
+        except ValueError:
+            return None
+    treffer = _UHRZEIT.search(roh)
+    if treffer:
+        st = treffer.group(1) or treffer.group(3)
+        mi = treffer.group(2) or treffer.group(4)
+        try:
+            ziel = jetzt.replace(hour=int(st), minute=int(mi or 0), second=0, microsecond=0)
+        except ValueError:
+            return None
+        return _ab_jetzt(ziel, jetzt, darf_morgen=True)
+    treffer = _NUR_MINUTEN.match(roh)
+    if treffer:
+        return max(1, int(treffer.group(1)))
+    treffer = _NUR_STUNDEN.match(roh)
+    if treffer:
+        stunden = float(treffer.group(1).replace(",", "."))
+        return max(1, int(round(stunden * 60))) if stunden > 0 else 0
+    return None
+
+
 def settings_session(settings, auftrag: str = "", minutes: int | None = None, budget: float | None = None,
                      start_eur: float = 0.0) -> AfkSession:
-    """Neue Sitzung mit den Grenzen aus [afk] (oder den Werten aus der App)."""
+    """Neue Sitzung mit den Grenzen aus [afk] (oder den Werten aus der App).
+
+    minutes: None = Standard aus der Konfiguration (vorsichtige Schrittgrenze bleibt);
+    <= 0 = bis zur Rueckkehr (praktisch unbegrenzt); eine vernuenftige gewaehlte Dauer
+    (1 .. 24 Std.) laesst die ZEIT und das BUDGET bremsen - nicht mehr die Schrittzahl, sonst
+    endet ein auf Stunden gestellter Lauf schon nach wenigen Schritten. Unsinnige Werte fallen
+    sicherheitshalber auf die vorsichtige Schrittgrenze zurueck."""
     def clamp(value, low, high, default):
         try:
             number = float(value)
@@ -246,16 +322,30 @@ def settings_session(settings, auftrag: str = "", minutes: int | None = None, bu
             return min(high, max(low, type(default)(number)))
         except (TypeError, ValueError, OverflowError):
             return default
-    try:
-        unbegrenzt = minutes is not None and int(minutes) <= 0
-    except (TypeError, ValueError, OverflowError):
-        unbegrenzt = False
+
+    gewaehlt = None
+    if minutes is not None:
+        try:
+            zahl = float(minutes)
+            if math.isfinite(zahl):
+                gewaehlt = zahl
+        except (TypeError, ValueError, OverflowError):
+            gewaehlt = None
+
+    unbegrenzt = gewaehlt is not None and gewaehlt <= 0
+    zeit_gefuehrt = gewaehlt is not None and 1 <= gewaehlt <= 24 * 60  # vernuenftig gewaehlte Dauer
+
+    if unbegrenzt:
+        max_minutes, max_rounds = UNBEGRENZT_MIN, 1_000_000
+    else:
+        max_minutes = clamp(minutes if minutes is not None else settings.max_minuten, 5, 24 * 60, 120)
+        max_rounds = 1_000_000 if zeit_gefuehrt else clamp(settings.max_schritte, 1, 200, 12)
+
     return AfkSession(
         auftrag=str(auftrag or "").strip()[:2000],
-        max_minutes=(UNBEGRENZT_MIN if unbegrenzt
-                     else clamp(minutes if minutes is not None else settings.max_minuten, 5, 24 * 60, 120)),
+        max_minutes=max_minutes,
         max_eur=clamp(budget if budget is not None else settings.max_euro, 0.01, 50.0, 1.0),
-        max_rounds=(1_000_000 if unbegrenzt else clamp(settings.max_schritte, 1, 200, 12)),
+        max_rounds=max_rounds,
         pause_seconds=clamp(settings.pause_sekunden, 0.0, 600.0, 20.0),
         max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 25), 1, 200, 25),
         start_eur=start_eur,

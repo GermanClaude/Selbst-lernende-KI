@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.84.0 (AFK-Modus: eigene Zeit + "bis zur Rueckkehr", Nutzerwunsch):** Additiv. `abwesend.py`:
+  NEU `dauer_minuten(text, now=None)` -> Minuten ab jetzt (0 = bis Rueckkehr/unbegrenzt, None = nicht
+  erkannt); erkennt Stunden ("2", "1,5 Std", "2h"), Minuten ("90 min"), Uhrzeit ("18:00"/"18 Uhr",
+  rollt bei bereits vergangener Uhrzeit auf den naechsten Tag), ISO- und deutsches Datum+Uhrzeit
+  ("2026-12-03 16:00", "03.12. 16 Uhr"); Regexe `_RUECKKEHR/_NUR_MINUTEN/_NUR_STUNDEN/_ISO/_DEUTSCH/
+  _UHRZEIT`, Helfer `_ab_jetzt`. `settings_session` umgebaut: `gewaehlt` = endliche Minutenzahl;
+  `unbegrenzt` (<=0) -> max_minutes=UNBEGRENZT_MIN, max_rounds=1_000_000; `zeit_gefuehrt` (1..24*60,
+  vernuenftig gewaehlte Dauer) -> ZEIT+Budget bremsen, max_rounds=1_000_000 (SCHRITT-DECKEL GELUEFTET,
+  sonst endete ein Stunden-Lauf schon nach ~12 Schritten); sonst (minutes None oder unsinnig wie inf/
+  1e300) weiter vorsichtige Schrittgrenze aus settings.max_schritte. Alle alten Tests bleiben gruen
+  (odd-Werte fallen aus `zeit_gefuehrt` heraus -> Deckel bleibt). `tools/abwesenheit.py`: NEU Parameter
+  `stunden` (float), `bis` (Freitext -> dauer_minuten), `bis_rueckkehr` (bool -> 0); `run` berechnet
+  `gewuenscht` und ruft `afk_start(auftrag, gewuenscht, euro)` weiterhin POSITIONAL (Signatur stabil,
+  0 = bis Rueckkehr wird NICHT mehr zu None verschluckt). Controller/`/api/afk` unveraendert (UI sendet
+  fertige `minuten`). UI (index.html/app.css/app.js): Dauer-Segment `AFK_DUR` neu `[-1,'Eigene Zeit']`
+  + `[0,'Bis ich zurück bin']`; `#afk-dur-ownbox` mit Stunden-Feld (`#afk-dur-own`) und datetime-local
+  (`#afk-dur-when`, gewinnt), `afkPickDur`/`afkDurHours`/`afkDuration` (Zeitpunkt->Minuten, Deckel 24 h),
+  Validierung in `submitAfk`, Reset in `openAfk`. Tests: `test_abwesend.py` +3 (dauer_minuten, Zeit-statt-
+  Schritte, Tool stunden/bis/bis_rueckkehr). Voll: 2108 passed, 27 skipped.
 - **1.83.0 (Charakter "3D-Macher" = Bild/Datei -> 3D-Modell in Wunschmassen, Nutzerwunsch; Skelett):**
   Additiv. NEU `assistant/drucken3d.py`: Finder fuer 3D-Programme analog schnittstudio (`PROGRAMME`:
   OpenSCAD/PrusaSlicer/Cura/Bambu/OrcaSlicer/Blender/FreeCAD, `glob_muster`, `finde_programme(sucher)`,

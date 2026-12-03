@@ -464,3 +464,54 @@ def test_the_ai_can_pass_a_spoken_budget():
     AbwesenheitTool().run(ctx, "start", auftrag="Rezepte", minuten=30, euro=0.3)
     AbwesenheitTool().run(ctx, "start", auftrag="x")
     assert seen == [("Rezepte", 30, 0.3), ("x", None, None)]
+
+
+def test_dauer_minuten_versteht_stunden_uhrzeit_und_datum():
+    import datetime as dt
+
+    from assistant.abwesend import dauer_minuten
+
+    now = dt.datetime(2026, 12, 3, 14, 0, 0).timestamp()  # fester Bezugspunkt: 03.12.2026, 14:00
+    assert dauer_minuten("2") == 120            # blosse Stunden
+    assert dauer_minuten("1,5 Std") == 90
+    assert dauer_minuten("2h") == 120
+    assert dauer_minuten("90 min") == 90
+    assert dauer_minuten("18:00", now) == 240   # bis 18 Uhr sind es 4 Std.
+    assert dauer_minuten("18 Uhr", now) == 240
+    assert dauer_minuten("13:00", now) == 23 * 60  # schon vorbei -> naechster Tag
+    assert dauer_minuten("2026-12-03 16:00", now) == 120
+    assert dauer_minuten("03.12. 16 Uhr", now) == 120
+    assert dauer_minuten("unbegrenzt") == 0     # bis zur Rueckkehr
+    assert dauer_minuten("bis ich zurueck bin") == 0
+    assert dauer_minuten("Quatsch") is None
+    assert dauer_minuten("") is None
+
+
+def test_chosen_time_lets_time_not_steps_govern():
+    cfg = AfkSettings(max_schritte=12)
+    s = settings_session(cfg, minutes=240)            # 4 Std. ausdruecklich gewaehlt
+    assert s.max_minutes == 240 and s.max_rounds >= 100_000  # die Zeit (und das Budget) bremst, nicht die Schritte
+    s0 = settings_session(cfg, minutes=0)             # bis zur Rueckkehr
+    assert s0.unbegrenzt and s0.max_rounds >= 100_000
+    sd = settings_session(cfg)                        # Standard aus der Konfiguration: vorsichtige Schrittgrenze
+    assert sd.max_rounds == 12
+    unsinn = settings_session(AfkSettings(max_schritte=1), minutes=1e300)  # unsinniger Wert -> vorsichtig
+    assert unsinn.max_rounds == 1
+
+
+def test_afk_tool_passes_hours_until_return_and_a_time():
+    from assistant.tools.abwesenheit import AbwesenheitTool
+    from assistant.tools.base import ToolContext
+
+    seen = []
+
+    class Perm:
+        def require(self, *a, **k):
+            return None
+
+    ctx = ToolContext(Perm(), None, {"afk_start": lambda auftrag, minuten, euro=None: seen.append(minuten)})
+    AbwesenheitTool().run(ctx, "start", auftrag="x", stunden=2.5)
+    AbwesenheitTool().run(ctx, "start", auftrag="x", bis_rueckkehr=True)
+    AbwesenheitTool().run(ctx, "start", auftrag="x", bis="90 min")
+    AbwesenheitTool().run(ctx, "start", auftrag="x")
+    assert seen == [150, 0, 90, None]
