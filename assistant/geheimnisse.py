@@ -22,9 +22,12 @@ _PRAEFIX = re.compile(
 )
 # Discord-/Slack-Webhook-Adressen: wer sie kennt, kann in deinem Namen posten.
 _WEBHOOK = re.compile(r"https://(?:(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks|hooks\.slack\.com/services)/\S+")
-# "Passwort: hunter2", "password = ...", "pin: 1234", "code: 123456" u.ae.
+# "Authorization: Bearer <token>" bzw. bloss "Bearer <token>" - der Token danach wird geschwaerzt.
+_BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9_\-\.=+/]{8,}")
+# "Passwort: hunter2", "api_key = ...", "access_token: ...", "pin: 1234", "code: 123456" u.ae.
 _BENANNT = re.compile(
-    r"(?i)\b(passwort|passwoerter|password|passwd|pwd|kennwort|pin|otp|2fa|code|token|secret|geheim(?:nis)?)\b"
+    r"(?i)\b(passwort|passwoerter|password|passwd|pwd|kennwort|pin|otp|2fa|code|token|secret|geheim(?:nis)?"
+    r"|api[_\- ]?key|apikey|access[_\- ]?token|refresh[_\- ]?token|client[_\- ]?secret|auth(?:orization)?)\b"
     r"\s*[:=]\s*\S{3,}"
 )
 # Kreditkarten-artige 13-19-stellige Nummern (auch mit Trennern).
@@ -49,6 +52,7 @@ def verschleiere(text: str) -> str:
         return text
     text = _WEBHOOK.sub(ERSATZ, text)
     text = _PRAEFIX.sub(ERSATZ, text)
+    text = _BEARER.sub("Bearer " + ERSATZ, text)
     text = _BENANNT.sub(lambda m: re.split(r"[:=]", m.group(0), maxsplit=1)[0].rstrip() + ": " + ERSATZ, text)
     text = _KARTE.sub(lambda m: ERSATZ if sum(c.isdigit() for c in m.group(0)) >= 13 else m.group(0), text)
     text = _ENTROPIE.sub(lambda m: ERSATZ if _wirkt_geheim(m.group(0)) else m.group(0), text)
