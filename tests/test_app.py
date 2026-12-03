@@ -1155,3 +1155,39 @@ def test_kein_rechnungszettel_bei_kleiner_aufgabe(app):
     _req(server, "/api/send", {"text": "nur kurz"})
     events = _events_until(server, "done")
     assert not [e for e in events if e["type"] == "rechnung"]   # zu klein -> kein Zettel
+
+
+def test_freigaben_endpoint_geben_und_weg(app):
+    # Freigabe ueber die Oberflaeche geben und zuruecknehmen (P2.1 / P3).
+    server = app([])
+    st, r = _req(server, "/api/freigaben", {"aktion": "geben", "name": "ohne_rueckfrage", "minuten": 30})
+    assert st == 200 and r["ok"] and any(f["name"] == "ohne_rueckfrage" for f in r["status"]["aktiv"])
+    st, r = _req(server, "/api/freigaben", {"aktion": "weg", "name": "ohne_rueckfrage"})
+    assert st == 200 and not r["status"]["aktiv"]
+    # Unbekannte Freigabe wird sauber abgelehnt.
+    _, r = _req(server, "/api/freigaben", {"aktion": "geben", "name": "quatsch", "minuten": 5})
+    assert r["ok"] is False
+
+
+def test_kontingent_endpoint_setzt_schwelle(app):
+    server = app([])
+    st, r = _req(server, "/api/kontingent", {"schwelle": "5"})
+    assert st == 200 and r["ok"] and r["status"]["schwelle_eur"] == 5.0
+    # Im Gesamtzustand sichtbar.
+    _, state = _req(server, "/api/state")
+    assert state["kontingent"]["schwelle_eur"] == 5.0
+
+
+def test_journal_endpoint_liste_und_zurueck(app):
+    # Datei ueber ein Werkzeug schreiben -> Journal-Eintrag -> ueber die Oberflaeche zuruecknehmen.
+    script = [(anthro_msg([tool_use_block("datei_schreiben", "t1",
+                                          {"pfad": "notiz.txt", "inhalt": "erste"})], stop_reason="tool_use"), []),
+              (anthro_msg([text_block("ok")]), [])]
+    server = app(script, safe_mode=False, auto_confirm=True)
+    _req(server, "/api/send", {"text": "schreib was"})
+    _events_until(server, "done")
+    st, r = _req(server, "/api/journal", {"aktion": "liste"})
+    assert st == 200 and r["ok"] and r["eintraege"]
+    nr = r["eintraege"][0]["nr"]
+    st, r = _req(server, "/api/journal", {"aktion": "zurueck", "nr": nr})
+    assert st == 200 and r["ok"]

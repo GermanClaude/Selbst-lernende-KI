@@ -3122,6 +3122,67 @@
     fact('Rückfragen', val('auto_confirm') ? 'Aus – fragt nicht' : 'An – fragt vorher', val('auto_confirm') ? 'mid' : 'good',
       val('auto_confirm') ? 'zap' : 'checkCircle');
     renderStimme();
+    renderFreigaben(s);
+    renderKontingent(s);
+  }
+
+  // ---- Freigaben auf Zeit (P2.1) / Kosten-Warnung (P2.3) / Protokoll (P1.4) ----
+  function renderFreigaben(s) {
+    const sel = byId('frg-name'); const liste = byId('frg-liste');
+    if (!sel || !liste) return;
+    const info = (s && s.freigaben) || { aktiv: [], namen: [] };
+    if (sel.options.length !== (info.namen || []).length) {
+      sel.replaceChildren();
+      for (const [name, besch] of info.namen || []) {
+        const o = document.createElement('option'); o.value = name; o.textContent = besch; sel.append(o);
+      }
+    }
+    liste.replaceChildren();
+    if (!(info.aktiv || []).length) {
+      liste.append(h('li', 'frg-leer', 'Keine aktiv – es gelten nur die festen Einstellungen.'));
+    } else {
+      for (const f of info.aktiv) {
+        const li = h('li', 'frg-item');
+        li.append(h('span', 'frg-txt', f.beschreibung + ' · noch ' + Math.round(f.rest_minuten) + ' Min.'));
+        const weg = h('button', 'btn btn-ghost btn-sm', 'Zurücknehmen');
+        weg.addEventListener('click', async () => {
+          const r = await post('/api/freigaben', { aktion: 'weg', name: f.name });
+          if (r && r.state) applyState(r.state);
+        });
+        li.append(weg); liste.append(li);
+      }
+    }
+  }
+
+  function renderKontingent(s) {
+    const heute = byId('kont-heute'); const inp = byId('kont-schwelle');
+    if (!heute) return;
+    const k = (s && s.kontingent) || { heute_eur: 0, schwelle_eur: 0, kostenlos: false };
+    heute.textContent = k.kostenlos ? 'Aktuelles Gehirn ist kostenlos – es fallen keine Kosten an.'
+      : 'KI-Kosten heute: rund ' + (Number(k.heute_eur) || 0).toFixed(2) + ' €';
+    if (inp && document.activeElement !== inp) inp.value = (Number(k.schwelle_eur) || 0);
+  }
+
+  async function ladeProtokoll() {
+    const liste = byId('jrnl-liste'); if (!liste) return;
+    const r = await post('/api/journal', { aktion: 'liste' });
+    const eintraege = (r && r.eintraege) || [];
+    liste.replaceChildren();
+    if (!eintraege.length) { liste.append(h('li', 'jrnl-leer', 'Noch keine Datei-Änderungen.')); return; }
+    for (const e of eintraege) {
+      const li = h('li', 'jrnl-item');
+      li.append(h('span', 'jrnl-txt', '#' + e.nr + '  ' + (e.aktion || '') + '  ' + (e.datei || '')));
+      if (e.umkehrbar) {
+        const zb = h('button', 'btn btn-ghost btn-sm', 'Zurücknehmen');
+        zb.addEventListener('click', async () => {
+          const rr = await post('/api/journal', { aktion: 'zurueck', nr: e.nr });
+          if (rr && rr.ok === false) { toast(rr.error || 'Ging nicht.'); return; }
+          ladeProtokoll();
+        });
+        li.append(zb);
+      }
+      liste.append(li);
+    }
   }
 
   // ---- Stimme waehlen (Auswahl-Liste in der Seitenleiste) ----
@@ -3432,6 +3493,28 @@
   }
   for (const b of document.querySelectorAll('[data-switch]')) {
     b.addEventListener('click', () => toggleSetting(b.dataset.switch));
+  }
+
+  // Freigaben auf Zeit (P2.1), Kosten-Warnung (P2.3), Protokoll laden (P1.4)
+  {
+    const geben = byId('frg-geben');
+    if (geben) geben.addEventListener('click', async () => {
+      const name = (byId('frg-name') || {}).value || '';
+      const min = parseInt((byId('frg-min') || {}).value, 10) || 0;
+      const r = await post('/api/freigaben', { aktion: 'geben', name, minuten: min });
+      if (r && r.ok === false) { toast(r.error || 'Nicht erteilt.'); return; }
+      if (r && r.state) applyState(r.state);
+    });
+    const speichern = byId('kont-speichern');
+    if (speichern) speichern.addEventListener('click', async () => {
+      const wert = (byId('kont-schwelle') || {}).value;
+      const r = await post('/api/kontingent', { schwelle: wert });
+      if (r && r.ok === false) { toast(r.error || 'Ging nicht.'); return; }
+      if (r && r.state) applyState(r.state);
+      toast('Kosten-Warnung gespeichert.');
+    });
+    const jladen = byId('jrnl-laden');
+    if (jladen) jladen.addEventListener('click', ladeProtokoll);
   }
 
   // Befehls-Knoepfe UND reine Modi-Knoepfe (nur data-werkzeug, ohne data-cmd - z.B. Einstellungen,

@@ -800,6 +800,10 @@ class AppServer:
                     return self._json(ctl.check_update_now())
                 if url.path == "/api/journal":         # Aenderungsjournal: liste / zuruecknehmen (P1.4)
                     return self._json(ctl.journal_aktion(body or {}))
+                if url.path == "/api/freigaben":       # Freigaben mit Ablauf: liste/geben/weg (P2.1)
+                    return self._json(ctl.freigaben_aktion(body or {}))
+                if url.path == "/api/kontingent":      # Kosten-Warnschwelle setzen (P2.3)
+                    return self._json(ctl.kontingent_aktion(body or {}))
                 if url.path == "/api/ollama/laden":
                     return self._json(ctl.ollama_laden(body))
                 if url.path == "/api/ollama/abbrechen":

@@ -4511,3 +4511,16 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .msg-time { font-size: calc(10.5px * var(--font-scale)); color: var(--text-3); opacity: .75; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .msg.user .msg-time { flex-basis: 100%; margin-top: 2px; padding-left: 2px; }
 .msg.ai .meta .msg-time { margin-left: 2px; }
+
+/* Freigaben auf Zeit (P2.1), Kosten-Warnung (P2.3), Aenderungs-Protokoll (P1.4) */
+.frg-geben, .kont-setzen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.frg-geben select { flex: 1 1 180px; min-width: 160px; }
+.frg-geben input, .kont-setzen input { width: 76px; }
+.frg-min-lbl { color: var(--text-3); }
+.frg-liste, .jrnl-liste { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.frg-item, .jrnl-item { display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  padding: 6px 10px; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.frg-txt, .jrnl-txt { flex: 1; font-size: calc(13px * var(--font-scale)); }
+.frg-leer, .jrnl-leer { color: var(--text-3); font-size: calc(13px * var(--font-scale)); }
+.btn-sm { padding: 3px 10px; font-size: calc(12px * var(--font-scale)); }
+.jrnl-txt { font-variant-numeric: tabular-nums; }

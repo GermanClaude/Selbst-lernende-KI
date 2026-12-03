@@ -754,6 +754,61 @@
           </div>
           <div class="sec-facts" id="sec-facts" aria-live="polite"></div>
         </div>
+
+        <!-- Freigaben mit Ablauf (P2.1) -->
+        <div class="pn-section">
+          <div class="pn-sec-head">
+            <h3 class="pn-h">Freigaben auf Zeit</h3>
+            <p class="pn-desc">Erhöhte Rechte zeitlich begrenzt geben – danach fällt alles automatisch auf den sicheren Stand zurück. Safe Mode und geschützte Dateien bleiben immer die harte Grenze.</p>
+          </div>
+          <div class="sec-card">
+            <div class="sec-ic" data-icon="clock"></div>
+            <div class="sec-main">
+              <div class="frg-geben">
+                <select id="frg-name" aria-label="Welche Freigabe"></select>
+                <input id="frg-min" type="number" min="1" max="1440" step="5" value="60" aria-label="Minuten">
+                <span class="frg-min-lbl">Min.</span>
+                <button class="btn" id="frg-geben" type="button">Freigeben</button>
+              </div>
+              <ul class="frg-liste" id="frg-liste" aria-live="polite"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kosten-Warnung pro Tag (P2.3) -->
+        <div class="pn-section">
+          <div class="pn-sec-head">
+            <h3 class="pn-h">Kosten-Warnung</h3>
+            <p class="pn-desc">Nur ein Hinweis, kein Stopp: Erreichen die KI-Kosten an einem Tag diesen Wert, sagt Nova einmal Bescheid. Kostenlose Gehirne zählen nicht mit.</p>
+          </div>
+          <div class="sec-card">
+            <div class="sec-ic" data-icon="coins"></div>
+            <div class="sec-main">
+              <p class="sec-text" id="kont-heute">KI-Kosten heute: –</p>
+              <div class="kont-setzen">
+                <span>Warnen ab</span>
+                <input id="kont-schwelle" type="number" min="0" step="0.5" value="0" aria-label="Euro pro Tag">
+                <span>€ / Tag (0 = aus)</span>
+                <button class="btn" id="kont-speichern" type="button">Speichern</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aenderungsjournal / Protokoll mit Rueckgaengig (P1.4) -->
+        <div class="pn-section">
+          <div class="pn-sec-head">
+            <h3 class="pn-h">Änderungs-Protokoll</h3>
+            <p class="pn-desc">Jede Datei-Änderung von Nova – einzeln byte-genau rücknehmbar. Gelöscht wird dabei nie etwas hart.</p>
+          </div>
+          <div class="sec-card">
+            <div class="sec-ic" data-icon="history"></div>
+            <div class="sec-main">
+              <ul class="jrnl-liste" id="jrnl-liste" aria-live="polite"></ul>
+              <button class="btn btn-ghost" id="jrnl-laden" type="button">Protokoll laden</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 7. Gehirn & Schluessel (gleicher Inhalt wie das Einrichtungsfenster) -->

@@ -334,6 +334,8 @@ class AppController(CLI):
             "stuetzraeder": self.training_wheels_state(),
             "full_access": bool(self.permissions.settings.allow_full_filesystem),
             "vollzugriff": bool(self.permissions.settings.vollzugriff),
+            "freigaben": self._freigaben_status(),      # P2.1/P3: zeitlich begrenzte Zusatz-Freigaben
+            "kontingent": self._kontingent_status(),    # P2.3/P3: Tageskosten + Warnschwelle
             "stimme": self.stimme_zustand(),
             "tutorial_done": self._tutorial_done(),
             "feedback_due": self._feedback_due(),
@@ -3868,6 +3870,52 @@ class AppController(CLI):
                 "umkehrbar": bool(e.get("sicherung")) or e.get("groesse_vorher") is None,
             })
         return aus
+
+    # -- Freigaben mit Ablauf (Auftrag 8, P2.1 / P3) -----------------------------
+    def _freigaben_status(self) -> dict:
+        try:
+            from .. import freigaben as F
+            return {"aktiv": self._freigaben.aktive(), "namen": sorted(F.BEKANNT.items())}
+        except Exception:  # noqa: BLE001
+            return {"aktiv": [], "namen": []}
+
+    def freigaben_aktion(self, body: dict) -> dict:
+        """Oberflaeche: Freigaben anzeigen/erteilen/widerrufen. Erteilen/Widerrufen ist eine bewusste
+        Nutzer-Handlung in der App (nicht ueber ein Werkzeug der KI)."""
+        aktion = str((body or {}).get("aktion") or "liste")
+        if aktion in ("geben", "erteilen"):
+            res = self._freigaben.erteilen(str((body or {}).get("name") or ""),
+                                           (body or {}).get("minuten"))
+        elif aktion in ("weg", "widerrufen"):
+            name = str((body or {}).get("name") or "")
+            res = {"ok": True} if name == "alle" and (self._freigaben.alle_widerrufen() or True) \
+                else self._freigaben.widerrufen(name)
+        else:
+            res = {"ok": True}
+        res = dict(res)
+        res["status"] = self._freigaben_status()
+        self._state_changed()
+        return res
+
+    # -- Kontingent / Kostenwarnung (Auftrag 8, P2.3 / P3) -----------------------
+    def _kontingent_status(self) -> dict:
+        try:
+            return {"heute_eur": self._kontingent.heute_eur(),
+                    "schwelle_eur": float(getattr(self.config.conversation, "kosten_warnung_eur", 0.0) or 0.0),
+                    "kostenlos": bool(getattr(self.config, "kostenlos", False))}
+        except Exception:  # noqa: BLE001
+            return {"heute_eur": 0.0, "schwelle_eur": 0.0, "kostenlos": False}
+
+    def kontingent_aktion(self, body: dict) -> dict:
+        """Oberflaeche: Kosten-Warnschwelle (Euro/Tag) setzen. 0 = aus. Nur Warnung, nie ein Stopp."""
+        from .. import einstellungen
+        if "schwelle" in (body or {}):
+            res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
+                                          "kosten_warnung_eur", (body or {}).get("schwelle"))
+            if not res.get("ok"):
+                return {"ok": False, "error": res.get("error"), "status": self._kontingent_status()}
+        self._state_changed()
+        return {"ok": True, "status": self._kontingent_status()}
 
     # -- Wegwerf-E-Mail (Premium-Funktion premium_wegwerf_email) ------------------
     _WEGWERF_GESPERRT = {"ok": False, "error": "Wegwerf-E-Mail ist eine Premium-Funktion. Schalte Premium "

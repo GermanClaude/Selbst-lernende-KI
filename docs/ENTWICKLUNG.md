@@ -16,6 +16,21 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.88.0 (Auftrag 8 "James-Ideen", Prioritaet 3 - Oberflaeche):** Additiv. Surft die P1/P2-Funktionen in
+  der Oberflaeche (Charakter & Profil -> Reiter Sicherheit). HINWEIS: Die genaue P3.1-P3.5-Liste aus der
+  James-Analyse war beim Workspace-Umzug nicht mehr vorhanden; gebaut wurden die UI-Flaechen, die die
+  fertigen P1/P2-Backends brauchen. Die grosse UI-Umstellung auf eigene Vollseiten ist Auftrag 14.
+  - controller: `state()` liefert neu `freigaben` (aktive + bekannte) und `kontingent` (heute_eur,
+    schwelle_eur, kostenlos). NEU `freigaben_aktion(body)` (geben/weg), `kontingent_aktion(body)` (Schwelle
+    setzen), plus `_freigaben_status`/`_kontingent_status`. server: POST `/api/freigaben`, `/api/kontingent`
+    (neben `/api/journal` aus P1.4). static/index.html: Reiter "Sicherheit" um drei Karten erweitert
+    (Freigaben auf Zeit, Kosten-Warnung, Aenderungs-Protokoll). static/app.js: `renderFreigaben`,
+    `renderKontingent`, `ladeProtokoll` + Knopf-Handler; die Renderer laufen in `renderSwitches` (also bei
+    jedem State-Broadcast). static/app.css: Stile fuer die neuen Karten.
+  - Im Browser geprueft (eigener Browser, headless-Server): Reiter rendert, Dropdown/Leerzeilen/Kostenzeile
+    korrekt, Freigabe "Freigeben" legt live einen Eintrag "noch 60 Min." an, keine Konsolenfehler.
+  - Tests: test_app.py +3 (freigaben/kontingent/journal Endpunkte). Voll: test_app.py 61 passed.
+  - Damit ist AUFTRAG 8 komplett (P1+P2+P3).
 - **1.87.0 (Auftrag 8 "James-Ideen", Prioritaet 2 P2.1-P2.3 - Sicherheit, eigene Umsetzung):** Additiv,
   nichts Bestehendes geschwaecht. Statusdetails: `workspace/auftrag-james/CLAUDE-STATUS.md`.
   (Die Zwischenversion 1.86.1 war nur ein Versionssprung ohne Nutzeraenderung und wurde hier mit aufgenommen.)

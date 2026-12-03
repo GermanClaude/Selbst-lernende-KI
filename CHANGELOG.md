@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.88.0 – 2026-12-03
+
+- **Alles aus einer Oberfläche: Charakter & Profil → Sicherheit.** Die neuen Schutz- und Komfort-Funktionen haben jetzt eine Stelle zum Anfassen – im Fenster unter **Charakter & Profil → Sicherheit**:
+  - **Freigaben auf Zeit:** Erhöhte Rechte („ohne Rückfrage handeln", „voller Dateizugriff") mit einem Klick **für X Minuten** geben; läuft automatisch ab, einzeln zurücknehmbar.
+  - **Kosten-Warnung:** Tageskosten sehen und die Warnschwelle (€/Tag) direkt setzen.
+  - **Änderungs-Protokoll:** die letzten Datei-Änderungen ansehen und einzelne **mit einem Klick zurücknehmen** (byte-genau, nichts wird hart gelöscht).
+
 ## 1.87.0 – 2026-12-03
 
 - **Freigaben mit Ablaufdatum.** Erhöhte Rechte kannst du jetzt **zeitlich begrenzt** vergeben, statt sie dauerhaft einzuschalten. Beispiel: „ohne Rückfrage handeln" oder „voller Dateizugriff" **für 60 Minuten** – danach fällt alles automatisch auf den sicheren Stand zurück, ganz ohne dass du daran denken musst. Im Terminal mit `/freigabe geben <name> <minuten>`, ansehen mit `/freigabe`, zurücknehmen mit `/freigabe weg <name>`. **Safe Mode und geschützte Dateien bleiben immer die harte Grenze** – eine Freigabe hebt sie nie auf.
