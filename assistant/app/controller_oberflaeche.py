@@ -1,0 +1,319 @@
+"""Oberflaechen-Reiter aus controller.py ausgelagert (Auftrag 12: reine Umstrukturierung, kein
+Verhaltenswechsel): Tutorial & Aussehen, Stimme, Einstellungen-Panel, Themen-Modi/Rollen.
+Die Methoden laufen unveraendert an AppController.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+
+from ..anzeige import schoen
+from ..logging_setup import get_logger
+from ..voice import VoiceOutput
+
+logger = get_logger()
+
+
+class OberflaecheMixin:
+    # -- Tutorial & Aussehen --------------------------------------------------------
+    def _tutorial_done(self) -> bool:
+        from ..tutorial import is_done
+
+        return is_done(self.config.project_root)
+
+    def tutorial(self, ausfuehrlich: bool = False) -> dict:
+        from ..tutorial import steps
+
+        shown = [{k: (schoen(v) if k in ("titel", "text", "zeigen") and isinstance(v, str) else v)
+                  for k, v in step.items()}
+                 for step in steps(self.config, ausfuehrlich=ausfuehrlich)]  # ids/ziele bleiben unveraendert
+        return {"steps": shown, "done": self._tutorial_done(), "ausfuehrlich": ausfuehrlich}
+
+    def tutorial_action(self, action: str) -> dict:
+        from ..tutorial import mark_done
+
+        if action == "done":
+            mark_done(self.config.project_root)
+            self._state_changed()
+        return {"ok": True}
+
+    def appearance(self) -> dict:
+        from .. import aussehen
+
+        return {"settings": aussehen.load(self.config.project_root),
+                "has_css": bool(aussehen.css(self.config.project_root))}
+
+    def appearance_setzen(self, body: dict) -> dict:
+        """Direkte UI-Auswahl der Nachrichten-Farben (eigene Blase / Nova-Blase / Chat-Hintergrund).
+        Leerer Wert = diese Farbe zuruecksetzen. Danach lädt die App ihr Aussehen frisch."""
+        from .. import aussehen
+
+        if not isinstance(body, dict):
+            return {"ok": False, "error": "Keine gueltige Eingabe."}
+        erlaubt = ("blase_ich", "blase_nova", "chat_hintergrund", "akzentfarbe")
+        aenderungen = {k: (body.get(k) or None) for k in erlaubt if k in body}
+        if not aenderungen:
+            return {"ok": False, "error": "Keine Farbe angegeben."}
+        try:
+            aussehen.save(self.config.project_root, aenderungen)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._event({"type": "appearance"})   # die App lädt /custom.css + Aussehen neu
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
+    def hintergrundbild_setzen(self, data_url, deckkraft=0.35) -> dict:
+        """Direkte UI-Auswahl eines Hintergrundbilds (als data:-URL vom Datei-Dialog) + Deckkraft des
+        Schleiers davor. Wird update-fest als config/app-hintergrund.* gespeichert."""
+        import base64
+        import re
+
+        from .. import aussehen
+
+        if not str(data_url or "").strip():
+            # Kein neues Bild - nur die Deckkraft des vorhandenen Bilds aendern (Schieberegler).
+            try:
+                aussehen.set_deckkraft(self.config.project_root, deckkraft)
+            except (ValueError, OSError) as exc:
+                return {"ok": False, "error": str(exc)}
+            self._event({"type": "appearance"})
+            return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+        m = re.match(r"data:image/(png|jpe?g|webp|gif);base64,(.+)$", str(data_url or ""), re.S)
+        if not m:
+            return {"ok": False, "error": "Bitte ein Bild (PNG, JPG, WebP oder GIF) auswaehlen."}
+        endung = "jpg" if m.group(1) in ("jpeg", "jpg") else m.group(1)
+        try:
+            daten = base64.b64decode(m.group(2))
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "error": "Das Bild liess sich nicht lesen."}
+        try:
+            dk = min(0.9, max(0.0, float(deckkraft)))
+        except (TypeError, ValueError):
+            dk = 0.35
+        try:
+            aussehen.set_hintergrund(self.config.project_root, daten, endung, deckkraft=dk)
+        except (ValueError, OSError) as exc:
+            return {"ok": False, "error": str(exc)}
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
+    def hintergrundbild_entfernen(self) -> dict:
+        from .. import aussehen
+
+        aussehen.clear_hintergrund(self.config.project_root)
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
+    def custom_css(self) -> str:
+        from .. import aussehen
+
+        root = self.config.project_root
+        # Erst das von Nova erzeugte CSS (Vorlage + Hintergrundbild), dann das eigene CSS des
+        # Nutzers - so gewinnt sein handgeschriebenes CSS.
+        erzeugt = aussehen.generated_css(root)
+        eigen = aussehen.css(root)
+        return (erzeugt + "\n" + eigen).strip() if erzeugt else eigen
+
+    # -- Stimme (Auswahl-Liste in der App) ---------------------------------------
+    def stimme_zustand(self) -> dict:
+        """Alles, was die App fuer die Stimmen-Auswahl braucht."""
+        from .. import voice as voicemod
+
+        from .. import stimme_lokal
+        keys = self.config.stimme_keys
+        lokal_status = stimme_lokal.stufen_status()
+        optionen = []
+        for e in voicemod.STIMMEN:
+            hat = True if e.get("kostenlos") else bool(keys.get(e["id"]))
+            if e["id"] == "kokoro":
+                bereit = voicemod.kokoro_verfuegbar()
+            elif e["id"] == "piper":
+                bereit = voicemod.piper_verfuegbar()
+            elif e["id"] == "lokal":
+                bereit = True   # faellt immer sauber auf Piper/frei zurueck
+            else:
+                bereit = hat
+            # "lokal" ist immer nutzbar; "braucht_download" zeigt nur, dass die BESTE Stufe (Chatterbox)
+            # noch nicht da ist (optionaler Upgrade-Download ~1 GB).
+            braucht = (e["id"] in ("kokoro", "piper") and not bereit) or \
+                      (e["id"] == "lokal" and not lokal_status["chatterbox"]["bereit"])
+            eintrag = {"id": e["id"], "name": e["name"], "info": e["info"],
+                       "kostenlos": bool(e.get("kostenlos")), "preis": e.get("preis", ""),
+                       "hat_schluessel": hat, "bereit": bereit, "braucht_download": braucht}
+            if e["id"] == "lokal":
+                eintrag["lokal_status"] = lokal_status
+            optionen.append(eintrag)
+        return {
+            "aktiv": self.config.voice.stimme or "frei",
+            "name": self.config.voice.stimme_name or "",
+            "optionen": optionen,
+            "openai_stimmen": voicemod.OPENAI_TTS_STIMMEN,
+            "openai_standard": voicemod.OPENAI_TTS_STANDARD,
+        }
+
+    def _eleven_stimmen_liste(self) -> list:
+        """Die Stimmen des ElevenLabs-Kontos holen: [{'id','name'}, …] (leer ohne Schluessel)."""
+        import json
+        import urllib.request
+
+        from .. import voice as voicemod
+
+        key = self.config.elevenlabs_api_key
+        if not key:
+            return []
+        try:
+            req = urllib.request.Request(voicemod.ELEVEN_VOICES_URL, headers={"xi-api-key": key})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                voices = json.loads(resp.read().decode("utf-8")).get("voices") or []
+            return [{"id": v.get("voice_id", ""), "name": v.get("name", "")} for v in voices if v.get("voice_id")]
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("ElevenLabs-Stimmen nicht abrufbar: %s", exc)
+            return []
+
+    def stimme_api(self, body: dict) -> dict:
+        aktion = str(body.get("action", "waehlen"))
+        if aktion == "schluessel":
+            prov = str(body.get("provider") or "elevenlabs").strip().lower()
+            if prov == "fishaudio":
+                self.set_fishaudio_key(str(body.get("key", "")))
+            else:
+                self.set_elevenlabs_key(str(body.get("key", "")))
+            return {"ok": True, "state": self.state()}
+        if aktion == "laden":  # ElevenLabs-Stimmen des Kontos
+            return {"ok": True, "stimmen": self._eleven_stimmen_liste()}
+        if aktion == "lokal_installieren":   # Beste lokale Stimme (Chatterbox) einmalig holen (~1 GB)
+            from .. import stimme_lokal
+            if getattr(self, "_lokal_install_laeuft", False):
+                return {"ok": True, "gestartet": True, "schon_am_laufen": True}
+            self._lokal_install_laeuft = True
+            self._notice("Richte die beste lokale Stimme ein (Chatterbox, Paket + Modell ~1 GB, einmalig) - "
+                         "das kann ein paar Minuten dauern. Bis dahin nutze ich die Piper- bzw. freie Stimme.", "info")
+
+            def _einrichten():
+                try:
+                    ok, msg = stimme_lokal.installiere()
+                    self._notice(msg, "info" if ok else "warn")
+                    if ok:
+                        self._state_changed()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Lokale Stimme einrichten ging nicht: %s", exc)
+                    self._notice(f"Die lokale Stimme liess sich nicht einrichten: {exc}", "warn")
+                finally:
+                    self._lokal_install_laeuft = False
+
+            threading.Thread(target=_einrichten, name="stimme-lokal-install", daemon=True).start()
+            return {"ok": True, "gestartet": True}
+        if aktion == "test":
+            from ..voice import VoiceOutput
+
+            text = str(body.get("text") or "Hallo, so klinge ich mit dieser Stimme.")
+
+            def _reden():
+                try:
+                    VoiceOutput(True, self.config.voice, self.config.stimme_keys).speak(text)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Stimm-Test ging nicht: %s", exc)
+
+            threading.Thread(target=_reden, name="stimme-test", daemon=True).start()
+            return {"ok": True}
+        try:
+            result = self.set_stimme(str(body.get("stimme", "")), str(body.get("name", "")))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        if result.get("fehlt_modell"):
+            st = result["stimme"]
+            groesse = "~330 MB" if st == "kokoro" else "~60 MB"
+            self._notice(f"Diese Stimme ist noch nicht eingerichtet (einmaliger Download {groesse}). Hol sie mit "
+                         f"`/stimme {st} installieren` - bis dahin nehme ich die freie Computerstimme.", "warn")
+        self._state_changed()
+        return {"ok": True, "state": self.state(), "fehlt_schluessel": result["fehlt_schluessel"],
+                "fehlt_modell": result.get("fehlt_modell", False)}
+
+    # -- Einstellungen-Panel ------------------------------------------------------
+    def einstellungen_lesen(self) -> dict:
+        from .. import einstellungen
+        return {"ok": True, "einstellungen": einstellungen.lesen(self.config)}
+
+    def einstellungen_setzen(self, body: dict) -> dict:
+        from .. import einstellungen
+        r = einstellungen.schreiben(self.config.project_root, self.config,
+                                    str((body or {}).get("section") or ""),
+                                    str((body or {}).get("key") or ""), (body or {}).get("wert"))
+        if r.get("ok"):
+            self._state_changed()
+        return r
+
+    def aktivitaet_lesen(self, typen=None, seit=None, limit: int = 300) -> dict:
+        """Aktivitaets-Reiter: den Taetigkeits-Verlauf gefiltert lesen (neueste zuerst)."""
+        from .. import aktivitaet
+        root = getattr(self.config, "project_root", None)
+        eintraege = aktivitaet.lesen(root, typen=typen, seit=seit, limit=limit) if root else []
+        return {"ok": True, "eintraege": eintraege, "typen": list(aktivitaet.TYPEN)}
+
+    def aktivitaet_leeren(self) -> dict:
+        """Aktivitaets-Reiter: den Verlauf leeren (nur auf ausdruecklichen Klick des Nutzers)."""
+        from .. import aktivitaet
+        root = getattr(self.config, "project_root", None)
+        if root:
+            aktivitaet.leeren(root)
+        return {"ok": True}
+
+    # -- Themen-Modi / Experten-Rollen (assistant/rollen.py) ---------------------
+    def _rollen_frei(self) -> bool:
+        """Darf in diesem Fenster ein Themen-Modus umgeschaltet werden? Die Rollen sind eine Premium-
+        Funktion (premium_rollen). Ohne Premium zeigt der Reiter nur die Liste und einen Hinweis."""
+        try:
+            from .. import premium as PM
+
+            root = self.config.project_root
+            if not PM.stufe(root):
+                sim = PM.lizenz(root).get("sim") or {}
+                if not (sim.get("stufe") and float(sim.get("bis") or 0) > time.time()):
+                    return False
+            f = PM.features(root)
+            return (f is None) or ("premium_rollen" in f)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def rollen_zustand(self) -> dict:
+        """Themen-Modi-Reiter: alle Rollen aus dem Katalog + die gerade aktive. 'frei' sagt der Oberflaeche,
+        ob das Umschalten freigeschaltet ist (Premium). Die Schluessel bleiben roh; nur Anzeigetexte
+        bekommen echte Umlaute (schoen)."""
+        from .. import rollen as R
+        from ..anzeige import schoen
+
+        root = self.config.project_root
+        aktiv = R.aktive(root)
+        rollen = [{"schluessel": k,
+                   "name": schoen(e.get("name") or k),
+                   "beschreibung": schoen(e.get("beschreibung") or ""),
+                   "zusatzpunkte": [schoen(p) for p in (e.get("zusatzpunkte") or [])]}
+                  for k, e in R.KATALOG.items()]
+        akt = R.KATALOG.get(aktiv) if aktiv else None
+        return {"ok": True, "frei": self._rollen_frei(),
+                "aktiv": aktiv, "aktiv_name": (schoen(akt["name"]) if akt else ""),
+                "rollen": rollen}
+
+    def rollen_setzen(self, schluessel: str) -> dict:
+        """Einen Themen-Modus einschalten (bis man ihn wieder abschaltet)."""
+        from .. import rollen as R
+
+        if not self._rollen_frei():
+            return {"ok": False, "error": "Themen-Modi sind eine Premium-Funktion - mit '/novaaiupdate "
+                                          "<Schluessel>' freischalten."}
+        try:
+            R.setzen(self.config.project_root, str(schluessel or ""))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        self._state_changed()
+        return self.rollen_zustand()
+
+    def rollen_aus(self) -> dict:
+        """Den aktiven Themen-Modus wieder abschalten (zurueck zu Novas normaler Art)."""
+        from .. import rollen as R
+
+        R.aus(self.config.project_root)
+        self._state_changed()
+        return self.rollen_zustand()
+

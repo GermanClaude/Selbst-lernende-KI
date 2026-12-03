@@ -20,9 +20,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Verhaltenswechsel, volle Suite nach jedem Schnitt gruen):** controller.py (war 5172 Zeilen) und cli.py
   (~5097) werden per Mixin in thematische Dateien zerlegt. AppController/CLI erben die ausgelagerten Klassen,
   die Methoden laufen unveraendert. Eine Datei pro Commit.
-  - Schnitt 1: `assistant/app/controller_auftrag8.py` (`Auftrag8Mixin`) - Aenderungsjournal, Freigaben,
-    Kontingent, Wegwerf-E-Mail (216 Zeilen). Cluster war schon in sich geschlossen (alle Importe lokal in den
-    Methoden, `_WEGWERF_GESPERRT` wandert mit). `class AppController(Auftrag8Mixin, CLI)`. 2198 Tests gruen.
+  - Werkzeug: `scratchpad/scan_mixin.py` (AST) prueft jede ausgelagerte Mixin-Datei auf Modulnamen, die
+    Methoden nutzen, die aber am Dateikopf fehlen (bare `Path`/`logger`/`sys`/`threading` ohne lokalen Import).
+    So werden stille NameError in Callback-Threads vor dem Testlauf gefunden.
+  - controller.py (war 5172 Zeilen) -> ~4120. Bisherige Schnitte (AppController erbt alle Mixins):
+    1. `controller_auftrag8.py` (`Auftrag8Mixin`) - Journal, Freigaben, Kontingent, Wegwerf-Mail (216).
+    2. `controller_dienste.py` (`DiensteMixin`) - Ollama-Stand/Modelle, fertige Bilder+Fortschritt, Feedback
+       (229). Brauchte `Path`+`logger` am Kopf.
+    3. `controller_zusammenarbeit.py` (`ZusammenarbeitMixin`) - Show-Modus, Fremd-App, KI-Werkstatt, geteilte
+       Werkzeuge, Waechter (307). "Blanke KI" bleibt bewusst in controller.py (Auftrag-14-Vorbehalt).
+    4. `controller_oberflaeche.py` (`OberflaecheMixin`) - Tutorial&Aussehen, Stimme, Einstellungen-Panel,
+       Themen-Modi (299).
+  - Noch in controller.py (teils "dirty": nutzen modulweite Helfer wie `_CF_TOKEN`, `_mask_key`,
+    `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
+    Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
 - **1.93.0 (Auftrag 11 "Gedaechtnis-Index"):** Der System-Prompt ist zwischengespeichert (Prompt-Caching,
   wie Auftrag 9 feststellte) - deshalb KEINE pro-Nachricht wechselnde Gedaechtnis-Einblendung (die wuerde den
