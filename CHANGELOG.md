@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.78.0 – 2026-12-03
+
+- **Neuer Charakter: „Filmemacher & Cutter".** Du kannst Nova jetzt in den **Filmemacher** verwandeln (unter Einstellungen → Charakter). Der ist fürs Video gemacht:
+  - **Zusammenschneiden:** Leg mehrere Clips in einen Ordner, sag Nova, was draus werden soll – sie fügt sie der Reihe nach (teil1, teil2, … teil10) zu **einem Video** zusammen (landet im Arbeitsordner unter `filme/`).
+  - **Umwandeln – aus allem mp3 oder mp4:** eine Datei **oder ein Link** von (fast) jeder Plattform (YouTube, TikTok, Vimeo, SoundCloud …) → **mp3** (nur Ton) oder **mp4** (Video). Nova lädt das Video selbst und wandelt es um.
+  - **Ton & Stimmen:** Ton als mp3 **herausziehen**, ein Video **stumm** machen oder **Gesang/Stimme herausrechnen** (Karaoke-Trick).
+  - **Holt sich die Werkzeuge selbst:** Fehlen die Hilfsprogramme (ffmpeg, yt-dlp), richtet Nova sie auf Wunsch selbst ein („Filmemacher einrichten").
+  - **Echte Schnittprogramme bedienen:** Wenn du zusehen willst oder es feinere Schnitte braucht, kann Nova ein echtes Schnittprogramm **öffnen und sichtbar am Bildschirm bedienen** (und bei Bedarf eins laden, z. B. Shotcut/DaVinci) – das zuverlässige Zusammenfügen bleibt dabei ffmpeg.
+  - **Ehrlich:** Kopiergeschützte Dienste (Netflix, Disney+ …) gehen technisch nicht, und für Downloads bist du für Urheberrecht/AGB selbst verantwortlich – Nova sagt das kurz dazu.
+
 ## 1.77.0 – 2026-12-03
 
 - **Der Startbildschirm setzt sich zum Nova-Zeichen zusammen.** Beim Hochfahren fliegen jetzt viele kleine Lichtteilchen von außen herein und **setzen sich Stück für Stück zum NovaAI-Zeichen zusammen** – das Monogramm entsteht wie aus einem Funkenschwarm und leuchtet dann als fertiges „Endprodukt". Danach **zündet es hell durch und wächst nach außen weg**, der ganze Startbildschirm hebt sich sanft an, und **gleichzeitig zoomt die App darunter ganz leicht in ihre Ruhelage** und wird satt sichtbar – ein fließender, ruhiger Übergang statt eines harten Umschaltens. Das Ganze passt sich Hell- und Dunkel-Design an. Wer Animationen reduziert hat (Windows-Einstellung „Animationen anzeigen" aus), sieht das Zeichen ruhig stehen und nur weich ausblenden.

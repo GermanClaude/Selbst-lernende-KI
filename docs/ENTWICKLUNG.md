@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.78.0 (Charakter "Filmemacher" + Medien-Werkzeuge, Nutzerwunsch):** Neuer Charakter `filmemacher`
+  in `profil.py` CHARACTERS (Persona: Zusammenschnitt-Workflow, Umwandeln von Datei/Link, Tonspuren,
+  Werkzeuge selbst holen, echte Schnittprogramme sichtbar per PC-Steuerung bedienen = Variante B des
+  Nutzers "jeder Editor bedienbar", ffmpeg bleibt der verlaessliche Motor; ehrlich zu DRM/Urheberrecht).
+  NEU `assistant/medien.py`: REINE Logik (gut testbar) - `ist_link`, `norm_format`, `audio_codec_args`,
+  `umwandeln_args`, `concat_liste`/`concat_args`, `trim_args`, `ton_entfernen_args`/`stimme_entfernen_args`
+  (Karaoke: `pan=stereo|c0=c0-c1|c1=c1-c0`), `ytdlp_optionen` (Audio: FFmpegExtractAudio; Video:
+  merge_output_format), `sortiere_clips` (natuerliche Reihenfolge), `videos_im_ordner` - plus duenne
+  Runner `umwandeln`/`herunterladen`/`zusammenschneiden`/`tonspur` (rufen ffmpeg/yt-dlp wirklich auf) und
+  Bereitstellung `finde_ffmpeg` (PATH -> imageio-ffmpeg), `hat_ytdlp`, `werkzeuge_bereit`, `installiere`
+  (pip, injizierbar). ffmpeg + yt-dlp sind OPTIONALE Extras (wie Stimme/Sehen) - fehlen sie, freundlicher
+  Hinweis bzw. `filmemacher_einrichten`. NEU `assistant/tools/film_tool.py`: 4 Werkzeuge `medien_umwandeln`
+  (Datei ODER Link -> mp3/mp4), `video_schneiden` (Ordner/Dateiliste -> ein Video), `tonspur_bearbeiten`
+  (nur_ton/ton_raus/stimme_entfernen), `filmemacher_einrichten`; registriert in `tools/__init__.py`.
+  Ergebnisse landen im Arbeitsordner unter `filme/`. `app.js`: neues Icon `film` (Filmklappe) + CHAR_ICONS
+  `filmemacher: 'film'` (Charaktere kommen sonst dynamisch vom Backend). Tests `tests/test_medien.py`
+  (17, reine Logik + Registrierung + Charakter); zusaetzlich End-to-End mit echtem ffmpeg gegengeprueft
+  (Clip erzeugen -> mp3, zwei Clips zusammenschneiden, stumm, Ton ziehen). OFFEN fuer spaeter: feiner
+  Schnitt (Trim-Punkte im Werkzeug), Editor automatisch installieren statt nur oeffnen, Fortschrittsanzeige.
 - **1.77.0 (Startbildschirm: Teilchen setzen sich zum Nova-Zeichen zusammen + Uebergang in die App):**
   Der Splash-Held ist nicht mehr ein statischer Stern, sondern eine **Partikel-Schmiede** auf Canvas:
   NEU `assistant/app/static/nova-monogramm.png` (weisse Silhouette des NovaAI-Monogramms mit Alpha, aus
