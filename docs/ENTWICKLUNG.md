@@ -35,6 +35,26 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.95.0 (Zwischenfrage - parallele Text-Nebenantwort):** Eine wartende Nachricht kann jetzt
+  "nebenbei" beantwortet werden, waehrend die Hauptantwort ungestoert weiterlaeuft.
+  - Neue Warteschlangen-Aktion `aside` (POST `/api/queue {action:"aside", id}`). `queue_action` nimmt die
+    Nachricht aus der Queue, reserviert `self._aside` (eine zur Zeit, sonst Fehler) und ruft `_start_aside()`.
+  - `_start_aside()` (controller.py) emittiert getrennte Ereignisse `aside_start`/`aside_chunk`/`aside_end`/
+    `aside_error` und laeuft in einem eigenen Thread `ki-zwischenfrage`. Eigenes `cancel_event` je Zwischenfrage;
+    der Stopp-Knopf (`stop()`) setzt es mit. Fehler/Abbruch stoeren die Hauptaufgabe nie (eigener Thread).
+  - `brain.nebenantwort()` baut einen getrennten Wegwerf-Provider (`build_provider`, geteilter `client`),
+    seedet ihn mit `_kontext_schnappschuss()` und antwortet mit `allow_tools=False` (nur Text, kein Werkzeug,
+    aendert keine Dateien). GLEICHER Werkzeugsatz wie Haupt-Provider -> Thinking-/tool_use-Bloecke im Schnappschuss
+    bleiben gueltig. Kosten werden nachher in `self.provider.usage` gebucht. Der Hauptverlauf wird NIE veraendert;
+    Zwischenfragen landen nicht im Gedaechtnis.
+  - `_kontext_schnappschuss()`: flache, atomare `list()`-Kopie; schneidet hinten bis zu einer fertigen
+    Assistenz-Antwort (kein offener tool_use) und vorne bis zur ersten echten user-Nachricht (kein tool_result).
+    So ist die Abfolge API-gueltig und alterniert, auch mitten in einer Werkzeug-Runde. Tests: `tests/test_zwischenfrage.py`.
+  - Frontend: Knopf `q-aside` (Icon `help`) je Warteschlangen-Eintrag -> `queueAct('aside', id)`. Anzeige ueber
+    eigenstaendige `Reply`-Blasen (`asideBubbles`-Map, Klasse `.msg.ai.aside`), getrennt vom Haupt-`reply`;
+    `app.css` stylt Blase/Kopf/Frage. Zwischenfragen sind fluechtig (nicht im Verlauf/Replay).
+  - Offen/spaeter: Zwischenfrage optional doch kurz ins Hauptgedaechtnis uebernehmen; Abbruch pro Zwischenfrage
+    in der Oberflaeche (bisher nur ueber den globalen Stopp).
 - **1.94.0 (Ladebildschirm + Sicherheits-Durchgang):** Zwei Dinge in einer Version.
   - **Ladebildschirm:** `app/static/app.js` blendete `#splash` schon ~150 ms nach dem Verbinden aus - die
     novaForge-Animation war nie sichtbar. Jetzt haelt `hideSplash()` eine Mindest-Anzeigezeit `SPLASH_MIN`

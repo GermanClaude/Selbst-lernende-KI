@@ -4714,6 +4714,50 @@
     reply = null;
   }
 
+  // Zwischenfrage: eine getrennte "nebenbei"-Antwort, waehrend die Hauptantwort weiterlaeuft.
+  // Jede bekommt eine eigene Reply-Blase (unabhaengig vom Haupt-"reply").
+  const asideBubbles = new Map(); // id -> Reply
+
+  function asideStart(ev) {
+    const id = String(ev.id || '');
+    if (!id || asideBubbles.has(id)) return;
+    const r = new Reply();
+    r.row.classList.add('aside');
+    const head = h('div', 'aside-head');
+    head.append(icon('help'), h('span', 'aside-tag', 'Zwischenfrage'));
+    head.append(h('span', 'aside-note', 'nebenbei – ich arbeite weiter'));
+    r.bubble.insertBefore(head, r.content);
+    const frage = String(ev.frage || '').trim();
+    // Die Frage als nicht entfernbares Element (zaehlt als Inhalt, bleibt also auch bei leerer Antwort stehen).
+    const q = h('div', 'info-line aside-q');
+    q.textContent = frage || '(Bild)';
+    r.content.append(q);
+    r.begin();
+    asideBubbles.set(id, r);
+  }
+
+  function asideChunk(ev) {
+    const r = asideBubbles.get(String(ev.id || ''));
+    if (r) r.text(String(ev.text == null ? '' : ev.text));
+  }
+
+  function asideEnd(ev) {
+    const id = String(ev.id || '');
+    const r = asideBubbles.get(id);
+    if (!r) return;
+    asideBubbles.delete(id);
+    r.finish(ev && ev.abgebrochen ? 'stopped' : 'done');
+  }
+
+  function asideError(ev) {
+    const id = String(ev.id || '');
+    const r = asideBubbles.get(id);
+    asideBubbles.delete(id);
+    if (!r) return;
+    r.info(String((ev && ev.text) || 'Die Zwischenfrage ging nicht.'));
+    r.finish('error');
+  }
+
   // Kopieren (Codebloecke und ganze Antworten)
   async function copyText(text, btn) {
     let ok = false;
@@ -5090,8 +5134,14 @@
         edit.append(icon('pencil'));
         edit.title = 'Bearbeiten – hält die Nachricht an, du änderst sie in Ruhe und sendest mit Enter';
         edit.setAttribute('aria-label', 'Bearbeiten: ' + short);
-        if (it.pics) li.append(now, del);        // mit Bildern: nur reiner Text waere editierbar -> kein Stift
-        else li.append(now, edit, del);
+        const aside = h('button', 'q-btn q-aside');
+        aside.type = 'button';
+        aside.dataset.qact = 'aside';
+        aside.append(icon('help'));
+        aside.title = 'Zwischenfrage – nebenbei beantworten; ich arbeite an der Aufgabe weiter';
+        aside.setAttribute('aria-label', 'Als Zwischenfrage nebenbei beantworten (ich arbeite weiter): ' + short);
+        if (it.pics) li.append(now, aside, del);  // mit Bildern: nur reiner Text waere editierbar -> kein Stift
+        else li.append(now, aside, edit, del);
       }
       qList.append(li);
     });
@@ -11566,7 +11616,8 @@
   let resyncCount = 0;
   let helloCount = 0;
   const FLOW = new Set(['user', 'start', 'thinking', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
-    'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht']);
+    'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht',
+    'aside_start', 'aside_chunk', 'aside_end', 'aside_error']);
 
   // Mindest-Anzeigezeit, damit man die Schmiede-Animation wirklich SIEHT: ohne sie verschwand der
   // Startbildschirm oft schon ~150 ms nach dem Verbinden (also sofort). Jetzt bleibt er mindestens
@@ -12266,6 +12317,18 @@
       case 'spiel_vorschlag':
         if (window.NovaSpiel) window.NovaSpiel.oeffnen({ ziel: String(ev.ziel || ''), modus: String(ev.modus || 'normal'), vorschlag: true });
         break;
+      case 'aside_start':   // Zwischenfrage beginnt (nebenbei, waehrend die Hauptantwort laeuft)
+        asideStart(ev);
+        break;
+      case 'aside_chunk':
+        asideChunk(ev);
+        break;
+      case 'aside_end':
+        asideEnd(ev);
+        break;
+      case 'aside_error':
+        asideError(ev);
+        break;
       case 'queue_returned':
         onQueueReturned(ev);
         break;
@@ -12283,6 +12346,7 @@
         break;
       case 'reset':
         clearChat();
+        asideBubbles.clear();   // laufende Zwischenfragen gehoeren zum alten Verlauf
         resyncOnEnd = false;
         resyncWait = false;
         updateEmpty();

@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.95.0 – 2026-12-03
+
+- **Zwischenfrage: etwas fragen, während ich noch arbeite.** Wenn du mir eine Nachricht schickst, während ich gerade an einer Aufgabe sitze, wartet sie bisher in der Warteschlange, bis ich fertig bin. Jetzt gibt es dort einen neuen Knopf **„Zwischenfrage"** (das Fragezeichen neben „Jetzt"/Stift/✕): Damit beantworte ich deine Frage **sofort nebenbei** in einer eigenen kleinen Blase – und **arbeite an der eigentlichen Aufgabe ungestört weiter**. Die Frage darf sich auf das beziehen, was ich gerade mache, oder auf etwas ganz anderes.
+- **Bewusst nur eine kurze Antwort.** Eine Zwischenfrage beantworte ich **nur mit Worten** – ich benutze dabei keine Werkzeuge und ändere keine Dateien, damit meine laufende Aufgabe nie durcheinandergerät. Der Stopp-Knopf hält eine Zwischenfrage mit an, und es läuft immer nur eine gleichzeitig. (Zwischenfragen merke ich mir nicht dauerhaft – sie sind ein kurzer Einwurf nebenbei.)
+
 ## 1.94.0 – 2026-12-03
 
 - **Der Startbildschirm zeigt jetzt wirklich seine Animation.** Bisher verschwand der „Nova-Schmiede"-Startbildschirm oft schon im selben Augenblick, in dem die App verbunden war – man sah die Animation gar nicht. Jetzt bleibt er mindestens etwa **5 Sekunden** sichtbar und blendet dann sanft aus. (Wer in Windows „Animationen reduzieren" eingestellt hat, bekommt ihn wie gewohnt sofort weg.)

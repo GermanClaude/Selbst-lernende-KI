@@ -16,6 +16,7 @@ from .logging_setup import get_logger
 from .memory import Memory
 from .personality import build_agent_prompt, build_system_prompt
 from .providers import LLMProvider, Usage, build_provider
+from .providers.base import _has_tool_parts
 from .tools import READ_ONLY_TOOLS, ToolContext, ToolRegistry, subset
 
 logger = get_logger()
@@ -143,6 +144,55 @@ class Brain:
             answer = "\n".join(t for t in (answer, rest) if t and t != "(keine Textantwort)")
         provider.hit_limit = False  # nie "weiter" an einer Wortmeldung
         return answer
+
+    def nebenantwort(self, frage: str, on_text: StreamFn | None = None,
+                     cancel_event: Any = None, bilder: list[Bild] | None = None) -> str:
+        """Beantwortet eine Zwischenfrage in einem EIGENEN, getrennten Verlauf (Schnappschuss des
+        aktuellen Gespraechs), nur Text, ohne Werkzeuge. Laeuft parallel zur laufenden Hauptantwort
+        und veraendert den Hauptverlauf NICHT - die Hauptaufgabe arbeitet also ungestoert weiter.
+
+        Der getrennte Provider nutzt denselben Werkzeugsatz wie die Hauptantwort (damit Thinking- und
+        Werkzeug-Bloecke im Schnappschuss gueltig bleiben), darf aber per allow_tools=False keine
+        Werkzeuge benutzen - eine Nebenantwort aendert also nie Dateien o.ae. Der Aufrufer gibt ein
+        eigenes cancel_event mit, getrennt vom Stopp der Hauptantwort."""
+        snap = self._kontext_schnappschuss()
+        neben = build_provider(self.config, self.system_prompt, self.registry, self.tool_ctx,
+                               client=self.provider.client)
+        neben.messages = snap
+        neben.wait_fn = None  # keine "denkt nach"-Anzeige der Hauptspur anstossen
+        neben.effort_override = getattr(self.provider, "effort_override", None)
+        if cancel_event is not None:
+            neben.cancel_event = cancel_event
+        mit_bildern = {"bilder": list(bilder)} if bilder else {}
+        try:
+            return neben.respond(frage, on_text=on_text, max_tool_rounds=1, announce_limit=False,
+                                 allow_tools=False, **mit_bildern)
+        finally:
+            u = neben.usage  # Kosten der Nebenantwort zaehlen zur Sitzung
+            try:
+                self.provider.usage.add(input_full=u.input_full_tokens, cache_hit=u.cache_hit_tokens,
+                                        output=u.output_tokens, usd=u.usd, bepreist=u.bepreist)
+            except Exception:  # noqa: BLE001 - eine schiefe Kostenbuchung darf die Nebenantwort nie stoeren
+                pass
+
+    def _kontext_schnappschuss(self, max_msgs: int = 40) -> list:
+        """Sichere Kopie des laufenden Verlaufs fuer eine Nebenantwort. Sie endet auf einer fertigen
+        Assistenz-Antwort (kein offener Werkzeugaufruf) und beginnt auf einer echten Nutzer-Nachricht -
+        so bleibt die Abfolge fuer die API gueltig und alterniert sauber, auch wenn mitten in einer
+        Werkzeug-Runde geschnappt wird. Es wird nur gelesen und flach kopiert; der Hauptverlauf und
+        die enthaltenen Bloecke werden nie veraendert."""
+        roh = list(getattr(self.provider, "messages", []) or [])  # list(): atomar gegen paralleles Anhaengen
+        # Hinten abschneiden, bis eine fertige Assistenz-Antwort (ohne offenen Werkzeugaufruf) den Abschluss bildet.
+        while roh and not (isinstance(roh[-1], dict) and roh[-1].get("role") == "assistant"
+                           and not _has_tool_parts(roh[-1])):
+            roh = roh[:-1]
+        roh = roh[-max_msgs:]
+        # Vorne auf die erste echte Nutzer-Nachricht setzen (API: erste Nachricht = user, kein offenes tool_result).
+        i = 0
+        while i < len(roh) and not (isinstance(roh[i], dict) and roh[i].get("role") == "user"
+                                    and not _has_tool_parts(roh[i])):
+            i += 1
+        return list(roh[i:])
 
     # -- Agenten ------------------------------------------------------------
     def run_agent(self, role: str, task: str, context: str = "") -> str:

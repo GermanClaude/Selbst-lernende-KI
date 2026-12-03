@@ -220,6 +220,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._queue_ids = itertools.count(1)
         self._front = 0              # so viele Eintraege vorne sind "sofort" (Unterbrechen/Rueckkehr)
         self._last_qid = 0           # zuletzt vergebene Warteschlangen-Nummer
+        # Zwischenfrage: eine wartende Nachricht wird "nebenbei" als getrennte, reine Text-Antwort
+        # beantwortet, waehrend die Hauptaufgabe ungestoert weiterlaeuft. Hoechstens eine zur Zeit.
+        self._aside: dict | None = None
+        self._aside_ids = itertools.count(1)
         self._turn_mark = 0          # ... beim Beginn der laufenden Antwort (spaeter = waehrenddessen getippt)
         self._gespraech_aktiv: str | None = None  # id des aktiven Gespraechs-Fadens (gespraeche.py), lazy
         self._afk_dropped = False    # vorgemerkter AFK-Modus verworfen -> Hinweis zeigen
@@ -1286,17 +1290,27 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
     def queue_action(self, action: str, item_id: Any = None, text: str | None = None) -> dict:
         """Warteschlange: 'remove' (eine Nachricht raus), 'clear' (alle), 'now' (diese jetzt - unterbricht),
         'edit' (Text einer wartenden Nachricht aendern), 'hold'/'unhold' (nicht automatisch abschicken,
-        solange du sie bearbeitest - erst mit Enter wird sie gesendet)."""
+        solange du sie bearbeitest - erst mit Enter wird sie gesendet), 'aside' (Zwischenfrage: nebenbei
+        als getrennte Text-Antwort beantworten, die Hauptaufgabe laeuft ungestoert weiter)."""
         shown_neu = None
+        aside_start: tuple[dict, dict] | None = None
         with self._lock:
             if action == "clear":
                 self._queue.clear()
                 self._front = 0
-            elif action in ("remove", "now", "edit", "hold", "unhold"):
+            elif action in ("remove", "now", "edit", "hold", "unhold", "aside"):
                 item = next((q for q in self._queue if str(q["id"]) == str(item_id)), None)
                 if item is None:
                     return {"ok": False, "error": "Diese Nachricht wartet nicht mehr."}
-                if action == "edit":
+                if action == "aside":
+                    if self._aside is not None:
+                        return {"ok": False,
+                                "error": "Es laeuft schon eine Zwischenfrage - einen Moment, dann die naechste."}
+                    self._remove_queued_locked(item)
+                    aside = {"id": f"z{next(self._aside_ids)}", "cancel": threading.Event()}
+                    self._aside = aside
+                    aside_start = (item, aside)
+                elif action == "edit":
                     neu = (text or "").strip()
                     if not neu:
                         return {"ok": False, "error": "Leere Nachricht."}
@@ -1321,8 +1335,40 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if action == "now" and self.busy:
             self._cancel_rest()
         self._state_changed()
+        if aside_start is not None:
+            return self._start_aside(*aside_start)
         if shown_neu is not None:
             return {"ok": True, "shown": shown_neu}
+        return {"ok": True}
+
+    def _start_aside(self, item: dict, aside: dict) -> dict:
+        """Startet eine Zwischenfrage in einem eigenen Thread: Nova beantwortet `item` nebenbei als
+        getrennte Text-Antwort (eigene Ereignisse aside_*), waehrend die Hauptaufgabe weiterlaeuft."""
+        frage = item.get("text") or ""
+        shown = item.get("shown") or frage
+        bilder = item.get("bilder")
+        self._event({"type": "aside_start", "id": aside["id"], "frage": shown,
+                     "bilder": list(item.get("images") or [])})
+
+        def lauf() -> None:
+            def on_text(chunk: str) -> None:
+                self._event({"type": "aside_chunk", "id": aside["id"], "text": str(chunk)})
+            try:
+                self.brain.nebenantwort(frage, on_text=on_text, cancel_event=aside["cancel"], bilder=bilder)
+                self._event({"type": "aside_end", "id": aside["id"]})
+            except Abgebrochen:
+                self._event({"type": "aside_end", "id": aside["id"], "abgebrochen": True})
+            except Exception as exc:  # noqa: BLE001 - eine schiefe Nebenantwort darf die Hauptaufgabe nie stoeren
+                logger.exception("Zwischenfrage fehlgeschlagen")
+                self._event({"type": "aside_error", "id": aside["id"],
+                             "text": schoen(f"Die Zwischenfrage ging nicht: {exc}")})
+            finally:
+                with self._lock:
+                    if self._aside is aside:
+                        self._aside = None
+                self._state_changed()
+
+        threading.Thread(target=lauf, name="ki-zwischenfrage", daemon=True).start()
         return {"ok": True}
 
     def _cancel_current(self) -> None:
@@ -2244,6 +2290,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             self._afk_pending = None
             if self._afk is not None:
                 self._afk.stop_event.set()
+            if self._aside is not None:   # eine laufende Zwischenfrage haelt der Stopp-Knopf mit an
+                self._aside["cancel"].set()
             self.brain.provider.cancel()
         self._cancel_rest()
         if waiting:

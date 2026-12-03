@@ -1115,6 +1115,24 @@ kbd {
 }
 .q-send { background: var(--accent); color: var(--on-accent); }
 .q-send:hover { filter: brightness(1.05); }
+/* Zwischenfrage-Knopf: die wartende Nachricht nebenbei beantworten (die Hauptaufgabe laeuft weiter) */
+.q-aside { padding: 0; background: transparent; color: var(--text-3); }
+.q-aside .ic { width: 15px; height: 15px; }
+.q-aside:hover { background: var(--accent-soft); color: var(--accent-text); }
+
+/* Zwischenfrage: eine getrennte "nebenbei"-Antwortblase, deutlich abgesetzt von der Hauptantwort */
+.msg.ai.aside .bubble { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.msg.ai.aside .aside-head {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+  color: var(--accent-text); font-size: calc(11.5px * var(--font-scale)); font-weight: 700;
+}
+.msg.ai.aside .aside-head > .ic { width: 14px; height: 14px; flex: none; }
+.msg.ai.aside .aside-note { color: var(--text-3); font-weight: 600; font-size: calc(11px * var(--font-scale)); }
+.msg.ai.aside .aside-q {
+  margin: 0 0 6px; padding: 4px 0 6px; border-bottom: 1px solid var(--border);
+  color: var(--text-2); font-style: italic;
+}
+.msg.ai.aside .aside-q .ic { display: none; }
 
 /* Parallele Chat-Spuren: Umschalter oben im Chat (nur sichtbar, wenn es mehr als eine Spur gibt) */
 .spur-leiste {
