@@ -2200,6 +2200,21 @@ class AppController(CLI):
         )
         if zeile:
             self._event({"type": "rechnung", "text": zeile})
+        self._kontingent_pruefen(eur_delta, kostenlos)
+
+    def _kontingent_pruefen(self, eur_delta: float, kostenlos: bool) -> None:
+        """P2.3: Tageskosten mitzaehlen und EINMAL pro Tag warnen, wenn die Schwelle erreicht ist.
+        Nur eine Warnung, nie ein Stopp - die Werkzeugzahl bleibt unbegrenzt."""
+        kont = getattr(self, "_kontingent", None)
+        if kont is None or kostenlos:
+            return
+        schwelle = float(getattr(self.config.conversation, "kosten_warnung_eur", 0.0) or 0.0)
+        try:
+            warnung = kont.buchen(max(0.0, eur_delta), schwelle)
+        except Exception:  # noqa: BLE001 - eine kaputte Buchung darf die Antwort nie stoeren
+            warnung = None
+        if warnung:
+            self._event({"type": "notice", "text": warnung})
 
     def _speak_aloud(self, answer: str) -> None:
         """Vorlesen am PC (Schalter 'Vorlesen') - die Sphaere spricht mit."""

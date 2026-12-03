@@ -243,9 +243,16 @@ class CLI:
         self.started_by = started_by  # gesetzt, wenn die KI unerwartet automatisch gestartet wurde
         self.memory = Memory(config.memory.db_path)
         self.thinking = _Thinking(bool(sys.stdout) and sys.stdout.isatty())
+        from ..echtheit import Echtheit
+        from ..freigaben import Freigaben
+        from ..kontingent import Kontingent
+        _datenordner = Path(config.project_root) / "data"
+        self._freigaben = Freigaben(_datenordner / "freigaben.json")
+        self._echtheit = Echtheit(_datenordner / "echtheit.json")
+        self._kontingent = Kontingent(_datenordner / "kontingent.json")   # Kostenwarnung (P2.3)
         self.permissions = PermissionManager(
             config.permissions, config.workspace_path, confirm_fn=self._confirm,
-            app_root=config.project_root,
+            app_root=config.project_root, freigaben=self._freigaben, echtheit=self._echtheit,
         )
         self.registry = build_registry(include_computer=True)
         self.tool_ctx = ToolContext(permissions=self.permissions, memory=self.memory)
@@ -2788,6 +2795,78 @@ class CLI:
         if len(eintraege) > 20:
             print(_c(f"  ... ({len(eintraege) - 20} aeltere Eintraege nicht angezeigt)", GREY))
 
+    def _freigabe_command(self, args: list[str]) -> None:
+        """Zeitlich begrenzte Zusatz-Freigaben anzeigen/erteilen/widerrufen (Auftrag 8, P2.1)."""
+        from .. import freigaben as F
+        frg = self._freigaben
+        sub = args[0].lower() if args else ""
+
+        if not sub or sub in ("liste", "status", "zeigen"):
+            aktiv = frg.aktive()
+            print(_c("\nZeitlich begrenzte Freigaben - nach Ablauf faellt alles automatisch auf den "
+                     "sicheren Stand zurueck:", BOLD))
+            if aktiv:
+                for e in aktiv:
+                    print(_c(f"  {e['name']:<16} noch {e['rest_minuten']:.0f} Min  - {e['beschreibung']}", GREEN))
+            else:
+                print(_c("  (keine aktiv - es gelten nur die festen Einstellungen)", GREY))
+            print(_c("Erteilen:   /freigabe geben <name> <minuten>   (z.B. /freigabe geben ohne_rueckfrage 60)",
+                     CYAN))
+            print(_c("Widerrufen: /freigabe weg <name>   |   /freigabe weg alle", CYAN))
+            print(_c(f"Namen: {', '.join(sorted(F.BEKANNT))}. Safe Mode und gesperrte Dateien bleiben "
+                     "IMMER die harte Grenze.", GREY))
+            return
+
+        if sub in ("geben", "erteilen", "an"):
+            if len(args) < 3:
+                print(_c("So: /freigabe geben <name> <minuten>  (z.B. /freigabe geben voller_zugriff 30)", YELLOW))
+                return
+            res = frg.erteilen(args[1], args[2])
+            if not res.get("ok"):
+                print(_c(res.get("error") or "Nicht erteilt.", YELLOW))
+                return
+            print(_c(f"Freigabe '{res['name']}' erteilt fuer {res['minuten']:.0f} Minuten. "
+                     "Laeuft danach automatisch ab.", GREEN))
+            return
+
+        if sub in ("weg", "widerrufen", "aus", "stopp"):
+            if len(args) < 2:
+                print(_c("Welche Freigabe? /freigabe weg <name>  oder  /freigabe weg alle", YELLOW))
+                return
+            if args[1].lower() == "alle":
+                frg.alle_widerrufen()
+                print(_c("Alle Freigaben widerrufen.", GREEN))
+                return
+            res = frg.widerrufen(args[1])
+            print(_c(f"Freigabe '{res['name']}' widerrufen." if res.get("widerrufen")
+                     else f"'{res['name']}' war nicht aktiv.", GREEN if res.get("widerrufen") else GREY))
+            return
+
+        print(_c("Moeglich: /freigabe, /freigabe geben <name> <minuten>, /freigabe weg <name>", YELLOW))
+
+    def _kontingent_command(self, args: list[str]) -> None:
+        """Tageskosten anzeigen und die Kosten-Warnschwelle setzen (Auftrag 8, P2.3)."""
+        from .. import einstellungen
+        conv = self.config.conversation
+        heute = self._kontingent.heute_eur()
+        schwelle = float(getattr(conv, "kosten_warnung_eur", 0.0) or 0.0)
+        if args:
+            res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
+                                          "kosten_warnung_eur", args[0])
+            if not res.get("ok"):
+                print(_c(res.get("error") or "Bitte eine Zahl (z.B. 5 oder 2.50).", YELLOW))
+                return
+            neu = float(res.get("wert") or 0.0)
+            print(_c(f"Kosten-Warnung {'aus' if neu <= 0 else f'ab {neu:.2f} Euro pro Tag'} gesetzt. "
+                     "Das ist nur eine Warnung - Nova arbeitet immer weiter.", GREEN))
+            return
+        print(_c(f"\nKI-Kosten heute: rund {heute:.2f} Euro.", BOLD))
+        if schwelle > 0:
+            print(_c(f"Warnung ab {schwelle:.2f} Euro pro Tag (nur Warnung, kein Stopp).", GREY))
+        else:
+            print(_c("Keine Kosten-Warnung gesetzt. Setzen z.B.: /kontingent 5", GREY))
+        print(_c("Aendern: /kontingent <euro>  (0 = aus). Kostenlose Gehirne zaehlen nicht mit.", CYAN))
+
     # -- Ollama (kostenlos, auf deinem PC) --------------------------------------------
     def _ollama_command(self, args: list[str]) -> None:
         from .. import ollama
@@ -3341,6 +3420,10 @@ class CLI:
             self._kraftstufe_command(cmd.split()[1:])
         elif base in ("/journal", "/aenderungen", "/änderungen", "/rueckgaengig", "/rückgängig"):
             self._journal_command(cmd.split()[1:])
+        elif base in ("/freigabe", "/freigaben"):
+            self._freigabe_command(cmd.split()[1:])
+        elif base in ("/kontingent", "/kostenwarnung", "/tageskosten"):
+            self._kontingent_command(cmd.split()[1:])
         elif base == "/terminal":
             print(_c("Du bist schon im Terminal. In die App: /app", CYAN))
         elif base in ("/tutorial", "/tour"):

@@ -16,6 +16,32 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.87.0 (Auftrag 8 "James-Ideen", Prioritaet 2 P2.1-P2.3 - Sicherheit, eigene Umsetzung):** Additiv,
+  nichts Bestehendes geschwaecht. Statusdetails: `workspace/auftrag-james/CLAUDE-STATUS.md`.
+  (Die Zwischenversion 1.86.1 war nur ein Versionssprung ohne Nutzeraenderung und wurde hier mit aufgenommen.)
+  - **P2.1 Freigaben mit Ablaufdatum.** NEU `assistant/freigaben.py`: `Freigaben(pfad)` mit `erteilen(name,
+    dauer_minuten)` (gedeckelt auf MAX_MINUTEN=24h), `gilt(name)` (abgelaufene fallen automatisch weg),
+    `widerrufen`/`alle_widerrufen`/`aktive`. Bekannte Namen: `ohne_rueckfrage`, `voller_zugriff`.
+    `PermissionManager` NEU Parameter `freigaben` + Helfer `_freigabe(name)`; `check()` und `check_shell()`
+    erlauben zusaetzlich bei gueltiger `ohne_rueckfrage`-Freigabe, `resolve_path()` oeffnet bei
+    `voller_zugriff` auch ausserhalb - aber Safe Mode, Sperrliste und gesperrte Dateien bleiben die harte
+    Grenze (Freigabe erweitert nur, hebt nie auf). `data/freigaben.json` steht auf der Werkzeug-Sperrliste.
+    CLI `/freigabe [geben <name> <minuten> | weg <name>|alle]`.
+  - **P2.2 Echtheitspruefung externer Programme.** NEU `assistant/echtheit.py`: `Echtheit(pfad)` merkt
+    SHA256+Groesse je Programmpfad (Vertrauen beim ersten Start), `pruefen(pfad)` meldet neu/unveraendert/
+    geaendert, `vertrauen`/`vergessen`, `pruefen_befehl(befehl)` (ueber `programme_im_befehl`, findet .exe/
+    .bat/.ps1/... und das erste Wort via PATH), `signatur(pfad)` best-effort (Windows Authenticode, nur auf
+    Wunsch). `PermissionManager` NEU Parameter `echtheit` + `_programme_geaendert`; `check_shell()` prueft VOR
+    allen Erlaubnis-Wegen: geaendertes Programm -> nachfragen (bei Ja neuen Stand merken), im AFK nie starten.
+    `data/echtheit.json` gesperrt. Reicht fuer Auftrag 10 S1/S4 wieder.
+  - **P2.3 Kontingent/Kostenwarnung.** NEU `assistant/kontingent.py`: `Kontingent(pfad)` zaehlt Kosten je Tag,
+    `buchen(kosten, schwelle)` warnt EINMAL pro Tag ab Schwelle - nie ein Stopp (Werkzeuge bleiben unbegrenzt).
+    Config NEU `conversation.kosten_warnung_eur` (0=aus), Einstellungen-SCHEMA NEU Typ "float" + Eintrag.
+    `controller._kontingent_pruefen` bucht den Kosten-Delta je Antwort (im Rechnungszettel-Pfad) und sendet bei
+    Ueberschreitung ein `notice`-Event. CLI `/kontingent [<euro>]`. `data/kontingent.json` gesperrt.
+  - Tests: +test_freigaben (9), +test_echtheit (14), +test_kontingent (6); test_einstellungen (+float).
+    Voll: 2166 passed, 27 skipped (ein Netz-Test gelegentlich flaky).
+  - OFFEN in Auftrag 8: Prioritaet 3 (UI P3.1-P3.5, inkl. Protokoll-Reiter fuers Journal).
 - **1.86.0 (Auftrag 8 "James-Ideen", Prioritaet 1 P1.1-P1.4 - eigene Umsetzung, KEIN Code/Text uebernommen):**
   Additiv + eine Verhaltensaenderung (kein Werkzeug-Limit mehr). Statusdetails: `workspace/auftrag-james/CLAUDE-STATUS.md`.
   - **P1.1 Werkzeuge unbegrenzt + Sackgassen-Erkennung statt Budget.** Werkzeug-Budget komplett entfernt

@@ -554,6 +554,10 @@ class ConversationSettings:
     # Kraftstufe: steuert NUR Denk-Tiefe/Antwortlaenge ueber einen System-Prompt-Block (NICHT die
     # Werkzeugzahl). "sparflamme" (knapp), "normal" (Standard), "volle_kraft" (gruendlich/ausfuehrlich).
     kraftstufe: str = "normal"
+    # Kosten-Warnung (Auftrag 8 P2.3): Ab diesen aufgelaufenen Kosten pro Tag (in Euro) WARNT Nova einmal
+    # taeglich. 0 = aus. Das ist bewusst nur eine WARNUNG, kein Stopp - Nova arbeitet immer weiter, und
+    # die Werkzeugzahl bleibt unbegrenzt. Kostenlose Gehirne (Ollama/Strata) zaehlen nicht mit.
+    kosten_warnung_eur: float = 0.0
 
 
 @dataclass

@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.87.0 – 2026-12-03
+
+- **Freigaben mit Ablaufdatum.** Erhöhte Rechte kannst du jetzt **zeitlich begrenzt** vergeben, statt sie dauerhaft einzuschalten. Beispiel: „ohne Rückfrage handeln" oder „voller Dateizugriff" **für 60 Minuten** – danach fällt alles automatisch auf den sicheren Stand zurück, ganz ohne dass du daran denken musst. Im Terminal mit `/freigabe geben <name> <minuten>`, ansehen mit `/freigabe`, zurücknehmen mit `/freigabe weg <name>`. **Safe Mode und geschützte Dateien bleiben immer die harte Grenze** – eine Freigabe hebt sie nie auf.
+- **Echtheitsprüfung von Programmen.** Startet Nova ein externes Programm, merkt sie sich dessen „Fingerabdruck". Hat sich dieselbe Programmdatei **seit dem letzten Mal verändert** (anderer Inhalt), wird sie **nicht einfach stillschweigend gestartet** – Nova warnt dich und fragt nach. Das kann ein normales Update sein, aber auch ein untergeschobenes Schadprogramm. Im AFK-Modus (du bist weg) wird ein verändertes Programm gar nicht gestartet.
+- **Kosten-Warnung pro Tag.** Du kannst eine Schwelle setzen (z.B. `5` Euro). Erreichen die KI-Kosten an einem Tag diesen Wert, **sagt Nova einmal Bescheid** – damit nie unbemerkt viel verbraucht wird. Das ist **nur ein Hinweis, kein Stopp**: Nova arbeitet normal weiter, die Zahl der Werkzeuge bleibt unbegrenzt. Kostenlose Gehirne (Ollama) zählen nicht mit. Terminal: `/kontingent` zeigt die Tageskosten, `/kontingent 5` setzt die Schwelle (0 = aus).
+
 ## 1.86.0 – 2026-12-03
 
 - **Werkzeuge ohne Limit – aber mit Schutz vor Endlosschleifen.** Nova darf jetzt in einer Antwort **so viele Schritte machen, wie die Aufgabe braucht** – es gibt keine Zahlengrenze mehr und kein „Budget", auch nicht, wenn sie allein weiterarbeitet. Damit sie sich dabei nicht im Kreis dreht, gibt es eine **Sackgassen-Erkennung**: Versucht sie immer wieder genau dasselbe mit genau demselben Ergebnis, bekommt sie einen Hinweis, wechselt den Ansatz und macht weiter – **angehalten wird sie nie**. Viele *verschiedene* Schritte sind nie ein Grund zu bremsen. Abschaltbar in den Einstellungen (*Sackgassen-Erkennung*).

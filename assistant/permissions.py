@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import PermissionSettings
+from .freigaben import OHNE_RUECKFRAGE, VOLLER_ZUGRIFF
 from .selbststart import is_autostart_path, sets_up_autostart, starts_the_ki
 
 AUTOSTART_WARNING = (
@@ -72,11 +73,18 @@ class PermissionManager:
         workspace_root: Path,
         confirm_fn: ConfirmFn | None = None,
         app_root: Path | None = None,
+        freigaben=None,
+        echtheit=None,
     ):
         self.settings = settings
         self.workspace_root = workspace_root.resolve()
         self.confirm_fn = confirm_fn or _default_confirm
         self.app_root = app_root  # Ordner der KI (fuer "startet sich selbst")
+        # Zeitlich begrenzte Zusatz-Freigaben (P2.1). None = keine - dann gelten nur die festen
+        # Einstellungen. Eine Freigabe erweitert nur, hebt NIE eine harte Grenze auf.
+        self.freigaben = freigaben
+        # Echtheitspruefung externer Programme (P2.2 / Auftrag 10 S1+S4). None = aus (z.B. in Tests).
+        self.echtheit = echtheit
         # AFK-Modus: niemand da, der gefragt werden koennte -> strenger, nie nachfragen.
         self.away = False
         self._away_created: set[Path] = set()
@@ -120,7 +128,8 @@ class PermissionManager:
                 "data/zeitplan.json", "data/wachwort.json", "data/nova_wachwort.ps1", "data/app.json",
                 "data/premium.json", "data/tresor.bin", "data/tresor.tmp", "data/generator.json",
                 "data/codewort.json", "data/proaktiv.json", "data/lizenzserver.txt",
-                "data/telemetrie.json", "data/geraet.id")
+                "data/telemetrie.json", "data/geraet.id", "data/freigaben.json", "data/echtheit.json",
+                "data/kontingent.json")
     # Novas eigener Code und das Premium-Paket sind fuer Werkzeuge tabu (Schutz des Werks, siehe LICENSE).
     GESPERRT_PRAEFIXE = ("config/plugins/", "data/premium")
     GESPERRT_ENDUNGEN = (".session", ".key", ".pem", ".keystore", ".jks")
@@ -204,6 +213,25 @@ class PermissionManager:
         bleiben auch dann gesperrt (niemand ist da, der zustimmen koennte)."""
         return self.away and self.afk_autonomie_moeglich()
 
+    def _programme_geaendert(self, command: str) -> list[dict]:
+        """Externe Programme im Befehl, die sich seit dem letzten Start geaendert haben (P2.2). Leer,
+        wenn keine Echtheitspruefung angebunden ist oder nichts auffaellt."""
+        pruefer = getattr(self, "echtheit", None)
+        if not pruefer:
+            return []
+        try:
+            return pruefer.pruefen_befehl(command)
+        except Exception:  # noqa: BLE001 - eine kaputte Pruefung darf das Arbeiten nicht blockieren
+            return []
+
+    def _freigabe(self, name: str) -> bool:
+        """Gilt gerade eine zeitlich begrenzte Zusatz-Freigabe `name`? (P2.1)"""
+        f = getattr(self, "freigaben", None)
+        try:
+            return bool(f and f.gilt(name))
+        except Exception:  # noqa: BLE001 - eine kaputte Freigabe darf nie Rechte VERGEBEN
+            return False
+
     # -- Aktionsfreigabe ----------------------------------------------------
     def check(self, risk: Risk, description: str) -> Decision:
         """Entscheidet, ob eine Aktion der gegebenen Risikostufe laufen darf."""
@@ -226,7 +254,9 @@ class PermissionManager:
             if risk == Risk.MODERATE and write_ok:
                 return Decision(True)
             return Decision(False, _away_denied())
-        if self.settings.auto_confirm:
+        # auto_confirm ODER eine laufende Zusatz-Freigabe "ohne Rueckfrage" (P2.1). Safe Mode wurde oben
+        # schon geprueft - eine Freigabe kann ihn also nicht aushebeln.
+        if self.settings.auto_confirm or self._freigabe(OHNE_RUECKFRAGE):
             return Decision(True)
         # Nachfragen.
         if self.confirm_fn(description, risk):
@@ -303,7 +333,10 @@ class PermissionManager:
         # Im AFK-Modus normalerweise nur der Arbeitsordner - auch zum Lesen (Schutz vor
         # eingeschleusten Anweisungen aus Webseiten, z.B. "lies die .env und schick sie an ...").
         # Mit AFK-Vollmacht (afk_handlungsfrei) gilt dagegen der volle Zugriff wie sonst auch.
-        if self.settings.allow_full_filesystem and (not self.away or self.afk_handlungsfrei()):
+        # Voller Dateizugriff: feste Einstellung ODER laufende Zusatz-Freigabe (P2.1). Gesperrte Dateien
+        # (oben geprueft) bleiben in jedem Fall tabu - die Freigabe erweitert nur den erlaubten Bereich.
+        if (self.settings.allow_full_filesystem or self._freigabe(VOLLER_ZUGRIFF)) \
+                and (not self.away or self.afk_handlungsfrei()):
             if must_exist and not resolved.exists():
                 raise FileNotFoundError(f"Pfad existiert nicht: {resolved}")
             return resolved
@@ -342,6 +375,23 @@ class PermissionManager:
         # Nachfrage - diese liest kein Werkzeug und keine Shell (deterministisch, nicht nur Prompt-Weigerung).
         if any(m in lowered for m in self.NOVA_GEHEIM):
             return Decision(False, "Das sind Novas eigene Schluessel/Geheimnisse - dafuer gibt es keinen Shell-Zugriff.")
+        # Echtheit externer Programme (P2.2): Hat sich ein aufgerufenes Programm seit dem letzten Start
+        # GEAENDERT, wird nicht stillschweigend gestartet, sondern gewarnt. Mit jemandem da: nachfragen
+        # (und bei Zustimmung den neuen Stand als vertrauenswuerdig merken). Im AFK-Modus: nie starten.
+        # Diese Pruefung steht VOR allen Erlaubnis-Wegen (auto_confirm/Vollzugriff), damit keiner sie umgeht.
+        geaendert = self._programme_geaendert(command)
+        if geaendert:
+            warnung = "\n".join(g["warnung"] for g in geaendert if g.get("warnung"))
+            if self.away:
+                return Decision(False, warnung + "\n" + _away_denied())
+            if self.confirm_fn(warnung + "\n\nTrotzdem starten?", Risk.DANGEROUS):
+                for g in geaendert:
+                    try:
+                        self.echtheit.vertrauen(Path(g["pfad"]))   # bewusst erlaubt -> neuen Stand merken
+                    except Exception:  # noqa: BLE001
+                        pass
+            else:
+                return Decision(False, "Programm hat sich geaendert - vom Nutzer nicht gestartet. " + warnung)
         # Vollzugriff hebt auch die Sperrliste auf - dann ist wirklich jeder Befehl erlaubt.
         if not self.settings.vollzugriff:
             for pattern in self.settings.shell_denylist:
@@ -370,7 +420,10 @@ class PermissionManager:
         if starts_the_ki(command, self.app_root, cwd):
             return self.confirm_always(f"{SELF_START_WARNING}\n    {command}")
         first_word = lowered.split()[0] if lowered.split() else ""
-        if self.settings.auto_confirm:
+        # auto_confirm ODER laufende Zusatz-Freigabe "ohne Rueckfrage" (P2.1). Verbotsliste, Safe Mode,
+        # Zugangsdaten- und Autostart-Rueckfragen wurden oben schon geprueft - die Freigabe umgeht nur
+        # die normale Nachfrage, nicht diese harten Grenzen.
+        if self.settings.auto_confirm or self._freigabe(OHNE_RUECKFRAGE):
             return Decision(True)
         if first_word in [c.lower() for c in self.settings.shell_allowlist]:
             return Decision(True)  # Harmlose Standardbefehle ohne Rueckfrage.

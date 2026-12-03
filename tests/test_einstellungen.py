@@ -44,7 +44,7 @@ def test_schema_integritaet(tmp_path):
     im Schema wuerde einen Schalter sonst still wirkungslos machen (lesen zeigt None, schreiben
     legt ein totes Attribut an)."""
     cfg = load_config(tmp_path)
-    erwartet = {"bool": bool, "int": int, "choice": str, "text": str}
+    erwartet = {"bool": bool, "int": int, "float": float, "choice": str, "text": str}
     for (section, key, label, typ, optionen) in E.SCHEMA:
         assert typ in erwartet, f"unbekannter Typ {typ} bei {section}.{key}"
         assert label and isinstance(label, str)

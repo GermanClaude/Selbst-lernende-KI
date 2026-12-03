@@ -31,6 +31,7 @@ SCHEMA = [
     ("conversation", "selbstpruefung", "Selbstprüfung (Ergebnis zweites Mal gegen die Aufgabe prüfen)", "bool", None),
     ("conversation", "auftrags_mappe", "Auftrags-Mappe (bei großen Aufträgen Ordner mit Aufgabe/Stand/Ergebnis)", "bool", None),
     ("conversation", "fallback_kette", "Fallback-Kette bei Limit (Gehirne der Reihe nach, z.B. „deepseek ollama“)", "text", None),
+    ("conversation", "kosten_warnung_eur", "Kosten-Warnung ab … Euro pro Tag (0 = aus) – nur Warnung, kein Stopp", "float", None),
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
     ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),
     ("tagesbrief", "wetter_an", "Tagesbrief: Wetter anzeigen", "bool", None),
@@ -80,6 +81,12 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
         except (TypeError, ValueError):
             return {"ok": False, "error": "Bitte eine ganze Zahl."}
         toml = str(neu)
+    elif typ == "float":
+        try:
+            neu = max(0.0, round(float(str(wert).replace(",", ".")), 4))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Bitte eine Zahl (z.B. 5 oder 2.50)."}
+        toml = repr(neu)
     elif typ == "choice":
         neu = str(wert).strip()
         if optionen and neu not in optionen:
