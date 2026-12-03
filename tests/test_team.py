@@ -186,3 +186,67 @@ def test_ki_team_tool_registriert():
     from assistant.tools import build_registry
     reg = build_registry(include_computer=False, include_agents=False)
     assert "ki_team" in set(reg.names())
+
+
+# -- Routing (bestes Gehirn je Art) ------------------------------------------
+
+def test_beste_fuer_waehlt_passend_und_verteilt():
+    verf = ["gemini", "deepseek", "claude"]
+    assert team.beste_fuer("code", verf) == "deepseek"      # erstes code-starkes
+    assert team.beste_fuer("vision", verf) == "gemini"      # nur gemini kann vision
+    assert team.beste_fuer("code", verf, belegt=["deepseek"]) == "claude"  # deepseek belegt -> claude
+    assert team.beste_fuer("unbekannt", ["gemini"]) == "gemini"            # keine Passung -> erstes
+    assert team.beste_fuer("code", []) is None
+
+
+def test_route_weist_staerkste_zu():
+    mitglieder = ["gemini", "deepseek", "claude"]
+    tas = [team.Teilaufgabe(1, "gemini", "A", art="code"),
+           team.Teilaufgabe(2, "gemini", "B", art="vision")]
+    neu = team.route(tas, mitglieder)
+    assert neu[0].gehirn == "deepseek"   # code -> staerkstes freies
+    assert neu[1].gehirn == "gemini"     # vision -> gemini
+
+
+def test_plan_aus_json_liest_art():
+    roh = '[{"gehirn":"claude","auftrag":"A","art":"code"},{"gehirn":"deepseek","auftrag":"B","art":"quatsch"}]'
+    p = team.plan_aus_json(roh, ["claude", "deepseek"])
+    assert p[0].art == "code"
+    assert p[1].art == "allgemein"   # unbekannte Art -> allgemein
+
+
+def test_team_routing_weist_zu():
+    lauf = team.team_ausfuehren(None, None, None, "T", mitglieder=["gemini", "deepseek"],
+                                splitter=lambda t, m: [team.Teilaufgabe(1, "gemini", "code-teil", art="code")],
+                                provider_factory=_fake_factory, routing=True)
+    assert lauf.teilaufgaben[0].gehirn == "deepseek"   # code -> deepseek statt gemini
+
+
+# -- Werkzeug-Stufen ---------------------------------------------------------
+
+def test_team_werkzeug_modus_setzt_allow_tools():
+    erfasst = {}
+
+    class _P:
+        def __init__(self, name):
+            self.name = name
+            self.last_text = ""
+
+        def respond(self, text, on_text=None, max_tool_rounds=None, announce_limit=True,
+                    allow_tools=True, **kwargs):
+            erfasst[self.name] = allow_tools
+            return "ok"
+
+    def factory(config, system_prompt, registry, tool_ctx, client=None, provider_name=None):
+        return _P(provider_name or "lead")
+
+    team.team_ausfuehren(None, None, None, "T", mitglieder=["claude"],
+                         splitter=lambda t, m: [team.Teilaufgabe(1, "claude", "A")],
+                         provider_factory=factory, werkzeug_modus="aus")
+    assert erfasst["claude"] is False
+
+    erfasst.clear()
+    team.team_ausfuehren(None, None, None, "T", mitglieder=["claude"],
+                         splitter=lambda t, m: [team.Teilaufgabe(1, "claude", "A")],
+                         provider_factory=factory, werkzeug_modus="voll")
+    assert erfasst["claude"] is True

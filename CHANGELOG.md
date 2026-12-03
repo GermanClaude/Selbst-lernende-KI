@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.82.0 – 2026-12-03
+
+- **Allgemeiner Coding-Modus – noch mehr aus dem KI-Team herausholen.** Der Team-Modus kann jetzt mehr (neuer Charakter „Allgemeiner Coding-Modus", oder einfach beim Team-Werkzeug einstellen):
+  - **Bestes Modell je Aufgabe (Routing):** Nova erkennt, welche Art eine Teilaufgabe hat (Programmieren, Logik, Kreatives, Schnelles, Bilder, lange Texte) und gibt sie dem Gehirn, das darin **am stärksten** ist – so arbeitet jede KI dort, wo sie glänzt, alle gleichzeitig.
+  - **Mitglieder dürfen auf Wunsch selbst arbeiten:** Neue Stufe `werkzeuge` – **aus** (Standard: die Gehirne denken nur mit, Nova baut den Code danach selbst zusammen), **lesen** (dürfen Dateien lesen) oder **voll** (dürfen selbst Dateien auf dem PC schreiben – aus Sicherheit **nacheinander** und mit den normalen Rückfragen). Willst du das nicht, sammelt Nova wie bisher den Code aus den Antworten und setzt ihn selbst zusammen.
+  - **Eigene KI-Helfer anmelden:** Neues Werkzeug „KI-Dienste" – du kannst **weitere KI-Apps (auf dem PC) und Web-KI-Dienste** anmelden, auflisten und öffnen. **Ehrlich:** diese fremden Apps/Seiten steuert Nova **nicht automatisch** fern (dein Login bleibt deiner, Zugangsdaten fasst Nova nie an) – sie werden geöffnet und auf Wunsch sichtbar am Bildschirm bedient. Das automatische Mitlaufen betrifft die Gehirne mit API-Schlüssel.
+
 ## 1.81.0 – 2026-12-03
 
 - **Musikmacher: einfacher Gesang (experimentell).** Der Musikmacher kann jetzt aus einer **Melodie + einem Text** einen **gesungenen Ton** machen: die Computerstimme spricht Silbe für Silbe, und jede Silbe wird auf die **Tonhöhe der Note** gezogen. **Ehrlich gesagt:** das klingt noch **roboterhaft** – es ist ein **Grundgerüst**, kein echter Gesangs-Synthesizer. Eine wirklich natürlich singende KI-Stimme ist weiterhin nicht eingebaut (das ist technisch aufwändig), aber jetzt gibt es wenigstens eine erste, einfache Variante zum Ausprobieren und Weiterentwickeln. Ergebnis landet unter `gesang/`. (Tipp: Text mit Bindestrichen zwischen den Silben macht es sauberer.)

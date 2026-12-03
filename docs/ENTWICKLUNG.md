@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.82.0 (Allgemeiner Coding-Modus = KI-Team-Ausbau, Nutzerwunsch; additiv):** `team.py` erweitert,
+  Standard-Verhalten unveraendert. NEU `ARTEN`/`STAERKEN` (Gehirn -> starke Aufgaben-Arten) und
+  `beste_fuer(art, verfuegbar, belegt)` + `route(teilaufgaben, mitglieder)` fuer "bestes Modell je
+  Aufgabe". `Teilaufgabe`/`Teilergebnis` haben nun `art` (Default 'allgemein'); `plan_aus_json` liest
+  optionales `art`-Feld (unbekannt -> 'allgemein'); `aufteilungs_prompt(mit_art=...)` fragt die Art ab.
+  `team_ausfuehren(..., routing=False, werkzeug_modus='aus')`: routing=True leitet jede Teilaufgabe
+  per `route` aufs staerkste freie Gehirn; `werkzeug_modus` 'aus' (reines Denken, parallel - Code
+  sammelt/baut Nova selbst), 'lesen' (READ_ONLY_TOOLS via subset, parallel) oder 'voll' (volle
+  Registry, Mitglieder duerfen schreiben -> aus Sicherheit SEQUENZIELL, arbeiter=1, normale
+  Permission-Rueckfragen). `mitglied_prompt(mit_werkzeugen=...)` passt den Member-Prompt an; allow_tools
+  wird entsprechend an `respond` durchgereicht. NEU `assistant/ki_dienste.py`: JSON-Registry unter
+  data/ki_dienste.json fuer zusaetzliche Helfer (`liste`/`hinzufuegen`/`entfernen`/`finde`/`oeffne`,
+  art 'app'|'web'); EHRLICH kein Auto-Fernsteuern/kein Credential-Handling, nur oeffnen + assistiert
+  bedienen. `ki_team`-Tool um `routing` + `werkzeuge` erweitert; NEU Tool `ki_dienste`
+  (liste/hinzufuegen/entfernen/oeffnen) - beide via team_tool.register. Neuer Charakter `coder`
+  ("Allgemeiner Coding-Modus") in profil.py; app.js CHAR_ICONS `coder: 'terminal'`. Tests: test_team.py
+  erweitert (beste_fuer/route/art/routing/werkzeug_modus) + NEU tests/test_ki_dienste.py (5). OFFEN:
+  echtes paralleles Fernsteuern fremder KI-Apps/Web-Dienste (computer/browser-Automatik je Dienst);
+  feineres Routing/Lastverteilung; Rueckkopplung zwischen Mitgliedern; Team-Fenster neben Nova.
 - **1.81.0 (Singstimme-Grundgeruest + Filmemacher-Editor-Ausbau, Nutzerwunsch; Skelette):** Additiv.
   **Gesang (experimentell):** NEU `assistant/gesang.py` - roboterhafter Gesang durch Umstimmen einer
   gesprochenen Silbe je Note. Reine, getestete Logik: `midi_zu_frequenz`, `halbton_abstand`,
