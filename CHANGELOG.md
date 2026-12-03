@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.91.0 – 2026-12-03
+
+- **Wegwerf-E-Mail läuft zuverlässiger – ganz ohne Anmeldung.** Die temporäre Adresse nutzt weiterhin einen kostenlosen, anmeldefreien Dienst (mail.tm). Neu: Ist der Dienst gerade überlastet, wartet Nova kurz und versucht es erneut – und weicht bei Bedarf automatisch auf einen baugleichen Ausweichserver (mail.gw) aus, ebenfalls ohne Konto. Jedes Postfach merkt sich, auf welchem Server es liegt, damit Lesen und Abrufen immer am richtigen Ort nachfragen.
+- **Ehrliche Meldungen statt Rätselraten.** Wenn der Dienst drosselt, sagt Nova das jetzt klar („gerade stark ausgelastet – kurz warten") statt wie bisher irreführend „kein Server frei". Ist gar kein Internet da, kommt eine deutliche Hinweismeldung – nie ein stilles Scheitern.
+
 ## 1.90.0 – 2026-12-03
 
 - **Schutz fremder Geheimnisse – überall, auch im Protokoll.** Nova macht Passwörter, Schlüssel und Tokens jetzt noch gründlicher unkenntlich: zusätzlich zu den bekannten Schlüssel-Formaten auch „Bearer …"-Tokens und benannte Angaben wie `api_key=`, `access_token:`, `client_secret:`. Neu ist ein Filter, der **jede Protokoll-Zeile säubert, bevor sie gespeichert wird** – so landen fremde Zugangsdaten nie in der Log-Datei. Das gilt für **alle** Stufen, auch im Entwickler-/Owner-Modus, denn es schützt Dritte.

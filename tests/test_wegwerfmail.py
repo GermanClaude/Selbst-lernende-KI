@@ -70,6 +70,86 @@ def test_kein_server_frei():
         WM.erzeuge(http=http)
 
 
+def test_erzeuge_merkt_den_server():
+    pf = WM.erzeuge(http=FakeMailTm())
+    assert pf["server"] == WM._BASE   # Postfach weiss, auf welchem Server es lebt
+
+
+def test_drossel_meldung_ist_ehrlich():
+    # HTTP 429 darf NICHT als "kein Server frei" verschleiert werden, sondern als Auslastung gemeldet.
+    def http(method, url, token=None, body=None):
+        return 429, b""
+    with pytest.raises(WM.WegwerfFehler) as ei:
+        WM.erzeuge(http=http)
+    text = str(ei.value).lower()
+    assert "ausgelastet" in text and "kein wegwerf-mail-server frei" not in text
+
+
+def test_member_ohne_hydra_praefix():
+    # Neuere JSON-LD-Antwort schreibt nur "member" statt "hydra:member" - muss trotzdem klappen.
+    class Neu(FakeMailTm):
+        def __call__(self, method, url, token=None, body=None):
+            if url.endswith("/domains"):
+                return 200, _enc({"member": [{"domain": "neu.test", "isActive": True}]})
+            return super().__call__(method, url, token, body)
+    pf = WM.erzeuge(http=Neu())
+    assert pf["adresse"].endswith("@neu.test")
+
+
+def test_http_wiederholt_bei_drossel(monkeypatch):
+    # Einmal 429, dann 200: _http wartet kurz (hier abgeschaltet) und versucht erneut.
+    import io
+    import types
+    import urllib.error
+    monkeypatch.setattr(WM, "time", types.SimpleNamespace(sleep=lambda *_: None))
+    n = {"i": 0}
+
+    def fake_einmal(method, url, token=None, body=None):
+        n["i"] += 1
+        if n["i"] == 1:
+            raise urllib.error.HTTPError(url, 429, "slow down", {}, io.BytesIO(b""))
+        return 200, _enc({"hydra:member": []})
+    monkeypatch.setattr(WM, "_einmal", fake_einmal)
+    status, _roh = WM._http("GET", "/messages", token="t")
+    assert status == 200 and n["i"] == 2
+
+
+def test_ausweichen_auf_zweiten_server(monkeypatch):
+    # mail.tm drosselt dauerhaft -> Nova weicht automatisch auf mail.gw aus (ohne neue Anmeldung).
+    import io
+    import types
+    import urllib.error
+    monkeypatch.setattr(WM, "time", types.SimpleNamespace(sleep=lambda *_: None))
+
+    def fake_einmal(method, url, token=None, body=None):
+        if url.startswith(WM._SERVER[0]):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, io.BytesIO(b""))
+        if url.endswith("/domains"):
+            return 200, _enc({"hydra:member": [{"domain": "gw.test", "isActive": True}]})
+        if url.endswith("/accounts"):
+            return 201, _enc({"id": "a1"})
+        if url.endswith("/token"):
+            return 200, _enc({"token": "JWT-gw"})
+        return 404, _enc({})
+    monkeypatch.setattr(WM, "_einmal", fake_einmal)
+    pf = WM.erzeuge()   # kein http -> echte Ausweichlogik
+    assert pf["server"] == WM._SERVER[1] and pf["adresse"].endswith("@gw.test")
+
+
+def test_nicht_erreichbar_wird_gemeldet(monkeypatch):
+    # Beide Server offline -> klare Meldung, kein stilles Scheitern.
+    import types
+    import urllib.error
+    monkeypatch.setattr(WM, "time", types.SimpleNamespace(sleep=lambda *_: None))
+
+    def fake_einmal(method, url, token=None, body=None):
+        raise urllib.error.URLError("offline")
+    monkeypatch.setattr(WM, "_einmal", fake_einmal)
+    with pytest.raises(WM.WegwerfFehler) as ei:
+        WM.erzeuge()
+    assert "erreichbar" in str(ei.value).lower()
+
+
 # -- Controller-Seite + Premium-Gating ---------------------------------------------
 def _ctl(tmp_path):
     cfg = load_config(tmp_path)
@@ -99,8 +179,9 @@ def test_flow_mit_premium(tmp_path, monkeypatch):
     # Wichtig: den Fake-http fest an 'fake' binden (nicht an den http-Parameter, sonst Netz-Zugriff).
     monkeypatch.setattr(WM, "erzeuge", lambda http=None: {
         "adresse": "abc@wegwerf.test", "token": "JWT-abc@wegwerf.test", "passwort": "x"})
-    monkeypatch.setattr(WM, "nachrichten", lambda token, http=None: echt_nachrichten(token, http=fake))
-    monkeypatch.setattr(WM, "nachricht", lambda token, mid, http=None: echt_nachricht(token, mid, http=fake))
+    monkeypatch.setattr(WM, "nachrichten", lambda token, http=None, server=None: echt_nachrichten(token, http=fake))
+    monkeypatch.setattr(WM, "nachricht",
+                        lambda token, mid, http=None, server=None: echt_nachricht(token, mid, http=fake))
     ctl = _ctl(tmp_path)
     # vor dem Anlegen: frei, aber keine Adresse
     z0 = ctl.wegwerfmail_zustand()

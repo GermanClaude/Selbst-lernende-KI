@@ -1,30 +1,60 @@
 """Wegwerf-E-Mail-Postfach: eine temporaere Adresse fuer Anmeldungen, ohne die echte Adresse herzugeben.
 
-Nutzt den kostenlosen, schluessellosen Dienst mail.tm (REST-API). Ablauf:
-  1. erzeuge()        - legt ein Wegwerf-Postfach an und gibt {adresse, token, passwort} zurueck
+Nutzt kostenlose, SCHLUESSELLOSE Dienste (keine Anmeldung, kein API-Key): mail.tm, bei Drosselung/
+Ausfall weicht Nova automatisch auf den baugleichen Dienst mail.gw aus. Ablauf:
+  1. erzeuge()        - legt ein Wegwerf-Postfach an und gibt {adresse, token, passwort, server} zurueck
   2. nachrichten(tok) - listet die eingegangenen Mails (neueste zuerst)
   3. nachricht(tok,id)- holt eine Mail im Volltext
 
 Alles bleibt lokal: es wird NUR eine Wegwerf-Adresse angelegt (keine echten Nutzerdaten gehen raus).
+Ein Postfach lebt immer auf GENAU EINEM Server (Adresse/Token sind serverspezifisch) - deshalb merkt
+sich das Postfach seinen `server`, und `nachrichten`/`nachricht` fragen genau dort nach.
+
 Der HTTP-Zugriff ist ueber `http` austauschbar, damit Tests ohne Netz laufen.
-  http(method, url, token=None, body=None) -> (status:int, roh:bytes)
+  http(method, pfad, token=None, body=None) -> (status:int, roh:bytes)
+
+Hinweis zur Ehrlichkeit: Eine Wegwerf-Mail MUSS Post von aussen empfangen koennen, dafuer braucht es
+zwingend einen Mailserver im Internet. Ganz ohne externen Dienst geht das technisch nicht - aber ohne
+jede Anmeldung und ohne Schluessel, und alles Weitere passiert in der App.
 """
 from __future__ import annotations
 
 import json
 import random
 import string
+import time
 import urllib.error
 import urllib.request
 
-_BASE = "https://api.mail.tm"
+# Schluessellose, anmeldungsfreie Wegwerf-Mail-Dienste mit gleicher API (Hydra/JSON-LD).
+# Reihenfolge = Vorzug; mail.gw ist der Ausweichserver, falls mail.tm drosselt oder down ist.
+_SERVER = ("https://api.mail.tm", "https://api.mail.gw")
+_BASE = _SERVER[0]        # Standardserver (auch rueckwaertskompatibel fuer alte, serverlose Postfaecher)
+
+_MAX_VERSUCHE = 2         # je Server: so oft bei Drosselung (429/503) erneut versuchen
+_MAX_WARTEN = 2.0        # Sekunden, Obergrenze fuer eine einzelne Wartezeit
 
 
 class WegwerfFehler(Exception):
     pass
 
 
-def _http(method: str, url: str, token: str | None = None, body: dict | None = None):
+class _Drossel(WegwerfFehler):
+    """Intern: der Dienst drosselt gerade (HTTP 429/503). Fuehrt zum Ausweichen auf den naechsten Server."""
+
+
+def _retry_after(exc) -> float | None:
+    """Liest den 'Retry-After'-Hinweis des Servers (Sekunden), falls vorhanden."""
+    try:
+        kopf = getattr(exc, "headers", None)
+        wert = kopf.get("Retry-After") if kopf else None
+        return float(wert) if wert else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _einmal(method: str, url: str, token: str | None = None, body: dict | None = None):
+    """Genau ein HTTP-Aufruf. Gibt (status, roh) zurueck; HTTPError wird zu (code, body), URLError fliegt."""
     daten = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {"Accept": "application/json"}
     if daten is not None:
@@ -32,14 +62,30 @@ def _http(method: str, url: str, token: str | None = None, body: dict | None = N
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, data=daten, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return getattr(r, "status", 200), r.read()
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read()
-    except urllib.error.URLError as exc:
-        raise WegwerfFehler("Der Wegwerf-Mail-Dienst war nicht erreichbar - bist du online? "
-                            f"({getattr(exc, 'reason', exc)})") from exc
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return getattr(r, "status", 200), r.read()
+
+
+def _http(method: str, pfad: str, token: str | None = None, body: dict | None = None, server: str | None = None):
+    """Ein Aufruf an EINEN Server (Standard: mail.tm), mit Wiederholung bei Drosselung (429/503).
+    Gibt (status, roh) zurueck. Ist der Server nicht erreichbar (offline/DNS), wirft es WegwerfFehler."""
+    basis = server or _BASE
+    pfad = pfad if pfad.startswith("/") else "/" + pfad
+    status, roh = 503, b""
+    for versuch in range(_MAX_VERSUCHE):
+        try:
+            status, roh = _einmal(method, basis + pfad, token, body)
+            retry = None
+        except urllib.error.HTTPError as exc:
+            status, roh, retry = exc.code, exc.read(), _retry_after(exc)
+        except urllib.error.URLError as exc:
+            raise WegwerfFehler("Der Wegwerf-Mail-Dienst war nicht erreichbar - bist du online? "
+                                f"({getattr(exc, 'reason', exc)})") from exc
+        if status in (429, 503) and versuch < _MAX_VERSUCHE - 1:
+            time.sleep(min(retry or 0.6 * (versuch + 1), _MAX_WARTEN))
+            continue
+        break
+    return status, roh
 
 
 def _json(roh: bytes) -> dict:
@@ -53,13 +99,20 @@ def _json(roh: bytes) -> dict:
 def _mitglieder(roh: bytes) -> list:
     d = _json(roh)
     m = d.get("hydra:member")
+    if not isinstance(m, list):
+        m = d.get("member")      # neuere JSON-LD-Variante schreibt nur "member"
     return m if isinstance(m, list) else []
 
 
-def erzeuge(http=None) -> dict:
-    """Legt ein neues Wegwerf-Postfach an. Gibt {adresse, token, passwort} zurueck."""
-    call = http or _http
-    status, roh = call("GET", _BASE + "/domains")
+_AUSGELASTET = ("Der Wegwerf-Mail-Dienst ist gerade stark ausgelastet (zu viele Anfragen in kurzer Zeit). "
+                "Bitte einen kurzen Moment warten und noch einmal versuchen.")
+
+
+def _erzeuge_flow(call) -> dict:
+    """Legt ein Postfach ueber EINEN Server an. Wirft _Drossel bei 429/503 (zum Ausweichen)."""
+    status, roh = call("GET", "/domains")
+    if status in (429, 503):
+        raise _Drossel(_AUSGELASTET)
     domain = next((d.get("domain") for d in _mitglieder(roh)
                    if d.get("domain") and d.get("isActive", True)), None)
     if not domain:
@@ -67,20 +120,59 @@ def erzeuge(http=None) -> dict:
     nutzer = "".join(random.choices(string.ascii_lowercase + string.digits, k=12))
     passwort = "".join(random.choices(string.ascii_letters + string.digits, k=16))
     adresse = f"{nutzer}@{domain}"
-    status, _ = call("POST", _BASE + "/accounts", None, {"address": adresse, "password": passwort})
+    status, _ = call("POST", "/accounts", None, {"address": adresse, "password": passwort})
+    if status in (429, 503):
+        raise _Drossel(_AUSGELASTET)
     if status not in (200, 201):
         raise WegwerfFehler("Konnte gerade kein Postfach anlegen (Dienst ueberlastet?). Spaeter erneut.")
-    status, roh = call("POST", _BASE + "/token", None, {"address": adresse, "password": passwort})
+    status, roh = call("POST", "/token", None, {"address": adresse, "password": passwort})
+    if status in (429, 503):
+        raise _Drossel(_AUSGELASTET)
     token = _json(roh).get("token")
     if not token:
         raise WegwerfFehler("Konnte das neue Postfach nicht oeffnen. Bitte noch einmal versuchen.")
     return {"adresse": adresse, "token": str(token), "passwort": passwort}
 
 
-def nachrichten(token: str, http=None) -> list:
+def erzeuge(http=None) -> dict:
+    """Legt ein neues Wegwerf-Postfach an. Gibt {adresse, token, passwort, server} zurueck.
+
+    Ohne `http` (echter Betrieb) wird mail.tm versucht und bei Drosselung/Ausfall mail.gw - das Postfach
+    merkt sich im Feld `server`, wo es lebt. Mit `http` (Tests) wird genau dieser eine Zugang genutzt."""
+    if http is not None:
+        pf = _erzeuge_flow(http)
+        pf.setdefault("server", _BASE)
+        return pf
+    fehler: WegwerfFehler | None = None
+    for basis in _SERVER:
+        def call(method, pfad, token=None, body=None, _b=basis):
+            return _http(method, pfad, token, body, server=_b)
+        try:
+            pf = _erzeuge_flow(call)
+        except WegwerfFehler as exc:     # Drossel, nicht erreichbar oder "kein Server frei" -> naechsten probieren
+            fehler = exc
+            continue
+        pf["server"] = basis
+        return pf
+    raise fehler or WegwerfFehler("Gerade ist kein Wegwerf-Mail-Server frei. Bitte spaeter noch einmal.")
+
+
+def _ruf(server: str | None, http):
+    """Baut die Aufruf-Funktion: entweder der Test-`http`, oder der echte `_http` fest auf `server`."""
+    if http is not None:
+        return http
+
+    def call(method, pfad, token=None, body=None):
+        return _http(method, pfad, token, body, server=server)
+    return call
+
+
+def nachrichten(token: str, http=None, server: str | None = None) -> list:
     """Eingegangene Mails (neueste zuerst): [{id, von, betreff, intro, datum, gesehen}]."""
-    call = http or _http
-    status, roh = call("GET", _BASE + "/messages", token)
+    call = _ruf(server, http)
+    status, roh = call("GET", "/messages", token)
+    if status in (429, 503):
+        raise WegwerfFehler(_AUSGELASTET)
     if status == 401:
         raise WegwerfFehler("Das Postfach ist abgelaufen - bitte ein neues anlegen.")
     out = []
@@ -95,10 +187,12 @@ def nachrichten(token: str, http=None) -> list:
     return out
 
 
-def nachricht(token: str, mid: str, http=None) -> dict:
+def nachricht(token: str, mid: str, http=None, server: str | None = None) -> dict:
     """Eine Mail im Volltext: {id, von, betreff, datum, text}."""
-    call = http or _http
-    status, roh = call("GET", f"{_BASE}/messages/{mid}", token)
+    call = _ruf(server, http)
+    status, roh = call("GET", f"/messages/{mid}", token)
+    if status in (429, 503):
+        raise WegwerfFehler(_AUSGELASTET)
     if status == 404:
         raise WegwerfFehler("Diese Nachricht gibt es nicht mehr.")
     m = _json(roh)

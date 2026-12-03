@@ -3989,7 +3989,7 @@ class AppController(CLI):
         if not pf:
             return {"ok": True, "frei": True, "adresse": None, "nachrichten": [], **self._wegwerf_limit_info()}
         try:
-            msgs = wegwerfmail.nachrichten(pf["token"])
+            msgs = wegwerfmail.nachrichten(pf["token"], server=pf.get("server"))
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": [], "hinweis": str(exc),
                     **self._wegwerf_limit_info()}
@@ -4039,7 +4039,7 @@ class AppController(CLI):
         if not pf:
             return {"ok": False, "error": "Noch kein Postfach - leg zuerst eins an."}
         try:
-            m = wegwerfmail.nachricht(pf["token"], str(mid))
+            m = wegwerfmail.nachricht(pf["token"], str(mid), server=pf.get("server"))
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": False, "error": str(exc)}
         from .. import otp

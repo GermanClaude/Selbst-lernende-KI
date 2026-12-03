@@ -16,6 +16,23 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.91.0 (Wegwerf-E-Mail robuster + ehrlicher, weiterhin ANMELDEFREI):** Nutzerwunsch "so wenig externe
+  Anmeldungen wie moeglich, moeglichst alles in der App". Wegwerf-Mail braucht zwingend einen Mailserver im
+  Netz (Post von aussen), aber OHNE Konto/Schluessel. Live-Befund: mail.tm lieferte HTTP 429 (Drosselung),
+  der alte Code hat das als "kein Server frei" verschleiert und nie wiederholt.
+  - `wegwerfmail.py`: `_SERVER = (api.mail.tm, api.mail.gw)` - baugleiche, anmeldefreie Dienste. `_http` ruft
+    EINEN Server (Standard mail.tm), wiederholt bei 429/503 mit kurzer Pause (`_MAX_VERSUCHE`, `Retry-After`
+    beachtet), wirft bei Nicht-Erreichbarkeit WegwerfFehler. NEU `_erzeuge_flow(call)` + `erzeuge()` weicht bei
+    Drosselung/Ausfall automatisch auf den naechsten Server aus und merkt sich `server` im Postfach-Dict.
+  - Ein Postfach lebt auf GENAU EINEM Server (Adresse/Token serverspezifisch): `nachrichten`/`nachricht` haben
+    jetzt `server=`, der Controller gibt `pf.get("server")` mit (automatisch persistiert, da das ganze Dict
+    in `data/wegwerfmail.json` liegt). Alte, serverlose Postfaecher -> Standard mail.tm.
+  - Ehrliche Meldungen: 429/503 -> "stark ausgelastet, kurz warten" (nicht "kein Server frei"); offline ->
+    "nicht erreichbar - bist du online?". `_mitglieder` versteht jetzt auch die neuere JSON-LD-Antwort ("member"
+    ohne "hydra:"-Praefix).
+  - Tests: test_wegwerfmail.py 8 -> 17 (Drossel-Meldung, Retry, Server-Ausweichen, nicht-erreichbar, server-Feld,
+    member-ohne-praefix). Live gegen mail.tm bestaetigt erreichbar (429 kam an); sauberes "angelegt" im Sandbox
+    hier nicht reproduzierbar (ausgehende Verbindungen zeitweise verweigert) - Logik voll offline getestet.
 - **1.90.0 (Auftrag 10 "Sicherheit fuer ALLE Stufen", nicht premium-gated):** Additiv, nichts Bestehendes
   geschwaecht. Je Punkt einzeln committet (S2, S3).
   - **S1/S4 (Echtheit externer Programme)** waren schon da (`assistant/echtheit.py`, Fingerabdruck SHA256+Groesse,
