@@ -244,7 +244,13 @@ def kopplungs_code() -> str:
 
 
 def ist_kopplung(text: str, code: str) -> bool:
-    return bool(code) and code in "".join(str(text or "").split())
+    """True nur, wenn die Nachricht GENAU der Code ist (nur Leerzeichen werden entfernt). KEIN
+    Teilstring-Treffer: sonst koennte ein Fremder mit einer einzigen langen Ziffernkette (die sehr
+    viele moegliche 6-stellige Codes enthaelt) die Kopplung mit wenigen Nachrichten erraten und sich so
+    als Besitzer eintragen."""
+    if not code:
+        return False
+    return "".join(str(text or "").split()) == str(code).strip()
 
 
 # -- Nachrichten, die ankamen, waehrend der PC/Nova aus war --------------------------------------

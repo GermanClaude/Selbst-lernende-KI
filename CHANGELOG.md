@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.94.0 – 2026-12-03
+
+- **Der Startbildschirm zeigt jetzt wirklich seine Animation.** Bisher verschwand der „Nova-Schmiede"-Startbildschirm oft schon im selben Augenblick, in dem die App verbunden war – man sah die Animation gar nicht. Jetzt bleibt er mindestens etwa **5 Sekunden** sichtbar und blendet dann sanft aus. (Wer in Windows „Animationen reduzieren" eingestellt hat, bekommt ihn wie gewohnt sofort weg.)
+- **Sicherheits-Durchgang: mehrere Lücken geschlossen.** Ich habe den Code noch einmal kritisch durchgesehen und etliche Schwachstellen behoben – ohne deine Schutz- und Selbstschutz-Regeln aufzuweichen:
+  - Geschützte Dateien (Schlüssel, Einstellungen) lassen sich **nicht mehr mit Windows-Pfad-Tricks** umgehen (Groß-/Kleinschreibung, versteckte Datenströme, Lang-Pfade).
+  - Steht ein Befehl auf der Erlaubnisliste, läuft **kein heimlich angehängter zweiter Befehl** mehr mit (z. B. `echo … && böses …`).
+  - Updates lassen sich **nicht mehr auf ein fremdes Repository umbiegen**, und ein manipuliertes Update-Paket kann **nicht mehr aus seinem Ordner ausbrechen**.
+  - Die **Telegram-Kopplung** verlangt jetzt den **exakten** Code – er lässt sich nicht mehr durch Raten erschleichen.
+  - Der **E-Mail-Abruf** prüft jetzt immer das Serverzertifikat (Schutz z. B. im offenen WLAN).
+  - **„Rückgängig"** spielt nur noch geprüfte, unveränderte Sicherungen zurück; **Journal und Papierkorb** (das Sicherheitsnetz) sind für Werkzeuge tabu.
+  - Dauerhafte **Regeln/Skills** und das Löschen wichtiger Notizen brauchen jetzt deine **Zustimmung** – nichts davon passiert still aus einer Webseite, Mail oder Datei.
+  - Zeitlich begrenzte Freigaben können **nicht mehr „nie ablaufen"**, und Geheimnisse landen auch über Fehlermeldungen **nicht mehr im Protokoll**.
+
 ## 1.93.0 – 2026-12-03
 
 - **Gedächtnis als Stichwortverzeichnis – spart Platz, vergisst nichts Wichtiges.** Statt bei jedem Start *alle* gemerkten Dinge in voller Länge mitzuschicken, kommen jetzt nur noch die **wichtigen** Einträge voll mit (Wichtigkeit 5 und Regeln – die „dürfen nie fehlen"). Alles andere steht als kurzes Stichwortverzeichnis da; den vollen Wortlaut holt sich Nova bei Bedarf selbst über eine lokale Suche (ohne Extra-Kosten). So bläht sich der Arbeitsspeicher der KI nicht auf, je mehr sie lernt – und nichts Wichtiges geht verloren.

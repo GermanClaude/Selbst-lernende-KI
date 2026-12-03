@@ -54,6 +54,42 @@ def _fehlgeschlagene_namen(ausgabe: str, grenze: int = 15) -> list[str]:
     return namen[:grenze]
 
 
+def _sichere_bereich_args(teil: str, root: Path) -> list[str] | None:
+    """Nur ungefaehrliche pytest-Argumente erlauben: Test-Pfade UNTER root/tests und '-k <stichwort>'.
+    Alles andere (z.B. --basetemp=<Ordner> loescht diesen Ordner, -p/-c laden fremden Code, Pfade
+    ausserhalb von tests/ fuehren fremden Code aus) wird abgelehnt -> gibt None zurueck."""
+    if not teil:
+        return []
+    tokens = teil.split()
+    tests_dir = (root / "tests").resolve()
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "-k":                                   # Filter: '-k <stichwort>'
+            if i + 1 >= len(tokens) or not re.match(r"^[A-Za-z0-9_.\-]+$", tokens[i + 1]):
+                return None
+            out += ["-k", tokens[i + 1]]
+            i += 2
+            continue
+        if tok.startswith("-k") and re.match(r"^[A-Za-z0-9_.\-]+$", tok[2:]):
+            out.append(tok)
+            i += 1
+            continue
+        if tok.startswith("-"):                           # keine sonstigen Optionen
+            return None
+        pfad_teil = tok.split("::", 1)[0]                 # Test-Pfad, evtl. mit ::test_name
+        p = Path(pfad_teil)
+        try:
+            ziel = (p if p.is_absolute() else root / p).resolve()
+            ziel.relative_to(tests_dir)
+        except (OSError, ValueError):
+            return None
+        out.append(tok)
+        i += 1
+    return out
+
+
 def laufen(root: Path | str, bereich: str = "", timeout: float = STANDARD_TIMEOUT,
            cancel=None) -> dict:
     """pytest im Ordner `root` ausfuehren. `bereich`: optionaler Test-Pfad/-Filter (z.B. 'tests/test_app.py'
@@ -65,9 +101,13 @@ def laufen(root: Path | str, bereich: str = "", timeout: float = STANDARD_TIMEOU
                 "text": "Hier liegt keine Testsammlung (Ordner 'tests' fehlt) - der Code-Selbsttest "
                         "ist nur in einer Entwickler-/Repo-Umgebung moeglich."}
     argv = [sys.executable, "-m", "pytest", "-p", "no:randomly", "-q", "--no-header"]
-    teil = (bereich or "").strip()
-    if teil:
-        argv += teil.split()
+    sicher = _sichere_bereich_args((bereich or "").strip(), root)
+    if sicher is None:
+        return {"ok": False, "grund": "ungueltiger_bereich",
+                "text": "Der Bereich darf nur ein Test UNTER 'tests/' sein (z.B. tests/test_app.py oder "
+                        "tests/test_app.py::test_x) oder ein Filter '-k <stichwort>'. Andere pytest-Optionen "
+                        "sind hier nicht erlaubt."}
+    argv += sicher
     start = time.perf_counter()
     try:
         proc = subprocess.Popen(argv, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

@@ -335,6 +335,16 @@ class Memory:
     def count_facts(self) -> int:
         return int(self._conn.execute("SELECT COUNT(*) AS n FROM facts").fetchone()["n"])
 
+    @_locked
+    def ist_kritisch(self, fact_id: int) -> bool:
+        """Ist Fakt `fact_id` eine kritische Notiz/Regel (Wichtigkeit 5 oder 'regel')? Fuer die Rueckfrage
+        vor dem Loeschen (eine eingeschleuste Anweisung soll keine Schutz-Regel still entfernen koennen)."""
+        row = self._conn.execute(
+            "SELECT category, content, importance FROM facts WHERE id = ?", (int(fact_id),)).fetchone()
+        if row is None:
+            return False
+        return int(row["importance"]) >= 5 or _ist_regel(row["category"], row["content"])
+
     # -- Fuer den Prompt ----------------------------------------------------
     @_locked
     def context_block(self, max_facts: int = 60, max_episodes: int = 5) -> str:
@@ -366,7 +376,7 @@ class Memory:
                          "hole den vollen Eintrag mit dem Werkzeug 'erinnern <stichwort>' (lokale Suche, kein "
                          "extra Modellaufruf):")
             for f in index:
-                parts.append(f"  - [{f.category}] {_kurz(f.content)}")
+                parts.append(f"  - [{_kurz(f.category, 30)}] {_kurz(f.content)}")
         if episodes:
             parts.append("\nWorum es in letzten Gespraechen ging:")
             for e in episodes:

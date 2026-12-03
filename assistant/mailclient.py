@@ -18,6 +18,7 @@ import email.utils
 import imaplib
 import json
 import re
+import ssl
 import uuid
 from pathlib import Path
 
@@ -125,8 +126,13 @@ def konto_entfernen(root: Path, konto_id: str) -> bool:
 
 # -------------------------------------------------- IMAP (nur lesen) --------------------------------
 def _verbinden(konto: dict):
-    """Angemeldete IMAP-SSL-Verbindung. Wird in Tests durch ein Fake ersetzt."""
-    conn = imaplib.IMAP4_SSL(konto["host"], int(konto.get("port") or 993), timeout=_TIMEOUT)
+    """Angemeldete IMAP-SSL-Verbindung. Wird in Tests durch ein Fake ersetzt.
+
+    Mit ausdruecklichem ssl_context: sonst nimmt imaplib in neueren Python-Versionen einen Kontext OHNE
+    Zertifikatspruefung - dann koennte sich im offenen WLAN jemand als der Mailserver ausgeben und bekaeme
+    beim Login das App-Passwort im Klartext. create_default_context() prueft Zertifikat UND Hostname."""
+    ctx = ssl.create_default_context()
+    conn = imaplib.IMAP4_SSL(konto["host"], int(konto.get("port") or 993), ssl_context=ctx, timeout=_TIMEOUT)
     conn.login(konto["user"] or konto["email"], konto["passwort"])
     return conn
 

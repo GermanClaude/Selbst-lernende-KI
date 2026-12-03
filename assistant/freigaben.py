@@ -13,6 +13,7 @@ eine Freigabe schreiben.
 from __future__ import annotations
 
 import json
+import math
 import time
 from pathlib import Path
 
@@ -48,11 +49,23 @@ class Freigaben:
             return
         try:
             roh = json.loads(self.pfad.read_text(encoding="utf-8"))
-            if isinstance(roh, dict):
-                self._stand = {str(k): float(v) for k, v in roh.items()
-                               if isinstance(v, (int, float))}
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError):
             self._stand = {}
+            return
+        if not isinstance(roh, dict):
+            return
+        obergrenze = self._jetzt() + MAX_MINUTEN * 60
+        stand: dict[str, float] = {}
+        for k, v in roh.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                continue
+            ablauf = float(v)
+            if not math.isfinite(ablauf):      # NaN/Infinity liefen sonst "nie ab"
+                continue
+            # Auch eine von aussen (z.B. von Hand) geschriebene, weit in der Zukunft liegende Frist wird
+            # gedeckelt: eine Freigabe gilt nie laenger als MAX_MINUTEN ab jetzt.
+            stand[str(k)] = min(ablauf, obergrenze)
+        self._stand = stand
 
     def _speichern(self) -> None:
         if not self.pfad:
@@ -81,8 +94,8 @@ class Freigaben:
             minuten = float(dauer_minuten)
         except (TypeError, ValueError):
             return {"ok": False, "error": "Bitte eine Zeit in Minuten angeben."}
-        if minuten <= 0:
-            return {"ok": False, "error": "Die Zeit muss groesser als 0 sein."}
+        if not math.isfinite(minuten) or minuten <= 0:
+            return {"ok": False, "error": "Die Zeit muss eine gueltige Zahl groesser als 0 sein."}
         minuten = min(minuten, MAX_MINUTEN)
         ablauf = self._jetzt() + minuten * 60
         self._stand[name] = ablauf

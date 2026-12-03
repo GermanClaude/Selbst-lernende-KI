@@ -79,8 +79,14 @@ def test_normale_dateien_gehen_weiter(tmp_path):
 def test_telegram_besitzer_nur_mit_code():
     code = handy.kopplungs_code()
     assert len(code) == 6 and code.isdigit()
-    assert handy.ist_kopplung(f"Mein Code: {code[:3]} {code[3:]}", code)
+    # Genau der Code zaehlt (Leerzeichen duerfen rein, z.B. "123 456").
+    assert handy.ist_kopplung(code, code)
+    assert handy.ist_kopplung(f"  {code[:3]} {code[3:]}  ", code)
+    # Kein Teilstring-Treffer: weder Begleittext noch eine lange Ziffernkette (Brute-Force) koppeln.
+    assert not handy.ist_kopplung(f"Mein Code: {code}", code)
+    assert not handy.ist_kopplung("".join(str(n % 10) for n in range(100000)) + code, code)
     assert not handy.ist_kopplung("/start", code) and not handy.ist_kopplung("hallo", "")
+    assert not handy.ist_kopplung(code, "")
 
 
 def _status(server, pfad, xff=None):

@@ -41,3 +41,22 @@ def test_echter_lauf_gegen_eine_datei():
     root = Path(__file__).resolve().parent.parent
     e = selbsttest.laufen(root, bereich="tests/test_rechnungszettel.py", timeout=120)
     assert e["ok"] is True and e["gruen"] is True and e["bestanden"] > 0 and e["fehlgeschlagen"] == 0
+
+
+def test_bereich_nur_sichere_argumente():
+    # Nur Test-Pfade UNTER tests/ und '-k <stichwort>' sind erlaubt. Alles andere -> None (abgelehnt),
+    # sonst koennte '--basetemp=<ordner>' diesen Ordner loeschen oder '-p boese' fremden Code laden.
+    root = Path(__file__).resolve().parent.parent
+    assert selbsttest._sichere_bereich_args("", root) == []
+    assert selbsttest._sichere_bereich_args("tests/test_x.py", root) == ["tests/test_x.py"]
+    assert selbsttest._sichere_bereich_args("tests/test_x.py::test_a", root) == ["tests/test_x.py::test_a"]
+    assert selbsttest._sichere_bereich_args("-k rechnung", root) == ["-k", "rechnung"]
+    for boese in ("--basetemp=/weg", "-p boeses_plugin", "../conftest.py", "/etc/passwd",
+                  "-k boese;rm", "tests/../assistant/__init__.py"):
+        assert selbsttest._sichere_bereich_args(boese, root) is None, boese
+
+
+def test_laufen_lehnt_unsicheren_bereich_ab(tmp_path):
+    (tmp_path / "tests").mkdir()
+    e = selbsttest.laufen(tmp_path, bereich="--basetemp=/weg")
+    assert e["ok"] is False and e["grund"] == "ungueltiger_bereich"

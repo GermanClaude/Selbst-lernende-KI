@@ -35,6 +35,34 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.94.0 (Ladebildschirm + Sicherheits-Durchgang):** Zwei Dinge in einer Version.
+  - **Ladebildschirm:** `app/static/app.js` blendete `#splash` schon ~150 ms nach dem Verbinden aus - die
+    novaForge-Animation war nie sichtbar. Jetzt haelt `hideSplash()` eine Mindest-Anzeigezeit `SPLASH_MIN`
+    (5000 ms; 0 bei `prefers-reduced-motion`) ein und vertagt sich einmalig auf den Rest. Das 8-s-Sicherheitsnetz
+    bleibt.
+  - **Sicherheits-Fixes (alle mit Regressionstests, volle Suite gruen = 2212):**
+    - `permissions.py`: Windows-Pfad-Umgehung der Sperrliste geschlossen - `_ohne_langpfad_praefix` (\\?\, \\.\,
+      \\?\UNC\) + `_gesperrt_rel` (ADS `:`, Gross/klein, Punkt-/Leer-Ende) in `resolve_path`/`ist_gesperrt`/
+      `ist_zugangsdatei`. `config/` wird NICHT pauschal gesperrt (persona.md bleibt erreichbar - sonst bricht
+      `test_normale_dateien_gehen_weiter`). Neuer `.journal`/`.papierkorb`-Riegel in `resolve_path` (auch bei
+      Vollzugriff). Shell-Allowlist greift nur noch ohne Verkettung/Umleitung (`_SHELL_VERKETTUNG`). GESPERRT um
+      `config/mail-konten.json` + `data/extern_zugang.json` erweitert.
+    - `updater.py`: `_quelle_vertraut`/`_ref` lehnen `..` und Nicht-Repo-Zeichen ab (Pfad-Ausbruch der raw-/
+      API-URL); `_extract_zip` prueft jeden Teil auf `:` und die Zielcontainment (Zip-Slip).
+    - `journal.py`: `eintraege()` nimmt nur dicts mit ganzzahliger `nr` (sonst kippt `_naechste_nr`); `zurueck()`
+      verlangt Sicherung IM Journal-Ordner (`_in_sicherungen`) UND passenden `sha_vorher`.
+    - `freigaben.py`: NaN/Infinity verworfen, Frist auf `MAX_MINUTEN` ab jetzt gedeckelt (auch beim Laden).
+    - `mailclient.py`: IMAP mit `ssl.create_default_context()` (Zertifikat + Hostname).
+    - `selbsttest.py`: `_sichere_bereich_args` - nur Test-Pfade unter `tests/` und `-k <wort>`, sonst Abbruch.
+    - `tools/skill.py` + `tools/memory_tools.py` + `memory.py`: dauerhafte Regeln/Skills und Loeschen kritischer
+      Notizen hinter `require/check(MODERATE)`; gemerkter Text einzeilig + begrenzt (keine gefaelschten
+      "=== ABSCHNITTE ==="). `memory.ist_kritisch()`.
+    - `personality.py`: Gedaechtnis-Block ist jetzt ausdruecklich als DATEN deklariert (Anti-Prompt-Injection).
+    - `logging_setup.py`: `_GeheimnisFormatter` schwaerzt den fertigen Satz inkl. Traceback.
+    - `wegwerfmail.py`: `secrets` statt `random`.
+  - **Offen gelassen (zu gross fuer stillen Mitfix):** Update-Signatur, SSRF in `web_abrufen`, `_VERSCHLEIERT`-
+    Umgehungen, Webserver-Feinschliff (X-Forwarded-For, `/custom.css`-Token, Slowloris-Timeouts), npx/uvx-Pinning,
+    `controller.py:2386` `return` im `finally` (SyntaxWarning). Siehe Nutzer-Bericht.
 - **1.93.0 (Auftrag 11 "Gedaechtnis-Index"):** Der System-Prompt ist zwischengespeichert (Prompt-Caching,
   wie Auftrag 9 feststellte) - deshalb KEINE pro-Nachricht wechselnde Gedaechtnis-Einblendung (die wuerde den
   Cache jedes Mal entwerten und PRO Runde ungecacht kosten). Stattdessen ein stabiler, beschraenkter Block:

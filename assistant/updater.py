@@ -62,10 +62,18 @@ OEFFENTLICHES_REPO = "GermanClaude/Selbst-lernende-KI"   # sichere Rueckfall-Que
 VERTRAUTER_EIGENTUEMER = "germanclaude"
 
 
+_REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
+
+
 def _quelle_vertraut(repo: str) -> bool:
-    """Gehoert 'owner/name' dem vertrauten Konto? (Besitzer-Vergleich, Gross-/Kleinschreibung egal.)"""
-    besitzer = (repo or "").split("/", 1)[0].strip().lower()
-    return bool(besitzer) and besitzer == VERTRAUTER_EIGENTUEMER
+    """Gehoert 'owner/name' dem vertrauten Konto? Nur EIN Schraegstrich, keine '..' - sonst koennte
+    'germanclaude/../../fremd/evil' trotz Pinning als vertraut gelten und die raw-/API-URL auf ein
+    fremdes Repo zeigen (Pfad-Ausbruch loest urllib/requests im Pfad auf)."""
+    repo = (repo or "").strip()
+    if ".." in repo or not _REPO_RE.match(repo):
+        return False
+    besitzer = repo.split("/", 1)[0].lower()
+    return besitzer == VERTRAUTER_EIGENTUEMER
 
 
 def _github_holen(url: str, token: str, timeout: float) -> bytes:
@@ -322,7 +330,15 @@ class Updater:
                 "error": getattr(self, "last_error", None)}
 
     def _ref(self) -> str:
-        return (self.settings.branch or "").strip()
+        ref = (self.settings.branch or "").strip()
+        if not ref:
+            return ""
+        # Kein Pfad-Ausbruch ueber den Branch: sonst zeigt z.B. "../../../fremd/evil/zipball" in der
+        # raw-URL auf ein fremdes Repo. Nur harmlose Branch-Zeichen, kein '..'-Segment.
+        if ".." in ref.split("/") or not re.match(r"^[A-Za-z0-9._/-]+$", ref):
+            logger.warning("update.branch ist ungueltig (%s) - ignoriert, nutze den Standard-Branch", ref)
+            return ""
+        return ref
 
     def _privat(self) -> tuple[str, str] | None:
         """Quellcode liegt seit 0.44 in einem privaten Repo: mit NOVA_UPDATE_TOKEN (nur Lesen) bekommen eigene
@@ -761,9 +777,14 @@ def _extract_zip(data: bytes, tmp: Path) -> Path:
             parts = member.filename.replace("\\", "/").split("/")[1:]  # obersten Ordner weglassen
             if not parts or not parts[-1] or member.is_dir():
                 continue
-            if any(p in ("", "..") for p in parts) or ":" in parts[0]:
+            # Zip-Slip: keine leeren/".."-Teile und in KEINEM Teil ein ":" (Laufwerk C:, Datenstrom datei:x).
+            if any(p in ("", "..") for p in parts) or any(":" in p for p in parts):
                 raise UpdateError("Unsicherer Pfad im Update-Zip - abgebrochen.")
             dest = target.joinpath(*parts)
+            try:                                  # Sicherheitsnetz: Ziel MUSS unter target bleiben
+                dest.resolve().relative_to(target.resolve())
+            except ValueError:
+                raise UpdateError("Unsicherer Pfad im Update-Zip - abgebrochen.")
             dest.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(member) as src, dest.open("wb") as out:
                 shutil.copyfileobj(src, out)

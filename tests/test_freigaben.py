@@ -46,6 +46,33 @@ def test_dauer_gedeckelt(tmp_path):
     assert res["minuten"] == freigaben.MAX_MINUTEN
 
 
+def test_nicht_endliche_frist_abgelehnt(tmp_path):
+    uhr = _Uhr()
+    f = Freigaben(tmp_path / "f.json", jetzt=uhr)
+    assert not f.erteilen(OHNE_RUECKFRAGE, float("nan"))["ok"]   # NaN -> abgelehnt
+    assert not f.erteilen(OHNE_RUECKFRAGE, float("inf"))["ok"]   # Infinity -> abgelehnt
+    assert not f.gilt(OHNE_RUECKFRAGE)
+
+
+def test_unendliche_frist_aus_datei_laeuft_nicht_nie_ab(tmp_path):
+    import json
+    pfad = tmp_path / "f.json"
+    pfad.write_text(json.dumps({OHNE_RUECKFRAGE: float("inf")}), encoding="utf-8")
+    # Eine von Hand geschriebene "Infinity"-Frist wuerde NIE ablaufen - beim Laden verwerfen.
+    assert not Freigaben(pfad).gilt(OHNE_RUECKFRAGE)
+
+
+def test_frist_aus_datei_wird_gedeckelt(tmp_path):
+    import json
+    uhr = _Uhr()
+    pfad = tmp_path / "f.json"
+    pfad.write_text(json.dumps({VOLLER_ZUGRIFF: uhr() + 10 ** 9}), encoding="utf-8")
+    f = Freigaben(pfad, jetzt=uhr)
+    assert f.gilt(VOLLER_ZUGRIFF)                       # gilt jetzt ...
+    uhr.t += freigaben.MAX_MINUTEN * 60 + 1
+    assert not f.gilt(VOLLER_ZUGRIFF)                   # ... aber nie laenger als MAX_MINUTEN
+
+
 def test_widerrufen_und_persistenz(tmp_path):
     pfad = tmp_path / "f.json"
     f = Freigaben(pfad)

@@ -47,9 +47,14 @@ class Journal:
             if not zeile:
                 continue
             try:
-                out.append(json.loads(zeile))
+                e = json.loads(zeile)
             except ValueError:
                 continue
+            # Nur wohlgeformte Eintraege (dict mit ganzzahliger nr). Sonst koennte eine untergeschobene
+            # Zeile wie {"nr":"x"} das Durchzaehlen (_naechste_nr) zum Absturz bringen und damit das
+            # Journal still abschalten - jede weitere Aenderung liefe dann ohne Sicherung.
+            if isinstance(e, dict) and isinstance(e.get("nr"), int) and not isinstance(e.get("nr"), bool):
+                out.append(e)
         return out
 
     def eintrag(self, nr: int) -> dict | None:
@@ -94,6 +99,14 @@ class Journal:
         self._anhaengen(eintrag)
         return eintrag
 
+    def _in_sicherungen(self, p: Path) -> bool:
+        """Liegt p (aufgeloest) im Quarantaene-Ordner self.sicherungen?"""
+        try:
+            p.resolve().relative_to(self.sicherungen.resolve())
+            return True
+        except (ValueError, OSError):
+            return False
+
     # -- rueckgaengig --------------------------------------------------------
     def zurueck(self, nr: int) -> dict:
         """Stellt den Stand VOR Eintrag `nr` byte-genau wieder her. Das Rueckgaengig selbst wird als
@@ -103,10 +116,18 @@ class Journal:
             raise JournalFehler(f"Kein Journal-Eintrag Nr. {nr}.")
         pfad = Path(ziel_eintrag["pfad"])
         sicherung = ziel_eintrag.get("sicherung")
+        # Sicherheit: die Sicherung MUSS im Quarantaene-Ordner liegen, und ihr Inhalt MUSS zum
+        # protokollierten sha_vorher passen. Sonst koennte ein untergeschobener/geaenderter Eintrag das
+        # "Rueckgaengig" missbrauchen, um eine beliebige (fremde) Datei als "alten Stand" einzuspielen.
+        if sicherung is not None and not self._in_sicherungen(Path(sicherung)):
+            raise JournalFehler("Die Sicherung dieses Eintrags liegt nicht im Journal - nicht zurueckgenommen.")
         aktuell = pfad.read_bytes() if pfad.exists() else None
 
         if sicherung and Path(sicherung).exists():
             daten = Path(sicherung).read_bytes()
+            erwartet = ziel_eintrag.get("sha_vorher")
+            if erwartet and _sha(daten) != erwartet:
+                raise JournalFehler("Die Sicherung dieses Eintrags wurde veraendert - nicht zurueckgenommen.")
             pfad.parent.mkdir(parents=True, exist_ok=True)
             pfad.write_bytes(daten)
             aktion, nachher = "zurueck-wiederhergestellt", daten

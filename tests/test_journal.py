@@ -4,6 +4,8 @@ Abnahme laut Auftrag: eine Datei aendern, zuruecknehmen, Inhalt ist byte-gleich.
 die reine Journal-Logik und das Zusammenspiel mit den Datei-Werkzeugen (schreiben, bearbeiten,
 loeschen). Wichtig: Es wird nie etwas hart geloescht - der alte Stand liegt in der Sicherung.
 """
+from pathlib import Path
+
 from assistant import journal
 from assistant.config import PermissionSettings
 from assistant.permissions import PermissionManager
@@ -80,6 +82,60 @@ def test_unbekannte_nummer_wirft(tmp_path):
 def test_protokolliere_ist_fehlertolerant():
     # Darf bei einer kaputten Wurzel keinen Fehler werfen (Protokoll ist Beiwerk, nie der Abbruchgrund).
     journal.protokolliere(None, "x", "schreiben", "", None, b"a")   # wirft nicht
+
+
+def test_eintraege_ueberspringt_kaputte_zeilen(tmp_path):
+    # Eine untergeschobene Zeile ohne ganzzahlige 'nr' darf das Durchzaehlen nicht kippen (sonst stuende
+    # das Journal still und jede weitere Aenderung liefe ohne Sicherung).
+    j = journal.Journal(tmp_path)
+    j.aufzeichnen(tmp_path / "a", "schreiben", "", None, b"1")
+    with (tmp_path / journal.ORDNER / "journal.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write('{"nr": "boese", "pfad": "x"}\n')
+        fh.write('[1,2,3]\n')
+    assert [e["nr"] for e in j.eintraege()] == [1]
+    j.aufzeichnen(tmp_path / "b", "schreiben", "", None, b"2")   # Durchzaehlen geht weiter
+    assert j.eintraege()[-1]["nr"] == 2
+
+
+def test_zurueck_lehnt_veraenderte_sicherung_ab(tmp_path):
+    ziel = tmp_path / "a.txt"
+    ziel.write_bytes(b"alt")
+    j = journal.Journal(tmp_path)
+    ziel.write_bytes(b"neu")
+    j.aufzeichnen(ziel, "bearbeiten", "x", b"alt", b"neu")
+    sicherung = Path(j.eintraege()[-1]["sicherung"])
+    sicherung.write_bytes(b"BOESE-fremder-Inhalt")          # die Sicherung heimlich austauschen
+    try:
+        j.zurueck(1)
+    except journal.JournalFehler:
+        pass
+    else:
+        raise AssertionError("JournalFehler erwartet (veraenderte Sicherung)")
+    assert ziel.read_bytes() == b"neu"                      # NICHT mit dem fremden Inhalt ueberschrieben
+
+
+def test_zurueck_lehnt_sicherung_ausserhalb_ab(tmp_path):
+    import json as _json
+    ziel = tmp_path / "a.txt"
+    ziel.write_bytes(b"neu")
+    fremd = tmp_path / "fremd_geheim.txt"
+    fremd.write_bytes(b"GEHEIM")
+    j = journal.Journal(tmp_path)
+    j.aufzeichnen(ziel, "bearbeiten", "x", b"alt", b"neu")
+    # Eintrag manipulieren: Sicherung zeigt auf eine Datei AUSSERHALB des Journal-Ordners.
+    datei = tmp_path / journal.ORDNER / "journal.jsonl"
+    zeilen = datei.read_text(encoding="utf-8").splitlines()
+    e = _json.loads(zeilen[-1])
+    e["sicherung"] = str(fremd)
+    zeilen[-1] = _json.dumps(e)
+    datei.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+    try:
+        journal.Journal(tmp_path).zurueck(1)
+    except journal.JournalFehler:
+        pass
+    else:
+        raise AssertionError("JournalFehler erwartet (Sicherung ausserhalb)")
+    assert fremd.read_bytes() == b"GEHEIM"                  # die fremde Datei blieb unberuehrt
 
 
 # -- Zusammenspiel mit den Datei-Werkzeugen (Abnahme) -----------------------------

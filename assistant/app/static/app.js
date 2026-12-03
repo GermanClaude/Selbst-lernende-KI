@@ -11568,9 +11568,23 @@
   const FLOW = new Set(['user', 'start', 'thinking', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
     'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht']);
 
+  // Mindest-Anzeigezeit, damit man die Schmiede-Animation wirklich SIEHT: ohne sie verschwand der
+  // Startbildschirm oft schon ~150 ms nach dem Verbinden (also sofort). Jetzt bleibt er mindestens
+  // rund 5 Sekunden stehen - ausser der Nutzer wuenscht reduzierte Bewegung, dann sofort weg.
+  const splashReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const SPLASH_MIN = splashReduce ? 0 : 5000;
+  const splashStart = (window.performance && performance.now) ? performance.now() : Date.now();
   let splashWeg = false;
+  let splashGeplant = false;
   function hideSplash() {
     if (splashWeg) return;
+    const jetzt = (window.performance && performance.now) ? performance.now() : Date.now();
+    const gezeigt = jetzt - splashStart;
+    if (gezeigt < SPLASH_MIN) {
+      // Noch nicht lange genug zu sehen: einmalig auf den Rest der Mindestzeit vertagen.
+      if (!splashGeplant) { splashGeplant = true; setTimeout(hideSplash, SPLASH_MIN - gezeigt); }
+      return;
+    }
     splashWeg = true;
     const el = byId('splash');
     if (!el) return;

@@ -20,7 +20,7 @@ jede Anmeldung und ohne Schluessel, und alles Weitere passiert in der App.
 from __future__ import annotations
 
 import json
-import random
+import secrets
 import string
 import time
 import urllib.error
@@ -117,8 +117,8 @@ def _erzeuge_flow(call) -> dict:
                    if d.get("domain") and d.get("isActive", True)), None)
     if not domain:
         raise WegwerfFehler("Gerade ist kein Wegwerf-Mail-Server frei. Bitte spaeter noch einmal.")
-    nutzer = "".join(random.choices(string.ascii_lowercase + string.digits, k=12))
-    passwort = "".join(random.choices(string.ascii_letters + string.digits, k=16))
+    nutzer = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(12))
+    passwort = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
     adresse = f"{nutzer}@{domain}"
     status, _ = call("POST", "/accounts", None, {"address": adresse, "password": passwort})
     if status in (429, 503):
