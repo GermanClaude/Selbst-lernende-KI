@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.89.0 – 2026-12-03
+
+- **Weniger Tokens bei langen Listen.** Sehr lange Ausgaben blähen das Gespräch nicht mehr auf: Ordner-Listen zeigen höchstens 100 Einträge, laufende Programme höchstens 30 (die größten zuerst), Fensterlisten höchstens 80 – der Rest wird **ehrlich als „… N weitere" markiert**, nichts wird unterschlagen. Bei normalen, kurzen Listen ändert sich nichts.
+- **Nova kann ihren eigenen Code prüfen.** Neuer Befehl `/selbsttest` (und ein Werkzeug `selbsttest`): Nova fährt ihre mitgelieferte Testsammlung und meldet kurz, ob alles in Ordnung ist – mit Zeitlimit, abbrechbar, nur im Programmordner, ohne etwas zu ändern. (Der Sicherheits-Selbsttest bleibt davon getrennt.)
+- **Tempo & Tokens – ehrlich gemessen.** Der große Tempo-Auftrag wurde geprüft: Das Zwischenspeichern des System-Prompts (Prompt-Caching) läuft bereits, deshalb bringt ein Zusammenkürzen des Prompts kaum etwas und würde nur Qualität riskieren – also bewusst gelassen. Werte, Grenzen und Schutz bleiben Wort für Wort erhalten.
+
 ## 1.88.0 – 2026-12-03
 
 - **Alles aus einer Oberfläche: Charakter & Profil → Sicherheit.** Die neuen Schutz- und Komfort-Funktionen haben jetzt eine Stelle zum Anfassen – im Fenster unter **Charakter & Profil → Sicherheit**:

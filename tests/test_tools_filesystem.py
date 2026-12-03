@@ -101,3 +101,15 @@ def test_read_very_long_line_is_marked(tmp_path):
     out, err = reg.execute(ctx, "datei_lesen", {"pfad": "data.json"})
     assert not err and "Zeile gekuerzt" in out and "Zeile 1 hat 100009 Zeichen" in out
     assert not out.startswith("Inhalt von data.json:\n")  # nicht als vollstaendig ausgeben
+
+
+def test_list_dir_kappt_lange_ordner(tmp_path):
+    # Mehr als 100 Eintraege -> gekappt mit ehrlichem Hinweis (Token sparen, Auftrag 9).
+    reg = build_registry()
+    ctx, _ = _ctx(tmp_path)
+    for i in range(130):
+        (tmp_path / f"datei_{i:03}.txt").write_text("x", encoding="utf-8")
+    out, err = reg.execute(ctx, "ordner_auflisten", {"pfad": "."})
+    assert not err
+    assert "weitere von 130" in out                 # Rest-Hinweis
+    assert out.count("datei_") == 100               # genau 100 gezeigt

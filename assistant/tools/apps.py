@@ -16,6 +16,17 @@ from ..geheimnisse import verschleiere
 from ..permissions import Risk
 from .base import Tool, ToolContext
 
+_MAX_PROZESSE = 30     # so viele Prozesse zeigt 'prozesse liste' hoechstens (Token sparen, Auftrag 9)
+_MAX_FENSTER = 80      # so viele Fenster zeigt 'fenster liste' hoechstens
+
+
+def _liste_kappen(zeilen: list[str], grenze: int, was: str) -> list[str]:
+    """Lange Listen auf `grenze` Eintraege kuerzen und den Rest als einen Hinweis anhaengen."""
+    if len(zeilen) <= grenze:
+        return zeilen
+    rest = len(zeilen) - grenze
+    return zeilen[:grenze] + [f"…({rest} weitere {was} nicht gezeigt - bei Bedarf gezielter filtern)"]
+
 
 def _name(ctx: ToolContext) -> str:
     try:
@@ -58,6 +69,7 @@ class FensterTool(Tool):
             return _fehler(exc)
         if aktion == "liste":
             zeilen = [f"- {f['fenster']}  [{f['programm']}, handle {f['handle']}]" for f in r or []]
+            zeilen = _liste_kappen(zeilen, _MAX_FENSTER, "Fenster")
             return "Offene Fenster:\n" + ("\n".join(zeilen) or "(keine)")
         return f"Erledigt: {aktion} '{r.get('fenster')}'."
 
@@ -309,9 +321,10 @@ class ProzesseTool(Tool):
             return _fehler(exc)
         if aktion == "beenden":
             return f"Beendet: {r.get('name')} (pid {pid})."
-        return "Laufende Programme:\n" + "\n".join(
-            f"- {p['name']} (pid {p['pid']}, {p['mb']} MB)" + (f" - {p['fenster']}" if p.get("fenster") else "")
-            for p in r or [])
+        zeilen = [f"- {p['name']} (pid {p['pid']}, {p['mb']} MB)" + (f" - {p['fenster']}" if p.get("fenster") else "")
+                  for p in r or []]
+        zeilen = _liste_kappen(zeilen, _MAX_PROZESSE, "Programme")   # nach Speicher sortiert -> die groessten bleiben
+        return "Laufende Programme:\n" + "\n".join(zeilen)
 
 
 def register(registry) -> None:

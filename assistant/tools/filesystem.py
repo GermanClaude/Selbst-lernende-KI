@@ -17,6 +17,7 @@ from .base import Tool, ToolContext
 _MAX_READ_BYTES = 5_000_000
 _LINES_PER_READ = 400       # so viele Zeilen liefert datei_lesen hoechstens auf einmal
 _CHARS_PER_READ = 40_000    # ... und hoechstens so viele Zeichen
+_MAX_DIR_ENTRIES = 100      # so viele Eintraege zeigt ordner_auflisten hoechstens (Rest als Hinweis)
 
 
 def _journal_merken(ctx: ToolContext, path: Path, aktion: str, grund: str,
@@ -201,11 +202,16 @@ class ListDirTool(Tool):
         entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
         if not entries:
             return f"{path} ist leer."
+        gesamt = len(entries)
+        gezeigt = entries[:_MAX_DIR_ENTRIES]        # lange Ordner kappen (Token sparen, Auftrag 9)
         lines = [f"Inhalt von {path}:"]
-        for e in entries:
+        for e in gezeigt:
             marker = "/" if e.is_dir() else ""
             size = f" ({e.stat().st_size} B)" if e.is_file() else ""
             lines.append(f"  {e.name}{marker}{size}")
+        if gesamt > _MAX_DIR_ENTRIES:
+            lines.append(f"  …({gesamt - _MAX_DIR_ENTRIES} weitere von {gesamt} - mit einem Filter/Unterordner "
+                         "genauer nachsehen)")
         return "\n".join(lines)
 
 

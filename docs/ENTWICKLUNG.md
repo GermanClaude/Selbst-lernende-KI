@@ -16,6 +16,24 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.89.0 (Auftrag 9 "Tempo & Tokens" - ehrlich, nach Grundregel "Kuerzung kostet Qualitaet -> lassen und melden"):**
+  Bericht: `workspace/auftrag-james/SELBSTTEST-BERICHT.md`. WICHTIGSTER BEFUND: Prompt-Caching
+  (`cache_control: ephemeral` in anthropic_provider) ist schon aktiv -> den STATISCHEN System-Prompt zu
+  kuerzen spart kaum laufende Tokens, haette aber Qualitaet/Sicherheit riskiert -> Schritt 1 (>=40 % kleiner)
+  und Schritt 3 (Runden/Denktiefe hart regeln) bewusst NICHT gemacht; Werte/Grenzen/Selbstschutz WOERTLICH.
+  - Schritt 2 (echte Ersparnis): Werkzeug-Ausgaben deckeln. `tools/filesystem.py` `ordner_auflisten` max 100
+    Eintraege (`_MAX_DIR_ENTRIES`) + Rest-Hinweis. `tools/apps.py` NEU `_liste_kappen(zeilen, grenze, was)`;
+    `prozesse liste` max 30 (`_MAX_PROZESSE`, nach Speicher sortiert), `fenster liste` max 80 (`_MAX_FENSTER`).
+    Globaler Zeichen-Deckel (economy.max_werkzeug_ausgabe) bleibt zusaetzlich.
+  - Schritt 4: NEU `assistant/selbsttest.py` (`laufen(root, bereich, timeout=300, cancel)` -> pytest im eigenen
+    Prozess, parst Schlusszeile, `zusammenfassung`) + NEU Werkzeug `tools/selbsttest.py` (`selbsttest`) + CLI
+    `/selbsttest [bereich]`. Nur Repo/temp, kein Netz/Install/Config, abbrechbar, 300 s, Ergebnis in ki.log.
+    Faellt sauber aus, wenn kein `tests/`-Ordner da ist (gepackte .exe). Sicherheits-Selbsttest
+    (`sicherheits_check`) unveraendert. COMMANDS-Liste um /freigabe,/kontingent,/journal,/selbsttest ergaenzt.
+  - Schritt 0 (/kosten) gab es schon; /statistik erfasst Verbrauch je Modell.
+  - Gedaechtnis "nur passend mitschicken" gehoert zu Auftrag 11 (dort sauber, nicht doppelt).
+  - Tests: +test_selbsttest (5, inkl. echtem Lauf), +test_tools_apps (_liste_kappen), test_tools_filesystem
+    (+Ordner-Deckel). Voll: 2171 passed, 27 skipped.
 - **1.88.0 (Auftrag 8 "James-Ideen", Prioritaet 3 - Oberflaeche):** Additiv. Surft die P1/P2-Funktionen in
   der Oberflaeche (Charakter & Profil -> Reiter Sicherheit). HINWEIS: Die genaue P3.1-P3.5-Liste aus der
   James-Analyse war beim Workspace-Umzug nicht mehr vorhanden; gebaut wurden die UI-Flaechen, die die

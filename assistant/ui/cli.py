@@ -2867,6 +2867,15 @@ class CLI:
             print(_c("Keine Kosten-Warnung gesetzt. Setzen z.B.: /kontingent 5", GREY))
         print(_c("Aendern: /kontingent <euro>  (0 = aus). Kostenlose Gehirne zaehlen nicht mit.", CYAN))
 
+    def _selbsttest_command(self, bereich: str = "") -> None:
+        """Nova prueft ihren eigenen Programmcode (pytest) - Auftrag 9, Schritt 4."""
+        from .. import selbsttest
+        print(_c("Selbsttest laeuft (kann einen Moment dauern) …", GREY))
+        cancel = getattr(getattr(self.brain, "provider", None), "cancel_event", None)
+        ergebnis = selbsttest.laufen(self.config.project_root, bereich=bereich.strip(), cancel=cancel)
+        farbe = GREEN if ergebnis.get("gruen") else (YELLOW if ergebnis.get("ok") else GREY)
+        print(_c(selbsttest.zusammenfassung(ergebnis), farbe))
+
     # -- Ollama (kostenlos, auf deinem PC) --------------------------------------------
     def _ollama_command(self, args: list[str]) -> None:
         from .. import ollama
@@ -3424,6 +3433,8 @@ class CLI:
             self._freigabe_command(cmd.split()[1:])
         elif base in ("/kontingent", "/kostenwarnung", "/tageskosten"):
             self._kontingent_command(cmd.split()[1:])
+        elif base in ("/selbsttest", "/codetest", "/testen"):
+            self._selbsttest_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base == "/terminal":
             print(_c("Du bist schon im Terminal. In die App: /app", CYAN))
         elif base in ("/tutorial", "/tour"):
