@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.83.0 – 2026-12-03
+
+- **Neuer Charakter: „3D-Macher & Drucker-Helfer".** Nova kann jetzt einfache 3D-Modelle in genau den Maßen bauen, die du willst, und beim 3D-Druck helfen (unter Einstellungen → Charakter):
+  - **Modelle bauen (in mm):** Grundkörper wie **Quader, Zylinder, Kugel** und **3D-Text** – in den Maßen, die du angibst. Ergebnis ist eine **STL-Datei** (unter `modelle/`), die jeder Slicer öffnen kann.
+  - **Aus einem Bild:** Lade ein Bild hoch (am besten PNG) → Nova macht daraus ein **Relief / eine Lithophane** (hell/dunkel wird zu Höhe) in deinen Wunschmaßen.
+  - **Vorhandenes Modell auf Maß bringen:** Nova kann eine vorhandene STL/OBJ-Datei **auf genaue Maße skalieren** (eine Maßangabe auf 0 lässt diese Richtung proportional – so bleiben Originalproportionen erhalten).
+  - **Slicer/CAD finden, öffnen, installieren:** Nova findet PrusaSlicer, Cura, OrcaSlicer, Bambu Studio, Blender, FreeCAD – öffnet eins und kann ein **kostenloses selbst installieren** (per winget; zum Bauen nutzt Nova OpenSCAD).
+  - **Ehrlich:** Ein beliebiges Objekt **aus einem Foto komplett als 3D nachzubauen** geht (noch) **nicht** – das ist technisch sehr aufwändig. Möglich sind Grundkörper, 3D-Text, Bild-Relief und das Skalieren vorhandener Modelle.
+
 ## 1.82.0 – 2026-12-03
 
 - **Allgemeiner Coding-Modus – noch mehr aus dem KI-Team herausholen.** Der Team-Modus kann jetzt mehr (neuer Charakter „Allgemeiner Coding-Modus", oder einfach beim Team-Werkzeug einstellen):

@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.83.0 (Charakter "3D-Macher" = Bild/Datei -> 3D-Modell in Wunschmassen, Nutzerwunsch; Skelett):**
+  Additiv. NEU `assistant/drucken3d.py`: Finder fuer 3D-Programme analog schnittstudio (`PROGRAMME`:
+  OpenSCAD/PrusaSlicer/Cura/Bambu/OrcaSlicer/Blender/FreeCAD, `glob_muster`, `finde_programme(sucher)`,
+  `finde_openscad`, `oeffne`, `installiere(name, run)` per winget mit `WINGET_IDS`, `vorschlag_text`).
+  Reine SCAD-Erzeuger: `scad_quader/zylinder/kugel/text` (Grundkoerper in mm), `scad_relief` (Bild ->
+  Relief/Lithophane per OpenSCAD `surface()`, auf Masse via `resize`), `scad_resize_import` (vorhandenes
+  Modell importieren + auf Masse bringen, 0 = frei/proportional). `export_stl(scad, ziel, openscad, lauf)`
+  schreibt .scad und ruft `openscad -o` (lauf injizierbar). `Drucken3dFehler` + `INSTALL_HINWEIS`. NEU
+  Werkzeug `modell_3d` (tools/drucken3d_tool.py): aktion 'erzeugen' (form quader/zylinder/kugel/text/
+  relief) -> STL unter modelle/, 'skalieren' (quelle-Modell auf Masse), 'slicer' (suchen/oeffnen/
+  installieren); registriert in tools/__init__.py. Neuer Charakter `drucker3d` ("3D-Macher") in
+  profil.py (EHRLICH: keine Foto->Objekt-Rekonstruktion); app.js NEU Icon `cube` + CHAR_ICONS
+  `drucker3d: 'cube'`. Tests `tests/test_drucken3d.py` (13: SCAD-Erzeuger inkl. Maskierung/Slashes/
+  resize, Finder mit injiziertem Sucher, winget-Install mit Fake, export_stl mit Fake-lauf, fehlendes
+  OpenSCAD, Registrierung, Charakter). OFFEN: echte Foto->3D-Rekonstruktion (Photogrammetrie/KI),
+  echtes Slicen/Druck-Start automatisieren, Masse eines importierten STL messen fuer Faktor-Skalierung.
 - **1.82.0 (Allgemeiner Coding-Modus = KI-Team-Ausbau, Nutzerwunsch; additiv):** `team.py` erweitert,
   Standard-Verhalten unveraendert. NEU `ARTEN`/`STAERKEN` (Gehirn -> starke Aufgaben-Arten) und
   `beste_fuer(art, verfuegbar, belegt)` + `route(teilaufgaben, mitglieder)` fuer "bestes Modell je

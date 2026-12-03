@@ -10,7 +10,7 @@ from __future__ import annotations
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
-               externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool)
+               externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -56,6 +56,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     film_tool.register(registry)        # Filmemacher: umwandeln (mp3/mp4), zusammenschneiden, Tonspuren
     musikmacher_tool.register(registry)  # Musikmacher: Melodie vorsingen -> Noten/MIDI, Musikstudio oeffnen
     team_tool.register(registry)        # KI-Team: mehrere Gehirne gleichzeitig an einer Aufgabe
+    drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
     adblocker_tool.register(registry)   # PC-weiter Adblocker ueber die hosts-Datei (an/aus/status)
     externzugang_tool.register(registry)  # Fremd-App-Zugang verwalten (Roadmap AC, Stufe 1: nur 'fragen')
     webcrawler_tool.register(registry)  # Web-Crawler: Ziele durchsuchen, Links folgen, Dossier (Roadmap L)

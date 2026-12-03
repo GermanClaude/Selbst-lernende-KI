@@ -150,6 +150,7 @@
     discord: '<path fill="currentColor" stroke="none" d="M20.3 4.9A17.6 17.6 0 0 0 15.9 3.5a12.4 12.4 0 0 0-.6 1.3 16.3 16.3 0 0 0-4.6 0 12 12 0 0 0-.6-1.3A17.6 17.6 0 0 0 5.1 4.9 18.5 18.5 0 0 0 2 17.3a17.8 17.8 0 0 0 5.4 2.7 13.3 13.3 0 0 0 1.1-1.9 11.5 11.5 0 0 1-1.8-.9l.4-.3a12.7 12.7 0 0 0 10.9 0l.4.3a11.5 11.5 0 0 1-1.8.9 13.1 13.1 0 0 0 1.1 1.9 17.8 17.8 0 0 0 5.4-2.7 18.5 18.5 0 0 0-3.1-12.4zM9 14.8c-1.1 0-2-1-2-2.3s.9-2.3 2-2.3 2 1 2 2.3-.9 2.3-2 2.3zm6 0c-1.1 0-2-1-2-2.3s.9-2.3 2-2.3 2 1 2 2.3-.9 2.3-2 2.3z"/>',
     play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
     film: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    cube: '<path d="M21 7.5 12 2 3 7.5v9L12 22l9-5.5z"/><path d="M3 7.5 12 13l9-5.5"/><path d="M12 13v9"/>',
     shieldOff: '<path d="M19.7 14a6.9 6.9 0 0 0 .3-2V5l-8-3-3.2 1.2"/><path d="m2 2 20 20"/><path d="M4.7 4.7 4 5v7c0 6 8 10 8 10a20.3 20.3 0 0 0 5.6-4.4"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -6994,7 +6995,7 @@
   const LONG_ABOUT = new Set(['interessen', 'projekte', 'wichtig', 'nicht', 'sonstiges']);
   const CHAR_ICONS = {
     freundlich: 'smile', sachlich: 'briefcase', butler: 'bowtie', mentor: 'cap',
-    kumpel: 'users', kreativ: 'palette', coach: 'flame', filmemacher: 'film', musikmacher: 'music', team: 'users', coder: 'terminal', eigen: 'pen',
+    kumpel: 'users', kreativ: 'palette', coach: 'flame', filmemacher: 'film', musikmacher: 'music', team: 'users', coder: 'terminal', drucker3d: 'cube', eigen: 'pen',
   };
   const STYLE_INFO = {
     anrede: ['Anrede', 'Wie sie dich anspricht'],
