@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Auftrag 12 "Grosse Dateien aufteilen" (laufend, ohne Versionssprung - reine Umstrukturierung, kein
+  Verhaltenswechsel, volle Suite nach jedem Schnitt gruen):** controller.py (war 5172 Zeilen) und cli.py
+  (~5097) werden per Mixin in thematische Dateien zerlegt. AppController/CLI erben die ausgelagerten Klassen,
+  die Methoden laufen unveraendert. Eine Datei pro Commit.
+  - Schnitt 1: `assistant/app/controller_auftrag8.py` (`Auftrag8Mixin`) - Aenderungsjournal, Freigaben,
+    Kontingent, Wegwerf-E-Mail (216 Zeilen). Cluster war schon in sich geschlossen (alle Importe lokal in den
+    Methoden, `_WEGWERF_GESPERRT` wandert mit). `class AppController(Auftrag8Mixin, CLI)`. 2198 Tests gruen.
+  - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
 - **1.93.0 (Auftrag 11 "Gedaechtnis-Index"):** Der System-Prompt ist zwischengespeichert (Prompt-Caching,
   wie Auftrag 9 feststellte) - deshalb KEINE pro-Nachricht wechselnde Gedaechtnis-Einblendung (die wuerde den
   Cache jedes Mal entwerten und PRO Runde ungecacht kosten). Stattdessen ein stabiler, beschraenkter Block:
