@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.93.0 – 2026-12-03
+
+- **Gedächtnis als Stichwortverzeichnis – spart Platz, vergisst nichts Wichtiges.** Statt bei jedem Start *alle* gemerkten Dinge in voller Länge mitzuschicken, kommen jetzt nur noch die **wichtigen** Einträge voll mit (Wichtigkeit 5 und Regeln – die „dürfen nie fehlen"). Alles andere steht als kurzes Stichwortverzeichnis da; den vollen Wortlaut holt sich Nova bei Bedarf selbst über eine lokale Suche (ohne Extra-Kosten). So bläht sich der Arbeitsspeicher der KI nicht auf, je mehr sie lernt – und nichts Wichtiges geht verloren.
+- **Klarere Wichtigkeits-Stufen beim Merken.** Wenn Nova sich etwas merkt, wählt sie die Wichtigkeit jetzt nach festen Bedeutungen (5 = darf nie fehlen, 4 = sehr wichtig, 3 = normal, 2 = nebensächlich, 1 = eher veraltet) und im Zweifel lieber höher. Dauerhafte Regeln bleiben als „Regel" immer vollständig erhalten.
+- **`/gedaechtnis`** zeigt zusätzlich kurz, wie viel das Stichwortverzeichnis im Vergleich zum vollen Mitschicken einspart.
+
 ## 1.92.0 – 2026-12-03
 
 - **Neuer Befehl `/kontolos`: Nova ganz ohne Anmeldung.** Er zeigt auf einen Blick, ob Nova komplett ohne Konto und ohne API-Schlüssel laufen kann – mit lokalem Gehirn (**Ollama**), Bildern über **AI Horde** und **Wegwerf-Mail** (alle anmeldefrei). Fehlt noch etwas (z. B. Ollama ist nicht installiert oder kein Modell geladen), nennt Nova die genauen nächsten Schritte als fertige Befehle zum Kopieren. Eine kurze Anleitung dazu steht in `docs/KONTOLOS.md`.

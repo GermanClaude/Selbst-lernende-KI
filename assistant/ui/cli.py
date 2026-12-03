@@ -4598,6 +4598,14 @@ class CLI:
         print(_c(f"\nGelerntes ({self.memory.count_facts()} Eintraege):", BOLD))
         for f in facts:
             print(f"  #{f.id} [{f.category}] (Wichtigkeit {f.importance}) {f.content}")
+        try:
+            m = self.memory.messung()
+            spar = m["gespart_zeichen"]
+            print(_c(f"\nGedaechtnis-Index: {m['kritische']} immer voll (Wichtigkeit 5/Regeln), "
+                     f"{m['im_index']} im Stichwortverzeichnis. Spart im System-Prompt ~{spar} Zeichen "
+                     f"(~{spar // 3} Token); Details holt die KI mit 'erinnern'.", GREY))
+        except Exception:  # noqa: BLE001 - Messung ist nur Info
+            pass
 
     def _print_cost_line(self) -> None:
         u = self.brain.usage

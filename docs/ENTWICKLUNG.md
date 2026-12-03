@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **1.93.0 (Auftrag 11 "Gedaechtnis-Index"):** Der System-Prompt ist zwischengespeichert (Prompt-Caching,
+  wie Auftrag 9 feststellte) - deshalb KEINE pro-Nachricht wechselnde Gedaechtnis-Einblendung (die wuerde den
+  Cache jedes Mal entwerten und PRO Runde ungecacht kosten). Stattdessen ein stabiler, beschraenkter Block:
+  - G1 Index + G3 Sicherheitsventil: `memory.context_block` schreibt Wichtigkeit-5-Fakten UND Regeln
+    (Kategorie 'regel'/'regeln' oder '[regel]' im Text) IMMER VOLL (mit Datum); der Rest steht nur als kurzes
+    Stichwortverzeichnis (`_kurz`, ~70 Zeichen). NEU `kritische_fakten()`, `index_fakten(limit)` (SQL-Trennung
+    ueber `_KRITISCH_WHERE`). Regeln im Vollteil bekommen die Marke "[Regel]".
+  - G2/G4: Den vollen Eintrag holt die KI lokal mit dem vorhandenen Werkzeug `erinnern <stichwort>` (FTS,
+    KEIN extra Modellaufruf) - der Index-Text sagt das ausdruecklich. `erinnern`-Beschreibung praezisiert.
+  - G1b Wichtigkeits-Semantik in der `merken`-Beschreibung: 5=darf nie fehlen, 4=sehr wichtig, 3=normal,
+    2=nebensaechlich, 1=veraltet, "im Zweifel hoeher"; Regeln als kategorie 'regel'/'[regel]'.
+  - G5 Messung: `memory.messung()` (Zeichen Index vs. voll, grob /3 = Token); `/gedaechtnis` zeigt die Ersparnis.
+  - Bewusst NICHT: automatische pro-Nachricht-Einblendung (Cache-Gruende, s.o.) - ehrlich dokumentiert wie
+    Auftrag 9. Werte/Grenzen/Sicherheit unveraendert.
+  - Tests: test_memory.py +3 (Index voll/kurz, kritisch/index-Trennung, Messung). Bestehender context_block-Test
+    bleibt gruen (Wichtigkeit-5-Fakt + "gemerkt am").
 - **1.92.0 (Kontoloser Modus - Nova ohne Anmeldung, Nutzerwunsch "so wenig externe Dienste wie moeglich"):**
   Additiv, nichts bestehendes geaendert. Befund: Die kontolosen Pfade existieren alle schon (Ollama-Provider
   voll ausgebaut; Bilder "auto" -> AI Horde ohne Konto; Wegwerf-Mail seit 1.91.0 anmeldefrei+robust) - es

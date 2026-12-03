@@ -54,6 +54,45 @@ def test_context_block_and_episodes(tmp_path):
     m.close()
 
 
+def test_index_haelt_unwichtiges_kurz_wichtiges_voll(tmp_path):
+    # Auftrag 11: Wichtigkeit 5 + Regeln kommen VOLL in den Block, der Rest nur als kurzes Stichwort.
+    m = Memory(tmp_path / "m.sqlite3")
+    m.remember("Projektordner ist C:/Users/legend/Nova und das ist sehr wichtig fuer alle Pfade",
+               category="projekt", importance=5)
+    m.remember("Immer auf Deutsch antworten und nie Umlaute im Python-Code", category="regel", importance=3)
+    langer = "Beim letzten Mal ging es um die Farbe der Kaffeetasse, ein eher nebensaechliches Detail " * 2
+    m.remember(langer, category="smalltalk", importance=2)
+    block = m.context_block()
+    assert "C:/Users/legend/Nova" in block          # Wichtigkeit 5: voll
+    assert "nie Umlaute im Python-Code" in block     # Regel: voll
+    assert "[Regel]" in block                         # als Regel markiert
+    assert langer not in block                        # nebensaechlich: nur gekuerzt im Verzeichnis
+    assert "smalltalk" in block and "erinnern" in block
+    m.close()
+
+
+def test_kritische_und_index_trennen(tmp_path):
+    m = Memory(tmp_path / "m.sqlite3")
+    m.remember("A", category="x", importance=5)
+    m.remember("B", category="regel", importance=1)
+    m.remember("C [regel] nie loeschen", category="x", importance=1)
+    m.remember("D", category="x", importance=3)
+    krit = {f.content for f in m.kritische_fakten()}
+    idx = {f.content for f in m.index_fakten()}
+    assert krit == {"A", "B", "C [regel] nie loeschen"} and idx == {"D"}
+    m.close()
+
+
+def test_messung_meldet_ersparnis(tmp_path):
+    m = Memory(tmp_path / "m.sqlite3")
+    for i in range(10):
+        m.remember("ein eher langer, nebensaechlicher Eintrag Nummer " + str(i) * 10, category="x", importance=2)
+    mess = m.messung()
+    assert mess["fakten_gesamt"] == 10 and mess["im_index"] == 10 and mess["kritische"] == 0
+    assert mess["gespart_zeichen"] > 0 and mess["zeichen_index"] < mess["zeichen_voll"]
+    m.close()
+
+
 def test_empty_content_rejected(tmp_path):
     m = Memory(tmp_path / "m.sqlite3")
     try:

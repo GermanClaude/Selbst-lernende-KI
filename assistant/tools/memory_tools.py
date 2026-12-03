@@ -26,7 +26,10 @@ class RememberTool(Tool):
             },
             "wichtigkeit": {
                 "type": "integer",
-                "description": "1 (nebensaechlich) bis 5 (sehr wichtig)",
+                "description": ("Wie wichtig (im Zweifel hoeher waehlen): 5 = darf nie fehlen (kommt immer "
+                                "voll in den Kontext), 4 = sehr wichtig, 3 = normal, 2 = nebensaechlich, "
+                                "1 = eher veraltet. Dauerhafte Regeln/Anweisungen am besten mit kategorie "
+                                "'regel' (oder '[regel]' im Text) - die kommen ebenfalls immer voll mit."),
             },
         },
         "required": ["inhalt"],
@@ -42,7 +45,9 @@ class RememberTool(Tool):
 
 class RecallTool(Tool):
     name = "erinnern"
-    description = "Durchsucht dein Gedaechtnis nach einem Stichwort und gibt passende Eintraege zurueck."
+    description = ("Holt die vollen Gedaechtnis-Eintraege zu einem Stichwort (lokale Suche, kein extra "
+                   "Modellaufruf). Nutze es, wenn im Stichwortverzeichnis oben ein Thema zur Frage passt und "
+                   "du den vollen Wortlaut brauchst.")
     input_schema = {
         "type": "object",
         "properties": {"stichwort": {"type": "string"}},

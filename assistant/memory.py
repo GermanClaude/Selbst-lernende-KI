@@ -75,6 +75,18 @@ def _datum_kurz(ts: float) -> str:
         return ""
 
 
+def _ist_regel(category: str, content: str) -> bool:
+    """Eine Regel/Anweisung? (Kategorie 'regel' oder '[regel]' im Text.) Regeln duerfen nie fehlen."""
+    cat = str(category or "").strip().lower()
+    return cat in ("regel", "regeln") or "[regel]" in str(content or "").lower()
+
+
+def _kurz(text: str, n: int = 70) -> str:
+    """Kuerzt einen Inhalt fuer das Stichwortverzeichnis (ein Wort-Anfang reicht, Details holt das Werkzeug)."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
 def _locked(method):
     """Fuehrt die Methode unter dem Datenbank-Schloss aus (mehrere Threads)."""
     import functools
@@ -268,6 +280,28 @@ class Memory:
         ).fetchall()
         return [self._row_to_fact(r) for r in rows]
 
+    # Fakten, die IMMER voll in den Prompt gehoeren: Wichtigkeit 5 ("darf nie fehlen") und Regeln.
+    _KRITISCH_WHERE = ("importance >= 5 OR lower(category) IN ('regel','regeln') "
+                       "OR instr(lower(content), '[regel]') > 0")
+
+    @_locked
+    def kritische_fakten(self) -> list[Fact]:
+        """Fakten, die immer vollstaendig mitmuessen: Wichtigkeit 5 oder Regeln (G3-Sicherheitsventil)."""
+        rows = self._conn.execute(
+            f"SELECT * FROM facts WHERE {self._KRITISCH_WHERE} ORDER BY importance DESC, updated_at DESC"
+        ).fetchall()
+        return [self._row_to_fact(r) for r in rows]
+
+    @_locked
+    def index_fakten(self, limit: int = 60) -> list[Fact]:
+        """Die restlichen (nicht-kritischen) Fakten fuers Stichwortverzeichnis - wichtigste/neueste zuerst."""
+        rows = self._conn.execute(
+            f"SELECT * FROM facts WHERE NOT ({self._KRITISCH_WHERE}) "
+            "ORDER BY importance DESC, updated_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [self._row_to_fact(r) for r in rows]
+
     @_locked
     def search(self, query: str, limit: int = 10) -> list[Fact]:
         """Durchsucht das Gedaechtnis nach einem Stichwort."""
@@ -304,24 +338,57 @@ class Memory:
     # -- Fuer den Prompt ----------------------------------------------------
     @_locked
     def context_block(self, max_facts: int = 60, max_episodes: int = 5) -> str:
-        """Formatiert das gespeicherte Wissen als Textblock fuer den System-Prompt."""
-        facts = self.top_facts(max_facts)
+        """Formatiert das gespeicherte Wissen fuer den System-Prompt (Auftrag 11, "Gedaechtnis-Index").
+
+        Statt alle Fakten voll auszuschreiben:
+          * Kritische Fakten (Wichtigkeit 5, Regeln) kommen IMMER voll mit (G3-Sicherheitsventil).
+          * Der Rest steht als kurzes Stichwortverzeichnis (G1) - den vollen Eintrag holt die KI bei
+            Bedarf lokal mit dem Werkzeug 'erinnern <stichwort>' (G2/G4, kein extra Modellaufruf).
+        Das bleibt im (zwischengespeicherten) System-Prompt stabil und waechst nicht mit jedem neuen Fakt
+        ungebremst - anders als eine pro-Nachricht wechselnde Einblendung, die den Cache jedes Mal
+        entwerten wuerde."""
+        kritische = self.kritische_fakten()
+        index = self.index_fakten(max_facts)
         episodes = self.recent_episodes(max_episodes)
-        if not facts and not episodes:
+        if not kritische and not index and not episodes:
             return "(Noch nichts gelernt - dies ist ein frueher Moment in unserer Beziehung.)"
         parts: list[str] = []
-        if facts:
-            parts.append("Was ich ueber meinen Menschen und unsere Zusammenarbeit weiss "
-                         "(mit Datum, seit wann ich es weiss - Wunsch g, Gedaechtnis mit Quellen):")
-            for f in facts:
+        if kritische:
+            parts.append("Wichtiges ueber meinen Menschen und unsere Zusammenarbeit (immer dabei, mit Datum "
+                         "seit wann ich es weiss):")
+            for f in kritische:
                 datum = _datum_kurz(getattr(f, "created_at", 0))
                 suffix = f" (gemerkt am {datum})" if datum else ""
-                parts.append(f"  - [{f.category}] {f.content}{suffix}")
+                marke = " [Regel]" if f.importance < 5 and _ist_regel(f.category, f.content) else ""
+                parts.append(f"  - [{f.category}]{marke} {f.content}{suffix}")
+        if index:
+            parts.append("\nWeiteres in meinem Gedaechtnis - Stichwortverzeichnis. Passt ein Thema zur Frage, "
+                         "hole den vollen Eintrag mit dem Werkzeug 'erinnern <stichwort>' (lokale Suche, kein "
+                         "extra Modellaufruf):")
+            for f in index:
+                parts.append(f"  - [{f.category}] {_kurz(f.content)}")
         if episodes:
             parts.append("\nWorum es in letzten Gespraechen ging:")
             for e in episodes:
                 parts.append(f"  - {e}")
         return "\n".join(parts)
+
+    @_locked
+    def messung(self, max_facts: int = 60) -> dict:
+        """G5: Was spart der Index? Zeichen des Index-Blocks gegen 'alle Fakten voll' (grobe Schaetzung,
+        ~1 Token je 3-4 Zeichen). Rein informativ."""
+        kritische = [self._row_to_fact(r) for r in self._conn.execute(
+            f"SELECT * FROM facts WHERE {self._KRITISCH_WHERE} ORDER BY importance DESC, updated_at DESC")]
+        index_rows = [self._row_to_fact(r) for r in self._conn.execute(
+            f"SELECT * FROM facts WHERE NOT ({self._KRITISCH_WHERE}) "
+            "ORDER BY importance DESC, updated_at DESC LIMIT ?", (max_facts,))]
+        voll_zeichen = sum(len(f.category) + len(f.content) + 12 for f in kritische + index_rows)
+        index_zeichen = sum(len(f.category) + len(f.content) + 12 for f in kritische)
+        index_zeichen += sum(len(f.category) + len(_kurz(f.content)) + 8 for f in index_rows)
+        gesamt = int(self._conn.execute("SELECT COUNT(*) AS n FROM facts").fetchone()["n"])
+        return {"fakten_gesamt": gesamt, "kritische": len(kritische), "im_index": len(index_rows),
+                "zeichen_voll": voll_zeichen, "zeichen_index": index_zeichen,
+                "gespart_zeichen": max(0, voll_zeichen - index_zeichen)}
 
     @_locked
     def close(self) -> None:
