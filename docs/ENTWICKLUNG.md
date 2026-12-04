@@ -35,6 +35,30 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.98.0 (Offizieller Autostart + Begruessung beim Hochfahren):** Owner-Wunsch 04.12.2026: Nova soll mit
+  Windows starten koennen, beim allerersten Oeffnen danach fragen, jederzeit umschaltbar sein - und sich
+  beim Autostart-Boot VON SELBST melden. `selbststart.py` kannte bisher nur Diagnose/Entfernen fremder
+  Autostarts; neu der EINE, gewollte Autostart:
+  - `autostart_programm()`/`_autostart_befehl()` bauen den Startbefehl (frozen: `exe --app --autostart`,
+    sonst `pythonw -m assistant --app --autostart`). Marker `AUTOSTART_MARKER="--autostart"` dient doppelt:
+    Boot-Erkennung (`gestartet_per_autostart()`) und als Kennzeichen des offiziellen Eintrags.
+  - `ist_autostart_an/einschalten/ausschalten()` ueber HKCU\...\Run\`Nova` (kein Admin); Linux: XDG
+    `~/.config/autostart/nova.desktop`. `_ist_offizieller_autostart()` + Filter in `_registry_run`/
+    `_xdg_autostart`, damit die Diagnose den eigenen gewollten Autostart NICHT als verdaechtig meldet.
+  - Erststart-Frage: `erstfrage_gestellt()/erstfrage_merken()` (data/autostart.json, wie tutorial.json).
+  - `__main__.py`: Flag `--autostart` -> `os.environ["NOVA_AUTOSTART_BOOT"]="1"`.
+  - Controller: `state()` liefert `autostart` + `autostart_fragen`; `toggle("autostart", bool)` ->
+    `autostart_setzen()` (schaltet via selbststart + `erstfrage_merken`, Notice). `_nutzer_start()` stoesst
+    beim Fensterstart `_autostart_begruessung_anstossen()` an: nur `primary` + `NOVA_AUTOSTART_BOOT`, einmalig,
+    dann `_autostart_begruessung()` (wie `_proaktiv_pruefen`: brain.wortmeldung, broadcast per `_notice`, NICHT
+    ins Gedaechtnis/Verlauf - aber OHNE Premium-Gate). Reicht ueber vorhandene Routen `/api/toggle` + `/api/state`
+    (server.py NICHT angefasst - fremde WIP).
+  - Werkzeug `tools/autostart_tool.py` ('autostart', aktion an/aus/status): Nutzer kann Nova jederzeit bitten.
+    Einschalten laeuft ueber `permissions.confirm_always` (im AFK gesperrt, bei Vollzugriff ohne Rueckfrage);
+    aus/status frei. Beschreibung in Ich-Form (keine "Nova"-Nennung -> Blank-Invariante). Reicht ueber
+    `tool_ctx.extra["autostart_schalten"/"autostart_status"]` an den Controller (Fallback: direkt selbststart).
+  - Oberflaeche: `app.js` zeigt die Erststart-Frage einmal via `confirmDialog` (gechaint nach Telemetrie/Alter,
+    nie zwei Pop-ups), Antwort -> `/api/toggle {name:"autostart"}`. Tests: `tests/test_autostart.py`.
 - **1.97.0 (AFK-Werkzeuglimit weg + drei Nacht-Schutzmassnahmen):** Owner-Wunsch 04.12.2026 nach einem
   Nacht-Zwischenfall (Nova drehte sich in einem Lese-Loop fest, Taskleiste war weg): nachts unbegrenzt
   arbeiten + sich/PC wirklich herunterfahren, aber mit harten Leitplanken.

@@ -234,6 +234,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._afk_return: tuple[float, str] | None = None  # (Beginn der Abwesenheit, Bericht)
         self.tool_ctx.extra["afk_start"] = self._afk_request
         self.tool_ctx.extra["afk_update"] = self._state_changed
+        self.tool_ctx.extra["autostart_schalten"] = self.autostart_setzen   # Werkzeug 'autostart'
+        self.tool_ctx.extra["autostart_status"] = self._autostart_an
         self.tool_ctx.extra["agenten_api"] = self._agenten_api()   # dirigierte Agent-Fenster (Premium Max)
         self.tool_ctx.extra["system_neu"] = self.brain.werkzeuge_geaendert   # System-Prompt neu (z.B. Rolle)
         self._cloudflare_http = None  # fuer Tests austauschbar (None = echtes Netz)
@@ -347,6 +349,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "stuetzraeder": self.training_wheels_state(),
             "full_access": bool(self.permissions.settings.allow_full_filesystem),
             "vollzugriff": bool(self.permissions.settings.vollzugriff),
+            "autostart": self._autostart_an(),               # startet Nova mit Windows?
+            "autostart_fragen": self._autostart_erstfrage_faellig(),  # Erststart-Frage noch offen?
             "freigaben": self._freigaben_status(),      # P2.1/P3: zeitlich begrenzte Zusatz-Freigaben
             "kontingent": self._kontingent_status(),    # P2.3/P3: Tageskosten + Warnschwelle
             "stimme": self.stimme_zustand(),
@@ -1041,6 +1045,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return
         self._nutzer_gestartet = True
         threading.Thread(target=self._nutzer_hintergrund, name="nutzer-check", daemon=True).start()
+        self._autostart_begruessung_anstossen()
 
     def _nutzer_hintergrund(self) -> None:
         """Im Hintergrund, in Schleife (beim Start und dann alle paar Minuten): Sperre pruefen (auch Gratis),
@@ -1081,6 +1086,112 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             text = text.replace(platzhalter, name)
         self.history.append({"role": "notice", "text": text, "level": "info"})
         self._event({"type": "entwickler_nachricht", "text": schoen(text)})
+
+    # -- Autostart (Nova startet mit Windows) -------------------------------------------
+    _AUTOSTART_HALLO_HINWEIS = (
+        "Du bist gerade zusammen mit dem Computer hochgefahren (Autostart) und meldest dich jetzt "
+        "von selbst beim Nutzer - kurz, freundlich, hoechstens zwei Saetze: dass du da und bereit "
+        "bist, und eine kleine offene Frage, woran ihr heute arbeitet. Keine Werkzeuge."
+    )
+
+    def _autostart_an(self) -> bool:
+        try:
+            from .. import selbststart as S
+
+            return S.ist_autostart_an(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _autostart_erstfrage_faellig(self) -> bool:
+        """Soll die Oberflaeche beim ersten Oeffnen fragen, ob Nova mit Windows starten darf?"""
+        try:
+            from .. import selbststart as S
+
+            return self.primary and not S.erstfrage_gestellt(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def autostart_setzen(self, an: bool) -> str:
+        """Schaltet den Autostart an/aus und merkt sich, dass die Erststart-Frage beantwortet ist.
+        Wird vom Einstellungs-Schalter, von der Erststart-Frage UND vom Werkzeug 'autostart' genutzt."""
+        from .. import selbststart as S
+
+        root = self.config.project_root
+        war_an = self._autostart_an()
+        meldung = ""
+        try:
+            if an and not war_an:
+                meldung = S.autostart_einschalten(root)
+            elif not an and war_an:
+                meldung = S.autostart_ausschalten(root)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Autostart schalten ging nicht: %s", exc)
+            meldung = f"Der Autostart liess sich nicht umstellen: {exc}"
+            self._notice(meldung, "warn")
+            return meldung
+        try:
+            S.erstfrage_merken(root)   # Frage gilt als beantwortet (egal ob ja/nein)
+        except Exception:  # noqa: BLE001
+            pass
+        if meldung:
+            self._notice(meldung, "info")
+        return meldung or ("Autostart ist AN." if an else "Autostart ist AUS.")
+
+    def _autostart_begruessung_anstossen(self) -> None:
+        """Nur wenn Nova gerade mit Windows hochgefahren ist (--autostart): einmal von selbst melden."""
+        if not self.primary or os.environ.get("NOVA_AUTOSTART_BOOT") != "1":
+            return
+        if self.__dict__.get("_autostart_hallo_erledigt"):
+            return
+        self._autostart_hallo_erledigt = True
+        os.environ.pop("NOVA_AUTOSTART_BOOT", None)   # nur fuer diesen einen Start
+        threading.Thread(target=self._autostart_begruessung, name="autostart-hallo", daemon=True).start()
+
+    def _autostart_begruessung(self) -> None:
+        """Erzeugt EINE kurze Wortmeldung ('ich bin hochgefahren') und zeigt sie - ohne sie
+        ins Gedaechtnis/den Verlauf aufzunehmen (wie die proaktive Wortmeldung)."""
+        import time as _t
+
+        from ..sehen.dienst import ist_still
+
+        _t.sleep(2)   # dem Fenster kurz Zeit geben, sich zu verbinden
+        with self._lock:
+            if self.busy:
+                return
+            self.busy = True
+            self._live_turn = None
+            self._drop_turn = False
+            self.brain.provider.cancel_event.clear()
+        schon_weg = self.permissions.away
+        alt_confirm = self.permissions.confirm_fn
+        self.permissions.confirm_fn = lambda _m, _r=None: False   # niemand da, der antwortet
+        snapshot = self.brain.provider.history_snapshot()
+        antwort = ""
+        try:
+            if not schon_weg:
+                self.permissions.begin_away()
+            antwort = self.brain.wortmeldung(self._AUTOSTART_HALLO_HINWEIS, on_text=None) or ""
+        except Exception:  # noqa: BLE001
+            logger.debug("Autostart-Begruessung ging nicht", exc_info=True)
+            try:
+                self.brain.provider.abort_turn(snapshot, "autostart")
+            except Exception:  # noqa: BLE001
+                pass
+        finally:
+            self.permissions.confirm_fn = alt_confirm
+            if not schon_weg:
+                self.permissions.end_away()
+            with self._lock:
+                self.busy = False
+            self._state_changed()
+        try:
+            if not self.brain.provider.drop_turn(snapshot, self._AUTOSTART_HALLO_HINWEIS):
+                self.brain.provider.als_wortmeldung(snapshot)
+        except Exception:  # noqa: BLE001
+            pass
+        antwort = (antwort or "").strip()
+        if antwort and not ist_still(antwort):
+            self._notice("\U0001F4A1 " + antwort, "info")
 
     def _aus_sprache_lernen(self, gesendet: str) -> None:
         """Kam die Nachricht gerade aus dem Mikrofon und wurde vor dem Senden korrigiert, merkt sich Nova
@@ -3654,6 +3765,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     save_setting(self.config.project_root, "permissions", "vollzugriff", "false")
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("Einstellung nicht gespeichert: %s", exc)
+            self._state_changed()
+            return
+        if name == "autostart":
+            # Erststart-Frage ODER Schalter in den Einstellungen - beides laeuft hierueber.
+            self.autostart_setzen(bool(value))
             self._state_changed()
             return
         if name == "erlauben":

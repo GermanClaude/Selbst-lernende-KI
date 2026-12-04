@@ -1441,6 +1441,21 @@
 
   // Zeitkapsel: faellige Nachrichten ans spaetere Ich einmal pro Sitzung sanft als Karte zeigen.
   let kapselnGezeigt = false;
+  let autostartGezeigt = false;
+  // Erststart-Frage: Soll die KI automatisch mit Windows starten? Einmal, beim ersten Oeffnen.
+  async function fragAutostart() {
+    const ja = await confirmDialog({
+      icon: 'power', cls: 'risk-none', title: 'Mit Windows starten?',
+      body: 'Soll ich kuenftig automatisch mitstarten, wenn du den PC hochfaehrst? Dann bin ich gleich '
+          + 'da und melde mich kurz von selbst. Du kannst es jederzeit aendern – sag mir einfach, '
+          + 'ich soll den Autostart an- oder ausschalten.',
+      ok: 'Ja, mit Windows starten', cancel: 'Nein, danke',
+    });
+    try {
+      const r = await post('/api/toggle', { name: 'autostart', value: !!ja });
+      if (r && r.state) applyState(r.state);
+    } catch (e) { /* offline o.ae. - beim naechsten Start erneut fragen */ autostartGezeigt = false; }
+  }
   function zeigeFaelligeKapseln(liste) {
     if (!Array.isArray(liste) || !liste.length) return;
     const zeilen = liste.map((k) => '• „' + String(k.text || '') + '“').join('\n');
@@ -2958,6 +2973,10 @@
     if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
     // Alters-Abfrage erst, wenn die Einwilligungs-Abfrage nicht (mehr) ansteht - nie zwei Pop-ups auf einmal.
     else if (s.alter_fragen && !alterGezeigt && !s.telemetrie_fragen) { alterGezeigt = true; openAlter(); }
+    // Autostart-Frage ganz zum Schluss (einmal), wenn kein anderes Pop-up ansteht.
+    else if (s.autostart_fragen && !autostartGezeigt && !s.telemetrie_fragen && !s.alter_fragen) {
+      autostartGezeigt = true; fragAutostart();
+    }
     // Faellige Zeitkapseln als sanfte Karte, sobald der Verlauf geladen ist (einmal pro Sitzung).
     if (historyReady && !kapselnGezeigt && s.zeitkapseln_faellig && s.zeitkapseln_faellig.length) {
       kapselnGezeigt = true; zeigeFaelligeKapseln(s.zeitkapseln_faellig);

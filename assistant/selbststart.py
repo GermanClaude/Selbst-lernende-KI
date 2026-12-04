@@ -455,6 +455,8 @@ def _registry_run(markers: list[str]) -> list[Autostart]:
                 except OSError:
                     break
                 index += 1
+                if _ist_offizieller_autostart(hive_name, name, str(value)):
+                    continue   # unser offizieller, vom Nutzer gewollter Autostart - kein Verdacht
                 if _matches(str(value), markers):
                     result.append(Autostart("registry", f"{name} ({hive_name}\\{path})", str(value),
                                             {"hive": hive_name, "path": path, "value": name}))
@@ -561,7 +563,8 @@ def _xdg_autostart(markers: list[str]) -> list[Autostart]:
     if not folder.is_dir():
         return []
     return [Autostart("datei", item.name, str(item), {"file": str(item)})
-            for item in folder.iterdir() if item.is_file() and _file_mentions(item, markers)]
+            for item in folder.iterdir()
+            if item.is_file() and item.name != _XDG_DATEI and _file_mentions(item, markers)]
 
 
 def entferne(entry: Autostart, root: Path) -> str:
@@ -606,6 +609,136 @@ def entferne(entry: Autostart, root: Path) -> str:
         subprocess.run(["crontab", "-"], input=remaining, text=True, timeout=15, check=True)
         return "Zeitplan-Eintrag entfernt."
     raise ValueError(f"Unbekannte Art: {entry.kind}")
+
+
+# ---------------------------------------------------------------------------
+#  Offizieller, vom Nutzer gewollter Autostart (an/aus)
+#
+#  Das OBEN ist Diagnose: automatische Starts, die jemand (oft die KI selbst oder
+#  Schadsoftware) heimlich eingerichtet hat, finden und abstellen. HIER dagegen der
+#  eine, ausdruecklich vom Nutzer gewuenschte Autostart: Nova startet mit Windows.
+#  Erkennbar am Marker "--autostart" (so weiss Nova auch, dass sie gerade hochgefahren
+#  ist, und meldet sich von selbst) und am festen Namen - damit die Diagnose oben ihn
+#  NICHT als verdaechtig meldet.
+# ---------------------------------------------------------------------------
+AUTOSTART_NAME = "Nova"          # Wertname unter HKCU\...\Run (Windows)
+AUTOSTART_MARKER = "--autostart"  # auch beim Boot in sys.argv -> gestartet_per_autostart()
+_XDG_DATEI = "nova.desktop"       # Linux: ~/.config/autostart/nova.desktop
+
+
+def autostart_programm() -> tuple[str, list[str]]:
+    """(Programm, Argumente), mit dem sich Nova beim Hochfahren starten soll."""
+    if getattr(sys, "frozen", False):
+        return sys.executable, ["--app", AUTOSTART_MARKER]
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    exe = str(pyw) if sys.platform == "win32" and pyw.exists() else sys.executable
+    return exe, ["-m", "assistant", "--app", AUTOSTART_MARKER]
+
+
+def _autostart_befehl() -> str:
+    exe, args = autostart_programm()
+    teile = [f'"{exe}"'] + [a if a.startswith("-") else f'"{a}"' for a in args]
+    return " ".join(teile)
+
+
+def gestartet_per_autostart(argv: list[str] | None = None) -> bool:
+    """Wurde Nova gerade ueber den offiziellen Autostart (mit Windows) gestartet?"""
+    return AUTOSTART_MARKER in (sys.argv if argv is None else argv)
+
+
+def _ist_offizieller_autostart(hive: str, name: str, value: str) -> bool:
+    """Ist dieser Run-Eintrag unser offizieller Autostart (nicht verdaechtig)?"""
+    return (hive == "HKEY_CURRENT_USER" and name == AUTOSTART_NAME
+            and AUTOSTART_MARKER in value.lower())
+
+
+_RUN_PFAD = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def ist_autostart_an(root: Path | None = None) -> bool:
+    """Ist Novas offizieller Autostart eingerichtet?"""
+    if sys.platform == "win32":
+        try:
+            import winreg  # type: ignore
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_PFAD) as key:
+                wert, _typ = winreg.QueryValueEx(key, AUTOSTART_NAME)
+            return bool(str(wert).strip())
+        except OSError:
+            return False
+    return (_xdg_autostart_datei()).exists()
+
+
+def autostart_einschalten(root: Path | None = None) -> str:
+    """Richtet den Autostart ein (Nova startet mit Windows). Kein Admin noetig (nur fuer DIESEN Nutzer)."""
+    if sys.platform == "win32":
+        import winreg  # type: ignore
+
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_PFAD) as key:
+            winreg.SetValueEx(key, AUTOSTART_NAME, 0, winreg.REG_SZ, _autostart_befehl())
+        logger.info("Autostart eingeschaltet.")
+        return "Autostart ist AN - ab jetzt starte ich automatisch mit, wenn du den PC hochfaehrst."
+    return _xdg_einschalten()
+
+
+def autostart_ausschalten(root: Path | None = None) -> str:
+    """Entfernt den offiziellen Autostart wieder."""
+    if sys.platform == "win32":
+        import winreg  # type: ignore
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_PFAD, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key, AUTOSTART_NAME)
+        except FileNotFoundError:
+            return "Der Autostart war schon aus."
+        except OSError as exc:
+            raise OSError(f"Autostart liess sich nicht abschalten: {exc}") from exc
+        logger.info("Autostart ausgeschaltet.")
+        return "Autostart ist AUS - ich starte nicht mehr automatisch mit Windows."
+    return _xdg_ausschalten()
+
+
+def _xdg_autostart_datei() -> Path:
+    return Path.home() / ".config" / "autostart" / _XDG_DATEI
+
+
+def _xdg_einschalten() -> str:
+    exe, args = autostart_programm()
+    datei = _xdg_autostart_datei()
+    datei.parent.mkdir(parents=True, exist_ok=True)
+    befehl = " ".join([exe, *args])
+    datei.write_text(
+        "[Desktop Entry]\nType=Application\nName=Nova\n"
+        f"Exec={befehl}\nX-GNOME-Autostart-enabled=true\n", encoding="utf-8")
+    return "Autostart ist AN - ich starte jetzt beim Anmelden mit."
+
+
+def _xdg_ausschalten() -> str:
+    datei = _xdg_autostart_datei()
+    if not datei.exists():
+        return "Der Autostart war schon aus."
+    datei.unlink()
+    return "Autostart ist AUS."
+
+
+# -- Erststart-Frage: "Soll Nova mit Windows starten?" (einmal beim ersten Oeffnen) --
+def _frage_datei(root: Path) -> Path:
+    return Path(root) / "data" / "autostart.json"
+
+
+def erstfrage_gestellt(root: Path) -> bool:
+    """Wurde die Autostart-Frage schon einmal beantwortet (ja oder nein)?"""
+    try:
+        return bool(json.loads(_frage_datei(root).read_text(encoding="utf-8")).get("gefragt"))
+    except (OSError, ValueError):
+        return False
+
+
+def erstfrage_merken(root: Path) -> None:
+    """Merkt, dass die Autostart-Frage beantwortet ist - danach fragt die Oberflaeche nicht mehr."""
+    p = _frage_datei(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"gefragt": True}, ensure_ascii=False), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------

@@ -37,10 +37,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--nicht-oeffnen", action="store_true", help="--server: Oberflaeche nicht selbst oeffnen")
     parser.add_argument("--aufwachen", action="store_true",
                         help="Vom Wachwort gestartet: auf freiem Bildschirm oeffnen, Spracheingabe an")
+    parser.add_argument("--autostart", action="store_true",
+                        help="Von Windows beim Hochfahren gestartet: Nova meldet sich kurz von selbst")
     parser.add_argument("--cloud", action="store_true",
                         help="Als Cloud-Server (Docker/VPS): von aussen erreichbar, nur mit Schluessel (NOVA_TOKEN)")
     # Unbekanntes (z.B. eine Datei auf KI-App.exe gezogen) wird ignoriert statt still abzubrechen.
     args, _unknown = parser.parse_known_args(argv)
+    if args.autostart:
+        # Merker fuer den Controller: gerade mit Windows hochgefahren -> einmal von selbst melden.
+        os.environ["NOVA_AUTOSTART_BOOT"] = "1"
     cloud = args.cloud or os.environ.get("NOVA_CLOUD") == "1"
     app_mode = args.app and not args.terminal and not cloud
 

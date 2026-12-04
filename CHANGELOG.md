@@ -4,7 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
-## 1.97.0 – 2026-12-04
+## 1.98.0 – 2026-12-04
+
+- **Ich kann jetzt mit Windows starten (Autostart) – und melde mich dann von selbst.** Wenn du möchtest, starte ich automatisch mit, sobald du den PC hochfährst, und bin gleich für dich da. Damit das deine Entscheidung bleibt:
+  - **Beim allerersten Öffnen frage ich dich einmal**, ob ich mit Windows starten soll – du wählst einfach „Ja" oder „Nein".
+  - **Du kannst es jederzeit ändern.** Sag mir einfach „starte künftig mit Windows", „starte nicht mehr automatisch" oder frag „bist du im Autostart?" – ich erledige es (das Einschalten bestätige ich vorher kurz).
+  - **Bin ich beim Hochfahren mit dabei, schreibe ich dir von selbst** eine kurze Begrüßung, statt stumm im Hintergrund zu warten.
+  - Diesen gewollten Autostart kenne ich als meinen eigenen – meine Autostart-Prüfung (`/autostart`) meldet ihn also **nicht** mehr als verdächtig.
 
 - **Nachts durcharbeiten – jetzt wirklich ohne Werkzeuglimit.** Wenn ich im Abwesend-Modus (AFK) für dich über Nacht arbeite, hatte ich bisher pro Arbeitsschritt eine feste Obergrenze, wie viele Werkzeug-Schritte ich machen darf. War eine Aufgabe größer, blieb ich mittendrin stecken – und konnte am Ende sogar das geplante **Herunterfahren nicht mehr ausführen**. Das ist jetzt vorbei: Im AFK-Modus nutze ich **unbegrenzt viele Werkzeuge** pro Arbeitsschritt. Gebremst werde ich nur noch durch die **Zeit** und das **Budget**, die du beim Start festlegst (beides überwache ich laufend). So kann ich eine lange Nachtschicht am Stück zu Ende bringen und mich – oder auf Wunsch den ganzen PC – danach zuverlässig herunterfahren.
 - **Notbremse gegen Im-Kreis-Drehen.** Damit „unbegrenzt" nicht heißt „bis zum Morgengrauen im Kreis", habe ich jetzt eine echte Notbremse: Wenn ich denselben Schritt mit demselben Ergebnis immer und immer wieder mache, **stoppe ich diesen Schritt von selbst** (vorher gab es nur einen Hinweis, aber kein Anhalten). So frisst ein hängengebliebener Vorgang nachts weder deine Zeit noch dein Budget.
