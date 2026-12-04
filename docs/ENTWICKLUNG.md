@@ -35,6 +35,28 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.99.0 (Folgefehler-Kontrolle):** Owner-Wunsch 04.12.2026: Nach einer Reparatur soll Nova nicht einfach
+  "erledigt" denken, sondern pruefen, ob Folgefehler entstanden sind / Verwandtes noch klemmt (Owner-Beispiel:
+  Discord startet ueber Desktop, aber ueber die Taskleiste kommt ein Quickstart-Fehler). Umschaltbar und an die
+  Berechtigungen gekoppelt. Analog zu `kraftstufe.py` gebaut - reine Logik, nur ein System-Prompt-Block, KEIN
+  Werkzeug-Budget.
+  - `assistant/folgefehler.py` (reine Logik, testbar): `STANDARD="auto"`, `MODI` {auto,immer,fragen,aus} mit
+    label/beschreibung/prompt, `_ALIASE`, `normalisiere(wert)`, `effektiv(wert, vollzugriff)` (auto -> "immer"
+    bei Vollzugriff, sonst "fragen"; feste Werte bleiben; Ergebnis nie "auto"), `label()`,
+    `prompt_block(wert, vollzugriff)`. Prompt-Bloecke "immer" (prueft/behebt selbst, Taskleiste-Beispiel) und
+    "fragen" (kurze Zwischenfrage vor dem Pruefen); "aus"/"auto" direkt = leer.
+  - `config.ConversationSettings.folgefehler: str = "auto"` (nach `kraftstufe`). `load_config` normalisiert es
+    (`_folge.normalisiere`) direkt nach der Kraftstufe-Normalisierung.
+  - `personality.build_system_prompt`: `folgefehler_block = _folge.prompt_block(conversation.folgefehler,
+    permissions.vollzugriff)`, eingehaengt direkt nach `kraftstufe_block`.
+  - `einstellungen.py`: SCHEMA-Eintrag (choice `["auto","immer","fragen","aus"]`); `schreiben()` hat - wie
+    kraftstufe - einen Sonderfall, der ueber `folgefehler.normalisiere` Aliasse abbildet und speichert. Panel
+    (`/api/einstellungen`) rendert das Dropdown generisch aus dem Schema; keine extra UI noetig.
+  - Controller `state()`: `"folgefehler": {wert, effektiv, label}` (effektiv loest auto gegen Vollzugriff auf) -
+    nur Anzeige; umgeschaltet wird ueber das Einstellungen-Panel (kein `/api/toggle`-Fall noetig). server.py NICHT
+    angefasst.
+  - Tests: `tests/test_folgefehler.py` (Logik, Default, Settings-Normalisierung, Panel-Schreiben + Schema,
+    System-Prompt koppelt an Vollzugriff).
 - **1.98.0 (Offizieller Autostart + Begruessung beim Hochfahren):** Owner-Wunsch 04.12.2026: Nova soll mit
   Windows starten koennen, beim allerersten Oeffnen danach fragen, jederzeit umschaltbar sein - und sich
   beim Autostart-Boot VON SELBST melden. `selbststart.py` kannte bisher nur Diagnose/Entfernen fremder

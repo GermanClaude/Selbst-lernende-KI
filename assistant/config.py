@@ -557,6 +557,11 @@ class ConversationSettings:
     # Kraftstufe: steuert NUR Denk-Tiefe/Antwortlaenge ueber einen System-Prompt-Block (NICHT die
     # Werkzeugzahl). "sparflamme" (knapp), "normal" (Standard), "volle_kraft" (gruendlich/ausfuehrlich).
     kraftstufe: str = "normal"
+    # Folgefehler-Kontrolle: Nach einer Reparatur auch nach Folgefehlern schauen, statt nur den einen
+    # gemeldeten Punkt abzuhaken. "auto" (Standard: mit Vollzugriff wie "immer", sonst wie "fragen"),
+    # "immer" (prueft/behebt immer selbst), "fragen" (kurze Zwischenfrage), "aus". Siehe
+    # assistant/folgefehler.py. Steuert nur ueber einen System-Prompt-Block.
+    folgefehler: str = "auto"
     # Kosten-Warnung (Auftrag 8 P2.3): Ab diesen aufgelaufenen Kosten pro Tag (in Euro) WARNT Nova einmal
     # taeglich. 0 = aus. Das ist bewusst nur eine WARNUNG, kein Stopp - Nova arbeitet immer weiter, und
     # die Werkzeugzahl bleibt unbegrenzt. Kostenlose Gehirne (Ollama/Strata) zaehlen nicht mit.
@@ -1066,6 +1071,9 @@ def load_config(project_root: Path | None = None) -> Config:
     # Kraftstufe auf einen gueltigen Wert bringen (Werkzeuge sind unbegrenzt - kein Budget mehr).
     from . import kraftstufe as _kstufe
     cfg.conversation.kraftstufe = _kstufe.normalisiere_stufe(cfg.conversation.kraftstufe)
+    # Folgefehler-Kontrolle auf einen gueltigen Wert bringen (auto/immer/fragen/aus).
+    from . import folgefehler as _folge
+    cfg.conversation.folgefehler = _folge.normalisiere(cfg.conversation.folgefehler)
     # Eingestelltes Gehirn ohne Schluessel, das andere hat einen (z.B. nur DEEPSEEK_API_KEY in
     # .env, aber aktiv = "claude"): automatisch das Gehirn nehmen, fuer das es einen Schluessel gibt.
     # Ollama braucht keinen Schluessel - es wird nur genommen, wenn du es selbst gewaehlt hast.

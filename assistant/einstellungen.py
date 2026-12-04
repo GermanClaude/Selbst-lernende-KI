@@ -21,6 +21,7 @@ SCHEMA = [
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "kraftstufe", "Kraftstufe (nur Denk-Tiefe & Antwortlänge, nicht die Werkzeugzahl)", "choice", ["sparflamme", "normal", "volle_kraft"]),
+    ("conversation", "folgefehler", "Folgefehler-Kontrolle (nach einer Reparatur auch nach Folgefehlern schauen)", "choice", ["auto", "immer", "fragen", "aus"]),
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
@@ -67,6 +68,17 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
         return {"ok": True, "wert": stufe, "label": kstufe.label(stufe)}
+
+    # Folgefehler-Kontrolle: freundlich auf eine bekannte Einstellung abbilden (Aliasse erlaubt).
+    if section == "conversation" and key == "folgefehler":
+        from . import folgefehler as _folge
+        modus = _folge.normalisiere(wert)
+        try:
+            save_setting(root, "conversation", "folgefehler", toml_string(modus))
+            config.conversation.folgefehler = modus
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+        return {"ok": True, "wert": modus, "label": _folge.label(modus)}
 
     passend = next((s for s in SCHEMA if s[0] == section and s[1] == key), None)
     if passend is None:

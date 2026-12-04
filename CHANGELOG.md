@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.99.0 – 2026-12-04
+
+- **Ich denke eine Reparatur jetzt zu Ende – und schaue nach Folgefehlern.** Wenn ich etwas für dich behoben habe, hake ich nicht mehr einfach „erledigt" ab, sondern prüfe, ob durch die Reparatur **an anderer Stelle etwas neu kaputtgegangen ist** oder Verwandtes noch klemmt. Beispiel: Ein Programm startet über das Desktop-Symbol, aber über die **Taskleiste** kommt ein Fehler – so etwas fällt mir jetzt auf, weil ich es auf mehreren Wegen ausprobiere, statt nur den einen gemeldeten Punkt zu prüfen.
+- **Du bestimmst, wie gründlich ich das mache.** In den Einstellungen gibt es dafür den neuen Schalter **„Folgefehler-Kontrolle"** mit vier Stellungen:
+  - **Automatisch** (Standard): Richtet sich danach, wie viel Freiheit du mir gegeben hast. Hast du mir **„alles erlauben" (Vollzugriff)** gegeben, kümmere ich mich **von selbst** um Folgefehler. Sonst **frage ich vorher kurz nach**.
+  - **Immer:** Ich prüfe und behebe Folgefehler immer selbst, ohne zu fragen.
+  - **Jedes Mal fragen:** Ich melde die Reparatur als erledigt und frage dich mit einer kurzen Zwischenfrage, ob ich auch nach Folgefehlern schauen soll.
+  - **Aus:** Ich prüfe nur den einen gemeldeten Punkt (wie früher).
+
 ## 1.98.0 – 2026-12-04
 
 - **Ich kann jetzt mit Windows starten (Autostart) – und melde mich dann von selbst.** Wenn du möchtest, starte ich automatisch mit, sobald du den PC hochfährst, und bin gleich für dich da. Damit das deine Entscheidung bleibt:

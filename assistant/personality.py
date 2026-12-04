@@ -295,6 +295,12 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
     from . import kraftstufe as _kstufe
     kraftstufe_block = _kstufe.prompt_block(getattr(config.conversation, "kraftstufe", "normal"))
 
+    from . import folgefehler as _folge
+    folgefehler_block = _folge.prompt_block(
+        getattr(config.conversation, "folgefehler", "auto"),
+        getattr(config.permissions, "vollzugriff", False),
+    )
+
     auftrag_block = (
         "=== AUFTRAGS-MAPPE IST AN ===\n"
         "Bei groesseren oder mehrstufigen Auftraegen leg im Arbeitsordner eine eigene Mappe an (z.B. "
@@ -321,6 +327,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + selbstpruef_block
         + auftrag_block
         + kraftstufe_block
+        + folgefehler_block
         + _MENSCHLICHER_TON
         + _EMOTIONS_VERSTAENDNIS
         + _SPAR_SKILLS

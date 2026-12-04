@@ -304,6 +304,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         _usd, eur = self.brain.cost()
         problem = self.voice_capture.problem() if self.config.voice.f2_aufnahme else None
         from .. import kraftstufe as _kstufe
+        from .. import folgefehler as _folge
+        _folge_wert = getattr(self.config.conversation, "folgefehler", "auto")
+        _folge_voll = bool(self.permissions.settings.vollzugriff)
         return {
             "name": self.config.ki.name,
             "meaning": self.config.ki.bedeutung,
@@ -313,6 +316,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "model_name": schoen(kurzbeschreibung(self.config)),
             # Kleine Kraftstufe-Skala fuer die Statuszeile (nicht der Modellname): nr von von.
             "kraftstufe": _kstufe.skala(self.config.conversation.kraftstufe),
+            # Folgefehler-Kontrolle: eingestellter Wert + was damit tatsaechlich gilt (auto -> immer/fragen
+            # je nach Vollzugriff), fuer Anzeige/Einstellungen.
+            "folgefehler": {"wert": _folge.normalisiere(_folge_wert),
+                            "effektiv": _folge.effektiv(_folge_wert, _folge_voll),
+                            "label": _folge.label(_folge_wert)},
             "busy": self.busy,
             "spur": self.spur,   # welche parallele Chat-Spur dieser Zustand ist ("haupt" = die urspruengliche)
             "max_bilder": max(1, int(self.config.bilder.max_bilder_pro_nachricht or 10)),
