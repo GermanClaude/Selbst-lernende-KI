@@ -1,12 +1,12 @@
 {
- "anzahl": 0,
- "schnitt": 0.0,
+ "anzahl": 1,
+ "schnitt": 5.0,
  "verteilung": {
   "1": 0,
   "2": 0,
   "3": 0,
   "4": 0,
-  "5": 0
+  "5": 1
  },
  "oeffentlich": []
 }
