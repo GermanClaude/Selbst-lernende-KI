@@ -22,6 +22,11 @@ import json
 # gilt ein Aufruf als Sackgasse. Das ist KEINE Obergrenze fuer Werkzeuge, sondern erkennt nur
 # das Im-Kreis-Drehen desselben Aufrufs. Verschiedene Aufrufe zaehlen nie zusammen.
 WIEDERHOLUNGEN = 3
+# Dreht sich DERSELBE Aufruf so oft im Kreis, wird nicht mehr nur ein Hinweis angehaengt, sondern
+# der Schritt HART gestoppt. Das ist die Notbremse gegen Endlos-Loops (besonders ueber Nacht/AFK,
+# wo niemand den Stopp-Knopf druecken kann) - ein einzelner im Kreis drehender Aufruf darf keine
+# ganze Nachtschicht und kein Budget auffressen. Verschiedene Aufrufe loesen das NIE aus.
+ABBRUCH = 8
 
 
 def _kurz(text: str, grenze: int = 4000) -> str:
@@ -47,12 +52,16 @@ def ergebnis_marke(output) -> str:
 class Sackgasse:
     """Beobachtet die Werkzeugaufrufe EINER Antwort und meldet Sackgassen - ohne zu bremsen."""
 
-    def __init__(self, aktiv: bool = True, schwelle: int = WIEDERHOLUNGEN):
+    def __init__(self, aktiv: bool = True, schwelle: int = WIEDERHOLUNGEN,
+                 abbruch_schwelle: int = ABBRUCH):
         self.aktiv = bool(aktiv)
         # Mindestens 2: ein einzelner Wiederholer ist noch keine Sackgasse.
         self.schwelle = max(2, int(schwelle))
+        # Die harte Notbremse liegt immer ueber der Hinweis-Schwelle (erst anstupsen, dann stoppen).
+        self.abbruch_schwelle = max(self.schwelle + 1, int(abbruch_schwelle))
         self._zaehler: dict[str, dict[str, int]] = {}   # signatur -> {ergebnis-marke: Anzahl}
         self.notizen: list[str] = []                     # was in dieser Antwort als Sackgasse auffiel
+        self.abbruch = False                             # True = derselbe Aufruf dreht sich zu oft -> hart stoppen
 
     def beobachte(self, name, args, output) -> str | None:
         """NACH dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn
@@ -69,6 +78,16 @@ class Sackgasse:
         if anzahl < self.schwelle:
             return None
         self.notizen.append(f"{name}: {anzahl}x identisch (gleiche Parameter, gleiches Ergebnis)")
+        if anzahl >= self.abbruch_schwelle:
+            # Notbremse: ab jetzt wird der Schritt hart gestoppt (der Aufrufer liest self.abbruch).
+            self.abbruch = True
+            return (
+                f"\n\n[KREIS-ABBRUCH (Notbremse von Nova): Der Aufruf '{name}' kam jetzt "
+                f"{anzahl}-mal HINTEREINANDER mit exakt denselben Parametern und demselben Ergebnis "
+                "zurueck - das dreht sich im Kreis und wird daher JETZT hart gestoppt, damit kein "
+                "Endlos-Loop (z.B. ueber Nacht) weiterlaeuft. Ich arbeite mit dem weiter, was ich "
+                "schon habe, und waehle einen ganz anderen Ansatz.]"
+            )
         return (
             f"\n\n[Sackgassen-Hinweis von Nova an sich selbst: Der Aufruf '{name}' kam jetzt "
             f"{anzahl}-mal mit genau denselben Parametern UND demselben Ergebnis zurueck. "

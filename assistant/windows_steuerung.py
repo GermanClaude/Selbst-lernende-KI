@@ -199,7 +199,11 @@ switch ($A.aktion) {
       'minimieren' { $wp.SetWindowVisualState('Minimized') }
       'maximieren' { $wp.SetWindowVisualState('Maximized') }
       'wiederherstellen' { $wp.SetWindowVisualState('Normal') }
-      'schliessen' { if ($wp) { $wp.Close() } else { throw 'Dieses Fenster laesst sich nicht so schliessen.' } }
+      'schliessen' {
+        $pn = (ProzessName $w.Current.ProcessId).ToLower()
+        if (@('explorer','shellexperiencehost','startmenuexperiencehost','searchhost','sihost','claude') -contains $pn) { throw "Das Fenster von '$pn' schliesse ich nicht (Windows-Taskleiste/Shell bzw. Claude)." }
+        if ($wp) { $wp.Close() } else { throw 'Dieses Fenster laesst sich nicht so schliessen.' }
+      }
       default { throw "Unbekannte Aktion '$($A.aktion)'." }
     }
     Aus @{ ok = $true; fenster = $w.Current.Name }
@@ -414,8 +418,10 @@ else { $t = Get-Clipboard -Raw; if ($t -eq $null) { $t = '' }; Aus @{ text = [st
 SKRIPTE["prozesse"] = r"""
 if ($A.aktion -eq 'beenden') {
   $p = Get-Process -Id ([int]$A.pid) -ErrorAction Stop
-  $tabu = @('csrss','wininit','winlogon','lsass','services','smss','system','idle','svchost','dwm','fontdrvhost','lsaiso','registry','memory compression')
-  if ($p.Id -eq [int]$A.eigen_pid -or $tabu -contains $p.ProcessName.ToLower()) { throw "'$($p.ProcessName)' beende ich nicht (Windows selbst bzw. Nova)." }
+  # Windows selbst, die Taskleiste/Shell (explorer & Co.) und Nova/Claude beende ich NIE -
+  # explorer zu beenden liess z.B. die ganze Taskleiste verschwinden.
+  $tabu = @('csrss','wininit','winlogon','lsass','services','smss','system','idle','svchost','dwm','fontdrvhost','lsaiso','registry','memory compression','explorer','shellexperiencehost','startmenuexperiencehost','searchhost','searchapp','sihost','ctfmon','claude')
+  if ($p.Id -eq [int]$A.eigen_pid -or $tabu -contains $p.ProcessName.ToLower()) { throw "'$($p.ProcessName)' beende ich nicht (Windows/Taskleiste, Nova oder Claude)." }
   Stop-Process -Id $p.Id -Force -ErrorAction Stop
   Aus @{ ok = $true; name = $p.ProcessName }; return
 }

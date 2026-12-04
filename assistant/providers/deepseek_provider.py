@@ -14,6 +14,7 @@ from ..logging_setup import get_logger
 from .base import (
     BILD_ABGELEHNT,
     CONNECT_TIMEOUT,
+    KREIS_ABBRUCH_NOTE,
     LIMIT_NOTE,
     READ_TIMEOUT,
     SUMMARY_INSTRUCTION,
@@ -182,6 +183,12 @@ class DeepSeekProvider(LLMProvider):
                 # Erst wenn alle Werkzeugaufrufe beantwortet sind (sonst lehnt die API ab):
                 # die Bilder als Nachricht hinterher - nur dort duerfen bei DeepSeek Bilder stehen.
                 self.messages.append({"role": "user", "content": _tool_image_content(tool_images)})
+            # Notbremse: derselbe Aufruf dreht sich im Kreis -> Schritt hart stoppen (kein Endlos-Loop).
+            if self._sackgasse_abbruch():
+                final_parts.append(KREIS_ABBRUCH_NOTE.strip())
+                if on_text:
+                    on_text(KREIS_ABBRUCH_NOTE)
+                break
         else:
             # Schritt-Limit erreicht: Bescheid geben statt stumm aufzuhoeren.
             self.hit_limit = True

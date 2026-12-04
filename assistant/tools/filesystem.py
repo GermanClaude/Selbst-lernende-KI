@@ -229,7 +229,7 @@ class DeleteFileTool(Tool):
 
     def run(self, ctx: ToolContext, pfad: str) -> str:
         path = ctx.permissions.resolve_path(pfad, must_exist=True)
-        ctx.permissions.require(Risk.DANGEROUS, f"Loeschen: {path}")
+        ctx.permissions.require(Risk.DANGEROUS, f"Loeschen: {path}", zerstoerend=True)
         vorher = path.read_bytes() if path.is_file() else None   # Stand VOR dem Loeschen (fuers Journal)
         if ctx.permissions.settings.use_quarantine:
             quarantine = ctx.permissions.workspace_root / ".papierkorb"

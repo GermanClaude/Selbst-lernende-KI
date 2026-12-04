@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import enum
 import logging
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -125,6 +126,10 @@ class PermissionManager:
         self.echtheit = echtheit
         # AFK-Modus: niemand da, der gefragt werden koennte -> strenger, nie nachfragen.
         self.away = False
+        # Im AFK loescht/archiviert Nova NICHTS von sich aus - auch nicht mit voller Vollmacht.
+        # Nur wenn der Mensch das fuer diese Abwesenheit ausdruecklich vorher erlaubt hat (True),
+        # darf sie loeschen/archivieren. Sonst wird es verweigert und nur als Vorschlag notiert.
+        self._afk_darf_loeschen = False
         self._away_created: set[Path] = set()
         self._away_write_ok = False  # check_path_write hat die naechste Datei-Aktion freigegeben
         self.away_urls: set[str] = set()  # im AFK-Modus abrufbar: nur Links aus der Websuche
@@ -147,17 +152,27 @@ class PermissionManager:
         if self.away:
             raise PermissionError_("Im AFK-Modus gibt es keinen Spielmodus.")
 
-    def begin_away(self) -> None:
+    def begin_away(self, darf_loeschen: bool = False) -> None:
         self.away = True
+        # Ausdrueckliche Vorab-Zustimmung des Menschen fuer DIESE Abwesenheit (Haekchen im AFK-Fenster
+        # bzw. [afk] darf_loeschen). Default False: ohne sie loescht/archiviert Nova im AFK nichts.
+        self._afk_darf_loeschen = bool(darf_loeschen)
         self._away_created = set()
         self._away_write_ok = False
         self.away_urls = set()
 
     def end_away(self) -> None:
         self.away = False
+        self._afk_darf_loeschen = False
         self._away_created = set()
         self._away_write_ok = False
         self.away_urls = set()
+
+    def afk_darf_loeschen(self) -> bool:
+        """Darf im AFK ueberhaupt geloescht/archiviert werden? Nur mit ausdruecklicher Vorab-Zustimmung
+        des Menschen fuer diese Abwesenheit. Werkzeuge, die lieber freundlich ablehnen als eine Ausnahme
+        zu werfen (z.B. 'vergessen'), fragen das hier ab, statt sich auf die harte Sperre zu verlassen."""
+        return bool(self._afk_darf_loeschen)
 
     # Dateien, mit denen sich die KI selbst mehr Rechte geben oder Schluessel lesen koennte. Die aendert
     # nur der Mensch (ueber /befehle bzw. die Einstellungen) - nie ein Werkzeug der KI.
@@ -275,8 +290,11 @@ class PermissionManager:
             return False
 
     # -- Aktionsfreigabe ----------------------------------------------------
-    def check(self, risk: Risk, description: str) -> Decision:
-        """Entscheidet, ob eine Aktion der gegebenen Risikostufe laufen darf."""
+    def check(self, risk: Risk, description: str, zerstoerend: bool = False) -> Decision:
+        """Entscheidet, ob eine Aktion der gegebenen Risikostufe laufen darf.
+
+        `zerstoerend`: die Aktion loescht oder archiviert etwas (schwer/nicht umkehrbar). Im AFK-Modus
+        ist so etwas ohne ausdrueckliche Vorab-Zustimmung IMMER gesperrt - auch mit voller Vollmacht."""
         # Freigabe aus check_path_write gilt nur fuer genau die naechste Pruefung (dieselbe Datei-Aktion).
         write_ok, self._away_write_ok = self._away_write_ok, False
         if risk >= Risk.DANGEROUS and self.settings.safe_mode:
@@ -285,6 +303,11 @@ class PermissionManager:
                 "Safe Mode ist aktiv - gefaehrliche Aktionen sind gesperrt. "
                 "Zum Freischalten in config/settings.toml 'safe_mode = false' setzen.",
             )
+        # Loeschen/Archivieren im AFK NUR mit ausdruecklicher Vorab-Zustimmung - unabhaengig von der
+        # Risikostufe und von der AFK-Vollmacht. Ohne sie: nicht tun, nur als Vorschlag. Steht VOR der
+        # SAFE-Abkuerzung, damit auch "harmlos" eingestufte Loeschungen hier wirklich haengenbleiben.
+        if zerstoerend and self.away and not self._afk_darf_loeschen:
+            return Decision(False, _AFK_LOESCH_DENIED)
         if risk == Risk.SAFE:
             return Decision(True)
         if self.away:
@@ -350,9 +373,9 @@ class PermissionManager:
             return self.confirm_always(f"{AUTOSTART_WARNING}\n    Datei: {path}")
         return Decision(True)
 
-    def require(self, risk: Risk, description: str) -> None:
+    def require(self, risk: Risk, description: str, zerstoerend: bool = False) -> None:
         """Wie check(), wirft aber bei Ablehnung eine Ausnahme."""
-        decision = self.check(risk, description)
+        decision = self.check(risk, description, zerstoerend=zerstoerend)
         if not decision.allowed:
             raise PermissionError_(decision.reason)
 
@@ -420,6 +443,10 @@ class PermissionManager:
         if self.away and not self.afk_handlungsfrei():
             return Decision(False, _away_denied())
         lowered = command.lower().strip().replace('"', "").replace("'", "")
+        # Loeschen/Vernichten per Shell (del, rd, Remove-Item, format ...) im AFK nur mit
+        # ausdruecklicher Vorab-Zustimmung - auch mit voller Vollmacht. Sonst: nicht tun, nur Vorschlag.
+        if self.away and not self._afk_darf_loeschen and ist_loeschbefehl(lowered):
+            return Decision(False, _AFK_LOESCH_DENIED)
         # Novas eigene Kronjuwelen: HART gesperrt, unabhaengig von Vollzugriff/auto_confirm und ohne
         # Nachfrage - diese liest kein Werkzeug und keine Shell (deterministisch, nicht nur Prompt-Weigerung).
         if any(m in lowered for m in self.NOVA_GEHEIM):
@@ -500,3 +527,31 @@ def _away_denied() -> str:
     from .abwesend import AWAY_DENIED
 
     return AWAY_DENIED
+
+
+# Antwort, wenn Nova im AFK etwas loeschen/archivieren wollte, es aber nicht ausdruecklich erlaubt ist.
+_AFK_LOESCH_DENIED = (
+    "Im AFK-Modus loesche und archiviere ich nichts - das hat dein Mensch fuer diese Abwesenheit "
+    "nicht ausdruecklich erlaubt. Ich mache es NICHT, sondern schreibe es nur als Vorschlag auf. "
+    "(Zum Erlauben: im AFK-Fenster das Haekchen 'Loeschen/Archivieren erlauben' setzen bzw. "
+    "[afk] darf_loeschen = true.)"
+)
+
+# Erkennt Shell-Befehle, die etwas loeschen/vernichten (del, rd, Remove-Item, format, cipher /w ...).
+# Nur eine grobe, bewusst vorsichtige Erkennung fuer den AFK-Schutz - im Zweifel lieber als Loeschen
+# werten (dann wird es im AFK nur vorgeschlagen). Greift NUR im AFK, stoert den normalen Betrieb nie.
+_LOESCH_VERB = re.compile(
+    r"(?:^|[\s&|;(])"
+    r"(format-volume|clear-content|remove-itemproperty|remove-item|remove-partition|clear-disk|"
+    r"rmdir|erase|del|rd|rm|format|clc|ri|cipher|sdelete|shred|unlink)"
+    r"(?:$|[\s/])"
+)
+_LOESCH_EXTRA = ("reg delete", "| ri ", "|ri ", "cipher /w")
+
+
+def ist_loeschbefehl(command: str) -> bool:
+    """Grobe Heuristik: Loescht/vernichtet dieser Shell-Befehl etwas? (nur fuer den AFK-Schutz)."""
+    c = (command or "").lower()
+    if _LOESCH_VERB.search(c):
+        return True
+    return any(m in c for m in _LOESCH_EXTRA)

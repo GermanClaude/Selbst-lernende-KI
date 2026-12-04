@@ -7,6 +7,7 @@ from ..logging_setup import get_logger
 from .base import (
     BILD_ABGELEHNT,
     CONNECT_TIMEOUT,
+    KREIS_ABBRUCH_NOTE,
     LIMIT_NOTE,
     READ_TIMEOUT,
     REFUSAL_PLACEHOLDER,
@@ -203,6 +204,12 @@ class AnthropicProvider(LLMProvider):
                     }
                 )
             self.messages.append({"role": "user", "content": tool_results})
+            # Notbremse: derselbe Aufruf dreht sich im Kreis -> Schritt hart stoppen (kein Endlos-Loop).
+            if self._sackgasse_abbruch():
+                final_parts.append(KREIS_ABBRUCH_NOTE.strip())
+                if on_text:
+                    on_text(KREIS_ABBRUCH_NOTE)
+                break
         else:
             # Schritt-Limit erreicht: Bescheid geben statt stumm aufzuhoeren.
             self.hit_limit = True

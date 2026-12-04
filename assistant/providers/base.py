@@ -23,6 +23,13 @@ TRUNCATED_NOTE = (
     "\n\n[Meine Antwort wurde wegen der Laengenbegrenzung (max_tokens) abgeschnitten. "
     "Schreib \"weiter\", dann mache ich weiter.]"
 )
+# Wird angezeigt, wenn ein Werkzeugaufruf sich so oft im Kreis drehte, dass der Schritt hart
+# gestoppt wurde (Notbremse gegen Endlos-Loops, s. assistant/sackgasse.py).
+KREIS_ABBRUCH_NOTE = (
+    "\n\n[Ich habe hier angehalten: derselbe Werkzeugaufruf drehte sich immer wieder im Kreis "
+    "(gleiche Eingabe, gleiches Ergebnis). Statt endlos weiterzumachen, stoppe ich diesen Schritt "
+    "und arbeite mit dem weiter, was ich schon habe.]"
+)
 # Werkzeug-Ergebnis, wenn ein Aufruf abgeschnitten wurde und nicht ausgefuehrt wird.
 TRUNCATED_TOOL_ERROR = (
     "Nicht ausgefuehrt: Deine Antwort wurde wegen der Laengenbegrenzung (max_tokens) "
@@ -414,6 +421,12 @@ class LLMProvider(ABC):
         if self._sackgasse is None:
             return None
         return self._sackgasse.beobachte(name, args, output)
+
+    def _sackgasse_abbruch(self) -> bool:
+        """True, wenn sich derselbe Aufruf so oft im Kreis drehte, dass der Schritt HART gestoppt
+        werden soll (statt nur einen Hinweis anzuhaengen). Die Werkzeug-Schleife bricht dann ab -
+        Notbremse gegen Endlos-Loops, vor allem ueber Nacht/AFK ohne Stopp-Knopf."""
+        return bool(self._sackgasse is not None and self._sackgasse.abbruch)
 
     def _exec_tool(self, name: str, tool_input: Any) -> tuple[str | ToolOutput, bool]:
         """Fuehrt ein Werkzeug aus und kuerzt die Ausgabe im Sparmodus.

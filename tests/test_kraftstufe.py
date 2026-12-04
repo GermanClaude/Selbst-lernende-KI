@@ -2,8 +2,12 @@
 
 Korrektur 03.12.2026: Es gibt KEIN Werkzeug-Budget mehr. Die Kraftstufe steuert nur das WIE
 (knapp/gruendlich) ueber einen System-Prompt-Block, NICHT die Zahl der Werkzeugaufrufe. Einzige
-Bremse ist die Sackgassen-Erkennung (siehe test_sackgasse.py) - sie haelt NIE an.
+Bremse ist die Sackgassen-Erkennung (siehe test_sackgasse.py): bei ECHTER Arbeit (verschiedene
+Aufrufe) haelt sie nicht an; dreht sich aber DERSELBE Aufruf im Kreis, zieht ab 1.97.0 die Notbremse
+(Kreis-Abbruch) und stoppt den Schritt hart - sonst fraesse ein Loop ueber Nacht Zeit und Budget.
 """
+import json
+
 from assistant import kraftstufe as K
 from assistant.config import load_config
 from assistant.memory import Memory
@@ -112,31 +116,50 @@ def _ds(tmp_path, scripted):
     return prov, mem
 
 
-def _ds_tool_turn():
-    return [ds_toolcall_chunk(0, tid="c", name="system_info", args_fragment="{}"), ds_usage_chunk()]
+def _ds_tool_turn(i=0, stichwort=None):
+    # Verschiedene Aufrufe = verschiedenes Stichwort (echte produktive Arbeit, kein Im-Kreis-Drehen).
+    wort = stichwort if stichwort is not None else f"thema{i}"
+    return [ds_toolcall_chunk(0, tid=f"c{i}", name="erinnern",
+                              args_fragment=json.dumps({"stichwort": wort})), ds_usage_chunk()]
 
 
 def test_deepseek_viele_werkzeuge_laufen_ohne_stopp(tmp_path):
-    # 22 Werkzeugschritte am Stueck + Schlusstext: ALLE laufen durch, kein Anhalten, kein Budget-Satz.
-    scripted = [_ds_tool_turn() for _ in range(22)] + [[ds_text_chunk("fertig"), ds_usage_chunk()]]
+    # 22 VERSCHIEDENE Werkzeugschritte am Stueck + Schlusstext: ALLE laufen durch, keine Zahlengrenze,
+    # kein Budget-Satz - und die Kreis-Notbremse greift NICHT (verschiedene Aufrufe sind kein Loop).
+    scripted = [_ds_tool_turn(i) for i in range(22)] + [[ds_text_chunk("fertig"), ds_usage_chunk()]]
     prov, mem = _ds(tmp_path, scripted)
     out = prov.respond("mach ganz viel", sackgasse=True)
     tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
     assert len(tool_msgs) == 22                 # unbegrenzt - keine Obergrenze gegriffen
     assert "fertig" in out
     assert "weitermachen" not in out.lower() and "budget" not in out.lower()
-    # Dieselben Aufrufe im Kreis -> Sackgasse wurde bemerkt, hat aber NICHT gebremst.
-    assert prov._sackgasse.notizen
+    # Verschiedene Aufrufe -> kein Kreis -> weder Hinweis noch Notbremse.
+    assert not prov._sackgasse.abbruch and not prov._sackgasse.notizen
+    mem.close()
+
+
+def test_deepseek_kreis_abbruch_stoppt_endlos_loop(tmp_path):
+    # DERSELBE Aufruf im Kreis (gleiches Stichwort -> gleiches Ergebnis) -> Notbremse haelt hart an,
+    # bevor alle 20 Runden durch sind. So frisst ein haengengebliebener Loop nachts nichts auf.
+    scripted = [_ds_tool_turn(stichwort="immer_gleich") for _ in range(20)] + \
+               [[ds_text_chunk("nie erreicht"), ds_usage_chunk()]]
+    prov, mem = _ds(tmp_path, scripted)
+    out = prov.respond("dreh dich im kreis", sackgasse=True)
+    tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
+    assert prov._sackgasse.abbruch is True
+    assert 0 < len(tool_msgs) < 20              # hart gestoppt, NICHT alle 20 Runden
+    assert "nie erreicht" not in out            # Schlusstext wurde nie erreicht
     mem.close()
 
 
 def test_deepseek_sackgasse_abschaltbar(tmp_path):
-    scripted = [_ds_tool_turn() for _ in range(5)] + [[ds_text_chunk("ok"), ds_usage_chunk()]]
+    # Dieselben Aufrufe, aber Sackgasse AUS -> nichts bremst (auch keine Notbremse).
+    scripted = [_ds_tool_turn(stichwort="immer_gleich") for _ in range(10)] + [[ds_text_chunk("ok"), ds_usage_chunk()]]
     prov, mem = _ds(tmp_path, scripted)
     prov.respond("mach was", sackgasse=False)
     tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
-    assert len(tool_msgs) == 5
-    assert not prov._sackgasse.notizen                       # aus = kein Hinweis
+    assert len(tool_msgs) == 10
+    assert not prov._sackgasse.notizen and not prov._sackgasse.abbruch   # aus = kein Hinweis, kein Stopp
     assert all("Sackgasse" not in str(m["content"]) for m in tool_msgs)
     mem.close()
 
@@ -153,12 +176,28 @@ def _anth(tmp_path, scripted):
 
 
 def test_anthropic_viele_werkzeuge_laufen_ohne_stopp(tmp_path):
-    tool_turn = (anthro_msg([tool_use_block("system_info", "t", {})], stop_reason="tool_use"), [])
+    # 22 VERSCHIEDENE Aufrufe laufen durch - keine Zahlengrenze, keine Notbremse (kein Loop).
+    turns = [(anthro_msg([tool_use_block("erinnern", f"t{i}", {"stichwort": f"thema{i}"})],
+                         stop_reason="tool_use"), []) for i in range(22)]
     end_turn = (anthro_msg([text_block("fertig")], stop_reason="end_turn"), [])
-    scripted = [tool_turn for _ in range(22)] + [end_turn]
+    scripted = turns + [end_turn]
     prov, mem = _anth(tmp_path, scripted)
     out = prov.respond("mach ganz viel", sackgasse=True)
     assert prov.client.messages.calls == 23       # 22 Werkzeug-Runden + Schlussrunde, kein Stopp
     assert "fertig" in out
-    assert prov._sackgasse.notizen                # Sackgasse bemerkt, aber nicht gebremst
+    assert not prov._sackgasse.abbruch and not prov._sackgasse.notizen  # verschiedene Aufrufe -> keine Bremse
+    mem.close()
+
+
+def test_anthropic_kreis_abbruch_stoppt_endlos_loop(tmp_path):
+    # DERSELBE Aufruf im Kreis -> Notbremse stoppt hart, der Schlusstext wird nie erreicht.
+    tool_turn = (anthro_msg([tool_use_block("erinnern", "t", {"stichwort": "immer_gleich"})],
+                            stop_reason="tool_use"), [])
+    end_turn = (anthro_msg([text_block("nie erreicht")], stop_reason="end_turn"), [])
+    scripted = [tool_turn for _ in range(20)] + [end_turn]
+    prov, mem = _anth(tmp_path, scripted)
+    out = prov.respond("dreh dich im kreis", sackgasse=True)
+    assert prov._sackgasse.abbruch is True
+    assert 0 < prov.client.messages.calls < 21    # hart gestoppt, nicht alle 20 Runden + Schluss
+    assert "nie erreicht" not in out
     mem.close()

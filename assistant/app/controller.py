@@ -1439,7 +1439,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from ..abwesend import settings_session
 
         session = settings_session(self.config.afk, request.get("auftrag", ""), request.get("minutes"),
-                                   request.get("budget"), start_eur=self.brain.cost_now_eur())
+                                   request.get("budget"), start_eur=self.brain.cost_now_eur(),
+                                   darf_loeschen=bool(request.get("darf_loeschen")))
         session.autonom = self.permissions.afk_autonomie_moeglich()  # wirklich handeln statt nur vorschlagen
         self._afk = session
         self.tool_ctx.extra["afk_session"] = session
@@ -2351,7 +2352,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return {"ok": False, "error": "Gerade l\u00e4uft der Spielmodus \u2013 erst anhalten, dann AFK."}
         request = {"auftrag": str(data.get("auftrag") or "")[:2000],
                    "minutes": _int_or_none(data.get("minuten")),
-                   "budget": _float_or_none(data.get("budget"))}
+                   "budget": _float_or_none(data.get("budget")),
+                   "darf_loeschen": bool(data.get("darf_loeschen"))}
         with self._lock:
             if self._afk is not None:
                 return {"ok": False, "error": schoen("Der AFK-Modus laeuft schon.")}
@@ -2388,17 +2390,23 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     if self._live is live:
                         self._live = None
                         self.brain.provider.effort_override = None
-            self.permissions.begin_away()
+            self.permissions.begin_away(darf_loeschen=getattr(session, "darf_loeschen", False))
             self.sehen.setze_abwesend(True)
             task = (f"Auftrag: {session.auftrag}" if session.auftrag
                     else "Ich mache mit dem weiter, woran wir zuletzt gearbeitet haben.")
             cost = f"{session.max_eur:.2f}".replace(".", ",")
             dauer_txt = "ohne Zeitlimit" if getattr(session, "unbegrenzt", False) else f"hoechstens {session.max_minutes} Min."
-            grenze = (" Ich handle nach eigenem Ermessen; schwer Umkehrbares (viel loeschen, verschicken, "
-                      "Geld ausgeben) nur, wenn dein Auftrag das klar meint, sonst als Vorschlag. Automatische "
-                      "Starts richte ich nicht ein." if session.autonom else
-                      " Ich loesche, ueberschreibe, verschicke und starte dabei nichts \u2013 das schreibe ich "
-                      "dir als Vorschlag auf.")
+            if session.autonom:
+                loesch = (" Loeschen und Archivieren ist fuer diese Abwesenheit erlaubt."
+                          if getattr(session, "darf_loeschen", False) else
+                          " Loeschen oder Archivieren mache ich NICHT \u2013 das schreibe ich dir nur als Vorschlag "
+                          "auf (du hast es nicht ausdruecklich erlaubt).")
+                grenze = (" Ich handle nach eigenem Ermessen; Geld ausgeben oder etwas verschicken nur, wenn dein "
+                          "Auftrag das klar meint, sonst als Vorschlag." + loesch + " Automatische Starts richte ich "
+                          "nicht ein.")
+            else:
+                grenze = (" Ich loesche, ueberschreibe, verschicke und starte dabei nichts \u2013 das schreibe ich "
+                          "dir als Vorschlag auf.")
             self._notice(f"AFK-Modus an \u2013 ich arbeite allein weiter ({dauer_txt}, ca. "
                          f"{cost} EUR). {task}{grenze} Du kannst mir zwischendurch Nachrichten schicken \u2013 "
                          "die nehme ich als zusaetzliche Auftraege mit und bleibe im AFK-Modus. Zurueck bist "

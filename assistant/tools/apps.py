@@ -302,7 +302,8 @@ class ZwischenablageTool(Tool):
 class ProzesseTool(Tool):
     name = "prozesse"
     description = ("Laufende Programme: aktion 'liste' (nach Speicher sortiert, 'filter' optional) oder 'beenden' "
-                   "(pid aus der Liste - z.B. ein haengendes Programm). Windows selbst und das eigene Programm beende ich nie.")
+                   "(pid aus der Liste - z.B. ein haengendes Programm). Windows selbst, die Taskleiste/Shell "
+                   "(explorer) und das eigene Programm beende ich nie.")
     input_schema = {
         "type": "object",
         "properties": {"aktion": {"type": "string", "enum": ["liste", "beenden"]}, "filter": {"type": "string"},

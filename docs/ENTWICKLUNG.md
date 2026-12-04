@@ -35,6 +35,46 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.97.0 (AFK-Werkzeuglimit weg + drei Nacht-Schutzmassnahmen):** Owner-Wunsch 04.12.2026 nach einem
+  Nacht-Zwischenfall (Nova drehte sich in einem Lese-Loop fest, Taskleiste war weg): nachts unbegrenzt
+  arbeiten + sich/PC wirklich herunterfahren, aber mit harten Leitplanken.
+  - **(a) Werkzeuglimit weg (Nachtschicht + Shutdown):** Der AFK-spezifische Pro-Schritt-Deckel
+    `max_werkzeug_schritte` (Default war 25) blockierte lange Nachtlaeufe und verhinderte den geplanten
+    Shutdown-Schritt. Jetzt Default 0 = unbegrenzt: `config.AfkSettings.max_werkzeug_schritte` 25 -> 0,
+    `abwesend.AfkSession.max_tool_rounds` 25 -> 0, `settings_session()`-clamp `clamp(..., 1, 200, 25)` ->
+    `clamp(..., 0, 200, 0)`. 0 fliesst ueber `provider._rounds()` zu 1_000_000 (praktisch unbegrenzt), wie
+    der Haupt-Loop. Einzige AFK-Bremsen bleiben Zeit (`max_minutes`) + Budget (`max_eur`) via `_watch_limits`
+    und die neue Kreis-Notbremse. config/settings.toml (Live) + settings.example.toml ebenfalls auf 0.
+    Shutdown (`tools/herunterfahren.py`) ist OS-Ebene (`shutdown.exe`), laeuft auch wenn Nova weg ist; in AFK
+    mit Vollmacht (`afk_handlungsfrei()`) wird DANGEROUS ohne Rueckfrage gewaehrt (safe_mode bleibt harte Grenze).
+  - **(b) Kreis-Notbremse (`sackgasse.py`):** Bisher gab die Sackgassen-Erkennung bei 3 identischen Aufrufen
+    (name+args+output) nur einen Hinweis, hielt aber NIE an - genau das liess den Nacht-Loop ewig laufen. Neu:
+    Konstante `ABBRUCH = 8`, `Sackgasse.__init__` nimmt `abbruch_schwelle` (>= schwelle+1), setzt `self.abbruch`.
+    `beobachte()` setzt bei `anzahl >= abbruch_schwelle` `self.abbruch = True` und gibt eine "[KREIS-ABBRUCH ...]"-
+    Meldung zurueck. Provider werten das aus: `base.py` hat `KREIS_ABBRUCH_NOTE` + `_sackgasse_abbruch()`;
+    `anthropic_provider.py` und `deepseek_provider.py` haengen die Note an `final_parts`, rufen ggf. `on_text`
+    und `break`en den Runden-Loop. Verschiedene Aufrufe loesen nie aus (nur echtes Im-Kreis-Drehen).
+  - **(c) Explorer/Taskleiste + Claude sind tabu (`windows_steuerung.py`):** `prozesse`-Skript-Tabuliste um
+    `explorer, shellexperiencehost, startmenuexperiencehost, searchhost, searchapp, sihost, ctfmon, claude`
+    erweitert; `fenster`-`schliessen` prueft den Ziel-Prozessnamen gegen dieselbe Liste und wirft sonst.
+    `tools/apps.py` ProzesseTool-Beschreibung bleibt BEWUSST generisch ("das eigene Programm", nicht "Nova/Claude"),
+    damit die Blank-KI-Invariante (`test_blank`: Werkzeug-Schemata nennen "Nova" nie) haelt. So kann Nova die
+    Windows-Shell/Taskleiste und die Claude-App nicht mehr versehentlich beenden.
+  - **(d) AFK loescht/archiviert nichts ohne ausdrueckliche Vorab-Zustimmung (`permissions.py`):** Neuer
+    `zerstoerend`-Parameter an `check()`/`require()`. Gate steht VOR der SAFE-Abkuerzung: `if zerstoerend and
+    self.away and not self._afk_darf_loeschen -> Decision(False, _AFK_LOESCH_DENIED)`. `begin_away(darf_loeschen)`
+    setzt das Flag, `end_away` resettet es. Shell-Weg: `check_shell` erkennt Loeschbefehle per `ist_loeschbefehl()`
+    (Regex `_LOESCH_VERB` + `_LOESCH_EXTRA`, u.a. del/rd/rm/remove-item/format/reg delete/cipher) und sperrt sie
+    im AFK ohne Zustimmung. Lifecycle: `config.AfkSettings.darf_loeschen` (Default False) -> `AfkSession.darf_loeschen`
+    -> `settings_session(darf_loeschen=...)` -> `controller.afk()`/`_new_afk_session_locked` ->
+    `permissions.begin_away(darf_loeschen=...)`. Loesch-Werkzeuge rufen jetzt mit `zerstoerend=True`:
+    `tools/filesystem.py`, `tools/skill.py`, `tools/zeitplan.py` (werfen hart) sowie `tools/memory_tools.py`.
+    Sonderfall `vergessen` (ForgetTool): lehnt im AFK FREUNDLICH ab (Rueckgabe-Text statt Ausnahme) und leitet
+    zum Vorschlag - respektiert dabei die Zustimmung ueber die neue, oeffentliche `permissions.afk_darf_loeschen()`
+    (das kritische-Notiz-`check()` bleibt mit `zerstoerend=True`). UI: Checkbox "Loeschen/Archivieren erlauben"
+    im AFK-Fenster (`index.html`/`app.js`/`app.css`), pro Oeffnen auf aus gesetzt, Payload `darf_loeschen`. Ohne
+    Haken schlaegt Nova Loeschen nur noch als Text vor. Tests: `tests/test_afk_schutz.py` + angepasste
+    `test_vollzugriff.py`/`test_abwesend.py`/`test_kraftstufe.py` (Kreis-Abbruch provider-seitig abgedeckt).
 - **1.96.0 (Werkzeuglimit ganz weg):** `config.conversation.agent_runden` 40 -> 0 (unbegrenzt, wie der
   Haupt-Loop `max_werkzeug_runden=0`). Helfer-Agenten (`brain.run_agent`) arbeiten jetzt bis fertig; bei 0
   bleibt `hit_limit` False -> kein erzwungener Abschlussbericht, `run_agent` liefert `last_text`. Bremse

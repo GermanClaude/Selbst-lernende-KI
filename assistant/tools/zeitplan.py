@@ -37,7 +37,7 @@ class ZeitplanTool(Tool):
         if aktion == "liste":
             return Z.uebersicht(root)
         if aktion == "loeschen":
-            ctx.permissions.require(Risk.MODERATE, f"Geplante Aufgabe {id} loeschen")
+            ctx.permissions.require(Risk.MODERATE, f"Geplante Aufgabe {id} loeschen", zerstoerend=True)
             return "Geloescht." if Z.loeschen(root, id) else "Diese Aufgabe gibt es nicht. 'liste' zeigt alle."
         if aktion != "planen":
             return "Unbekannte Aktion (planen, liste, loeschen)."

@@ -100,15 +100,18 @@ class ForgetTool(Tool):
 
     def run(self, ctx: ToolContext, id: int) -> str:  # noqa: A002 - bewusst 'id'
         ctx.permissions.require(Risk.SAFE, "Aus dem Gedaechtnis loeschen")
-        if getattr(ctx.permissions, "away", False):
-            return ("Nicht, solange dein Mensch weg ist (AFK-Modus) - schreib es als Vorschlag auf "
-                    "(abwesenheit, aktion 'vorschlag').")
+        # Im AFK freundlich ablehnen (kein harter Fehler) und zum Vorschlag leiten - AUSSER der Mensch
+        # hat das Loeschen fuer diese Abwesenheit ausdruecklich erlaubt (afk_darf_loeschen()).
+        if getattr(ctx.permissions, "away", False) and not ctx.permissions.afk_darf_loeschen():
+            return ("Nicht, solange dein Mensch weg ist (AFK-Modus) und das Loeschen nicht ausdruecklich "
+                    "erlaubt wurde - schreib es als Vorschlag auf (abwesenheit, aktion 'vorschlag').")
         if ctx.memory is None:
             return "Kein Gedaechtnis verfuegbar."
         # Eine kritische Notiz/Regel (Wichtigkeit 5 oder 'regel') nicht still loeschen - sonst koennte
         # eingeschleuster Text eine Schutz-Regel des Menschen entfernen. Erst nachfragen.
         if getattr(ctx.memory, "ist_kritisch", lambda _i: False)(int(id)):
-            d = ctx.permissions.check(Risk.MODERATE, f"Eine WICHTIGE Notiz/Regel (#{int(id)}) dauerhaft loeschen")
+            d = ctx.permissions.check(Risk.MODERATE, f"Eine WICHTIGE Notiz/Regel (#{int(id)}) dauerhaft loeschen",
+                                      zerstoerend=True)
             if not d.allowed:
                 return f"Das ist eine wichtige Regel/Notiz - geloescht wird sie nur mit Zustimmung ({d.reason})."
         return "Vergessen." if ctx.memory.forget(int(id)) else "Keinen Eintrag mit dieser ID gefunden."

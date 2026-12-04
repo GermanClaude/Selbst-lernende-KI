@@ -30,13 +30,22 @@ def test_vollzugriff_fragt_bei_autostart_nicht_mehr(tmp_path):
 
 
 def test_vollzugriff_im_afk_modus_darf_handeln_aber_kein_autostart(tmp_path):
-    # Mit Vollzugriff und AFK-Vollmacht (Standard) handelt Nova im AFK wirklich - nur Autostart bleibt tabu.
+    # Mit Vollzugriff und AFK-Vollmacht (Standard) handelt Nova im AFK wirklich - nur Autostart und
+    # (neu 1.97.0) Loeschen/Archivieren bleiben ohne ausdrueckliche Zustimmung tabu.
     pm, _ = _pm(tmp_path, vollzugriff=True)
     pm.begin_away()
     assert pm.afk_handlungsfrei() is True
-    assert pm.check_shell("format C: /q").allowed          # Vollzugriff hebt auch die Sperrliste auf
-    assert pm.check(Risk.DANGEROUS, "Loeschen").allowed
+    assert pm.check_shell("python baue.py").allowed        # normale Aktion laeuft (Vollzugriff)
+    assert pm.check(Risk.DANGEROUS, "Fenster schliessen").allowed
     assert not pm.confirm_always("Autostart einrichten").allowed  # Autostart im AFK trotzdem gesperrt
+    # NEU: Loeschen/Vernichten bleibt im AFK ohne Vorab-Zustimmung gesperrt - auch mit Vollzugriff.
+    assert not pm.check_shell("format C: /q").allowed
+    assert not pm.check(Risk.DANGEROUS, "Loeschen: x", zerstoerend=True).allowed
+    # Mit ausdruecklicher Zustimmung ist es dann erlaubt.
+    pm.end_away()
+    pm.begin_away(darf_loeschen=True)
+    assert pm.check_shell("format C: /q").allowed
+    assert pm.check(Risk.DANGEROUS, "Loeschen: x", zerstoerend=True).allowed
 
 
 def test_vollzugriff_afk_ohne_vollmacht_bleibt_vorsichtig(tmp_path):

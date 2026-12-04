@@ -6132,6 +6132,7 @@
     if (AFK_BUD.some(([v]) => v === last)) { afkOwn.value = ''; afkPickBud(last, false); }
     else { afkOwn.value = String(last).replace('.', ','); afkPickBud(-1, false); }
     byId('afk-bud-free').hidden = state.kostenlos !== true;
+    const afkDel = byId('afk-del'); if (afkDel) afkDel.checked = false;  // Zustimmung ist pro Abwesenheit, nie vorangekreuzt
     afkErr.hidden = true;
     afkSending(false);
     byId('afk-sub').textContent = 'Du bist weg – ich arbeite allein weiter und berichte dir, wenn du zurück bist.';
@@ -6187,7 +6188,8 @@
     }
     afkRemember(budget);
     afkSending(true);
-    const r = await post('/api/afk', { action: 'start', auftrag: afkTask.value.trim(), minuten, budget });
+    const darfLoeschen = !!(byId('afk-del') && byId('afk-del').checked);
+    const r = await post('/api/afk', { action: 'start', auftrag: afkTask.value.trim(), minuten, budget, darf_loeschen: darfLoeschen });
     if (amodal.hidden) { // inzwischen geschlossen (z.B. KI beendet)
       afk.sending = false;
       if (r.ok) afkTask.value = '';

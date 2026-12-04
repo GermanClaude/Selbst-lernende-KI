@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.97.0 – 2026-12-04
+
+- **Nachts durcharbeiten – jetzt wirklich ohne Werkzeuglimit.** Wenn ich im Abwesend-Modus (AFK) für dich über Nacht arbeite, hatte ich bisher pro Arbeitsschritt eine feste Obergrenze, wie viele Werkzeug-Schritte ich machen darf. War eine Aufgabe größer, blieb ich mittendrin stecken – und konnte am Ende sogar das geplante **Herunterfahren nicht mehr ausführen**. Das ist jetzt vorbei: Im AFK-Modus nutze ich **unbegrenzt viele Werkzeuge** pro Arbeitsschritt. Gebremst werde ich nur noch durch die **Zeit** und das **Budget**, die du beim Start festlegst (beides überwache ich laufend). So kann ich eine lange Nachtschicht am Stück zu Ende bringen und mich – oder auf Wunsch den ganzen PC – danach zuverlässig herunterfahren.
+- **Notbremse gegen Im-Kreis-Drehen.** Damit „unbegrenzt" nicht heißt „bis zum Morgengrauen im Kreis", habe ich jetzt eine echte Notbremse: Wenn ich denselben Schritt mit demselben Ergebnis immer und immer wieder mache, **stoppe ich diesen Schritt von selbst** (vorher gab es nur einen Hinweis, aber kein Anhalten). So frisst ein hängengebliebener Vorgang nachts weder deine Zeit noch dein Budget.
+- **Taskleiste und wichtige Fenster sind jetzt tabu.** Ich kann den Windows-Explorer (= deine **Taskleiste**), die Windows-Oberfläche und die **Claude-App** nicht mehr aus Versehen beenden oder wegklicken. Solche Programme lasse ich in Ruhe – nur so etwas wie ein echtes hängendes Fremdprogramm beende ich noch.
+- **Im AFK lösche und archiviere ich nichts ohne deine ausdrückliche Erlaubnis.** Solange du weg bist, lösche oder archiviere ich **von mir aus gar nichts mehr** – auch nicht mit voller Vollmacht. Ich schreibe es dir stattdessen als Vorschlag auf. Nur wenn du es für diese Abwesenheit **ausdrücklich erlaubst** (neues Häkchen „Löschen/Archivieren erlauben" im AFK-Fenster), darf ich es wirklich tun. Das gilt für Dateien genauso wie für Lösch-Befehle.
+
 ## 1.96.0 – 2026-12-03
 
 - **Gar kein Werkzeuglimit mehr – auch meine Helfer dürfen so lange arbeiten, wie nötig.** Bei normalen Antworten gab es schon länger keine feste Obergrenze mehr für die Zahl der Arbeitsschritte. Jetzt gilt das auch für die kleinen **Helfer-Agenten**, die ich für Teilaufgaben starte: Sie arbeiten, bis sie fertig sind, statt nach einer festen Zahl Schritte abzubrechen. Die einzige Bremse bleibt meine Kreis-Erkennung (wenn ich denselben Schritt sinnlos wiederhole), und der **Stopp-Knopf** hält jederzeit sofort an.

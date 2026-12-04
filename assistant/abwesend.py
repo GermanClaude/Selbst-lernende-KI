@@ -169,8 +169,9 @@ class AfkSession:
     notes: list[str] = field(default_factory=list)
     proposals: list[str] = field(default_factory=list)
     questions: list[str] = field(default_factory=list)
-    max_tool_rounds: int = 25  # Werkzeug-Schritte pro Arbeitsschritt (begrenzt die Kosten eines Schritts)
+    max_tool_rounds: int = 0  # Werkzeug-Schritte pro Arbeitsschritt; 0 = unbegrenzt (gebremst wird ueber Zeit/Budget, nicht ueber die Werkzeuganzahl)
     autonom: bool = False       # volle AFK-Vollmacht: wirklich handeln statt nur vorschlagen
+    darf_loeschen: bool = False  # ausdrueckliche Vorab-Zustimmung: im AFK loeschen/archivieren erlaubt?
     done: str = ""
     ended: str = ""          # warum Schluss ist ("zurueck", "fertig", "zeit", "budget", "schritte", "fehler")
     limit_hit: str = ""      # vom Waechter mitten im Schritt erkannt ("zeit"/"budget")
@@ -360,7 +361,7 @@ def dauer_minuten(text, now: float | None = None) -> int | None:
 
 
 def settings_session(settings, auftrag: str = "", minutes: int | None = None, budget: float | None = None,
-                     start_eur: float = 0.0) -> AfkSession:
+                     start_eur: float = 0.0, darf_loeschen: bool | None = None) -> AfkSession:
     """Neue Sitzung mit den Grenzen aus [afk] (oder den Werten aus der App).
 
     minutes: None = Standard aus der Konfiguration (vorsichtige Schrittgrenze bleibt);
@@ -401,8 +402,9 @@ def settings_session(settings, auftrag: str = "", minutes: int | None = None, bu
         max_eur=clamp(budget if budget is not None else settings.max_euro, 0.01, 50.0, 1.0),
         max_rounds=max_rounds,
         pause_seconds=clamp(settings.pause_sekunden, 0.0, 600.0, 20.0),
-        max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 25), 1, 200, 25),
+        max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 0), 0, 200, 0),  # 0 = unbegrenzt
         start_eur=start_eur,
+        darf_loeschen=bool(getattr(settings, "darf_loeschen", False) if darf_loeschen is None else darf_loeschen),
     )
 
 

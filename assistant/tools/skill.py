@@ -54,7 +54,7 @@ class SkillTool(Tool):
             ctx.permissions.require(Risk.MODERATE, f"Fertigen Skill '{name}' dauerhaft einschalten")
             return sk.vorlage_aktivieren(root, name)[1]
         if aktion == "entfernen":
-            ctx.permissions.require(Risk.MODERATE, f"Skill '{name}' dauerhaft loeschen")
+            ctx.permissions.require(Risk.MODERATE, f"Skill '{name}' dauerhaft loeschen", zerstoerend=True)
             return "Skill geloescht." if sk.entfernen(root, name) else "Keinen Skill mit dem Namen gefunden."
         ctx.permissions.require(
             Risk.MODERATE,
