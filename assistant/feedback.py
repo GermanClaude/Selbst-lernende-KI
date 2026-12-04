@@ -508,17 +508,35 @@ def kennung(root: Any = None) -> str:
     return _stand_aendern(_wurzel(root), holen)
 
 
+def _system_zusatz(hardware: bool, software: bool) -> str:
+    """Ausfuehrliche System-Details (Bauteile / installierte Programme) als Textblock - nur mit
+    Zustimmung. Eigenes Modul, importiert erst hier (misst ggf. per PowerShell/Registry)."""
+    try:
+        from . import systeminfo
+        return systeminfo.zusatz_text(hardware=hardware, software=software)
+    except Exception:  # noqa: BLE001 - Details duerfen das Senden nie verhindern
+        return ""
+
+
 def baue_payload(kind: Any, stars: Any, text: Any, contact: Any, bilder: Any, trigger: Any,
-                 config, oeffentlich: Any = False, name: Any = None, hardware: Any = False) -> dict:
+                 config, oeffentlich: Any = False, name: Any = None, hardware: Any = False,
+                 software: Any = False, system_fn: Callable[[bool, bool], str] | None = None) -> dict:
     """Die Nachricht an das Apps-Skript. Wirft BildFehler (Bilder) oder FeedbackFehler (leer).
 
     kind: bewertung | feedback | bug | idee (auch lob/fehler/sonstiges/...; sonst feedback)
     stars: 1-5 oder None; text: bis 20000 Zeichen; contact: optional, bis 200 Zeichen
     bilder: Liste aus Bild, Bytes, Pfaden, data:-URLs oder {"name", "data"} (hoechstens 5)
     trigger: popup | menue
-    oeffentlich: Text (+ Name) als Rezension zeigen - nur mit Sternen; name: optional, bis 40 Zeichen"""
+    oeffentlich: Text (+ Name) als Rezension zeigen - nur mit Sternen; name: optional, bis 40 Zeichen
+    hardware/software: ausfuehrliche System-Details (Bauteile / installierte Programme) an den TEXT
+      anhaengen - nur mit Zustimmung. Bewusst im Text (nicht als eigenes Feld), damit sie die Mail
+      erreichen (das Apps-Skript verschickt den Text). system_fn(hardware, software)->str: fuer Tests."""
     sterne = _sterne(stars)
     inhalt = _STEUERZEICHEN.sub("", str(text if text is not None else "")).strip()[:MAX_TEXT]
+    if hardware is True or software is True:
+        zusatz = (system_fn or _system_zusatz)(hardware is True, software is True)
+        if zusatz and zusatz.strip():
+            inhalt = ((inhalt + "\n\n" + zusatz) if inhalt else zusatz)[:MAX_TEXT]
     kontakt = " ".join(_STEUERZEICHEN.sub(" ", str(contact or "")).split())[:MAX_KONTAKT]
     fertig = bilder_vorbereiten(bilder)
     if sterne is None and not inhalt and not fertig:
@@ -684,14 +702,15 @@ def naechste_rezension(root: Any = None, jetzt: datetime | None = None) -> datet
 
 def abschicken(config, kind: Any = "feedback", stars: Any = None, text: Any = "",
                contact: Any = None, bilder: Any = None, trigger: Any = "menue", *,
-               oeffentlich: Any = False, name: Any = None, hardware: Any = False,
-               stern_pflicht: bool = False,
+               oeffentlich: Any = False, name: Any = None, hardware: Any = False, software: Any = False,
+               stern_pflicht: bool = False, system_fn: Callable[[bool, bool], str] | None = None,
                post: Callable | None = None, fetch: Callable | None = None,
                jetzt: datetime | None = None) -> Ergebnis:
     """Alles in einem (fuer Server und Terminal): bauen, Ziel finden, senden, Plan merken.
 
     stern_pflicht=True: ohne Sterne wird abgelehnt (fuer das Feedback-Formular - auch bei Crash-Meldungen
-    soll zuerst bewertet werden). hardware=True: grobe System-/Hardware-Details mitsenden (Extra-Zustimmung).
+    soll zuerst bewertet werden). hardware=True: Bauteile-Details mitsenden; software=True: Liste der
+    installierten Programme mitsenden (beides nur mit Extra-Zustimmung, an den Text angehaengt).
     Ungueltige Eingaben/Bilder -> Ergebnis "abgelehnt" mit der Meldung (nichts gespeichert).
     Gesendet oder gespeichert zaehlt als "Feedback gegeben" (keine Nachfrage in naechster Zeit)."""
     root, jetzt = _wurzel(config), _jetzt(jetzt)
@@ -700,7 +719,8 @@ def abschicken(config, kind: Any = "feedback", stars: Any = None, text: Any = ""
         return Ergebnis("abgelehnt", "Bitte vergib zuerst Sterne (1-5) - auch bei einer Fehlermeldung.", "stern")
     try:
         payload = baue_payload(kind, stars, text, contact, bilder, trigger, config,
-                               oeffentlich=oeffentlich, name=name, hardware=hardware)
+                               oeffentlich=oeffentlich, name=name, hardware=hardware,
+                               software=software, system_fn=system_fn)
     except (BildFehler, FeedbackFehler) as exc:
         _log("abgelehnt", "ungueltig")
         return Ergebnis("abgelehnt", str(exc), "ungueltig")

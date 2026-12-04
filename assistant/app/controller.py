@@ -2558,16 +2558,20 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     self._afk = None
                 self._notice("AFK-Modus nicht gestartet \u2013 du bist ja noch da.", "afk")
                 self._state_changed()
-                return
-            if not session.ended:
-                session.ended = "fehler"
-            report = session.report()
-            with self._lock:
-                self._afk = None
-                self._afk_return = (session.started, report)
-            self._notice(report, "afk")
-            self._event({"type": "afk_report", "text": schoen(report), "reason": session.ended})
-            self._state_changed()
+            else:
+                # Kein 'return' im finally-Block: ein return hier wuerde eine durchlaufende
+                # Ausnahme aus dem try-Teil (z.B. aus run_session) verschlucken - Python 3.14
+                # warnt zu Recht davor. if/else hat dieselbe Ablauflogik, laesst Ausnahmen aber
+                # korrekt weiterlaufen.
+                if not session.ended:
+                    session.ended = "fehler"
+                report = session.report()
+                with self._lock:
+                    self._afk = None
+                    self._afk_return = (session.started, report)
+                self._notice(report, "afk")
+                self._event({"type": "afk_report", "text": schoen(report), "reason": session.ended})
+                self._state_changed()
 
     def _with_afk_hints(self, text: str, model_text: str | None) -> str | None:
         """Rueckkehr nach dem AFK-Modus: Bericht vor die Nachricht; 'bin jetzt weg': Hinweis."""

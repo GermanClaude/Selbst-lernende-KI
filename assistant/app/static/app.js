@@ -11400,6 +11400,8 @@
     fbPub.checked = false;
     fbName.value = '';
     byId('fb-name-row').hidden = true;
+    if (byId('fb-hw')) byId('fb-hw').checked = false;
+    if (byId('fb-sw')) byId('fb-sw').checked = false;
     fbTray.clear();
     fbErr.hidden = true;
     markStars(fbStars, 0);
@@ -11449,6 +11451,7 @@
     const body = HL.feedbackDaten({
       kind: fb.kind, stars: fb.stars, text: fbText.value, contact: fbContact.value, images: imgs, trigger: fb.trigger,
       public: fbPub.checked, name: fbName.value, hardware: (byId('fb-hw') || {}).checked === true,
+      software: (byId('fb-sw') || {}).checked === true,
     });
     if (fbPub.checked && !fb.stars) {
       fbError('Für eine öffentliche Bewertung brauche ich ein paar Sterne.', fbStars.querySelector('[tabindex="0"]'));

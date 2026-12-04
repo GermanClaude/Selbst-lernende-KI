@@ -963,6 +963,25 @@ def test_hardware_nur_mit_zustimmung():
     assert ohne["hw"] == "" and len(mit["hw"]) > 0
 
 
+def test_system_details_werden_an_den_text_angehaengt():
+    # Hardware/Software-Details landen im TEXT (nicht als eigenes Feld), damit sie die Mail erreichen.
+    cfg = SimpleNamespace(active_provider="x", active_model="y")
+    fake = lambda hw, sw: f"=== SYSTEM-DETAILS ===\nhw={hw} sw={sw}"
+    ohne = feedback.baue_payload("bug", 3, "Mein Text", "", [], "menue", cfg)
+    assert "SYSTEM-DETAILS" not in ohne["text"] and set(ohne) == set(_payload().keys())  # keine neuen Felder
+    mit = feedback.baue_payload("bug", 3, "Mein Text", "", [], "menue", cfg,
+                                hardware=True, software=True, system_fn=fake)
+    assert mit["text"] == "Mein Text\n\n=== SYSTEM-DETAILS ===\nhw=True sw=True"
+    assert set(mit) == set(ohne)  # weiterhin genau dieselben Payload-Felder
+
+
+def test_system_details_werden_mitgekuerzt():
+    cfg = SimpleNamespace(active_provider="x", active_model="y")
+    lang = lambda hw, sw: "Z" * (feedback.MAX_TEXT + 500)
+    mit = feedback.baue_payload("bug", 3, "kurz", "", [], "menue", cfg, software=True, system_fn=lang)
+    assert len(mit["text"]) == feedback.MAX_TEXT
+
+
 def test_oeffentliche_rezension_wird_moderiert(tmp_path):
     cfg = _cfg(tmp_path, adresse=URL)
     feedback.nutzung_hinzufuegen(21 * 60, root=tmp_path)

@@ -35,6 +35,31 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **1.100.0 (Feedback: Hardware-Bauteile + installierte Software mitsenden; + Bugfix return-im-finally):**
+  Owner-Wunsch 04.12.2026: Beim Feedback/Bug-Melden soll man mehr als Windows- und Nova-Version mitschicken
+  koennen - aus welchen Bauteilen der PC besteht UND welche Programme installiert sind, damit Fehler besser
+  nachstellbar sind.
+  - `assistant/systeminfo.py` (neu): `hardware_bericht(daten=None, lauf=None)` (Bauteile per EINEM PowerShell/
+    CIM-Aufruf `_PS_SYSTEM`: CPU, BaseBoard, PhysicalMemory-Riegel, VideoController, DiskDrive - bewusst OHNE
+    SerialNumber/IDs), `software_bericht(eintraege=None)` (installierte Programme aus den HKLM/HKCU-Uninstall-
+    Schluesseln via winreg, Gross/Klein-unabhaengig entdoppelt, alphabetisch, MAX_SOFTWARE=250), `zusatz_text(
+    hardware, software, hw_fn=, sw_fn=)` baut den anonymisierten Block (ueber `diagnose.anonymisieren`). Alles
+    degradiert freundlich; `daten`/`lauf`/`eintraege`/`hw_fn`/`sw_fn` sind Einspeispunkte fuer Tests (kein echter
+    PowerShell-/Registry-Zugriff in der Suite).
+  - `feedback.py`: `baue_payload(..., hardware=False, software=False, system_fn=None)` haengt den Block an den
+    TEXT an (NICHT als neues Feld) - das Apps-Skript (packaging/nova-feedback.gs) verschickt per Mail den Text,
+    das `hw`-Feld landet nur in der Tabellenspalte. So erreichen die Details den Entwickler wirklich; die genaue
+    Payload-Feldmenge bleibt unveraendert (test_payload_hat_genau_die_vereinbarten_felder). `abschicken(...)`
+    reicht `software`/`system_fn` durch. `_system_zusatz` importiert systeminfo erst zur Laufzeit.
+  - Controller `feedback_send` (controller_dienste.py): `software=data.get("software") is True` zusaetzlich an
+    `abschicken` (server.py NICHT angefasst - Route reicht den ganzen Body an den Controller).
+  - Oberflaeche: `index.html` Haken `fb-hw` (jetzt "Hardware-Details": Prozessor/Mainboard/RAM/Grafik/Platten)
+    + neuer Haken `fb-sw` ("Installierte Programme"). `helfer.js` feedbackDaten gibt `software` mit; `app.js`
+    submitFeedback liest `fb-sw`, fbReset setzt beide zurueck.
+  - Bugfix nebenbei: `controller._run_afk` hatte ein `return` im `finally` (konnte Ausnahmen aus run_session
+    verschlucken, Python-3.14-SyntaxWarning) -> in if/else umgebaut (gleiche Ablauflogik, Ausnahmen laufen weiter).
+  - Tests: `tests/test_systeminfo.py` (Hardware/Software/Zusammenbau/Anonymisierung/Grenzen, kein Seriennummern-
+    Abruf) + in `tests/test_feedback.py` zwei Tests (Details an den Text angehaengt, Feldmenge bleibt; Kuerzung).
 - **1.99.0 (Folgefehler-Kontrolle):** Owner-Wunsch 04.12.2026: Nach einer Reparatur soll Nova nicht einfach
   "erledigt" denken, sondern pruefen, ob Folgefehler entstanden sind / Verwandtes noch klemmt (Owner-Beispiel:
   Discord startet ueber Desktop, aber ueber die Taskleiste kommt ein Quickstart-Fehler). Umschaltbar und an die

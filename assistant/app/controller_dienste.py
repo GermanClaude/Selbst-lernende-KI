@@ -212,8 +212,8 @@ class DiensteMixin:
                 text=str(data.get("text") or ""), contact=str(contact) if contact else None,
                 bilder=images or None, trigger=str(data.get("trigger") or "menue"),
                 oeffentlich=data.get("public") is True, name=str(data.get("name") or "")[:200],
-                hardware=data.get("hardware") is True, stern_pflicht=True,
-                post=self._feedback_post, fetch=self._feedback_fetch)
+                hardware=data.get("hardware") is True, software=data.get("software") is True,
+                stern_pflicht=True, post=self._feedback_post, fetch=self._feedback_fetch)
         finally:
             self._feedback_lock.release()
         if ergebnis.ok:

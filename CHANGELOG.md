@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.100.0 – 2026-12-04
+
+- **Beim Feedback kann ich dir jetzt deine Technik-Daten mitschicken – für bessere Fehlersuche.** Bisher sah der Entwickler bei einer Rückmeldung nur deine Windows- und Nova-Version. Das reicht oft nicht, um einen Fehler nachzuvollziehen. Im Feedback-Fenster gibt es darum zwei neue Haken (beide freiwillig, standardmäßig aus):
+  - **Hardware-Details mitsenden:** aus welchen Bauteilen dein PC besteht – Prozessor, Mainboard, RAM-Riegel, Grafikkarte und Festplatten. **Ohne Seriennummern, ohne Geräte-IDs, ohne deinen Namen.**
+  - **Installierte Programme mitsenden:** eine Liste deiner installierten Software. Das hilft, Konflikte mit anderen Programmen zu finden.
+  - Beides hängt sich unten an deinen Feedback-Text an, damit der Entwickler es wirklich sieht – und wird vorher automatisch bereinigt (Benutzernamen, E-Mail-Adressen und Telefonnummern werden entfernt).
+- **Kleiner interner Fehler behoben:** An einer Stelle (im Abwesend-/AFK-Ablauf) konnte ein Programmfehler unbemerkt verschluckt werden. Das ist jetzt sauber – Fehler werden wieder richtig gemeldet, statt still unterzugehen.
+
 ## 1.99.0 – 2026-12-04
 
 - **Ich denke eine Reparatur jetzt zu Ende – und schaue nach Folgefehlern.** Wenn ich etwas für dich behoben habe, hake ich nicht mehr einfach „erledigt" ab, sondern prüfe, ob durch die Reparatur **an anderer Stelle etwas neu kaputtgegangen ist** oder Verwandtes noch klemmt. Beispiel: Ein Programm startet über das Desktop-Symbol, aber über die **Taskleiste** kommt ein Fehler – so etwas fällt mir jetzt auf, weil ich es auf mehreren Wegen ausprobiere, statt nur den einen gemeldeten Punkt zu prüfen.
