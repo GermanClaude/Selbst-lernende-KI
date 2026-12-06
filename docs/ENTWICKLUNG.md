@@ -16,6 +16,30 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail-Client Stufe 2: Entwerfen/Senden + Aufraeumen + Einschaetzung (06.12.2026) - v1.120.0:**
+  - **Kontext:** `assistant/mailclient.py` war Stufe 1 (nur IMAP-LESEN, read-only). Backlog nannte den
+    vollwertigen Mail-Client "die groesste Luecke". Stufe 2 schliesst Senden/Aufraeumen - rein in der
+    selbststaendigen Modulschicht + duenne Controller-Methoden, keine Aenderung an Updater/Hot-Path.
+  - **Senden (SMTP):** `senden()` (STARTTLS 587 / SSL 465, Login nur zum Verschicken, Passwort nie
+    zurueckgegeben), `entwurf()` baut nur eine Vorschau. Netz-Teil `_smtp_verbinden` ist in Tests
+    ersetzbar (Fake-SMTP). **Senden/Verschieben wird NUR nach ausdruecklicher Bestaetigung aufgerufen**
+    (Rueckfrage sitzt in Controller/Oberflaeche - das Modul fuehrt nur aus). Antwort setzt In-Reply-To/References.
+  - **Einschaetzung (rein, aus Kopfzeilen):** `ist_werbung` (List-Unsubscribe, Precedence bulk,
+    Auto-Submitted, X-Spam-Flag, noreply/newsletter-Absender, Werbe-Betreff) und `wichtigkeit`/`ist_wichtig`
+    (direkt an mich + Signalwort Rechnung/Frist/Termin ... , echter Absendername; Werbung zieht ab). `nachrichten()`
+    liefert jetzt je Mail `werbung`/`wichtig`; Fetch-Kopffelder um TO/LIST-UNSUBSCRIBE/PRECEDENCE/AUTO-SUBMITTED/
+    X-SPAM-FLAG erweitert (ein Roundtrip, weiter read-only).
+  - **Aufraeumen:** `verschieben()` / `in_papierkorb()` (COPY + STORE \\Deleted + EXPUNGE; Papierkorb-Ordner
+    per `papierkorb_name` aus der Ordnerliste erkannt). `ordner()` nutzt jetzt geteiltes `_ordner_namen(conn)`.
+  - **Controller:** neue Methoden `mail_entwurf`, `mail_senden`, `mail_aufraeumen` neben dem bestehenden
+    Mail-Cluster (`assistant/app/controller.py`). Keine Signaturaenderung an `nachrichten()` (Adresse fuers
+    "direkt an mich" kommt aus dem Konto).
+  - **Sicherheit:** Umlaute im .py per \\u-Escape (ASCII-Quelltext); Konten/Passwoerter nur lokal in
+    `config/mail-konten.json` (gitignored), nie ans Modell. Kein Auto-Senden, kein Auto-Loeschen.
+  - **OFFEN (Oberflaeche):** Verfassen-Fenster + "Werbung in den Papierkorb"-Knopf im Mail-Panel (app.js) -
+    bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit.
+  - **Tests:** `tests/test_mailclient.py` (21 gruen) - Fake-SMTP (senden/entwurf/fehler), Werbung/Wichtig-Heuristik,
+    Fake-IMAP-schreibend (verschieben/in_papierkorb: COPY/STORE/EXPUNGE), Controller Stufe 2.
 - **Quellcode-Update-Signatur: Inhalt statt Zipball-Bytes (06.12.2026) - v1.119.0:**
   - **Bug (aus der 1.117.0-Diagnose):** `_install_source` prüfte die Signatur gegen die Zipball-BYTES; die
     Signatur gilt aber dem deterministischen Inhalts-Hash (`update_signieren --art inhalt`). GitHubs Zipball

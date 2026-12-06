@@ -3332,6 +3332,43 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         m["ok"] = True
         return m
 
+    # -- Mail-Client Stufe 2 (Entwerfen/Senden, Aufraeumen) --------------------------
+    def mail_entwurf(self, konto_id, an="", betreff="", text="", cc="") -> dict:
+        """Entwurf zum Ansehen bauen (nichts gesendet) - Grundlage fuer die Bestaetigung vor dem Senden."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        e = mailclient.entwurf(konto, an, betreff, text, cc=cc)
+        e["ok"] = True
+        return e
+
+    def mail_senden(self, konto_id, an="", betreff="", text="", cc="", antwort_auf=None) -> dict:
+        """Eine Mail senden. Wird NUR nach ausdruecklicher Bestaetigung des Menschen aufgerufen -
+        die KI sendet nie von sich aus."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        return mailclient.senden(konto, an, betreff, text, cc=cc, antwort_auf=antwort_auf)
+
+    def mail_aufraeumen(self, konto_id, uids, ordner="INBOX", ziel=None) -> dict:
+        """Ausgewaehlte Mails (z.B. als Werbung erkannte) in den Papierkorb oder einen Zielordner
+        verschieben. Wird NUR nach ausdruecklicher Bestaetigung aufgerufen."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            if ziel:
+                return mailclient.verschieben(konto, uids, str(ziel), quelle=ordner or "INBOX")
+            return mailclient.in_papierkorb(konto, uids, quelle=ordner or "INBOX")
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""

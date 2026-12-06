@@ -54,8 +54,17 @@ Legende:
   Funktion. Soll ich einen Instagram-DM-Kanal bauen (analog Telegram/handy.py)? Erst klaeren.
 - Bilder + Sprachnachrichten auf WhatsApp/Telegram: Bilder analysieren und Sprachnachrichten anhören
   können (bis zu großer bzw. unbegrenzter Länge).
-- Vollwertiger Mail-Client: Bis zu 10 Postfächer, zusammenfassen/entwerfen/senden, Ordner, Werbung
-  aufräumen, wichtige Mails hervorheben - die größte Lücke.
+- [TEILWEISE 2026-12-06 - v1.120.0] Vollwertiger Mail-Client: Bis zu 10 Postfächer, zusammenfassen/
+  entwerfen/senden, Ordner, Werbung aufräumen, wichtige Mails hervorheben - die größte Lücke.
+  GEMACHT (Stufe 2, assistant/mailclient.py): Entwerfen + Senden per SMTP (mailclient.senden/entwurf,
+  STARTTLS/SSL, Passwort bleibt lokal) - gesendet wird NUR nach ausdrücklicher Bestätigung, nie von selbst;
+  Werbung/Newsletter je Mail erkennen (ist_werbung) und per in_papierkorb/verschieben aufräumen (auch nur
+  nach Bestätigung); wichtige Mails hervorheben (ist_wichtig: direkt an mich + Signalwort). Mehrere Konten
+  gehen schon (Stufe 1). Controller: mail_entwurf/mail_senden/mail_aufraeumen. Test: test_mailclient.py (21).
+  "Zusammenfassen" = das Modell fasst den gelieferten Volltext zusammen (liest mailclient.nachricht).
+  OFFEN: die Oberfläche dazu (Verfassen-Fenster, "Werbung in den Papierkorb"-Knopf im Mail-Panel/app.js) -
+  bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit. Ordner-VERWALTUNG
+  (anlegen/umbenennen) noch offen - Lesen/Verschieben geht.
 - OTP Stufe 2: Echte IMAP-Postfächer anbinden und Einmalcodes eng begrenzt automatisch einsetzen
   (nie bei Geld/Konto/Passwort-Reset); bisher nur aus der Wegwerf-Mail.
 - Anrufe Rechner <-> Handy: Zweiweg-Anrufe per WebRTC + Push; bisher nur ausgehende Telefonanrufe.

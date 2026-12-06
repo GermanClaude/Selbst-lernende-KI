@@ -124,3 +124,182 @@ def test_controller_mail(tmp_path, monkeypatch):
         assert n["ok"] and n["nachrichten"][0]["otp"] == "123456"
     finally:
         ctl.shutdown()
+
+
+# ================================================================== Stufe 2: Senden / Aufraeumen
+def _msg(roh: str):
+    from email import message_from_string
+    return message_from_string(roh)
+
+
+# ------------------------------------------------------------------ Einschaetzung (rein)
+def test_ist_werbung_erkennt_massenmail():
+    assert mailclient.ist_werbung(_msg(
+        "From: Shop <service@shop.de>\r\nSubject: Angebot\r\nList-Unsubscribe: <http://x>\r\n\r\n")) is True
+    assert mailclient.ist_werbung(_msg(
+        "From: noreply@bank.de\r\nSubject: Hinweis\r\n\r\n")) is True
+    assert mailclient.ist_werbung(_msg(
+        "From: Verteiler <x@y.de>\r\nPrecedence: bulk\r\nSubject: Info\r\n\r\n")) is True
+    # echte, persoenliche Mail -> keine Werbung
+    assert mailclient.ist_werbung(_msg(
+        "From: Anna <anna@firma.de>\r\nSubject: Mittagessen?\r\n\r\n")) is False
+
+
+def test_wichtig_erkennt_persoenlich_mit_signalwort():
+    amt = _msg("From: Amt <sachbearbeiter@amt.de>\r\nTo: max@gmx.de\r\nSubject: Ihre Rechnung - Frist\r\n\r\n")
+    assert mailclient.ist_wichtig(amt, "max@gmx.de") is True
+    # Newsletter ist nie "wichtig", auch mit Reizwort im Betreff
+    newsletter = _msg("From: Shop <news@shop.de>\r\nList-Unsubscribe: <http://x>\r\nSubject: Rechnung sparen\r\n\r\n")
+    assert mailclient.ist_wichtig(newsletter, "max@gmx.de") is False
+
+
+class FakeIMAPFlags:
+    def select(self, ordner, readonly=False):
+        return ("OK", [b"2"])
+    def uid(self, befehl, *args):
+        if befehl.upper() == "SEARCH":
+            return ("OK", [b"1 2"])
+        if befehl.upper() == "FETCH":
+            werbung = (b"From: Shop <news@shop.de>\r\nSubject: Rabatt\r\nList-Unsubscribe: <http://x>\r\n"
+                       b"Date: Mon, 01 Dec 2026 09:00:00 +0000\r\n\r\n")
+            wichtig = (b"From: Amt <s@amt.de>\r\nTo: max@gmx.de\r\nSubject: Ihre Rechnung Frist\r\n"
+                       b"Date: Mon, 01 Dec 2026 12:00:00 +0000\r\n\r\n")
+            return ("OK", [(b"1 (UID 1 FLAGS () BODY[] {1}", werbung), b")",
+                           (b"2 (UID 2 FLAGS () BODY[] {1}", wichtig), b")"])
+        return ("OK", [b""])
+    def logout(self):
+        return ("BYE", [b""])
+
+
+def test_nachrichten_kennzeichnet_werbung_und_wichtig():
+    liste = mailclient.nachrichten({"email": "max@gmx.de", "host": "x"}, "INBOX", 25,
+                                   verbinden=lambda k: FakeIMAPFlags())
+    nach_uid = {m["uid"]: m for m in liste}
+    assert nach_uid["1"]["werbung"] is True and nach_uid["1"]["wichtig"] is False
+    assert nach_uid["2"]["wichtig"] is True and nach_uid["2"]["werbung"] is False
+
+
+# ------------------------------------------------------------------ Senden (Fake-SMTP)
+class FakeSMTP:
+    def __init__(self):
+        self.sent = []
+        self.eingeloggt = None
+    def login(self, user, pw):
+        self.eingeloggt = (user, pw)
+    def send_message(self, msg):
+        self.sent.append(msg)
+    def quit(self):
+        pass
+
+
+def test_senden_baut_und_schickt():
+    fake = FakeSMTP()
+    konto = {"email": "max@gmx.de", "name": "Max", "smtp_host": "mail.gmx.net",
+             "user": "max@gmx.de", "passwort": "pw"}
+    r = mailclient.senden(konto, "a@b.de, c@d.de", "Hallo", "Text hier", cc="e@f.de",
+                          verbinden=lambda k: fake)
+    assert r["ok"] is True
+    assert r["an"] == ["a@b.de", "c@d.de"] and r["cc"] == ["e@f.de"]
+    assert len(fake.sent) == 1
+    msg = fake.sent[0]
+    assert msg["Subject"] == "Hallo"
+    assert "max@gmx.de" in msg["From"] and msg["To"] == "a@b.de, c@d.de" and msg["Cc"] == "e@f.de"
+    assert "Text hier" in msg.get_content()
+    assert "pw" not in str(r)          # Passwort nie in der Antwort
+
+
+def test_senden_ohne_empfaenger_oder_smtp():
+    assert mailclient.senden({"email": "x@y.de", "smtp_host": "h"}, "keine-adresse", "B", "T",
+                             verbinden=lambda k: FakeSMTP())["ok"] is False
+    assert mailclient.senden({"email": "x@y.de"}, "a@b.de", "B", "T",
+                             verbinden=lambda k: FakeSMTP())["ok"] is False   # kein SMTP hinterlegt
+
+
+def test_senden_meldet_netzfehler():
+    def kaputt(k):
+        raise OSError("timed out")
+    r = mailclient.senden({"email": "x@y.de", "smtp_host": "h"}, "a@b.de", "B", "T", verbinden=kaputt)
+    assert r["ok"] is False and "Zeit" in r["error"]
+
+
+def test_entwurf_baut_vorschau_ohne_senden():
+    e = mailclient.entwurf({"email": "x@y.de"}, ["a@b.de"], "Betreff", "Inhalt", cc="c@d.de")
+    assert e["von"] == "x@y.de" and e["an"] == ["a@b.de"] and e["cc"] == ["c@d.de"]
+    assert e["betreff"] == "Betreff" and e["text"] == "Inhalt"
+
+
+# ------------------------------------------------------------------ Aufraeumen (Fake-IMAP, schreibend)
+class FakeIMAPWrite:
+    def __init__(self):
+        self.calls = []
+        self.selected = None
+    def select(self, ordner, readonly=False):
+        self.selected = (ordner, readonly)
+        return ("OK", [b"2"])
+    def uid(self, befehl, *args):
+        self.calls.append((befehl.upper(), args))
+        return ("OK", [b""])
+    def expunge(self):
+        self.calls.append(("EXPUNGE", ()))
+        return ("OK", [b""])
+    def list(self):
+        return ("OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren) "/" "Trash"'])
+    def logout(self):
+        return ("BYE", [b""])
+
+
+def test_verschieben_kopiert_markiert_expunged():
+    fake = FakeIMAPWrite()
+    r = mailclient.verschieben({"host": "x"}, ["1", "2"], "Archiv", verbinden=lambda k: fake)
+    assert r["ok"] and r["verschoben"] == 2 and r["ziel"] == "Archiv"
+    assert fake.selected == ("INBOX", False)          # NICHT readonly - wir veraendern
+    assert [c[0] for c in fake.calls] == ["COPY", "STORE", "EXPUNGE"]
+    assert fake.calls[0] == ("COPY", ("1,2", "Archiv"))
+    assert fake.calls[1][1] == ("1,2", "+FLAGS", r"(\Deleted)")
+
+
+def test_in_papierkorb_findet_trash():
+    fake = FakeIMAPWrite()
+    r = mailclient.in_papierkorb({"host": "x"}, ["5"], verbinden=lambda k: fake)
+    assert r["ok"] and r["ziel"] == "Trash"
+    assert fake.calls[0] == ("COPY", ("5", "Trash"))
+
+
+def test_verschieben_ohne_uids_macht_nichts():
+    assert mailclient.verschieben({"host": "x"}, [], "Archiv", verbinden=lambda k: FakeIMAPWrite()) == \
+        {"ok": True, "verschoben": 0}
+
+
+# ------------------------------------------------------------------ Controller Stufe 2
+def test_controller_mail_entwurf_senden_aufraeumen(tmp_path, monkeypatch):
+    from assistant.app.controller import AppController
+
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    ctl = AppController(cfg, lambda *_: None)
+    try:
+        monkeypatch.setattr(mailclient, "test_verbindung", lambda k, verbinden=None: {"ok": True})
+        z = ctl.mail_konto_hinzufuegen(adresse="max@gmx.de", passwort="pw", name="GMX")
+        kid = z["konten"][0]["id"]
+        # Entwurf (nichts gesendet)
+        e = ctl.mail_entwurf(kid, an="a@b.de", betreff="Hi", text="Text")
+        assert e["ok"] and e["an"] == ["a@b.de"] and e["betreff"] == "Hi"
+        # Senden (SMTP gefaked)
+        gesendet = {}
+
+        def fake_senden(konto, an, betreff="", text="", cc="", antwort_auf=None):
+            gesendet.update({"an": an, "betreff": betreff})
+            return {"ok": True, "an": [an], "betreff": betreff}
+        monkeypatch.setattr(mailclient, "senden", fake_senden)
+        r = ctl.mail_senden(kid, an="a@b.de", betreff="Hi", text="Text")
+        assert r["ok"] and gesendet["betreff"] == "Hi"
+        # Aufraeumen -> Papierkorb (gefaked)
+        monkeypatch.setattr(mailclient, "in_papierkorb",
+                            lambda konto, uids, quelle="INBOX", verbinden=None:
+                            {"ok": True, "verschoben": len(uids), "ziel": "Trash"})
+        a = ctl.mail_aufraeumen(kid, ["1", "2"])
+        assert a["ok"] and a["verschoben"] == 2
+        # unbekanntes Konto -> sauberer Fehler, kein Absturz
+        assert ctl.mail_senden("gibtsnicht", an="a@b.de")["ok"] is False
+    finally:
+        ctl.shutdown()

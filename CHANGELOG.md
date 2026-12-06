@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.120.0 – 2026-12-06
+
+- **Mail-Client Stufe 2: schreiben, senden und aufräumen.** Bisher konnte Nova deine echten Postfächer nur **lesen**. Jetzt kann sie auch:
+  - **Mails entwerfen und senden** (über den Postausgang/SMTP deines Kontos). Wichtig: Gesendet wird **nur, wenn du es ausdrücklich bestätigst** – Nova zeigt dir vorher den fertigen Entwurf (Empfänger, Betreff, Text) und schickt ihn erst auf dein „Senden". Sie verschickt **nie** von sich aus etwas. Antworten behalten den Gesprächsfaden (In-Reply-To).
+  - **Werbung/Newsletter erkennen und aufräumen.** Nova schätzt je Mail ein, ob es **Werbung/Massenmail** ist (an Merkmalen wie „Abmelden"-Kopfzeile, typischen Absendern und Betreffs) – damit du Newsletter gebündelt in den Papierkorb schieben kannst. Auch das Verschieben/Löschen passiert **nur nach deiner Bestätigung**.
+  - **Wichtiges hervorheben.** Persönliche Mails, die **direkt an dich** gehen und ein Signalwort wie *Rechnung, Frist, Termin, Vertrag* tragen, werden als **wichtig** markiert, Werbung dagegen abgewertet – so geht das Dringende in der Flut nicht unter.
+  - Mehrere Postfächer werden weiter unterstützt; Passwörter bleiben lokal und verlassen das Gerät nie (nur zum Anmelden am Server). (Die Ein-/Ausgabe-Oberfläche dafür folgt; die Funktionen stehen bereits bereit.)
+
 ## 1.119.0 – 2026-12-06
 
 - **Quellcode-Updates werden wieder korrekt geprüft** (betrifft nur Installationen aus dem Quellcode – Cloud, Termux, Git –, **nicht** die KI.exe). Bisher verglich Nova die Update-Signatur mit der ZIP-Datei, die GitHub beim Herunterladen packt – die lässt sich aber nicht vorab exakt vorhersagen (GitHub hängt eine wechselnde Kennung an den obersten Ordner). Darum gilt die Signatur dem **Inhalt** des Updates, nicht der ZIP-Hülle. Genau das prüft Nova jetzt: Nach dem Entpacken (in einen geschützten Zwischenordner) wird der Inhalts-Fingerabdruck gegen die Signatur geprüft – weiterhin **bevor** irgendetwas an der Installation verändert wird. So funktionieren signierte Quellcode-Updates wieder, ohne dass der Schutz nachlässt: Ein untergeschobenes oder verändertes Update fällt weiter durch. (Die KI.exe prüft unverändert ihre Programmdatei selbst – sie war nie betroffen.)

@@ -1,14 +1,23 @@
-"""Mail-Client Stufe 1: echte Postfaecher per IMAP LESEN (mehrere Konten, App-Passwort).
+"""Mail-Client: echte Postfaecher per IMAP lesen UND (Stufe 2) entwerfen, senden, aufraeumen.
 
-Bewusst **nur Lesen** - diese Stufe loescht nichts, verschiebt nichts, sendet nichts und markiert
-auch nichts als gelesen (alle Zugriffe mit BODY.PEEK). Senden/Aufraeumen kommt in einer spaeteren
-Stufe und fragt dann jedes Mal vorher nach.
+Stufe 1 (Lesen) ist read-only: markiert nichts als gelesen (BODY.PEEK), aendert nichts.
+Stufe 2 fuegt hinzu:
+  * Entwerfen + Senden per SMTP (`entwurf`, `senden`). Gesendet wird NUR, wenn der Mensch es
+    ausdruecklich bestaetigt - die KI sendet nie von sich aus. `senden` ist die ausfuehrende
+    Schicht; die Rueckfrage sitzt eine Ebene hoeher (Controller/Oberflaeche).
+  * Aufraeumen: ausgewaehlte Mails verschieben / in den Papierkorb (`verschieben`,
+    `in_papierkorb`) - ebenfalls nur nach Bestaetigung.
+  * Einschaetzung je Nachricht: `werbung` (Newsletter/Massenmail) und `wichtig` (persoenlich,
+    an mich, mit Signalwort wie Rechnung/Frist) - rein aus den Kopfzeilen, damit die Oberflaeche
+    Werbung buendeln und Wichtiges hervorheben kann.
 
 Konten liegen lokal in `config/mail-konten.json` (per .gitignore ausgeschlossen, nie im Repo, nie
-ans Modell). Das App-Passwort wird nur zum Anmelden am IMAP-Server benutzt und nie zurueckgegeben.
+ans Modell). Das (App-)Passwort wird nur zum Anmelden am IMAP-/SMTP-Server benutzt und nie
+zurueckgegeben.
 
-Die Logik ist so geschnitten, dass die Netz-Teile (`_verbinden`) in Tests durch ein Fake-IMAP
-ersetzt werden koennen; das Parsen (Presets, Kopfzeilen, Body) ist rein.
+Die Logik ist so geschnitten, dass die Netz-Teile (`_verbinden`, `_smtp_verbinden`) in Tests durch
+ein Fake ersetzt werden koennen; das Parsen und die Einschaetzung (Presets, Kopfzeilen, Body,
+Werbung/Wichtig) sind rein.
 """
 from __future__ import annotations
 
@@ -18,8 +27,10 @@ import email.utils
 import imaplib
 import json
 import re
+import smtplib
 import ssl
 import uuid
+from email.message import EmailMessage
 from pathlib import Path
 
 _DATEI = "mail-konten.json"
@@ -191,7 +202,66 @@ _META = re.compile(rb"UID\s+(\d+)", re.I)
 _FLAGS = re.compile(rb"FLAGS\s*\(([^)]*)\)", re.I)
 
 
-def _parse_liste(resp: list) -> list[dict]:
+# -------------------------------------------------- Einschaetzung: Werbung / Wichtig ----------------
+# Umlaute werden vor dem Vergleich zu ae/oe/ue/ss normalisiert (per chr-Codes, damit der Quelltext ASCII
+# bleibt). Die Muster selbst sind rein ASCII und kleingeschrieben; Regex-Metazeichen mit \\ (kein Roh-String).
+_UMLAUTE = {0xe4: "ae", 0xf6: "oe", 0xfc: "ue", 0xdf: "ss", 0xc4: "ae", 0xd6: "oe", 0xdc: "ue"}
+
+
+def _norm(text) -> str:
+    """Klein + Umlaute -> ae/oe/ue/ss, damit die ASCII-Muster auch echte Umlaut-Betreffs treffen."""
+    return (text or "").translate(_UMLAUTE).lower()
+
+
+_WERBE_ABSENDER = re.compile(
+    "no[-_.]?reply|noreply|do[-_.]?not[-_.]?reply|newsletter|marketing|mailing|"
+    "notification|werbung|news@|info@|newsletter@")
+_WERBE_BETREFF = re.compile(
+    "newsletter|angebot|rabatt|gutschein|gewinnspiel|sonderaktion|\\bsale\\b|\\bdeal\\b|"
+    "black ?friday|cyber ?monday|jetzt sparen|nur heute|nur noch heute|abmelden|unsubscribe|"
+    "\\d+ ?%|prozent")
+_WICHTIG_BETREFF = re.compile(
+    "rechnung|mahnung|zahlung|ueberweisung|frist|termin|dringend|wichtig|vertrag|kuendigung|"
+    "bewerbung|inkasso|sperrung|gesperrt|sicherheit|passwort|verifizier|bestaetigung|"
+    "vorstellungsgespraech")
+
+
+def ist_werbung(msg) -> bool:
+    """Heuristik: Massenmail / Newsletter / Werbung? Rein aus den Kopfzeilen, kein Netz."""
+    if msg.get("List-Unsubscribe"):
+        return True
+    if _norm(msg.get("Precedence")).strip() in ("bulk", "list", "junk"):
+        return True
+    if _norm(msg.get("Auto-Submitted")).strip().startswith("auto"):
+        return True
+    if _norm(msg.get("X-Spam-Flag")).strip() == "yes":
+        return True
+    if _WERBE_ABSENDER.search(_norm(_dekodiere(msg.get("From")))):
+        return True
+    return bool(_WERBE_BETREFF.search(_norm(_dekodiere(msg.get("Subject")))))
+
+
+def wichtigkeit(msg, meine: str = "") -> int:
+    """Grobe Punktzahl: hoeher = wahrscheinlich persoenlich/dringend. Werbung zieht ab."""
+    score = 0
+    if ist_werbung(msg):
+        score -= 3
+    if _WICHTIG_BETREFF.search(_norm(_dekodiere(msg.get("Subject")))):
+        score += 3
+    if meine and _norm(meine) in _norm(_dekodiere(msg.get("To"))):
+        score += 2                                   # direkt an mich (nicht nur Massen-Verteiler)
+    von_roh = _dekodiere(msg.get("From"))
+    name, _addr = email.utils.parseaddr(von_roh)
+    if name and not _WERBE_ABSENDER.search(_norm(von_roh)):
+        score += 1                                   # echter Absendername, kein noreply
+    return score
+
+
+def ist_wichtig(msg, meine: str = "") -> bool:
+    return (not ist_werbung(msg)) and wichtigkeit(msg, meine) >= 3
+
+
+def _parse_liste(resp: list, meine: str = "") -> list[dict]:
     """Aus einer IMAP-FETCH-Antwort (FLAGS + Kopfzeilen) Nachrichten-Koepfe lesen."""
     aus = []
     for teil in resp:
@@ -209,6 +279,8 @@ def _parse_liste(resp: list) -> list[dict]:
             "betreff": _dekodiere(msg.get("Subject")) or "(kein Betreff)",
             "datum": _datum(msg.get("Date") or ""),
             "gelesen": gelesen,
+            "werbung": ist_werbung(msg),
+            "wichtig": ist_wichtig(msg, meine),
         })
     return aus
 
@@ -224,8 +296,9 @@ def nachrichten(konto: dict, ordner: str = "INBOX", anzahl: int = 25, verbinden=
             return []
         letzte = uids[-max(1, min(int(anzahl or 25), 100)):]
         satz = b",".join(letzte)
-        typ, resp = conn.uid("FETCH", satz, "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
-        liste = _parse_liste(resp or [])
+        typ, resp = conn.uid("FETCH", satz, "(FLAGS BODY.PEEK[HEADER.FIELDS "
+                             "(FROM SUBJECT DATE TO LIST-UNSUBSCRIBE PRECEDENCE AUTO-SUBMITTED X-SPAM-FLAG)])")
+        liste = _parse_liste(resp or [], konto.get("email", ""))
         liste.reverse()   # neueste zuerst
         return liste
     finally:
@@ -298,20 +371,170 @@ def nachricht(konto: dict, uid: str, ordner: str = "INBOX", verbinden=None) -> d
             pass
 
 
+def _ordner_namen(conn) -> list[str]:
+    """Ordnernamen aus einer offenen Verbindung lesen (geteilt von ordner() und dem Aufraeumen)."""
+    typ, data = conn.list()
+    namen = []
+    for zeile in data or []:
+        if isinstance(zeile, bytes):
+            zeile = zeile.decode("utf-8", "replace")
+        # Format: (\HasNoChildren) "/" "INBOX"  -> letzter Anfuehrungszeichen-Teil ist der Name
+        m = re.search(r'"([^"]*)"\s*$', zeile) or re.search(r'([^"\s]+)\s*$', zeile)
+        if m and m.group(1):
+            namen.append(m.group(1))
+    return namen or ["INBOX"]
+
+
 def ordner(konto: dict, verbinden=None) -> list[str]:
     """Die Postfach-Ordner (Namen). Fehlerhafte Zeilen werden uebersprungen."""
     conn = (verbinden or _verbinden)(konto)
     try:
-        typ, data = conn.list()
-        namen = []
-        for zeile in data or []:
-            if isinstance(zeile, bytes):
-                zeile = zeile.decode("utf-8", "replace")
-            # Format: (\HasNoChildren) "/" "INBOX"  -> letzter Anfuehrungszeichen-Teil ist der Name
-            m = re.search(r'"([^"]*)"\s*$', zeile) or re.search(r'([^"\s]+)\s*$', zeile)
-            if m and m.group(1):
-                namen.append(m.group(1))
-        return namen or ["INBOX"]
+        return _ordner_namen(conn)
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def papierkorb_name(namen: list[str]) -> str:
+    """Aus den Ordnernamen den Papierkorb erkennen (Trash/Papierkorb/Deleted/...)."""
+    for n in namen:
+        low = _norm(n)
+        if any(w in low for w in ("trash", "papierkorb", "deleted", "geloescht", "bin")):
+            return n
+    return "Trash"
+
+
+# -------------------------------------------------- Stufe 2: Entwerfen / Senden (SMTP) -------------
+def _adressliste(wert) -> list[str]:
+    """Komma-/Semikolon-getrennte Empfaenger zu einer Liste reiner Adressen (nur mit @)."""
+    if not wert:
+        return []
+    roh: list[str] = []
+    for teil in (wert if isinstance(wert, (list, tuple)) else [wert]):
+        roh += re.split(r"[;,]", str(teil))
+    aus = []
+    for teil in roh:
+        _name, addr = email.utils.parseaddr(teil.strip())
+        if addr and "@" in addr and addr not in aus:
+            aus.append(addr)
+    return aus
+
+
+def _smtp_verbinden(konto: dict):
+    """Angemeldete SMTP-Verbindung (STARTTLS auf 587, SSL auf 465). In Tests ersetzbar.
+
+    Mit ausdruecklichem ssl_context (Zertifikat + Hostname geprueft) - sonst koennte im offenen
+    WLAN jemand den Mailserver spielen und beim Login das Passwort abgreifen."""
+    host = (konto.get("smtp_host") or konto.get("host") or "").strip()
+    port = int(konto.get("smtp_port") or 587)
+    ctx = ssl.create_default_context()
+    if port == 465:
+        conn = smtplib.SMTP_SSL(host, port, context=ctx, timeout=_TIMEOUT)
+    else:
+        conn = smtplib.SMTP(host, port, timeout=_TIMEOUT)
+        conn.ehlo()
+        conn.starttls(context=ctx)
+        conn.ehlo()
+    conn.login(konto.get("user") or konto.get("email"), konto.get("passwort"))
+    return conn
+
+
+def entwurf(konto: dict, an, betreff: str = "", text: str = "", *, cc="") -> dict:
+    """Einen Entwurf zum ANSEHEN bauen (nichts gesendet). Fuer die Bestaetigung vor dem Senden."""
+    return {
+        "von": konto.get("email", ""),
+        "an": _adressliste(an),
+        "cc": _adressliste(cc),
+        "betreff": (betreff or "").strip(),
+        "text": text or "",
+    }
+
+
+def _baue_mail(konto: dict, an, betreff: str, text: str, cc, antwort_auf) -> EmailMessage:
+    msg = EmailMessage()
+    absender = (konto.get("email") or "").strip()
+    name = (konto.get("name") or "").strip()
+    msg["From"] = email.utils.formataddr((name, absender)) if name and name != absender else absender
+    msg["To"] = ", ".join(_adressliste(an))
+    cc_list = _adressliste(cc)
+    if cc_list:
+        msg["Cc"] = ", ".join(cc_list)
+    msg["Subject"] = (betreff or "").strip()
+    msg["Date"] = email.utils.formatdate(localtime=True)
+    domain = absender.split("@")[-1] if "@" in absender else None
+    msg["Message-ID"] = email.utils.make_msgid(domain=domain)
+    if antwort_auf:
+        mid = antwort_auf.get("message_id") if isinstance(antwort_auf, dict) else str(antwort_auf)
+        if mid:
+            msg["In-Reply-To"] = mid
+            msg["References"] = mid
+    msg.set_content(text or "")
+    return msg
+
+
+def senden(konto: dict, an, betreff: str = "", text: str = "", *, cc="", antwort_auf=None, verbinden=None) -> dict:
+    """Eine Mail senden. Ausfuehrende Schicht - wird NUR nach ausdruecklicher Bestaetigung aufgerufen.
+    Gibt nie das Passwort zurueck."""
+    empfaenger = _adressliste(an)
+    if not empfaenger:
+        return {"ok": False, "error": "Keine gueltige Empfaengeradresse."}
+    if not (konto.get("smtp_host") or konto.get("host")):
+        return {"ok": False, "error": "Fuer dieses Konto ist kein Postausgang (SMTP) hinterlegt."}
+    msg = _baue_mail(konto, empfaenger, betreff, text, cc, antwort_auf)
+    try:
+        conn = (verbinden or _smtp_verbinden)(konto)
+    except Exception as exc:  # noqa: BLE001 - Login/Netz
+        return {"ok": False, "error": _fehlertext(exc)}
+    try:
+        conn.send_message(msg)
+    except Exception as exc:  # noqa: BLE001 - Senden/Netz
+        return {"ok": False, "error": _fehlertext(exc)}
+    finally:
+        try:
+            conn.quit()
+        except Exception:  # noqa: BLE001
+            pass
+    return {"ok": True, "an": empfaenger, "cc": _adressliste(cc), "betreff": msg["Subject"]}
+
+
+# -------------------------------------------------- Stufe 2: Aufraeumen (verschieben/loeschen) -----
+def _verschieben(conn, uids: list[str], ziel: str, quelle: str) -> int:
+    conn.select(quelle)                      # NICHT readonly - wir veraendern das Postfach
+    satz = ",".join(uids)
+    conn.uid("COPY", satz, ziel)
+    conn.uid("STORE", satz, "+FLAGS", r"(\Deleted)")
+    conn.expunge()
+    return len(uids)
+
+
+def verschieben(konto: dict, uids, ziel: str, *, quelle: str = "INBOX", verbinden=None) -> dict:
+    """Ausgewaehlte Mails (per UID) in einen anderen Ordner verschieben. Nur nach Bestaetigung."""
+    uids = [str(u).strip() for u in (uids or []) if str(u).strip()]
+    if not uids:
+        return {"ok": True, "verschoben": 0}
+    conn = (verbinden or _verbinden)(konto)
+    try:
+        n = _verschieben(conn, uids, ziel, quelle or "INBOX")
+        return {"ok": True, "verschoben": n, "ziel": ziel}
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def in_papierkorb(konto: dict, uids, *, quelle: str = "INBOX", verbinden=None) -> dict:
+    """Ausgewaehlte Mails (z.B. als Werbung erkannte) in den Papierkorb verschieben. Nur nach Bestaetigung."""
+    uids = [str(u).strip() for u in (uids or []) if str(u).strip()]
+    if not uids:
+        return {"ok": True, "verschoben": 0}
+    conn = (verbinden or _verbinden)(konto)
+    try:
+        ziel = papierkorb_name(_ordner_namen(conn))
+        n = _verschieben(conn, uids, ziel, quelle or "INBOX")
+        return {"ok": True, "verschoben": n, "ziel": ziel}
     finally:
         try:
             conn.logout()
