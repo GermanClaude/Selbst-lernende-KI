@@ -134,6 +134,20 @@ def test_sig_datei_hat_das_erwartete_format(schluessel, tmp_path):
     assert ok, grund
 
 
+def test_inhalt_hash_gleich_wie_updater(tmp_path):
+    """Signer (update_signieren._inhalt_hash) und Updater (updater.inhalt_hash) MUESSEN Byte fuer Byte
+    dasselbe berechnen - sonst scheitert jede Quellcode-Signaturpruefung stillschweigend."""
+    from assistant.updater import inhalt_hash
+
+    for name, text in {"assistant/__init__.py": "__version__ = '1.0'\n", "assistant/a.py": "A = 1\n",
+                       "tests/t.py": "T = 1\n", "packaging/p.py": "P = 1\n", "README.md": "hallo\n",
+                       "update.sig": "{}\n", "config/settings.toml": "x=1\n"}.items():
+        pfad = tmp_path / name
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        pfad.write_text(text, encoding="utf-8")
+    assert us._inhalt_hash(tmp_path) == inhalt_hash(tmp_path)
+
+
 def test_inhalt_hash_ist_deterministisch(tmp_path):
     """Zweimal gerechnet -> gleich. Eine geaenderte Programmdatei -> anderer Hash."""
     for name, text in {"assistant/__init__.py": "__version__ = '1.0'\n",
@@ -161,6 +175,29 @@ def test_skript_laeuft_als_befehl(schluessel, tmp_path):
     from assistant.updater import sig_pruefen
     ok, grund = sig_pruefen(datei.read_bytes(), sig, "1.96.0")
     assert ok, grund
+
+
+def test_release_modus_signiert_beide_fassungen(schluessel, tmp_path):
+    """--release signiert KI-App.exe -> update.sig und KI.exe -> update-terminal.sig; jede Signatur
+    passt nur zu ihrer eigenen Fassung."""
+    pfad, *_ = schluessel
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    app = b"MZ" + b"\0" * 5000
+    term = b"MZ" + b"\1" * 5000
+    (dist / "KI-App.exe").write_bytes(app)
+    (dist / "KI.exe").write_bytes(term)
+    ergebnis = subprocess.run([sys.executable, str(WURZEL / "packaging/update_signieren.py"),
+                               "--release", str(dist), "--schluessel", str(pfad), "--version", "1.117.0"],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    from assistant.updater import sig_pruefen
+    sig_app = json.loads((dist / "update.sig").read_text(encoding="utf-8"))
+    sig_term = json.loads((dist / "update-terminal.sig").read_text(encoding="utf-8"))
+    assert sig_pruefen(app, sig_app, "1.117.0")[0]            # App-Signatur passt zur App-Fassung
+    assert sig_pruefen(term, sig_term, "1.117.0")[0]          # Terminal-Signatur zur Terminal-Fassung
+    assert not sig_pruefen(term, sig_app, "1.117.0")[0]       # aber nicht ueber Kreuz
+    assert not sig_pruefen(app, sig_term, "1.117.0")[0]
 
 
 def test_falscher_schluessel_faellt_bei_der_gegenprobe_durch(schluessel, tmp_path, monkeypatch):

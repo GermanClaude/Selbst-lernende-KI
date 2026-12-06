@@ -4,6 +4,18 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.119.0 – 2026-12-06
+
+- **Quellcode-Updates werden wieder korrekt geprüft** (betrifft nur Installationen aus dem Quellcode – Cloud, Termux, Git –, **nicht** die KI.exe). Bisher verglich Nova die Update-Signatur mit der ZIP-Datei, die GitHub beim Herunterladen packt – die lässt sich aber nicht vorab exakt vorhersagen (GitHub hängt eine wechselnde Kennung an den obersten Ordner). Darum gilt die Signatur dem **Inhalt** des Updates, nicht der ZIP-Hülle. Genau das prüft Nova jetzt: Nach dem Entpacken (in einen geschützten Zwischenordner) wird der Inhalts-Fingerabdruck gegen die Signatur geprüft – weiterhin **bevor** irgendetwas an der Installation verändert wird. So funktionieren signierte Quellcode-Updates wieder, ohne dass der Schutz nachlässt: Ein untergeschobenes oder verändertes Update fällt weiter durch. (Die KI.exe prüft unverändert ihre Programmdatei selbst – sie war nie betroffen.)
+
+## 1.118.0 – 2026-12-06
+
+- **Spracheingabe (Sprechtaste/F2) ist wieder in der KI.exe enthalten.** In den fertigen Programmen fehlten die Bausteine für die Mikrofon-Spracheingabe (`sounddevice` und die Google-Spracherkennung `SpeechRecognition`) – die App meldete dann „Die Spracheingabe ist in dieser KI.exe nicht enthalten (fehlt: sounddevice, SpeechRecognition)". Ursache war ein Fehler im Bau-Rezept (`packaging/ki.spec`): Die beiden Pakete wurden beim Erstellen der .exe unter Umständen wieder verworfen – `sounddevice` immer dann, wenn die optionale Offline-Erkennung „faster-whisper" beim Bauen fehlte, und `SpeechRecognition` wurde überhaupt nicht mitgenommen. Jetzt wird **jede** der drei Spracherkennungs-Komponenten unabhängig eingepackt, sodass das Ausfallen einer die anderen nicht mitreißt. (Hinweis: Das wirkt ab der **nächsten gebauten Version**; eine schon laufende alte .exe bekommt die Spracheingabe erst nach dem Update auf diese Fassung.)
+
+## 1.117.0 – 2026-12-06
+
+- **Updates werden wieder zuverlässig eingespielt – jede Programmfassung richtig signiert.** Seit 1.96.0 prüft Nova jedes heruntergeladene Update kryptografisch und installiert ohne gültige Signatur **nichts** (Schutz davor, dass jemand über ein übernommenes Konto ein gefälschtes Update unterschiebt). Dabei steckte eine Lücke: Die **App-Fassung** (`KI-App.exe`) und die **Terminal-Fassung** (`KI.exe`) sind unterschiedliche Dateien und brauchen deshalb **je eine eigene** Signatur – eine einzige konnte immer nur zu einer der beiden passen. Jetzt holt sich jede Fassung die zu ihr gehörende Signatur (App: `update.sig`, Terminal: `update-terminal.sig`); fehlt die passende, bleibt es beim sicheren „dann lieber nichts installieren" statt eines Abbruchs mit falscher Signatur. (Technik-Hinweis für den Entwickler: `python packaging/update_signieren.py --release <dist-Ordner> --schluessel <privat.pem> --version <X>` signiert nach einem Build beide .exe-Fassungen auf einmal und nennt gleich den `gh release upload`-Befehl. Ohne diese hochgeladenen `.sig`-Dateien nimmt der Updater ein Release nicht an.)
+
 ## 1.116.0 – 2026-12-06
 
 - **3D: Maße eines Modells ausmessen.** Nova kann jetzt eine vorhandene **STL-Datei vermessen** und dir Breite × Tiefe × Höhe (die Außenmaße/Bounding Box in mm) plus die Anzahl der Dreiecke nennen – praktisch, bevor man etwas skaliert oder druckt. (STL speichert keine Einheit; üblicherweise sind es Millimeter.)

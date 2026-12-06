@@ -2,6 +2,12 @@
 
     python packaging/update_signieren.py <datei-oder-zip> --schluessel <privater.pem> [--version 1.96.0]
     python packaging/update_signieren.py --kanal <Kanal-Ordner> --schluessel <privater.pem>
+    python packaging/update_signieren.py --release <dist-Ordner> --schluessel <privater.pem> --version 1.117.0
+
+Der --release-Modus ist der uebliche Weg nach einem Release: er signiert JEDE gebaute .exe im Ordner
+und schreibt update.sig (fuer KI-App.exe) und update-terminal.sig (fuer KI.exe). Diese .sig-Dateien
+laedt man danach als Release-Assets hoch - erst dann nimmt der Updater das Release an (ohne gueltige
+Signatur installiert er nichts).
 
 Warum: Der Updater prueft seit 1.96.0 jede heruntergeladene Update-Datei gegen update.sig
 (RSA-3072/SHA-256, derselbe Schluessel wie bei den Premium-Codes). Fehlt die Signatur, wird
@@ -35,6 +41,11 @@ import sys
 from pathlib import Path
 
 FORMAT = 1
+# Release-Modus: jede gebaute .exe bekommt ihre eigene Signatur (verschiedene Bytes = verschiedener
+# SHA-256). KI-App.exe (Haupt-/App-Fassung) -> update.sig, diesen Namen kennen auch Staende vor 1.117;
+# KI.exe (Terminal-Fassung) -> update-terminal.sig.
+RELEASE_SIGNATUREN = (("KI-App.exe", "update.sig"), ("KI.exe", "update-terminal.sig"))
+OEFFENTLICHER_KANAL = "GermanClaude/Selbst-lernende-KI"   # der oeffentliche Update-Kanal (Releases)
 
 
 # ------------------------------------------------------------------ Schluessel lesen (ohne Zusatzpaket)
@@ -161,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="update.sig fuer ein Nova-Update erzeugen")
     p.add_argument("datei", nargs="?", help="die Datei (z.B. KI.exe), die signiert wird")
     p.add_argument("--kanal", help="Kanal-Ordner: signiert den Programm-Inhalt (deterministisch)")
+    p.add_argument("--release", help="Ordner mit den gebauten Programmen (KI-App.exe/KI.exe): signiert "
+                                     "jede Fassung und schreibt update.sig + update-terminal.sig")
     p.add_argument("--schluessel", required=True, help="privater RSA-Schluessel als PEM")
     p.add_argument("--version", help="Version fuer update.sig (sonst aus assistant/__init__.py)")
     p.add_argument("--art", choices=("datei", "inhalt"), help="datei = Bytes signieren, inhalt = Programm-Inhalt")
@@ -186,8 +199,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Signiert: {art} ({len(daten)} Bytes Beschreibung)")
         return 0
 
+    if args.release:
+        ordner = Path(args.release).resolve()
+        version = args.version or _version_aus_repo(Path.cwd())
+        if version == "0.0.0":
+            raise SystemExit("Bitte --version <Release-Version> angeben (kein assistant/__init__.py "
+                             "im aktuellen Ordner gefunden).")
+        ziel_ordner = Path(args.ausgabe).resolve() if args.ausgabe else ordner
+        geschrieben = []
+        for exe_name, sig_name in RELEASE_SIGNATUREN:
+            exe = ordner / exe_name
+            if not exe.is_file():
+                continue
+            inhalt = _sig_schreiben(ziel_ordner / sig_name, version, exe.read_bytes(), n, e, d)
+            geschrieben.append((exe_name, sig_name, inhalt["sha256"]))
+        if not geschrieben:
+            raise SystemExit(f"Im Ordner {ordner} liegt keine KI-App.exe/KI.exe.")
+        for exe_name, sig_name, sha in geschrieben:
+            print(f"{sig_name} fuer {exe_name} geschrieben (Version {version}, SHA-256 {sha})")
+        print(f"Jetzt als Release-Assets hochladen, z.B.:  gh release upload v{version} "
+              + " ".join(sig for _, sig, _ in geschrieben) + f" --repo {OEFFENTLICHER_KANAL}")
+        return 0
+
     if not args.datei:
-        raise SystemExit("Bitte eine Datei angeben (oder --kanal <Ordner>).")
+        raise SystemExit("Bitte eine Datei angeben (oder --kanal <Ordner> / --release <Ordner>).")
     quelle = Path(args.datei).expanduser()
     if not quelle.is_file():
         raise SystemExit(f"Datei nicht gefunden: {quelle}")

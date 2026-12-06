@@ -84,6 +84,13 @@ VERTRAUTER_EIGENTUEMER = "germanclaude"
 # Format-Version 1. Aeltere Nova-Staende kennen die Datei nicht und installieren weiter wie bisher -
 # die Pruefung wirkt also ab dieser Version.
 SIG_DATEIEN = ("update.sig", "update.sig.json")
+# Jede .exe hat ihre eigene Signatur: ihre Bytes unterscheiden sich, also auch ihr SHA-256. Eine
+# einzige update.sig kann daher immer nur EINE der beiden Fassungen abdecken. KI-App.exe (die
+# Haupt-/App-Fassung, die die meisten laufen lassen) nutzt weiter update.sig - so aktualisieren auch
+# Staende vor 1.117, die nur diesen Namen kennen, zuverlaessig. KI.exe (die Terminal-Fassung) bekommt
+# ab 1.117 ihre eigene update-terminal.sig; ein Rueckfall auf update.sig waere die falsche Signatur
+# (andere Datei) und wird bewusst NICHT gemacht (dann lieber "keine Signatur" = fail closed).
+SIG_TERMINAL_DATEIEN = ("update-terminal.sig", "update-terminal.sig.json")
 SIG_FORMAT = 1
 
 
@@ -301,6 +308,37 @@ def program_files(folder: Path) -> set[str]:
             if not _is_protected(rel):
                 files.add(rel)
     return files
+
+
+def inhalt_hash(root: Path) -> bytes:
+    """Deterministische Kennung des PROGRAMM-INHALTS eines Update-Standes - unabhaengig vom Zip-Container.
+
+    Der GitHub-Zipball ist NICHT byte-genau vorhersagbar (GitHub packt den obersten Ordner mit
+    Commit-Kuerzel), der Inhalt schon. Darum signiert der Entwickler Quellcode-Updates ueber diesen
+    Inhalts-Hash (update_signieren.py --art inhalt) und der Updater prueft dagegen. MUSS Byte fuer Byte
+    zu packaging/update_signieren.py._inhalt_hash passen - ein Test in test_update_signieren.py wacht
+    darueber (sonst wuerde die Signaturpruefung von Quellcode-Updates stillschweigend fehlschlagen).
+
+    Genau die Dateien, die ein Update einspielt: alles unter assistant/, tests/, packaging/ plus die
+    Dateien im Wurzelverzeichnis mit Code-/Text-Endung - sortiert, je Datei 'pfad<TAB>sha256'.
+    """
+    import hashlib
+
+    ordner = ("assistant", "tests", "packaging")
+    zeilen = []
+    for ordner_name in ordner:
+        basis = root / ordner_name
+        if not basis.is_dir():
+            continue
+        for datei in basis.rglob("*"):
+            if datei.is_file() and "__pycache__" not in datei.parts and datei.suffix != ".pyc":
+                rel = datei.relative_to(root).as_posix()
+                zeilen.append(f"{rel}\t{hashlib.sha256(datei.read_bytes()).hexdigest()}")
+    for datei in root.iterdir():
+        if datei.is_file() and datei.suffix in (".py", ".txt", ".md", ".toml", ".bat", ".sh", ".spec"):
+            zeilen.append(f"{datei.name}\t{hashlib.sha256(datei.read_bytes()).hexdigest()}")
+    zeilen.sort()
+    return ("\n".join(zeilen) + "\n").encode("utf-8")
 
 
 class Updater:
@@ -547,12 +585,16 @@ class Updater:
         if info.signatur is not None:          # schon beim Pruefen mitgekommen (z.B. Release-Asset)
             return info.signatur
         if info.kind == "exe":
-            # Neben der .exe als Release-Asset (gleiches Release) - das ist der saubere Weg.
+            # Neben der .exe als Release-Asset (gleiches Release) - das ist der saubere Weg. Die zur
+            # laufenden Fassung passende Signatur: KI.exe -> update-terminal.sig, KI-App.exe -> update.sig.
+            wunsch = SIG_TERMINAL_DATEIEN if own_exe_flavor(self.exe_path) == "terminal" else SIG_DATEIEN
             try:
                 release = json.loads(self.fetch(
                     f"https://api.github.com/repos/{self._sichere_repo()}/releases/latest", timeout=8))
-                for asset in release.get("assets", []):
-                    if str(asset.get("name", "")).lower() in SIG_DATEIEN:
+                namen = {str(a.get("name", "")).lower(): a for a in release.get("assets", [])}
+                for name in wunsch:
+                    asset = namen.get(name)
+                    if asset:
                         return self.fetch(asset["browser_download_url"], timeout=15)
             except Exception:  # noqa: BLE001 - offline/kein Asset: unten weiter
                 pass
@@ -616,9 +658,8 @@ class Updater:
             data = _github_holen(info.download_url[len("token:"):], privat[1], 180)
         else:
             data = self.fetch(info.download_url, timeout=180)
-        self._signatur_erzwingen(data, info)      # kryptografisch pruefen, BEVOR etwas angefasst wird
         with tempfile.TemporaryDirectory() as tmp:
-            new_root = _extract_zip(data, Path(tmp))
+            new_root = _extract_zip(data, Path(tmp))   # Zip-Slip-Schutz greift hier, vor allem anderen
             new_version = read_version(
                 (new_root / "assistant" / "__init__.py").read_text(encoding="utf-8", errors="replace")
             )
@@ -631,6 +672,10 @@ class Updater:
                 raise UpdateError("Dieses Update enthaelt keinen vollstaendigen Programmcode - nichts geaendert. "
                                   "(Der Quellcode ist privat; Updates fuer Quellcode-Installationen brauchen "
                                   "NOVA_UPDATE_TOKEN - sonst die KI.exe bzw. die Cloud nutzen.)")
+            # Signatur gegen den INHALT des Updates pruefen (der GitHub-Zipball ist nicht byte-genau
+            # vorhersagbar, der Inhalt schon) - immer noch BEVOR etwas an der Installation veraendert wird.
+            # Nur das Entpacken in einen Temp-Ordner (oben, mit Zip-Slip-Schutz) geht voraus.
+            self._signatur_erzwingen(inhalt_hash(new_root), info)
             backup = self._backup_source(program_files(new_root))
             say(f"Alte Version {self.current} gesichert in {backup.relative_to(self.root).as_posix()}/")
             old_requirements = _read_bytes(self.root / "requirements.txt")

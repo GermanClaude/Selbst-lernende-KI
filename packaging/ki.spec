@@ -98,29 +98,51 @@ for _modul in ("segno", "cryptography.hazmat.primitives.ciphers.aead"):
         pass
 extra_binaries += handy_binaries
 
-# Transkription / Mitschnitt (sounddevice + faster-whisper): nur, wenn beim Bauen installiert.
-# faster-whisper zieht ctranslate2/tokenizers/onnxruntime/huggingface_hub (teils grosse Binaries) nach -
-# darum collect_all. Jedes Paket einzeln abgesichert; fehlt eins, fehlt nur dieser Teil.
+# Spracheingabe (F2-Sprechtaste) UND Transkription/Mitschnitt: sounddevice (Mikrofon-Aufnahme),
+# SpeechRecognition (Google-Erkennung, der Standard der Sprechtaste) und optional faster-whisper
+# (Offline-Erkennung). WICHTIG: jedes Paket in einem EIGENEN try - faellt eins aus, fehlt nur dieser
+# Teil und reisst die anderen NICHT mit. (Frueher steckte sounddevice im selben try wie
+# 'import faster_whisper'; war faster-whisper beim Bauen nicht da, loeschte das except die schon
+# gesammelte sounddevice-Sammlung wieder -> keine Spracheingabe in der .exe. SpeechRecognition fehlte
+# ganz, weil es nur in Funktionen importiert wird und PyInstaller es ohne hiddenimport nicht findet.)
 trans_imports, trans_binaries, trans_datas = [], [], []
 try:
     from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dynamic_libs, collect_submodules
+except Exception:  # noqa: BLE001 - ohne PyInstaller-Hooks geht hier gar nichts
+    collect_all = collect_data_files = collect_dynamic_libs = collect_submodules = None
 
-    import sounddevice  # noqa: F401
-    trans_binaries += collect_dynamic_libs("sounddevice")
-    trans_datas += collect_data_files("sounddevice")
-    trans_imports += ["sounddevice", "_sounddevice", "cffi", "_cffi_backend"]
-
-    import faster_whisper  # noqa: F401
-    for _pkg in ("faster_whisper", "ctranslate2", "tokenizers", "onnxruntime", "av", "huggingface_hub"):
-        try:
-            _d, _b, _h = collect_all(_pkg)
-            trans_datas += _d
-            trans_binaries += _b
-            trans_imports += _h
-        except Exception:  # noqa: BLE001 - ein Teilpaket fehlt/haengt -> ohne es weiter
-            pass
-except Exception:  # noqa: BLE001 - ohne diese Pakete: Mitschnitt nur in der Quellcode-Version
-    trans_imports, trans_binaries, trans_datas = [], [], []
+if collect_dynamic_libs is not None:
+    # Mikrofon-Aufnahme (fuer F2-Sprechtaste UND Mitschnitt)
+    try:
+        import sounddevice  # noqa: F401
+        trans_binaries += collect_dynamic_libs("sounddevice")
+        trans_datas += collect_data_files("sounddevice")
+        trans_imports += ["sounddevice", "_sounddevice", "cffi", "_cffi_backend"]
+    except Exception:  # noqa: BLE001 - ohne sounddevice: keine Mikrofon-Aufnahme in dieser exe
+        pass
+    # Google-Spracherkennung (Standard der Sprechtaste) - der Hook bringt ihr flac mit
+    try:
+        import speech_recognition  # noqa: F401
+        _d, _b, _h = collect_all("speech_recognition")
+        trans_datas += _d
+        trans_binaries += _b
+        trans_imports += _h + ["speech_recognition"]
+    except Exception:  # noqa: BLE001 - ohne SpeechRecognition: Sprechtaste nur mit faster-whisper
+        pass
+    # Offline-Erkennung (optional, gross): faster-whisper zieht ctranslate2/tokenizers/onnxruntime/
+    # huggingface_hub nach - darum collect_all, jedes Teilpaket einzeln abgesichert.
+    try:
+        import faster_whisper  # noqa: F401
+        for _pkg in ("faster_whisper", "ctranslate2", "tokenizers", "onnxruntime", "av", "huggingface_hub"):
+            try:
+                _d, _b, _h = collect_all(_pkg)
+                trans_datas += _d
+                trans_binaries += _b
+                trans_imports += _h
+            except Exception:  # noqa: BLE001 - ein Teilpaket fehlt/haengt -> ohne es weiter
+                pass
+    except Exception:  # noqa: BLE001 - ohne faster-whisper: Spracheingabe laeuft ueber Google
+        pass
 extra_binaries += trans_binaries
 added_files += trans_datas
 

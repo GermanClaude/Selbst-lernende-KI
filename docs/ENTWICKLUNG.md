@@ -16,6 +16,65 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Quellcode-Update-Signatur: Inhalt statt Zipball-Bytes (06.12.2026) - v1.119.0:**
+  - **Bug (aus der 1.117.0-Diagnose):** `_install_source` prüfte die Signatur gegen die Zipball-BYTES; die
+    Signatur gilt aber dem deterministischen Inhalts-Hash (`update_signieren --art inhalt`). GitHubs Zipball
+    ist nicht byte-reproduzierbar (wechselndes Commit-Kürzel im obersten Ordner) -> jede Quellcode-Signatur
+    schlug fehl. Betrifft Cloud-/Termux-/Git-Installationen, NICHT die .exe (die signiert die Datei-Bytes).
+  - **Fix:** neue Funktion `updater.inhalt_hash(root)` (exakte Kopie von `update_signieren._inhalt_hash`).
+    `_install_source` entpackt jetzt zuerst (Zip-Slip-Schutz greift hier), prüft Version + Vollständigkeit und
+    dann `self._signatur_erzwingen(inhalt_hash(new_root), info)` - immer noch BEVOR Dateien ersetzt werden.
+    Reihenfolge: entpacken -> Version/Schutz -> Signatur -> Backup -> Ersetzen. EXE-Pfad (`_install_exe`)
+    unverändert.
+  - **Tests:** `test_quelle_prueft_inhalt_nicht_zipball` (Zipball-Bytes-Signatur abgelehnt, Inhalts-Signatur
+    akzeptiert); `test_inhalt_hash_gleich_wie_updater` (Drift-Schutz Signer<->Updater); `_routes`/`_sig_fuer_zip`
+    in test_updater.py signieren jetzt den Inhalt.
+  - **Rest-Risiko (bewusst in Kauf genommen):** Quellcode-Updates werden in einen Temp-Ordner entpackt, BEVOR
+    die Signatur geprüft wird (der Inhalts-Hash braucht das entpackte Verzeichnis). Abgesichert durch
+    Quelle-Pinning (nur germanclaude-Repos); schlimmstenfalls ein DoS beim Entpacken - es läuft KEIN Code und
+    es wird NICHTS installiert, bevor die Signatur stimmt. Die .exe prüft weiter VOR dem Schreiben.
+- **Spracheingabe fehlte in der .exe - Bau-Rezept repariert (06.12.2026) - v1.118.0:**
+  - **Symptom (vom Owner gemeldet):** laufende KI-App.exe (1.116) meldet „Die Spracheingabe ist in dieser KI.exe
+    nicht enthalten (fehlt: sounddevice, SpeechRecognition)". Kein Mikrofon-/Treiberproblem (die DeepSeek-Antwort
+    im Chat lag daneben) - die Pakete waren schlicht nicht in die .exe gebaut.
+  - **Ursache in `packaging/ki.spec`:** (1) `sounddevice` wurde im SELBEN `try` gesammelt wie
+    `import faster_whisper`; fehlte faster-whisper beim Bauen, setzte das `except` `trans_imports/binaries/datas`
+    wieder auf leer und warf damit auch die schon gesammelte sounddevice-Sammlung weg. (2) `speech_recognition`
+    stand NIRGENDS (kein hiddenimport) - es wird nur in Funktionen importiert, also findet PyInstaller es nicht.
+  - **Fix:** je ein EIGENER `try`-Block pro Paket - sounddevice (`collect_dynamic_libs`/`collect_data_files`),
+    SpeechRecognition (`collect_all("speech_recognition")`, bringt per Hook sein flac mit) und faster-whisper
+    unabhaengig. Ein Ausfall eines Pakets laesst die anderen unberuehrt. CI (`release-exe.yml`, Schritt „Pakete
+    installieren") installiert `sounddevice SpeechRecognition` ohnehin -> Releases buendeln die Spracheingabe nun.
+  - **Wichtig:** wirkt erst in der NAECHSTEN gebauten .exe. Lokaler Build braucht `pip install sounddevice
+    SpeechRecognition` vorab (optionale Extras, bewusst nicht in requirements.txt); der saubere Weg ist ein
+    CI-Release. Tests: `tests/test_voice.py` - `test_problem_in_der_exe_nennt_fehlende_pakete` (frozen-Meldung)
+    + `test_build_spec_sammelt_sprachpakete_unabhaengig` (Regressionsschutz: eigene try-Bloecke).
+- **Updater-Signatur pro .exe-Fassung + Release-Signier-Werkzeug (06.12.2026) - v1.117.0:**
+  - **Diagnose (Owner haengt auf 1.100):** Kein Code-Bug im Updater. Zwei Ursachen - (1) Im Kanal
+    (`GermanClaude/Selbst-lernende-KI`) ist **v1.100.0 das neueste Release**; 1.101-1.116 liegen nur im
+    lokalen Arbeitsordner und wurden nie gepusht, also hat die Action sie nie gebaut. (2) Seit 1.96.0 ist die
+    Signaturpruefung Pflicht (fail-closed), aber **kein Release traegt eine `update.sig`** und
+    `release-exe.yml` signiert nicht (privater Schluessel absichtlich nicht in der CI). Die 7 roten
+    `test_austausch`-Tests brachen an genau diesem Pfad ab ("keine Signatur gefunden") - kein kaputter
+    Austausch-/Neustart-Mechanismus.
+  - **Entscheidung (Owner, 06.12.2026): Variante A - lokal signieren.** Schluessel bleibt auf dem
+    Entwickler-Rechner, nie in der CI.
+  - **Fix:** Jede .exe-Fassung hat eine eigene Signatur (verschiedene Bytes = verschiedener SHA-256; eine
+    einzige `update.sig` konnte immer nur eine Fassung abdecken). `updater.py`: neue Konstante
+    `SIG_TERMINAL_DATEIEN`; `_signatur_holen` (exe) waehlt nach `own_exe_flavor` - **KI.exe -> `update-terminal.sig`**,
+    **KI-App.exe -> `update.sig`** (dieser Name bleibt fuer die App-Fassung, damit auch Staende vor 1.117 weiter
+    aktualisieren; Terminal faellt NICHT auf `update.sig` zurueck = fail closed). `packaging/update_signieren.py`:
+    neuer `--release <dist-Ordner>`-Modus signiert beide Fassungen auf einmal und nennt den `gh release upload`-Befehl.
+    `release-exe.yml`: Kommentar, der den lokalen Signier-Schritt dokumentiert (keine Logik geaendert, kein
+    Schluessel in der CI).
+  - **Tests:** `test_austausch.py` `_exe_update` setzt `signatur_aus=True` (diese 7 Tests pruefen Austausch/Neustart,
+    nicht die Signatur) -> **alle 7 wieder gruen**. Neu: `test_updater.py` (App nimmt `update.sig`; Terminal nimmt
+    `update-terminal.sig`; Terminal ohne eigene Signatur bricht ab) + `test_update_signieren.py`
+    (`--release` signiert beide, Signaturen passen nicht ueber Kreuz).
+  - **Noch offen (Owner / Follow-up):** 1.101-1.117 ins Quellcode-Repo pushen + Release bauen und die `.sig`
+    hochladen, sonst kommt nichts an. Separat: der **Quellcode-Update-Pfad** (`_install_source`) prueft die Signatur
+    gegen die **Zipball-Bytes**, die Signatur gilt aber dem **Inhalts-Hash** (`--art inhalt`) - das kann nie passen
+    (betrifft Cloud/Termux/Git-Installationen, nicht die .exe). Bewusst NICHT mit reingenommen.
 - **3D-STL vermessen + Adblocker-Domain-Urteil (06.12.2026) - v1.116.0:** (zwei Backlog-Teilpunkte)
   - **STL vermessen:** `assistant/drucken3d.py` - `_stl_eckpunkte(roh)` parst binaeres (80-Byte-Kopf + uint32 +
     n*50, Laengenpruefung) UND ASCII-STL ('vertex'-Zeilen); `masse_messen(pfad)` gibt die Bounding-Box
@@ -1209,8 +1268,15 @@ verwenden** – darin stehen Gedächtnis, Profil und Dateipfade.
    (Nova liest sie beim Update vor).
 4. Auf den Standard-Branch pushen → GitHub Action `.github/workflows/release-exe.yml` baut
    `KI.exe`/`KI-App.exe`, startet sie zur Probe (`app-selbsttest.yml`) und veröffentlicht das
-   Release `v<Version>`. Der eingebaute Updater (`assistant/updater.py`) holt es sich.
-5. Zwischenstände ohne Release: Commit-Nachricht mit `[skip ci]`.
+   Release `v<Version>`.
+5. **Release signieren (Pflicht, sonst installiert niemand das Update – seit 1.96.0 fail-closed).**
+   Lokal (privater Schlüssel nur hier, nie in der CI):
+   `python packaging/update_signieren.py --release <dist-Ordner> --schluessel <privat.pem> --version <Version>`
+   → erzeugt `update.sig` (für `KI-App.exe`) und `update-terminal.sig` (für `KI.exe`); am saubersten die
+   fertigen .exe **aus dem Release** herunterladen und genau die signieren. Dann als Assets hochladen:
+   `gh release upload v<Version> update.sig update-terminal.sig --repo GermanClaude/Selbst-lernende-KI`.
+   Erst jetzt holt sich der eingebaute Updater (`assistant/updater.py`) das Release.
+6. Zwischenstände ohne Release: Commit-Nachricht mit `[skip ci]`.
 
 ## Projektkarte
 

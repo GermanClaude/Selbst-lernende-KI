@@ -233,8 +233,21 @@ Legende:
   (2) Der Live-Konsolen-Stream zeigt Tokens, BEVOR die Rueckgabe geprueft wird; echter Stream-Abfang waere
   invasiver und folgt separat, wenn gewuenscht. (3) Reverse-Engineering der .exe = eigener [PRIORITÄT]-Punkt
   Kopierschutz/DRM.
-- Code-Signatur für Updates: Updates kryptografisch signieren (minisign/sigstore) - stärkster Schutz
-  gegen untergeschobene Updates.
+- [WEITGEHEND ERLEDIGT seit 1.96.0; Lücke in 1.117.0 geschlossen] Code-Signatur für Updates:
+  Updates kryptografisch signieren (RSA-3072/SHA-256, update.sig) - stärkster Schutz gegen
+  untergeschobene Updates. Seit 1.96.0 Pflicht (fail-closed). 1.117.0: jede .exe-Fassung hat eine
+  EIGENE Signatur (KI-App.exe -> update.sig, KI.exe -> update-terminal.sig); Release-Signier-Werkzeug
+  `update_signieren.py --release`. Variante A (Owner-Entscheidung 06.12.2026): lokal signieren, Schlüssel
+  nie in der CI.
+  NOCH OFFEN (OWNER): Nach jedem Release die beiden .sig lokal erzeugen und hochladen - sonst nimmt
+  der Updater das Release nicht an. 1.101-1.117 liegen bisher nur lokal (nie gepusht) -> im Kanal ist
+  v1.100.0 das neueste Release; deshalb "hängt" eine laufende Instanz auf 1.100.
+- [ERLEDIGT 2026-12-06 - v1.119.0] Signaturprüfung beim QUELLCODE-Update (`_install_source`) prüfte gegen die
+  Zipball-Bytes von GitHub, die Signatur gilt aber dem deterministischen Inhalts-Hash (`--art inhalt`) - das
+  konnte nie passen. Betraf Cloud-/Termux-/Git-Installationen (NICHT die .exe).
+  GEMACHT: `updater.inhalt_hash()` (= `update_signieren._inhalt_hash`, Drift-Test wacht darüber); `_install_source`
+  prüft nach dem Entpacken den Inhalts-Hash gegen update.sig, vor jeder Änderung an der Installation. Tests:
+  test_quelle_prueft_inhalt_nicht_zipball, test_inhalt_hash_gleich_wie_updater.
 - [ERLEDIGT 2026-12-05 - v1.106.0] SSRF-Schutz bei web_abrufen: Die Netz-Sperre (Loopback, private Bereiche,
   Link-Local inkl. 169.254.169.254, CGNAT, reserviert) greift jetzt IMMER, nicht nur im AFK-Modus. Namen
   werden aufgelöst und jede Zieladresse geprüft; Weiterleitungen werden Schritt für Schritt mitgeprüft.

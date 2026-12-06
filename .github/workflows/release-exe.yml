@@ -4,6 +4,15 @@
 # Quellcode liegt privat). Dafuer braucht dieses Repo das Secret KANAL_TOKEN (fein-granularer
 # Token nur fuer den Kanal, Contents: Read and write). Ohne Secret: Release im eigenen Repo.
 # Neue Version = __version__ in assistant/__init__.py erhoehen.
+#
+# WICHTIG - Update-Signatur (Variante A, lokal): Seit 1.96.0 installiert der Updater NICHTS ohne
+# gueltige update.sig. Diese Action baut und veroeffentlicht nur die .exe - signiert wird bewusst
+# NICHT hier (der private Schluessel liegt nur beim Entwickler, nie in der CI). Nach jedem Release
+# also lokal signieren und die .sig-Dateien als Assets nachladen:
+#   python packaging/update_signieren.py --release dist --schluessel <privat.pem> --version <X>
+#   gh release upload v<X> dist/update.sig dist/update-terminal.sig --repo GermanClaude/Selbst-lernende-KI
+# (KI-App.exe -> update.sig, KI.exe -> update-terminal.sig). Ohne diese .sig nehmen die Nutzer das
+# Release nicht an. Tipp: dafuer die .exe aus dem fertigen Release herunterladen und genau die signieren.
 name: KI.exe bauen und veroeffentlichen
 
 on:

@@ -112,7 +112,7 @@ def _routes(remote=REMOTE_FILES, version="0.2.0", signatur=True):
         ZIP: zip_daten,
     }
     if signatur:
-        routes[RAW + SIG_DATEIEN[0]] = _sig_datei(zip_daten, version)
+        routes[RAW + SIG_DATEIEN[0]] = _sig_fuer_zip(zip_daten, version)
     return routes
 
 
@@ -179,6 +179,20 @@ def _sig_datei(daten: bytes, version="0.2.0", **extra) -> str:
     return json.dumps({"format": 1, "version": version, "sha256": sha256_hex(daten),
                        "sig": base64.b64encode(_signieren(sha256_hex(daten).encode("ascii"))).decode(),
                        **extra})
+
+
+def _sig_fuer_zip(zip_daten: bytes, version="0.2.0") -> str:
+    """Signatur ueber den INHALT des Updates (wie 'update_signieren.py --art inhalt') - genau das, was
+    der Quellcode-Updater prueft. Der GitHub-Zipball selbst ist nicht byte-genau vorhersagbar, darum
+    wird NICHT ueber die Zip-Bytes signiert. Entpackt mit denselben Funktionen wie der Updater, damit
+    der Inhalts-Hash garantiert passt."""
+    import tempfile
+
+    from assistant.updater import _extract_zip, inhalt_hash
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = _extract_zip(zip_daten, Path(tmp))
+        return _sig_datei(inhalt_hash(root), version)
 
 
 @pytest.fixture(autouse=True)
@@ -392,6 +406,69 @@ def test_exe_rejects_invalid_download(tmp_path):
     assert exe.read_bytes() == b"MZ-alt"
 
 
+def test_exe_app_update_nimmt_update_sig(tmp_path):
+    """KI-App.exe (App-Fassung) wird mit update.sig geprueft und eingespielt."""
+    root = tmp_path / "KI"
+    root.mkdir()
+    exe = root / "KI-App.exe"
+    exe.write_bytes(b"MZ-alt")
+    neu = b"MZ" + b"\0" * 1_200_000
+    release = {"tag_name": "v0.7.0", "assets": [
+        {"name": "KI-App.exe", "browser_download_url": "app"},
+        {"name": "update.sig", "browser_download_url": "sig"},
+    ]}
+    routes = {f"https://api.github.com/repos/{REPO}/releases/latest": json.dumps(release),
+              "app": neu, "sig": _sig_datei(neu, "0.7.0")}
+    up = Updater(UpdateSettings(), root, fetch=FakeFetch(routes), current_version="0.6.0",
+                 frozen=True, exe_path=exe, inplace=False)
+    up.install(up.check(), say=lambda m: None)
+    assert exe.read_bytes() == neu
+
+
+def test_exe_terminal_nimmt_eigene_signatur(tmp_path):
+    """KI.exe (Terminal-Fassung) nutzt ihre eigene update-terminal.sig - nicht die der App-Fassung."""
+    root = tmp_path / "KI"
+    root.mkdir()
+    exe = root / "KI.exe"
+    exe.write_bytes(b"MZ-alt")
+    term = b"MZ" + b"\0" * 1_200_000
+    app = b"MZ" + b"\1" * 1_200_000  # andere Bytes -> andere Signatur als die Terminal-Fassung
+    release = {"tag_name": "v0.7.0", "assets": [
+        {"name": "KI.exe", "browser_download_url": "term"},
+        {"name": "KI-App.exe", "browser_download_url": "app"},
+        {"name": "update.sig", "browser_download_url": "sig-app"},           # signiert KI-App.exe
+        {"name": "update-terminal.sig", "browser_download_url": "sig-term"},  # signiert KI.exe
+    ]}
+    routes = {f"https://api.github.com/repos/{REPO}/releases/latest": json.dumps(release),
+              "term": term, "app": app,
+              "sig-app": _sig_datei(app, "0.7.0"), "sig-term": _sig_datei(term, "0.7.0")}
+    up = Updater(UpdateSettings(), root, fetch=FakeFetch(routes), current_version="0.6.0",
+                 frozen=True, exe_path=exe, inplace=False)
+    up.install(up.check(), say=lambda m: None)
+    assert exe.read_bytes() == term
+
+
+def test_exe_terminal_ohne_eigene_signatur_bricht_ab(tmp_path):
+    """Fehlt update-terminal.sig, faellt KI.exe NICHT auf die (falsche) update.sig der App zurueck."""
+    root = tmp_path / "KI"
+    root.mkdir()
+    exe = root / "KI.exe"
+    exe.write_bytes(b"MZ-alt")
+    term = b"MZ" + b"\0" * 1_200_000
+    app = b"MZ" + b"\1" * 1_200_000
+    release = {"tag_name": "v0.7.0", "assets": [
+        {"name": "KI.exe", "browser_download_url": "term"},
+        {"name": "update.sig", "browser_download_url": "sig-app"},  # nur die App-Signatur ist da
+    ]}
+    routes = {f"https://api.github.com/repos/{REPO}/releases/latest": json.dumps(release),
+              "term": term, "sig-app": _sig_datei(app, "0.7.0")}
+    up = Updater(UpdateSettings(), root, fetch=FakeFetch(routes), current_version="0.6.0",
+                 frozen=True, exe_path=exe, inplace=False)
+    with pytest.raises(UpdateError, match="keine Signatur"):
+        up.install(up.check(), say=lambda m: None)
+    assert exe.read_bytes() == b"MZ-alt"
+
+
 def test_release_notes_script():
     import subprocess
     import sys
@@ -593,12 +670,32 @@ def test_install_mit_manipuliertem_zip_aendert_nichts(tmp_path):
     boese = make_zip({**REMOTE_FILES, "assistant/premium.py": "ALLES_FREI = True\n"})
     routes = _routes(signatur=False)
     routes[ZIP] = boese
-    routes[RAW + SIG_DATEIEN[0]] = _sig_datei(echt)          # Signatur gehoert zum echten Zip
+    routes[RAW + SIG_DATEIEN[0]] = _sig_fuer_zip(echt)       # Signatur gehoert zum echten Inhalt
     up = _updater(root, routes)
     with pytest.raises(UpdateError, match="SHA-256"):
         up.install(up.check(), say=lambda m: None)
     assert not (root / "assistant/premium.py").exists()
     assert "0.1.0" in (root / "assistant/__init__.py").read_text(encoding="utf-8")
+
+
+def test_quelle_prueft_inhalt_nicht_zipball(tmp_path):
+    """Der GitHub-Zipball ist nicht byte-genau vorhersagbar - die Quellcode-Signatur gilt dem INHALT.
+    Eine Signatur ueber die reinen Zip-Bytes wird darum abgelehnt, eine ueber den Inhalt angenommen."""
+    zip_daten = make_zip(REMOTE_FILES)
+    # 1) Signatur ueber die Zip-BYTES (die alte, kaputte Art) -> wird abgelehnt (SHA-256 passt nicht).
+    root = _install_dir(tmp_path / "a")
+    routes = _routes(signatur=False)
+    routes[ZIP] = zip_daten
+    routes[RAW + SIG_DATEIEN[0]] = _sig_datei(zip_daten)   # Signatur ueber die Zipball-Bytes
+    up = _updater(root, routes)
+    with pytest.raises(UpdateError, match="SHA-256"):
+        up.install(up.check(), say=lambda m: None)
+    assert "0.1.0" in (root / "assistant/__init__.py").read_text(encoding="utf-8")
+    # 2) Signatur ueber den INHALT -> installiert sauber.
+    root2 = _install_dir(tmp_path / "b")
+    up2 = _updater(root2, _routes())   # _routes signiert jetzt den Inhalt
+    assert "0.2.0" in up2.install(up2.check(), say=lambda m: None)
+    assert "0.2.0" in (root2 / "assistant/__init__.py").read_text(encoding="utf-8")
 
 
 def test_signatur_aus_schaltet_die_pruefung(tmp_path):

@@ -1,4 +1,6 @@
+import sys
 from array import array
+from pathlib import Path
 from types import SimpleNamespace
 
 from assistant import voice
@@ -30,6 +32,30 @@ def test_problem_explains_missing_packages(monkeypatch):
     monkeypatch.setattr(voice, "_importable", lambda name: False)
     msg = voice.VoiceCapture(VoiceSettings()).problem()
     assert "sounddevice" in msg and "/sprache einrichten" in msg
+
+
+def test_problem_in_der_exe_nennt_fehlende_pakete(monkeypatch):
+    """In der fertigen .exe (frozen) nennt die Meldung die fehlenden Pakete klar - genau diese Meldung
+    sah der Nutzer ('... in dieser KI.exe nicht enthalten')."""
+    monkeypatch.setattr(voice, "_importable", lambda name: False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    msg = voice.VoiceCapture(VoiceSettings()).problem()
+    assert "KI.exe" in msg and "sounddevice" in msg and "SpeechRecognition" in msg
+
+
+def test_build_spec_sammelt_sprachpakete_unabhaengig():
+    """ki.spec muss sounddevice UND SpeechRecognition buendeln - in EIGENEN try-Bloecken, damit ein
+    fehlendes faster-whisper die Spracheingabe nicht aus der .exe wirft (Regressionsschutz)."""
+    spec = (Path(__file__).resolve().parent.parent / "packaging" / "ki.spec").read_text(encoding="utf-8")
+    assert 'collect_dynamic_libs("sounddevice")' in spec
+    assert 'collect_all("speech_recognition")' in spec     # war frueher gar nicht enthalten
+    sd = spec.index('collect_dynamic_libs("sounddevice")')
+    sr = spec.index('collect_all("speech_recognition")')
+    fw = spec.index("import faster_whisper  # noqa")       # die echte Code-Zeile, nicht der Kommentar
+    assert sd < fw and sr < fw                             # beide Sprachpakete VOR faster-whisper
+    # ... und jeweils in einem eigenen, vorher geschlossenen try (ein 'except' trennt sie):
+    assert "except" in spec[sd:sr], "sounddevice und SpeechRecognition brauchen getrennte try-Bloecke"
+    assert "except" in spec[sr:fw], "SpeechRecognition und faster-whisper duerfen nicht im selben try stehen"
 
 
 def test_backend_choice(monkeypatch):

@@ -49,6 +49,9 @@ def _exe_update(tmp_path, inplace=True):
               "u": b"MZ" + b"\0" * 1_200_000}
     up = Updater(UpdateSettings(), root, fetch=FakeFetch(routes), current_version="0.6.0",
                  frozen=True, exe_path=exe, inplace=inplace)
+    # Diese Tests pruefen den Datei-Austausch und den Neustart, nicht die Signaturpruefung (die hat in
+    # test_updater.py eigene Tests mit einem Testschluessel). Darum hier die Signatur-Pflicht abschalten.
+    up._save_state(signatur_aus=True)
     return up, exe
 
 
