@@ -1,0 +1,15 @@
+208     def gesperrt(self, absender: str) -> bool:
+209         with self._fehl_lock:
+210             zeiten = [z for z in self._fehlversuche.get(absender, []) if time.monotonic() - z < self.SPERRE_FENSTER]
+211             self._fehlversuche[absender] = zeiten
+212             return len(zeiten) >= self.SPERRE_VERSUCHE
+213 
+214     def fehlversuch(self, absender: str) -> None:
+215         with self._fehl_lock:
+216             if len(self._fehlversuche) > 10000:   # Speicher begrenzen
+217                 self._fehlversuche.clear()
+218             self._fehlversuche.setdefault(absender, []).append(time.monotonic())
+219 
+220     @property
+221     def url(self) -> str:
+222         return f"http://127.0.0.1:{self.port}/?t={self.token}"

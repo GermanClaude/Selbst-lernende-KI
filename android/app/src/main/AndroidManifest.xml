@@ -8,8 +8,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- "Nova deinstallieren" auf der Hilfeseite: oeffnet Androids eigene Nachfrage -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Mitschau-Fenster (NovaFenster): schwebt ueber anderen Apps und zeigt live, was Nova gerade tut.
+         Opt-in: der Mensch schaltet das Recht selbst in den Einstellungen frei (ueber die Hilfeseite). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- "Nova deinstallieren" auf der Hilfeseite laeuft ueber Intent.ACTION_DELETE - das braucht
+         KEIN Recht (oeffnet nur Androids eigene Nachfrage). Darum ist REQUEST_DELETE_PACKAGES bewusst
+         entfernt (Least-Privilege). -->
+
+    <!-- Nova bedient das Handy ausschliesslich ueber den Bedienungshilfe-Dienst - kein SYSTEM_ALERT_WINDOW,
+         kein WRITE_SETTINGS, kein Standort, keine Kontakte/SMS-Rechte: die SMS-/Anruf-Aktionen oeffnen nur
+         die jeweilige App mit vorbereitetem Inhalt, gesendet/angerufen wird NICHT automatisch. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <!-- damit die App Termux finden und oeffnen kann - und die Handy-Steuerung die installierten Apps sieht -->
     <queries>
@@ -46,7 +56,10 @@
         android:networkSecurityConfig="@xml/netzwerk"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- exported: Termux startet die App mit der Adresse ("nova" -> am start -d <url>) -->
+        <!-- exported: Termux startet die App mit der Adresse ("nova" -> am start -d <url>).
+             Schutz: eine Adresse aus dem Start-Intent wird nur uebernommen, wenn sie auf das Handy selbst
+             zeigt (Loopback). Fremde/Internet-Adressen muessen ueber die Hilfeseite ("Verbinden") gesetzt
+             werden - so kann keine andere App Nova still auf einen fremden Server umbiegen (MainActivity.oeffne). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

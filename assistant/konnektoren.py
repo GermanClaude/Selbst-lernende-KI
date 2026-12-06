@@ -14,38 +14,42 @@ from . import plugins
 
 # Kuratierter Katalog. 'config' ist der mcpServers-Eintrag; <...> sind Platzhalter, die der Nutzer fuellt
 # (in 'platzhalter' erklaert). 'braucht' nennt die Voraussetzung (Node/Python-Starter bzw. ein Token).
+#
+# Versionen sind FEST GEPINNT (npx: paket@version, uvx: paket@version), damit ein Konnektor nicht
+# unbemerkt eine neue - evtl. kompromittierte - Fassung zieht (Lieferketten-Schutz). Zum Aktualisieren
+# die Version hier bewusst erhoehen (Stand der Pins: 2026-12-06).
 KATALOG: dict[str, dict] = {
     "zeit": {
         "name": "Zeit & Zeitzonen",
         "beschreibung": "Aktuelle Uhrzeit, Zeitzonen und Umrechnungen.",
         "braucht": "uvx (Python-Starter: 'pip install uv')",
-        "config": {"command": "uvx", "args": ["mcp-server-time"]},
+        "config": {"command": "uvx", "args": ["mcp-server-time@2026.12.5"]},
     },
     "web": {
         "name": "Web abrufen",
         "beschreibung": "Holt den Text einer Webseite/URL zum Weiterverarbeiten.",
         "braucht": "uvx (Python-Starter: 'pip install uv')",
-        "config": {"command": "uvx", "args": ["mcp-server-fetch"]},
+        "config": {"command": "uvx", "args": ["mcp-server-fetch@2026.12.5"]},
     },
     "dateien": {
         "name": "Dateien",
         "beschreibung": "Liest und schreibt Dateien in genau EINEM erlaubten Ordner.",
         "braucht": "npx (kommt mit Node.js)",
         "platzhalter": {"<ORDNER>": "Welchen Ordner darf der Konnektor nutzen? (voller Pfad)"},
-        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "<ORDNER>"]},
+        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2.4.2", "<ORDNER>"]},
     },
     "gedaechtnis": {
         "name": "Wissensnetz (Memory)",
         "beschreibung": "Ein einfaches Wissens-/Beziehungsnetz, das der Konnektor pflegt.",
         "braucht": "npx (kommt mit Node.js)",
-        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"]},
+        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory@2.2.3"]},
     },
     "github": {
         "name": "GitHub",
         "beschreibung": "Repos, Issues und Pull Requests lesen/anlegen.",
         "braucht": "npx (Node.js) + ein GitHub-Token",
         "platzhalter": {"<TOKEN>": "Dein GitHub-Token (Personal Access Token)"},
-        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"],
+        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github@2025.4.8"],
                    "env": {"GITHUB_PERSONAL_ACCESS_TOKEN": "<TOKEN>"}},
     },
     "brave_suche": {
@@ -53,7 +57,7 @@ KATALOG: dict[str, dict] = {
         "beschreibung": "Websuche ueber die Brave-Such-API.",
         "braucht": "npx (Node.js) + ein Brave-API-Schluessel",
         "platzhalter": {"<TOKEN>": "Dein Brave-Search-API-Schluessel"},
-        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+        "config": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-brave-search@0.6.2"],
                    "env": {"BRAVE_API_KEY": "<TOKEN>"}},
     },
     "sqlite": {
@@ -61,7 +65,7 @@ KATALOG: dict[str, dict] = {
         "beschreibung": "Fragt eine SQLite-Datenbankdatei ab.",
         "braucht": "uvx (Python-Starter: 'pip install uv')",
         "platzhalter": {"<DB>": "Pfad zur .db-/.sqlite-Datei"},
-        "config": {"command": "uvx", "args": ["mcp-server-sqlite", "--db-path", "<DB>"]},
+        "config": {"command": "uvx", "args": ["mcp-server-sqlite@2025.4.25", "--db-path", "<DB>"]},
     },
 }
 

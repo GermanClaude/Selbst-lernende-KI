@@ -11,10 +11,15 @@ class SicherheitTool(Tool):
     description = (
         "Sicherheits-Check des PCs gegen Malware, Spyware, Trojaner und Infostealer (nur lesen, nur Windows). "
         "aktion 'pc_scannen': sammelt Spuren - Windows-Defender-Status und -Funde, Autostarts, geplante Aufgaben, "
-        "laufende Programme (Signatur, Internetverbindungen), neue Programmdateien/Skripte, hosts-Datei - und "
+        "laufende Programme (Signatur, Internetverbindungen), neue Programmdateien/Skripte, hosts-Datei, "
+        "Browser-Erweiterungen (weitreichende Rechte / fremde Herkunft) - und "
         "bewertet sie mit Faustregeln (umfang 'schnell' = 7 Tage, ca. 1 Minute; 'gruendlich' = 30 Tage, mehr "
-        "Ordner, einige Minuten). aktion 'datei_pruefen': eine Datei (pfad) mit Signatur, SHA256 und Windows "
-        "Defender pruefen. aktion 'letzter_bericht': den zuletzt gespeicherten Bericht lesen (kostet nichts). "
+        "Ordner, einige Minuten). Der Bericht nennt oben die Zahl der NEU seit dem letzten Check aufgetauchten "
+        "Funde und markiert sie einzeln mit '(NEU seit dem letzten Check)' - nenne diese zuerst. aktion "
+        "'datei_pruefen': eine Datei (pfad) mit Signatur, SHA256 und Windows "
+        "Defender pruefen. aktion 'defender_scan': einen Windows-Defender-Schnellscan anstossen und auf das "
+        "Ergebnis warten (Defender behandelt Funde selbst, kann einige Minuten dauern). "
+        "aktion 'letzter_bericht': den zuletzt gespeicherten Bericht lesen (kostet nichts). "
         "aktion 'ignorieren': Funde, die dein Mensch AUSDRUECKLICH als harmlos bezeichnet hat, kuenftig nicht "
         "mehr melden (pfad = Nummern aus dem letzten Bericht wie '1 3' oder ein Pfad). "
         "pfad nur bei datei_pruefen/ignorieren, sonst leer lassen. Die Faustregeln sind nur Hinweise: Bewerte jeden Fund "
@@ -26,7 +31,8 @@ class SicherheitTool(Tool):
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "enum": ["pc_scannen", "datei_pruefen", "letzter_bericht", "ignorieren"]},
+            "aktion": {"type": "string",
+                       "enum": ["pc_scannen", "datei_pruefen", "defender_scan", "letzter_bericht", "ignorieren"]},
             "umfang": {"type": "string", "enum": ["schnell", "gruendlich"]},
             "pfad": {"type": "string"},
         },
@@ -44,6 +50,10 @@ class SicherheitTool(Tool):
                 return "Fuer 'datei_pruefen' brauche ich einen pfad."
             ctx.permissions.require(Risk.SAFE, f"Datei auf Schadsoftware pruefen: {pfad}")
             return sicherheit.datei_pruefen(pfad)
+        if aktion == "defender_scan":
+            # Loest einen echten Defender-Scan aus (kann Funde in Quarantaene verschieben) -> nachfragen.
+            ctx.permissions.require(Risk.MODERATE, "Windows-Defender-Schnellscan starten")
+            return sicherheit.defender_schnellscan()
         if aktion == "ignorieren":
             # Veraendert, was kuenftig gemeldet wird -> nachfragen (ausser "alles erlauben").
             ctx.permissions.require(Risk.MODERATE, f"Sicherheits-Funde kuenftig ignorieren: {pfad}")

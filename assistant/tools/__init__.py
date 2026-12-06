@@ -11,7 +11,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
                externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
-               selbsttest, autostart_tool)
+               selbsttest, autostart_tool, dateireparatur_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -64,6 +64,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     webcrawler_tool.register(registry)  # Web-Crawler: Ziele durchsuchen, Links folgen, Dossier (Roadmap L)
     vorstellung.register(registry)   # Werkzeug 'faehigkeiten': vollstaendige Selbstvorstellung
     autostart_tool.register(registry)  # Nova mit Windows starten lassen (an/aus/status)
+    dateireparatur_tool.register(registry)  # beschaedigte Dateien best effort reparieren (Kopie, Original bleibt)
     return registry
 
 

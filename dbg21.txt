@@ -1,0 +1,81 @@
+700                 if length <= 0:
+701                     self.close_connection = True
+702                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+703                 if length > _MAX_KAMERA_BILD:
+704                     self._verwerfen(length)
+705                     return self._send(413, json.dumps({"ok": False, "error": "Bild zu gro\u00df"}).encode("utf-8"),
+706                                       "application/json; charset=utf-8", {"Connection": "close"})
+707                 try:
+708                     data = self.rfile.read(length)
+709                 except OSError:
+710                     self.close_connection = True
+711                     return None
+712                 if len(data) != length or erkenne_typ(data) not in _KAMERA_TYPEN:
+713                     return self._json({"ok": False, "error": "kein Bild"}, 415)
+714                 return self._json(server.controller.kamera_bild(data))
+715 
+716             def _post(self, url, body: dict):
+717                 spur = str((body or {}).get("spur") or "")
+718                 if url.path == "/api/spur":            # parallele Chat-Spuren: neu / liste / schliessen
+719                     return self._json(server.spur_aktion(body))
+720                 ctl = server.lane(spur)                # fehlt spur -> Haupt-Spur
+721                 if url.path == "/api/frage":           # Sprachbefehl vom Handy: wartet auf die Antwort
+722                     return self._json(ctl.frage(str(body.get("text") or "")))
+723                 if url.path == "/api/aufwachen":       # Wachwort gehoert (assistant/wachwort.py)
+724                     return self._json(ctl.aufwachen())
+725                 if url.path == "/api/geraet/ergebnis":
+726                     from ..handy_app import KANAL
+727 
+728                     return self._json({"ok": KANAL.ergebnis(str(body.get("id") or ""), body)})
+729                 if url.path == "/api/premium/anfrage":
+730                     return self._json(ctl.premium_anfrage(str(body.get("stufe") or ""), body.get("tage"),
+731                                                           body.get("betrag"), str(body.get("notiz") or "")))
+732                 if url.path == "/api/telemetrie/einwilligung":
+733                     return self._json(ctl.telemetrie_einwilligung(bool(body.get("an"))))
+734                 if url.path == "/api/alter":
+735                     return self._json(ctl.alter_setzen(str(body.get("alter") or "")))
+736                 if url.path == "/api/zeitkapsel/gesehen":
+737                     return self._json(ctl.zeitkapseln_gesehen(body.get("ids") or []))
+738                 if url.path == "/api/konnektoren":     # Konnektor hinzufuegen/entfernen/an-aus/vertrauen
+739                     return self._json(ctl.konnektoren_aktion(body))
+740                 if url.path == "/api/send":
+741                     return self._json(ctl.submit(str(body.get("text") or ""), bool(body.get("interrupt")),
+742                                                  images=body.get("images"), client_id=body.get("client_id")))
+743                 if url.path == "/api/feedback":
+744                     return self._json(ctl.feedback_send(body))
+745                 if url.path in ("/api/feedback/spaeter", "/api/feedback/gezeigt"):
+746                     return self._json(ctl.feedback_seen(url.path.rsplit("/", 1)[-1]))
+747                 if url.path == "/api/bilder/einstellen":
+748                     return self._json(ctl.bilder_einstellen(body))
+749                 if url.path == "/api/queue":
+750                     return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id"),
+751                                                        body.get("text")))
+752                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
+753                     return self._json(ctl.gespraeche_aktion(body))
+754                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen
+755                     return self._json(ctl.einstellungen_setzen(body))
+756                 if url.path == "/api/werkstatt":       # KI-Werkstatt: an/aus, leeren, Mensch schreibt
+757                     return self._json(ctl.werkstatt_aktion(body or {}))
+758                 if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: Zugang widerrufen
+759                     return self._json(ctl.zugaenge_aktion(body or {}))
+760                 if url.path == "/api/waechter":        # Waechter: an/aus, Ausloeser hinzufuegen/entfernen
+761                     return self._json(ctl.waechter_aktion(body or {}))
+762                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
+763                     akt = str((body or {}).get("aktion") or "")
+764                     if akt == "start":
+765                         return self._json(ctl.blank_start((body or {}).get("provider"),
+766                                                           (body or {}).get("modell"), (body or {}).get("key")))
+767                     if akt == "senden":
+768                         return self._json(ctl.blank_senden(str((body or {}).get("text") or ""),
+769                                                            (body or {}).get("images")))
+770                     if akt == "schliessen":
+771                         return self._json(ctl.blank_schliessen())
+772                     if akt == "fenster":   # als eigenes Programmfenster oeffnen (nicht als Seitenreiter)
+773                         return self._json(ctl.blank_fenster_oeffnen())
+774                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+775                 if url.path == "/api/strata":          # Strata-Dienst: Profil setzen / starten / stoppen / neu messen
+776                     akt = str((body or {}).get("aktion") or "")
+777                     if akt == "profil":
+778                         return self._json(ctl.strata_profil_setzen((body or {}).get("profil")))
+779                     if akt == "starten":
+780                         return self._json(ctl.strata_dienst_starten())

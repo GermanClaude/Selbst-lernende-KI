@@ -1,0 +1,21 @@
+380                     length = int(self.headers.get("Content-Length") or 0)
+381                     if not 0 <= length <= _MAX_BODY:
+382                         raise ValueError("Content-Length")
+383                     body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+384                 except (ValueError, json.JSONDecodeError):
+385                     self.close_connection = True
+386                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+387                 if not isinstance(body, dict):
+388                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+389                 akt = str(body.get("aktion") or "").strip().lower()
+390                 if akt in ("chat", "werkstatt"):       # in der KI-Werkstatt mitreden (Scope 'chat')
+391                     return self._json(server.controller.extern_chat(
+392                         key, str(body.get("text") or body.get("nachricht") or "")))
+393                 if akt == "lesen":                     # neue Werkstatt-Nachrichten abholen
+394                     return self._json(server.controller.extern_chat_lesen(key, body.get("seit")))
+395                 return self._json(server.controller.extern_fragen(key, str(body.get("aufgabe") or "")))
+396 
+397             def _deny(self, code: int = 403) -> None:
+398                 # Oeffnet ein BROWSER eine veraltete Adresse, eine verstaendliche Seite statt rohem JSON.
+399                 if "text/html" in (self.headers.get("Accept") or "").lower():
+400                     return self._send(code, _VERALTET_HTML, "text/html; charset=utf-8")

@@ -1,0 +1,26 @@
+141         if self._proxy_netze == "*":
+142             return True
+143         try:
+144             adresse = ipaddress.ip_address(ip)
+145         except ValueError:
+146             return False
+147         return any(adresse in netz for netz in self._proxy_netze)
+148 
+149     @staticmethod
+150     def _proxy_netze_lesen():
+151         roh = (os.environ.get("NOVA_TRUSTED_PROXIES") or "").strip()
+152         if roh == "*":
+153             return "*"
+154         netze = [ipaddress.ip_network("127.0.0.0/8"), ipaddress.ip_network("::1/128")]
+155         for stueck in roh.replace(";", ",").split(","):
+156             stueck = stueck.strip()
+157             if not stueck:
+158                 continue
+159             try:
+160                 netze.append(ipaddress.ip_network(stueck, strict=False))
+161             except ValueError:
+162                 logger.warning("NOVA_TRUSTED_PROXIES: %r ist keine IP/kein Netz - ignoriert", stueck)
+163         return netze
+164 
+165     def _absender_aus_kopf(self, kopf: str, tcp: str) -> str:
+166         """Wer ist der Absender? X-Forwarded-For zaehlt nur, wenn die Anfrage von einem vertrauenswuerdigen

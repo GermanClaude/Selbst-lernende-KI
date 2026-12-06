@@ -1,0 +1,31 @@
+900 
+901             def _static(self, name: str) -> None:
+902                 path = (STATIC_DIR / name).resolve()
+903                 if STATIC_DIR not in path.parents or not path.is_file():
+904                     return self._deny(404)
+905                 ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+906                 if ctype.startswith("text/") or ctype in ("application/javascript",):
+907                     ctype += "; charset=utf-8"
+908                 csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+909                        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+910                        "frame-ancestors 'none'")
+911                 self._send(200, path.read_bytes(), ctype, {"Content-Security-Policy": csp})
+912 
+913             def _events(self) -> None:
+914                 q = server.hub.subscribe()
+915                 try:
+916                     self.send_response(200)
+917                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+918                     self.send_header("Cache-Control", "no-store")
+919                     self.send_header("Connection", "keep-alive")
+920                     self.end_headers()
+921                     hello = json.dumps({"type": "hello", "state": server.controller.state()}, ensure_ascii=False)
+922                     self.wfile.write(f"data: {hello}\n\n".encode("utf-8"))
+923                     # Offene Rueckfragen erneut zeigen (neu geladenes oder zweites Fenster) - sonst
+924                     # wartet die KI auf eine Antwort, die niemand mehr geben kann.
+925                     for ask in server.controller.open_asks():
+926                         self.wfile.write(f"data: {json.dumps(ask, ensure_ascii=False)}\n\n".encode("utf-8"))
+927                     wach = server.controller.aufwachen_abholen()   # vom Wachwort gestartet: Spracheingabe an
+928                     if wach:
+929                         self.wfile.write(f"data: {json.dumps(wach, ensure_ascii=False)}\n\n".encode("utf-8"))
+930                     self.wfile.flush()

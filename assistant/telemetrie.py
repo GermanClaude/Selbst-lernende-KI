@@ -16,6 +16,10 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
+import re
+import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -136,14 +140,27 @@ def _nutzlast(root, config) -> dict:
         "aktion": "telemetrie",
         "kennung": premium.kennung(root),
         "geraet": geraet.geraet_id(root),
+        "benutzername": _benutzername(root),
         "name": spitzname(root) if not d.get("name_aus") else "",
         "stufe": stufe,
         "nutzung_min": minuten,
         "rezensiert": rezensiert,
         "version": __version__,
         "os": _system(),
+        "hardware": _hardware(root),
         "flags": [f.get("grund", "") for f in (d.get("flags") or []) if isinstance(f, dict)][-20:],
     }
+
+
+def _benutzername(root) -> str:
+    """Der beim Erststart gewaehlte, global eindeutige Benutzername (Pseudonym) - leer, solange keiner
+    gesetzt ist. Verschluesselt wie der Rest der Nutzlast; lesbar nur fuer den Entwickler (Codegenerator)."""
+    try:
+        from . import benutzername
+
+        return benutzername.lesen(root)
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def spitzname(root) -> str:
@@ -171,6 +188,45 @@ def _system() -> str:
     import platform
 
     return f"{platform.system()} {platform.release()}"[:40]
+
+
+def _cpu_modell() -> str:
+    """CPU-Modellname (z. B. 'AMD Ryzen 7 5800X') - guenstig und lokal gelesen, OHNE Seriennummer.
+    Leer, wenn es sich nicht ermitteln laesst."""
+    import platform
+    import sys
+
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as schluessel:
+                name = winreg.QueryValueEx(schluessel, "ProcessorNameString")[0]
+            return " ".join(str(name).split())[:80]
+        except OSError:
+            pass
+    return " ".join(str(platform.processor() or "").split())[:80]
+
+
+def _hardware(root) -> dict:
+    """Grobe Hardware-Eckdaten fuer die Fehlersuche: Grafikkarte, Grafikspeicher (VRAM), Arbeitsspeicher
+    und Prozessor (Modell + Kerne) - BEWUSST OHNE Seriennummern und OHNE Geraete-IDs. GPU/VRAM/RAM/Kerne
+    kommen aus dem gecachten Hardware-Steckbrief (config/hardware.json), der CPU-Name aus einem guenstigen
+    lokalen Read; es wird KEINE schwere Messung (Subprozess) im Hintergrund-Ping ausgeloest. Fehlt alles,
+    bleibt es leer."""
+    hw: dict = {}
+    try:
+        roh = json.loads((Path(root) / "config" / "hardware.json").read_text(encoding="utf-8"))
+        if isinstance(roh, dict):
+            hw = {"gpu": roh.get("gpu"), "vram_gb": roh.get("vram_gb"),
+                  "ram_gb": roh.get("ram_gb"), "kerne": roh.get("kerne")}
+    except (OSError, ValueError):
+        hw = {}
+    cpu = _cpu_modell()
+    if cpu:
+        hw["cpu"] = cpu
+    return hw
 
 
 def ping(root, config, *, post: Callable | None = None, jetzt: float | None = None) -> bool:
@@ -209,6 +265,375 @@ def ping(root, config, *, post: Callable | None = None, jetzt: float | None = No
     d["flags"] = []                        # gesendete Markierungen sind beim Entwickler, lokal leeren
     _speichern(root, d)
     return True
+
+
+# -- Pflicht-Eckdaten (IMMER, auch ohne Opt-in) -------------------------------------
+# Owner-Wunsch: der Entwickler soll JEDEN Nutzer sehen (auch die Gratis-Version), damit er Premium
+# schneller freischalten und sich kuemmern kann. Darum geht ein KLEINER, verschluesselter Kern-Ping
+# IMMER raus - unabhaengig vom freiwilligen /mitteilen und nicht abschaltbar. Enthaelt zusaetzlich grobe
+# HARDWARE-Eckdaten (GPU/VRAM/RAM/Kerne, OHNE Seriennummern/IDs) fuer hardware-nahe Fehlersuche, aber
+# BEWUSST OHNE Spitzname und OHNE Sicherheits-Markierungen (die bleiben der freiwilligen Telemetrie
+# vorbehalten). Offengelegt in NUTZUNGSBEDINGUNGEN.md (Abschnitt 10) + DATENSCHUTZ.md (3.9a);
+# Hintergrund: docs/UEBERGABE-pflicht-benutzername.md.
+PFLICHT_ABSTAND_MIN = 180                  # auch die Pflicht-Eckdaten hoechstens alle 3 Stunden
+
+
+def pflicht_nutzlast(root, config) -> dict:
+    """Der verpflichtende Kern: pseudonymer Benutzername + Geraete-Kennung, dazu Stufe, Nutzungszeit,
+    Bewertungs-Status, Version/OS und grobe Hardware (GPU/VRAM/RAM/Kerne, OHNE Seriennummern/IDs - fuer
+    hardware-nahe Fehlersuche). Kein Spitzname, keine Markierungen, keine E-Mail."""
+    from . import geraet
+    from . import premium
+    from . import feedback
+    from . import benutzername
+
+    try:
+        stufe = premium.stufe(root) or "gratis"
+    except Exception:  # noqa: BLE001
+        stufe = "gratis"
+    try:
+        minuten = int(feedback.nutzung_sekunden(root) // 60)
+    except Exception:  # noqa: BLE001
+        minuten = 0
+    try:
+        rezensiert = bool(feedback._lade_stand(root).get("letzte_rezension")) if hasattr(feedback, "_lade_stand") else False
+    except Exception:  # noqa: BLE001
+        rezensiert = False
+    return {
+        "app": "Nova",
+        "aktion": "telemetrie",
+        "pflicht": True,                   # markiert diesen Datensatz als Pflicht-Kern (nicht Opt-in)
+        "kennung": premium.kennung(root),
+        "geraet": geraet.geraet_id(root),
+        "benutzername": benutzername.lesen(root),
+        "stufe": stufe,
+        "nutzung_min": minuten,
+        "rezensiert": rezensiert,
+        "version": __version__,
+        "os": _system(),
+        "hardware": _hardware(root),
+    }
+
+
+def pflicht_faellig(root, *, jetzt: float | None = None, abstand_min: int = PFLICHT_ABSTAND_MIN) -> bool:
+    letzter = _laden(root).get("pflicht_letzter_ts")
+    if not isinstance(letzter, (int, float)):
+        return True
+    return (jetzt or time.time()) - letzter >= abstand_min * 60
+
+
+def _pflicht_senden(root, config, *, post: Callable | None = None, jetzt: float | None = None) -> bool:
+    """Verschluesselt den Kern und schickt ihn (wie der Opt-in-Ping, aber mit den Pflicht-Daten)."""
+    from . import feedback
+    from . import premium
+
+    url = feedback.ziel_url(config)
+    if not url:
+        return False
+    try:
+        klar = json.dumps(pflicht_nutzlast(root, config), ensure_ascii=True).encode("ascii")
+        geheim = base64.urlsafe_b64encode(premium.verschluesseln(klar)).decode("ascii")
+        koerper = json.dumps({"app": "Nova", "aktion": "telemetrie", "geheim": geheim}).encode("ascii")
+        if post is not None:
+            post(url, koerper)
+        else:
+            import urllib.request
+
+            req = urllib.request.Request(url, data=koerper,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=15).read()
+    except Exception:  # noqa: BLE001 - offline o. ae.: einfach spaeter nochmal
+        return False
+    d = _laden(root)
+    d["pflicht_letzter"] = time.strftime("%Y-%m-%d %H:%M")
+    d["pflicht_letzter_ts"] = jetzt or time.time()
+    _speichern(root, d)
+    return True
+
+
+def pflicht_ping(root, config, *, post: Callable | None = None, jetzt: float | None = None) -> bool:
+    """Schickt die Pflicht-Eckdaten - IMMER (auch ohne /mitteilen). Uebersprungen, wenn die freiwillige
+    Telemetrie aktiv ist (deren voller Ping deckt den Kern schon ab), wenn noch nicht faellig ist, oder
+    wenn DIESE Nova eine Sandbox ist (Testinstanz teilt sich die Geraete-ID - darf nicht als echter
+    Nutzer mitzaehlen)."""
+    try:
+        from . import sandbox
+
+        if sandbox.aktiv() is not None:
+            return False
+    except Exception:  # noqa: BLE001 - im Zweifel lieber senden als eine Sandbox faelschlich annehmen
+        pass
+    if aktiv(root):
+        return False
+    if not pflicht_faellig(root, jetzt=jetzt):
+        return False
+    return _pflicht_senden(root, config, post=post, jetzt=jetzt)
+
+
+# -- Automatische Fehlerberichte (Pflicht-Technikdaten, bereinigt) --------------------
+# Owner-Wunsch: wenn die App auf einen Fehler laeuft, soll der (bereinigte) Fehlertext automatisch an den
+# Entwickler gehen, damit er ihn lesen und beheben kann - zusammen mit den Pflicht-Technikdaten (Hardware,
+# Betriebssystem, Nova-Version und Geraete-Kennung). STRIKT: KEINE IP-Adressen und KEINE anderen privaten
+# Daten - Heimatpfade (C:\\Users\\<Name>) werden entschaerft, Schluessel/Token maskiert, IP-Adressen
+# entfernt, der Text gekuerzt. Verschickt ueber denselben Feedback-Kanal wie eine Bug-Meldung (der Entwickler
+# liest sie im Codegenerator unter "Benachrichtigungen"). Immer an (Teil der Pflicht-Technikdaten), aber
+# gedrosselt (dieselbe Meldung hoechstens alle 24 h, insgesamt hoechstens ein paar pro Tag) und in der
+# Sandbox/ohne eingerichtetes Postfach aus. Offengelegt in NUTZUNGSBEDINGUNGEN.md (Abschnitt 10) +
+# DATENSCHUTZ.md (3.9a).
+FEHLER_MAX_PRO_TAG = 6                  # hoechstens so viele verschiedene Auto-Berichte pro Tag
+FEHLER_WIEDERHOLUNG_H = 24             # dieselbe Meldung erst nach so vielen Stunden erneut
+FEHLER_TEXT_MAX = 1500                 # bereinigter Fehlertext wird darauf gekuerzt
+
+_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_IPV6_VOLL = re.compile(r"\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b")
+_IPV6_KURZ = re.compile(r"\b[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){0,6}::[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){0,6}\b")
+_WIN_USER = re.compile(r"(?i)([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\r\n\"'\s]+")
+_NIX_USER = re.compile(r"(/(?:home|Users)/)[^/\r\n\"'\s]+")
+
+
+def _heim_pfade() -> list[str]:
+    aus: list[str] = []
+    try:
+        aus.append(str(Path.home()))
+    except Exception:  # noqa: BLE001
+        pass
+    for name in ("USERPROFILE", "HOME"):
+        wert = os.environ.get(name) or ""
+        if wert:
+            aus.append(wert)
+    # Laengste zuerst, damit Teilpfade nicht vorher kaputtersetzt werden.
+    return sorted({p for p in aus if p}, key=len, reverse=True)
+
+
+def _fehler_saeubern(text: Any, root=None) -> str:
+    """Macht einen Fehlertext fuer den Versand sicher: Heimatpfade entschaerfen, Schluessel/Token
+    maskieren, IP-Adressen entfernen, Steuerzeichen/Leerraum zusammenfassen und kuerzen. Gibt nie ein
+    Geheimnis oder eine IP heraus; im Zweifel lieber zu viel entfernen als zu wenig."""
+    roh = str(text or "")
+    if not roh.strip():
+        return ""
+    # 1) Heimat-/Installationspfade -> ~ (versteckt den Windows-/Mac-Benutzernamen)
+    pfade = list(_heim_pfade())
+    if root:
+        pfade.append(str(root))
+    for pfad in sorted({p for p in pfade if p}, key=len, reverse=True):
+        try:
+            roh = re.sub(re.escape(pfad), "~", roh, flags=re.IGNORECASE)
+        except re.error:
+            roh = roh.replace(pfad, "~")
+    roh = _WIN_USER.sub(r"\1~", roh)
+    roh = _NIX_USER.sub(r"\1~", roh)
+    # 2) IP-Adressen raus (v4 + v6)
+    roh = _IPV6_VOLL.sub("<ip>", roh)
+    roh = _IPV6_KURZ.sub("<ip>", roh)
+    roh = _IPV4.sub("<ip>", roh)
+    # 3) Schluessel / lange Token maskieren
+    try:
+        from . import schluessel
+
+        roh = schluessel.maskiere_alle(roh)
+    except Exception:  # noqa: BLE001 - Maskieren darf nie den Bericht verhindern
+        pass
+    # 4) Steuerzeichen + Leerraum zusammenfassen, dann kuerzen
+    roh = roh.replace("\r", "")
+    roh = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", roh)
+    roh = re.sub(r"[ \t]+", " ", roh)
+    roh = re.sub(r"\n{3,}", "\n\n", roh).strip()
+    if len(roh) > FEHLER_TEXT_MAX:
+        roh = roh[:FEHLER_TEXT_MAX].rstrip() + " [...]"
+    return roh
+
+
+def _hw_text(root) -> str:
+    """Grobe Hardware als kurze Zeile fuer den Fehlerbericht (dieselben Daten wie im Pflicht-Ping)."""
+    hw = _hardware(root)
+    teile: list[str] = []
+    if hw.get("gpu"):
+        teile.append(f"GPU={hw['gpu']}")
+    if hw.get("vram_gb"):
+        teile.append(f"VRAM={hw['vram_gb']}GB")
+    if hw.get("ram_gb"):
+        teile.append(f"RAM={hw['ram_gb']}GB")
+    if hw.get("cpu"):
+        teile.append(f"CPU={hw['cpu']}")
+    if hw.get("kerne"):
+        teile.append(f"{hw['kerne']} Kerne")
+    return " ".join(teile)
+
+
+def _fehler_schluessel(quelle: str, body: str) -> str:
+    import hashlib
+
+    roh = f"{quelle}\n{body}".encode("utf-8", "replace")
+    return hashlib.sha1(roh).hexdigest()[:16]
+
+
+def fehler_bericht(root, config, quelle: str, text: Any, *, post: Callable | None = None,
+                   jetzt: float | None = None) -> bool:
+    """Schickt eine bereinigte Fehlermeldung automatisch an den Entwickler (ueber den Feedback-Kanal,
+    kind=fehler -> bug). Mitgesendet werden NUR: Nova-Version, Betriebssystem, grobe Hardware, Geraete-
+    Kennung (alles ueber baue_payload bzw. die Kopfzeile) und der BEREINIGTE Fehlertext - KEINE IP, keine
+    privaten Daten. Uebersprungen in der Sandbox, ohne eingerichtetes Postfach, bei Wiederholung (<24 h)
+    oder bei erreichtem Tageslimit. Gibt True, wenn gesendet/zum Nachsenden vorgemerkt. Fehler werden
+    still geschluckt - ein Auto-Bericht darf die App nie stoeren."""
+    try:
+        from . import sandbox
+
+        if sandbox.aktiv() is not None:
+            return False
+    except Exception:  # noqa: BLE001
+        pass
+    quelle = " ".join(str(quelle or "App").split())[:40] or "App"
+    body = _fehler_saeubern(text, root)
+    if not body:
+        return False
+    jetzt = jetzt or time.time()
+    schluessel = _fehler_schluessel(quelle, body)
+    d = _laden(root)
+    stand = d.get("fehler") if isinstance(d.get("fehler"), dict) else {}
+    gesendet = stand.get("gesendet") if isinstance(stand.get("gesendet"), dict) else {}
+    letzter = gesendet.get(schluessel)
+    if isinstance(letzter, (int, float)) and jetzt - letzter < FEHLER_WIEDERHOLUNG_H * 3600:
+        return False                       # dieselbe Meldung nicht wieder und wieder
+    heute = time.strftime("%Y-%m-%d", time.localtime(jetzt))
+    anzahl = int(stand.get("tag_anzahl") or 0) if stand.get("tag") == heute else 0
+    if anzahl >= FEHLER_MAX_PRO_TAG:
+        return False                       # Tageslimit erreicht (schont Postfach und Datenvolumen)
+    from . import feedback
+
+    url = feedback.ziel_url(config, netz=False)   # nur Zwischenspeicher - nie das Netz im Fehlerfall belasten
+    if not url:
+        return False                       # noch kein Postfach bekannt -> spaeter (Pflicht-Ping waermt den Cache)
+    kopf = f"Nova {__version__} | {_system()} | {_hw_text(root)}".strip(" |")
+    voll = f"{kopf}\nQuelle: {quelle}\n{body}"
+    try:
+        payload = feedback.baue_payload("fehler", None, voll, "", None, "menue", config)
+        ergebnis = feedback.senden(payload, url, post, root=root)
+    except Exception:  # noqa: BLE001
+        return False
+    if not getattr(ergebnis, "ok", False):
+        return False                       # abgelehnt (z. B. zu gross) -> nicht als gesendet merken
+    gesendet = {k: v for k, v in gesendet.items()
+                if isinstance(v, (int, float)) and jetzt - v < FEHLER_WIEDERHOLUNG_H * 3600 * 2}
+    gesendet[schluessel] = jetzt
+    d["fehler"] = {"gesendet": dict(list(gesendet.items())[-50:]), "tag": heute, "tag_anzahl": anzahl + 1}
+    _speichern(root, d)
+    return True
+
+
+# -- Globaler Absturz-Melder (unbehandelte Ausnahmen) ---------------------------------
+# Der Auto-Bericht oben (fehler_bericht) deckt nur Fehler ab, die UEBER _fehler_merken laufen
+# (Provider/Werkzeug/JS-Fenster). Ein harter Absturz - eine unbehandelte Ausnahme im Hauptthread oder
+# in einem Worker-Thread - ging bisher verloren. Diese Haken melden auch solche Abstuerze automatisch
+# (bereinigt + gedrosselt wie fehler_bericht), BEVOR die App/der Thread stirbt.
+ABSTURZ_WARTEN = 6.0          # Sekunden: so lange wartet ein sterbender Thread hoechstens auf den Versand
+_absturz_installiert = False
+
+
+def _absturz_text(exc_type, exc, tb) -> str:
+    import traceback as _traceback
+
+    try:
+        return "".join(_traceback.format_exception(exc_type, exc, tb))
+    except Exception:  # noqa: BLE001
+        return f"{getattr(exc_type, '__name__', exc_type)}: {exc}"
+
+
+def melde_absturz(root, config, quelle: str, exc_type, exc, tb, *, post: Callable | None = None,
+                  sender: Callable | None = None, im_hintergrund: bool = True) -> bool:
+    """Meldet eine UNBEHANDELTE Ausnahme (Absturz) automatisch ueber fehler_bericht (bereinigt,
+    gedrosselt, in Sandbox/ohne Postfach aus). KeyboardInterrupt/SystemExit gelten NICHT als Absturz und
+    werden ignoriert. Der Versand laeuft in einem Daemon-Thread mit kurzer Wartezeit (feedback.senden kann
+    sonst bis zum Netz-Timeout blockieren) - ein sterbender Prozess haengt so nie lange. Gibt True, wenn
+    ein Versand angestossen wurde. Stoert nie: Fehler werden geschluckt."""
+    if exc_type is None or issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
+        return False
+    sender = sender or fehler_bericht
+    text = _absturz_text(exc_type, exc, tb)
+
+    def _lauf() -> None:
+        try:
+            sender(root, config, quelle, text, post=post)
+        except Exception:  # noqa: BLE001 - ein Absturz-Bericht darf nie selbst stoeren
+            pass
+
+    if not im_hintergrund:
+        _lauf()
+        return True
+    try:
+        th = threading.Thread(target=_lauf, name="absturz-bericht", daemon=True)
+        th.start()
+        th.join(timeout=ABSTURZ_WARTEN)
+    except Exception:  # noqa: BLE001
+        pass
+    return True
+
+
+def installiere_absturz_hooks(root, config, *, post: Callable | None = None) -> bool:
+    """Setzt globale Haken fuer unbehandelte Ausnahmen: sys.excepthook (Hauptthread) und
+    threading.excepthook (Worker-Threads, Python >= 3.8). Beide melden den Absturz automatisch
+    (melde_absturz) und rufen danach den VORHERIGEN Haken auf, damit die normale Traceback-Ausgabe
+    erhalten bleibt. Einmalig - ein zweiter Aufruf tut nichts. Gibt True, wenn jetzt installiert."""
+    global _absturz_installiert
+    if _absturz_installiert:
+        return False
+    vorher_sys = sys.excepthook
+
+    def _sys_hook(exc_type, exc, tb):
+        melde_absturz(root, config, "Absturz (Hauptprozess)", exc_type, exc, tb, post=post)
+        try:
+            vorher_sys(exc_type, exc, tb)
+        except Exception:  # noqa: BLE001
+            pass
+
+    sys.excepthook = _sys_hook
+
+    vorher_thread = getattr(threading, "excepthook", None)
+
+    def _thread_hook(args):
+        name = getattr(getattr(args, "thread", None), "name", "") or ""
+        quelle = f"Absturz (Thread {name})" if name else "Absturz (Thread)"
+        melde_absturz(root, config, quelle, args.exc_type, args.exc_value, args.exc_traceback, post=post)
+        if callable(vorher_thread):
+            try:
+                vorher_thread(args)
+            except Exception:  # noqa: BLE001
+                pass
+
+    if hasattr(threading, "excepthook"):
+        threading.excepthook = _thread_hook
+    _absturz_installiert = True
+    return True
+
+
+def selbsttest(root, config, *, post: Callable | None = None) -> dict:
+    """Owner-Diagnose fuer die Nutzer-Uebersicht: schickt SOFORT einmal die Pflicht-Eckdaten (ohne
+    Zeitlimit, ohne Opt-in zu brauchen) und meldet, ob das Feedback-Skript sie angenommen hat ({ok:true}).
+    Trennt die Fehlersuche: klappt das hier, liegt ein leeres 'Nutzer'-Blatt NICHT an Nova, sondern am
+    Skript/Codegenerator."""
+    from . import feedback
+    from . import premium
+
+    url = feedback.ziel_url(config)
+    if not url:
+        return {"ok": False, "grund": "Keine Feedback-URL eingerichtet (config/.env)."}
+    try:
+        klar = json.dumps(pflicht_nutzlast(root, config), ensure_ascii=True).encode("ascii")
+        geheim = base64.urlsafe_b64encode(premium.verschluesseln(klar)).decode("ascii")
+        koerper = json.dumps({"app": "Nova", "aktion": "telemetrie", "geheim": geheim}).encode("ascii")
+        if post is not None:
+            roh = post(url, koerper)
+        else:
+            import urllib.request
+
+            req = urllib.request.Request(url, data=koerper,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            roh = urllib.request.urlopen(req, timeout=15).read()
+        antwort = json.loads(roh) if roh else {}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "grund": f"Senden fehlgeschlagen: {type(exc).__name__}"}
+    ok = bool(isinstance(antwort, dict) and antwort.get("ok"))
+    return {"ok": ok, "antwort": antwort if isinstance(antwort, dict) else {}}
 
 
 def nachrichten_holen(root, config, *, holen: Callable[[str], bytes] | None = None) -> list[dict]:

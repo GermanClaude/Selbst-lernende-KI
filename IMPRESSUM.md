@@ -51,4 +51,5 @@ Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtun
 
 *Siehe auch:* [Datenschutzerklärung](DATENSCHUTZ.md) ·
 [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
-[Lizenzvertrag (EULA)](LIZENZVERTRAG.md)
+[Lizenzvertrag (EULA)](LIZENZVERTRAG.md) · [KI-Transparenzhinweis](KI-TRANSPARENZ.md) ·
+[Lizenzen Dritter](DRITTLIZENZEN.md) · [Widerrufsbelehrung](WIDERRUF.md)

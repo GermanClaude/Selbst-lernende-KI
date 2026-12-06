@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nova laeuft auf diesem Handy (http://127.0.0.1) oder im eigenen WLAN - dort gibt es kein https. -->
+<!--
+  Netzwerk-Regeln der Nova-Handy-App.
+
+  Warum Klartext (http) ueberhaupt erlaubt ist:
+    Nova kann DIREKT auf diesem Handy (Termux, http://127.0.0.1:PORT) oder auf einem PC im selben
+    WLAN (http://192.168.x.x:PORT) laufen. Dort gibt es kein TLS-Zertifikat, also muss http erlaubt
+    sein. In der CLOUD laeuft Nova immer ueber https - dort gilt die normale System-Zertifikatspruefung
+    (siehe trust-anchors), SSL-Fehler werden NIE umgangen (kein onReceivedSslError-Override im Code).
+
+  Warum nicht enger (nur bestimmte Hosts)?
+    Androids network-security-config kann Klartext nur pro Domain/IP freigeben, NICHT fuer ganze
+    private Bereiche (192.168.*, 10.*, ...). Die LAN-Adresse des PCs ist bei jedem Nutzer anders und
+    nicht vorher bekannt. Darum bleibt Klartext generell erlaubt - das ist eine bewusste, dokumentierte
+    Entscheidung. Empfehlung an die Nutzer (Hilfeseite/Doku): fuer alles ausser Handy/Heim-WLAN https.
+-->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

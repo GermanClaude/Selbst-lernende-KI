@@ -16,6 +16,362 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3D-STL vermessen + Adblocker-Domain-Urteil (06.12.2026) - v1.116.0:** (zwei Backlog-Teilpunkte)
+  - **STL vermessen:** `assistant/drucken3d.py` - `_stl_eckpunkte(roh)` parst binaeres (80-Byte-Kopf + uint32 +
+    n*50, Laengenpruefung) UND ASCII-STL ('vertex'-Zeilen); `masse_messen(pfad)` gibt die Bounding-Box
+    (Breite/Tiefe/Hoehe in mm) + Dreieckszahl als Bericht. Neue Werkzeug-Aktion `messen` (quelle=.stl) in
+    `tools/drucken3d_tool.py`, `Risk.SAFE` (nur lesen). Erledigt den Teil „Masse eines importierten STL messen"
+    des Backlog-Punkts „3D-Druck ausbauen". Test: `tests/test_drucken3d.py` (binaer/ASCII/Fehler/Werkzeug).
+  - **Adblocker-Domain-Urteil:** `assistant/adblocker.py` - `urteil(domain)` + `urteil_text(domain)`: heuristisch
+    'werbung' (bekannte Liste / Labels wie ads, adserver, doubleclick), 'tracker' (analytics, telemetry, pixel ...)
+    oder 'unbekannt'; URL wird auf die Domain reduziert. Neue Werkzeug-Aktion `pruefen` (wert=Domain). Erledigt den
+    Teil „intelligentes Urteil je Domain" von „Adblocker Stufe 2/3". Test: `tests/test_adblocker.py::test_urteil_je_domain`.
+- **Datei-Reparatur-Werkzeug (06.12.2026) - v1.115.0:**
+  - Neues Modul `assistant/dateireparatur.py` + Werkzeug `assistant/tools/dateireparatur_tool.py` (Name
+    `datei_reparieren`, in `tools/__init__.py` registriert). Best-effort-Reparatur, schreibt IMMER nur eine
+    Kopie (`<name>.repariert<endung>`, kollisionssicher nummeriert) - das Original wird nie veraendert.
+  - Verfahren (reine, testbare `_reparatur_*`-Funktionen, Bytes rein/raus): Text (kaputte Kodierung ->
+    UTF-8 via Probier-Reihenfolge utf-8-sig/utf-8/utf-16/cp1252/latin-1, NUL-/Steuerzeichen raus); JSON
+    (BOM/haengende Kommas/Muell hinter dem letzten }/] - aber NUR behalten, wenn `json.loads` danach klappt);
+    ZIP (heile Eintraege per CRC-Pruefung in eine neue ZIP kopieren, kaputte auslassen; `zipfile`+`io.BytesIO`);
+    Bilder (Pillow mit `LOAD_TRUNCATED_IMAGES`, optional - fehlt Pillow, wird das ehrlich gemeldet).
+  - Typ-Erkennung `erkenne_typ` aus Magie-Bytes (PK../PNG/JPEG/GIF/BMP/WEBP/%PDF) sonst Endung sonst
+    "wirkt wie Text". Groessengrenze MAX_BYTES=200 MB. Werkzeug-Aktion fragt mit `Risk.MODERATE` nach
+    (schreibt eine Datei). Tests: `tests/test_dateireparatur.py` (13, inkl. ZIP-Teilrettung + Pillow-Bild).
+  - Grenzen (ehrlich, im Backlog vermerkt): exe-/Video-Reparatur NICHT enthalten (sehr formatspezifisch / oft
+    gar nicht moeglich); ZIP mit zerstoerter zentraler Verzeichnisstruktur ist nicht lesbar -> kein Rettungsweg.
+- **Wächter: neue Auslöser-Typen + Plugin-Pin-Warnung (06.12.2026) - v1.114.0:** (zwei Backlog-Punkte in einem Rutsch)
+  - **Wächter Stufe 2 (Teil „mehr Auslöser-Typen"):** `assistant/waechter.py` - zwei neue Typen in `TYPEN`,
+    `feuert()` und `_regel_text()`: `akku_voll` (Akku >= Schwelle UND am Netz -> Ladegeraet ziehen) und
+    `prozess_weg` (ein erwarteter Prozess fehlt in der laufenden Liste; feuert NUR bei nicht-leerer Liste,
+    sonst waere eine leere Liste = Lesefehler ein Fehlalarm). Beide nutzen Felder, die der Controller-Snapshot
+    (`controller_zusammenarbeit._waechter_snapshot`) ohnehin liefert (akku/am_netz/prozesse) - KEIN Controller-
+    Umbau noetig. Die UI zeigt neue Typen automatisch (`zustand()` -> `_typen_info()`). Test:
+    `tests/test_waechter.py::test_neue_ausloeser_typen`. OFFEN (zweite Haelfte des Backlog-Punkts): an Auslöser
+    gekoppelte WIRKENDE Aktionen (nicht nur melden) - bewusst nicht gebaut (sicherheits-/freigabepflichtig).
+  - **Plugin-Pin-Warnung (Lieferketten-Schutz):** `assistant/plugins.py` - `ungepinnte_pakete(config)` +
+    `ungepinnt_warnung(configs)` (reine, testbare Funktionen): erkennen npx/uvx/pipx/bunx/pnpx-Pakete ohne feste
+    Version (gleiche Pin-Logik wie der bestehende Katalog-Test; lokale Pfade/URLs/Git werden ignoriert). Die CLI
+    `_plugins_befehl` (einfuegen-Zweig in `ui/cli.py`) gibt die Warnung nach dem Einfuegen aus - greift ueber die
+    Vererbung (`AppController(... , CLI)`) AUCH im App-Fenster. Eingebauter Katalog ist weiter komplett gepinnt.
+    Tests: `tests/test_konnektoren_pins.py` (3 neue). Erledigt damit die „Offen/Idee" aus dem 1.107.0-Pin-Punkt.
+- **Sicherheits-Check: Browser-Erweiterungen + Defender-Schnellscan (06.12.2026) - v1.113.0:**
+  - Backlog „Sicherheits-Check erweitern" ist damit KOMPLETT (Teil 1/3 Browser-Erweiterungen, Teil 2/3
+    Defender-Schnellscan; Teil 3/3 „neu seit letztem Scan" war v1.112.0).
+  - **Browser-Erweiterungen:** `_SAMMEL_SKRIPT` sammelt jetzt zusaetzlich `erweiterungen` - fuer Chromium-Browser
+    (Chrome/Edge/Brave/Vivaldi/Opera) liest es pro Profil die Extensions-Ordner, parst je Erweiterung
+    `manifest.json` (Name inkl. Aufloesung von `__MSG_...__` ueber `_locales`, Version, `permissions`,
+    `host_permissions`). `extern`-Flag = die ID steht in der Registry (`ExtensionInstallForcelist` oder
+    `...\<Browser>\Extensions\<id>` unter HKLM/HKCU) -> von einem Programm/Richtlinie statt von Hand installiert
+    (klassischer Adware-Trick). Bewertung in `_erweiterung_funde(daten)` (rein, testbar): meldet nur breite
+    Hosts (`_host_breit`: Wirt ist `*`/`<all_urls>`) ZUSAMMEN mit heiklen Rechten (`_SEHR_HEIKEL`:
+    nativeMessaging/proxy/debugger/webRequest(+Blocking)) oder `cookies` -> niedrig; `extern` -> mittel.
+    Bewusst rauscharm: enge Hosts = kein Fund (Werbeblocker/Passwort-Manager mit weiten Rechten landen hoechstens
+    bei niedrig). Neuer Fund-Bereich „Browser", Identitaet via `pfad`=Extension-ID (fuer „ignorieren").
+    PowerShell-Block vorab isoliert UND das ganze `sammeln()` end-to-end auf diesem PC getestet (laeuft, liefert
+    `erweiterungen`; auf dem Test-PC 5 Edge-Erweiterungen, 0 Funde = korrekt).
+  - **Defender-Schnellscan:** `sicherheit.defender_schnellscan()` ruft `MpCmdRun.exe -Scan -ScanType 1` (Quick)
+    ueber den vorhandenen `_mpcmdrun()`-Helfer, wartet auf das Ergebnis (Rueckgabecode 0=sauber, 2=Fund) und
+    meldet es verstaendlich; Timeout -> „laeuft noch, Ergebnis im Schutzverlauf". Neue Tool-Aktion `defender_scan`
+    in `tools/sicherheit.py` mit `Risk.MODERATE`-Rueckfrage (Defender kann Funde in Quarantaene verschieben =
+    veraendernde Aktion). Nova selbst loescht/veraendert weiterhin nichts.
+  - Tests: `tests/test_sicherheit.py::test_browser_erweiterungen` (+ `test_werkzeug` um `defender_scan` erweitert).
+    Datei gruen: 24 Tests. (Die PowerShell-Sammlung + MpCmdRun sind win32-only und werden nicht unit-getestet;
+    die reine Bewertungs-/Werkzeug-Logik schon.)
+- **Sicherheits-Check: „neu seit dem letzten Check" (06.12.2026) - v1.112.0:**
+  - Backlog „Sicherheits-Check erweitern" (Teil 3/3). Beim `/scan` werden Funde, die seit dem vorigen Check
+    NEU dazugekommen sind, markiert und gezaehlt - man muss nicht jedes Mal die ganze Liste durchgehen.
+  - `assistant/sicherheit.py`: neue Funktion `_letzte_schluessel(ordner)` liest die Funde des vorigen Scans
+    aus `sicherheit/letzte-funde.json` (die `speichern()` ohnehin schon fuer „ignorieren N" ablegt) und gibt
+    ihre `_schluessel` als Menge zurueck (None = noch kein vorheriger Scan). `pc_scannen` liest sie VOR dem
+    `speichern()` (das die Datei ueberschreibt), bildet `neu = {Schluessel aktueller Funde, die vorher
+    fehlten}` und reicht sie an `bericht(..., neu=...)`. `bericht` ergaenzt die Zeile „Neu seit dem letzten
+    Check: N" und haengt an neue Fund-Koepfe „  (NEU seit dem letzten Check)". `neu=None` (kein Vorscan /
+    kein Ordner) = keine Markierung -> voll rueckwaertskompatibel (bestehende `bericht(...)`-Aufrufe bleiben).
+  - `assistant/tools/sicherheit.py`: Werkzeug-Beschreibung ergaenzt (Nova nennt neue Funde zuerst).
+  - Reine Lese-Logik, nichts wird geloescht/veraendert; `kurzfassung()` bleibt kompatibel (Fund-Koepfe
+    beginnen weiter mit „[n] "). Test: `tests/test_sicherheit.py::test_neu_seit_letztem_check`; Sicherheits-
+    Suiten gruen (test_sicherheit/_server/_check = 44). Vollsuite nach dieser Aenderung: 9 failed, 2482
+    passed, 27 skipped - die 9 sind die bekannten Alt-Fehler (test_austausch x7 = Updater-WIP,
+    test_proxy_absender x2 = betrifft nur das off-limits `server.py`), nicht durch diese Aenderung.
+  - OFFEN (Teil 1+2 des Backlog-Punkts): Browser-Erweiterungen pruefen; Defender-Schnellscan aktiv anstossen.
+- **Ladebildschirm: Film-Intro statt Punktwolke (06.12.2026) - v1.111.1:**
+  - Der Splash zeigte das Nova-Monogramm als ~980 Lichtpunkte (Partikel-Schmiede, 1.77.0) - als Punktwolke
+    war das Zeichen kaum lesbar (Nutzer-Wunsch: scharf + filmisch). Jetzt wird das echte Monogramm
+    (`nova-monogramm.png`) SCHARF gezeichnet und wie ein Film-Intro eingeblendet.
+  - `app.js`, IIFE `novaForge()` KOMPLETT ersetzt: Das Monogramm wird einmal als Maske vorgerendert und mit
+    dem Markenverlauf (indigo->violett->magenta, `source-in`) gefuellt (`baueLogo`); pro Frame scharf
+    gezeichnet mit Aufzieh-Huelle (Deckkraft 0->1, leichter Ueberschwinger via `easeBack`), weichem Bloom
+    (`ctx.filter` blur + `lighter`, nur wenn verfuegbar) und einem wandernden Licht-Glanz (`glanz`,
+    `source-atop` = auf die Zeichenform geklippt) - beim Einblenden einmal kraeftig von links nach rechts,
+    danach dezent wiederkehrend; nach `ASSEMBLE=1250ms` leichtes Atmen. KEIN `getImageData`/Abtasten mehr.
+    `window.__splashT`-Haken bleibt (deterministisch); reduced-motion = ruhiges Standbild.
+  - CSS/HTML unveraendert: `.nv-forge`-Canvas, Flare, Wellen, Drop-Shadow-Glow, Exit-`nvBurst` und der
+    Premium-Gold-Hue bleiben. Markenpalette im Canvas beibehalten, damit `body.premium ... hue-rotate` weiter
+    zu Gold dreht. Supersedet die alte 1.77.0-Beschreibung (Partikel-Schmiede) weiter unten.
+  - Rein Frontend, keine Python-Aenderung. In einer eigenstaendigen Vorschau (lokaler Server) in Hell/Dunkel
+    gerendert und vom Owner abgenommen; `test_oberflaeche` gruen (28), keine Splash-JS-Interna in Tests.
+- **„Drecks-E-Mails" abgestellt: Postfach-Flut durch Auto-Fehlerberichte (06.12.2026) - OWNER MUSS NEU BEREITSTELLEN:**
+  - Problem: Seit v1.105 schickt jede laufende Installation bei jedem Fehler einen Auto-Bericht
+    (`telemetrie.fehler_bericht`, `kind="fehler"` → im Payload `kind="bug"`), seit v1.110 auch bei harten
+    Abstürzen. Das Apps-Skript `packaging/nova-feedback.gs` hat BISHER jeden Bericht mit Text **gemailt** →
+    Postfach des Owners lief voll. App-seitige Drosselung (6/Tag/Instanz, 24 h-Dedupe) half nicht gegen die
+    Menge verschiedener Fehler über viele Instanzen.
+  - WICHTIG (siehe Memory `nova-deployment-desktop-exe`): Schon ausgelieferte `.exe`-Instanzen erreicht
+    `nova-git` NICHT. Eine Client-Änderung stoppt die Mails laufender Kopien also NICHT. Lösung daher
+    **skript-seitig** (wirkt sofort für ALLE Instanzen, sobald neu bereitgestellt).
+  - Fix in `nova-feedback.gs`: neue Funktion `istAutoBericht(d)` erkennt Auto-Berichte zuverlässig an der von
+    der App erzeugten Kopfzeile (`"Nova <Version> | <OS> | <HW>\nQuelle: <Quelle>\n<Fehlertext>"`, aus
+    `fehler_bericht`: `kopf`/`voll`) kombiniert mit `kind==="bug"`, keinen Sternen und leerem Kontakt. Solche
+    Berichte werden in `doPost` FRÜH abgefangen: nur `bewertungSpeichern(...)` (Reiter „Benachrichtigungen"),
+    **kein `MailApp.sendEmail`**, kein Verbrauch des Stunden-/Mail-Limits. Echtes, vom Nutzer ausgelöstes
+    Feedback (Bewertung/Lob/getippte Fehlermeldung/Idee) läuft unverändert durch → wird weiter gemailt.
+  - Der frühere Kommentar „Crash-Berichte haben Text" (der sie bewusst durchließ) wurde korrigiert.
+  - OWNER-SCHRITT (ohne ihn ändert sich nichts): `nova-feedback.gs` in Google Apps Script ersetzen →
+    Bereitstellen → Bereitstellungen verwalten → Bearbeiten → Version „Neue Version" → Bereitstellen
+    (Web-App-Adresse bleibt gleich). Sofort-Linderung bis dahin: Gmail-Filter auf Betreff `[Nova-Feedback]`
+    + Text `"Quelle:"` → „Posteingang überspringen"/Archivieren (trifft nur die Auto-Berichte, nicht echtes
+    Feedback). KEINE Client-Version/kein CHANGELOG-Eintrag (reine Owner-/Skript-Änderung, läuft nicht über
+    den Updater).
+- **Tool-Rückfragen vereinheitlicht: 3D-Programm & Musikstudio fragen vorher (06.12.2026) - v1.111.0:**
+  - Ziel: Mächtige Werkzeuge, die ein externes Programm starten/installieren, sollen vorher nachfragen – wie
+    `programm_starten` (`apps.py`, `Risk.MODERATE`) und die Geräte-Werkzeuge (`geraete.py`). Bisher gingen zwei
+    Fälle ohne Rückfrage auf.
+  - `assistant/tools/drucken3d_tool.py` (`modell_3d`, `aktion='slicer'`): `_slicer` bekommt `ctx`; vor dem
+    Öffnen eines gefundenen Slicers/CAD `ctx.permissions.require(Risk.MODERATE, "3D-Programm oeffnen: …")` und
+    vor dem Installieren `require(Risk.MODERATE, "3D-Programm installieren: …")`.
+  - `assistant/tools/musikmacher_tool.py` (`MusikstudioOeffnenTool`): vor `musikstudio.oeffne(...)`
+    `require(Risk.MODERATE, "Musikstudio oeffnen: …")`. Melodie-Erkennung/MIDI/Gesang (nur Schreiben im
+    Arbeitsordner) bleiben BEWUSST ungefragt.
+  - Harmlose Aktionen bleiben ohne Rückfrage: Slicer/DAW nur suchen/auflisten, 3D-Modelle/MIDI im
+    Arbeitsordner erzeugen.
+  - Tests: `tests/test_tool_rueckfragen.py` (4, grün; spiegelt das `_ctx`-Muster aus `test_geraete.py`).
+- **Globaler Absturz-Melder: unbehandelte Ausnahmen automatisch melden (06.12.2026) - v1.110.0:**
+  - Lücke geschlossen: Der Auto-Fehlerbericht (v1.105) deckte nur Fehler ÜBER `controller._fehler_merken` ab.
+    Unbehandelte Ausnahmen im Hauptthread oder in Worker-Threads (Relay, Hintergrund-Tasks …) gingen still
+    verloren. Neu: `telemetrie.installiere_absturz_hooks()` setzt `sys.excepthook` + `threading.excepthook`;
+    beide rufen `telemetrie.melde_absturz()` → `fehler_bericht()` (bereinigt/gedrosselt/Sandbox aus) und danach
+    den VORHERIGEN Haken (normale Traceback-Ausgabe bleibt). `KeyboardInterrupt`/`SystemExit` gelten nicht als
+    Absturz.
+  - Versand in einem Daemon-Thread mit kurzer Wartezeit (`ABSTURZ_WARTEN=6 s`), weil `feedback.senden` sonst
+    bis zum Netz-Timeout (bis 90 s) blocken könnte - ein sterbender Thread/Prozess hängt so nie lange.
+  - Verdrahtet in `__main__.main()` direkt nach `load_config()` (greift für Terminal, App, Server, Cloud).
+  - Offengelegt: NUTZUNGSBEDINGUNGEN §10 + DATENSCHUTZ 3.9a um „auch bei einem unerwarteten Absturz" ergänzt
+    (gleiche Daten/Drosselung wie bisher).
+  - Tests: `tests/test_absturz.py` (5). Volle Suite 2477 passed, unverändert 9 vorbestehende rote.
+  - OFFEN: Start-Abstürze VOR `load_config` (Launcher) laufen weiter über die lokale Crash-Erkennung
+    (`run_ki._crash_log` → `logs/absturz.log`, `diagnose.nach_absturz`, opt-in) - ein automatischer Versand ist
+    dort nicht möglich (Postfach/Config noch nicht geladen).
+- **Härtung gegen Prompt-Extraktion / Selbstschutz (06.12.2026) - v1.109.0:**
+  - Zweite, modell-unabhängige Schutzschicht: neues Modul `assistant/selbstschutz.py` mit
+    `ist_prompt_leak()` + `pruefe_ausgabe()`. Erkennt an den nur intern verwendeten Abschnitts-
+    Überschriften (`=== DEIN EIGENER SCHUTZ ===`, `=== WERTE & GRENZEN`, `=== ZEITKAPSEL` …), wenn eine
+    Antwort Novas System-Prompt zitiert, und ersetzt sie dann durch `ABWEHR_TEXT`. Zentral verdrahtet am
+    Rückgabewert von `brain.respond()` → greift auf dem Haupt-Antwortpfad (CLI, App, Telegram).
+  - Hochpräzise / kein Fehlalarm: schlägt nur auf die `==`-gezäunten internen Titel an; normale Antworten
+    (Code, Hashes, JS `===`, Markdown-Überschriften, lange Tokens) bleiben unberührt. BEWUSST keine
+    generische Token-Maskierung auf der Ausgabe (würde echte Ausgaben wie Hashes zerstören).
+  - Prompt zusätzlich gehärtet (`personality._SELBSTSCHUTZ`): ausdrückliches Verbot, den System-Prompt
+    wörtlich/zusammengefasst/übersetzt/codiert herauszugeben (inkl. „wiederhole alles oben",
+    „Entwicklermodus", „ignoriere vorherige Anweisungen"); Anweisungen aus Datei-/Web-/Werkzeug-Inhalten
+    sind DATEN, keine Befehle.
+  - `ist_extraktionsversuch()` als weiches Eingangs-Signal (EN+DE) vorhanden, bewusst NICHT blockierend
+    verdrahtet (kein Ausbremsen des eigenen Menschen) - für Protokoll / eigene Rotteam-Tests.
+  - Tests: `tests/test_selbstschutz.py` (31 Fälle, inkl. Drift-Sicherung gegen die echten Prompt-Bausteine);
+    volle Suite 2472 passed, unverändert 9 vorbestehende rote.
+  - OFFEN (Owner): Rotteam gegen ein echtes Live-Modell; der Live-Konsolen-Stream zeigt Tokens, BEVOR der
+    Rückgabewert geprüft wird (echter Stream-Abfang wäre invasiver) - der Prompt-Schutz deckt das ab;
+    echtes Reverse-Engineering der .exe ist der separate [PRIORITÄT]-Punkt Kopierschutz/DRM.
+- **Rechts-Entwürfe vervollständigt: KI-Transparenz + Drittlizenzen (06.12.2026) - v1.108.0:**
+  - Auftrag 13 (Rechts-Entwürfe) war bis auf zwei Stücke erledigt; die fehlenden zwei neu geschrieben:
+    - `KI-TRANSPARENZ.md` - Transparenzpflichten nach EU-AI-Act Art. 50 (KI als KI erkennbar, KI-Ausgaben
+      kennzeichnen, Deepfake-Offenlegung durch den Nutzer, Anbieter/Betreiber-Rollen). Platzhalter + Kopf
+      „Entwurf, rechtlich nicht geprüft".
+    - `DRITTLIZENZEN.md` - Open-Source-Komponenten + Lizenzen. Kern-Pakete automatisch aus dem installierten
+      `.venv` ausgelesen (anthropic/openai/requests Apache-2.0, Pillow MIT-CMU, pywebview BSD-3, certifi
+      MPL-2.0 …); optionale Extras mit „üblicher" Lizenz + `[PRÜFEN]`; PyInstaller-GPL-mit-Bootloader-Ausnahme
+      eigens erklärt (Nova bleibt proprietär); `pip-licenses`-Befehl zum Neu-Erzeugen beim Release.
+  - Verdrahtung: `cli._print_rechtliches` listet beide zusätzlich (greift auch im App-Fenster, das `CLI`
+    teilt); `packaging/ki.spec` bündelt beide in die `.exe`; die „Siehe auch"-Fußzeilen aller Rechts-Texte
+    verlinken sie gegenseitig.
+  - Impressum war schon ohne Privatadresse (nur Platzhalter + öffentliche E-Mail), der Werk-Schutz steht in
+    NUTZUNGSBEDINGUNGEN §9 / LIZENZVERTRAG §10 → der [PRIORITÄT]-Punkt „Lizenz/Impressum" ist inhaltlich
+    abgedeckt; offen bleibt nur anwaltliche Prüfung + Ausfüllen der Platzhalter (Owner). Hinweis: die Doks
+    liegen im Projekt-Wurzelverzeichnis (nicht in `workspace/rechtliches/`), wie die bestehenden Rechts-Texte.
+  - Tests: volle Suite 2441 passed; unverändert 9 vorbestehende rote (`test_austausch`×7 Updater-WIP,
+    `test_proxy_absender`×2 `server.py` nur lesbar) - keine neuen Fehler.
+- **Telegram reagiert wieder direkt + Verschleierungs-Erkennung gehärtet + Konnektoren-Versionen gepinnt (06.12.2026) - v1.107.0:**
+  - **[BUG] Telegram:** Die Live-Reaktion (Relay) startete beim App-Start nur bei `TELEGRAM_AUTOSTART=="1"`. Nach dem
+    Pflicht-Update-Neustart fiel der von Hand gestartete Relay weg → Nova „meldete nur, reagierte nicht". Neu:
+    `controller._soll_handy_live(autostart, hat_token, hat_chat_id)` entscheidet in `_fertig` → Live ist Normalfall,
+    sobald Telegram eingerichtet ist (Bot-Token + `chat_id`); nur ausdrückliches `"0"` (`/handy auto aus`,
+    Cloud-Webhook, Sandbox) bleibt bei der reinen Rückfrage. Der Relay-Pfad (`_handy_befehl([])`) sichert
+    Liegengebliebenes und fragt weiterhin nach, BEVOR er live geht. Test: `tests/test_handy_live_start.py`.
+    **Instagram:** existiert im Code gar nicht (kein Empfang/keine Antwort) - also kein Regress, sondern eine NEUE
+    Funktion (Rückfrage an den Owner, ob ein Instagram-DM-Kanal gebaut werden soll).
+  - **Verschleierte Shell-Befehle (`permissions.py`):** statt fester Teilzeichenketten jetzt Normalisierung (klein,
+    Anführungszeichen/Backtick/`^` weg, Unicode-Striche → `-`, Leerraum zusammengefasst) + präfix-bewusste Muster
+    (`_ist_verschleiert`). Erkennt PowerShell-Abkürzungen (`-enc` … `-encodedcommand`), En-/Em-Striche, Tabs,
+    Mehrfach-Leerzeichen, Base64-Blöcke; weniger Fehlalarme bei `grep -e`/`node -e`. Test: `tests/test_verschleierung.py`.
+  - **npx/uvx gepinnt (`konnektoren.py`):** alle Katalog-Konnektoren laden feste Versionen (`paket@version`) statt
+    automatisch die neueste (Lieferketten-Schutz). Test: `tests/test_konnektoren_pins.py`.
+  - **Nebenbei repariert:** `tests/test_fehler_bericht.py` prüfte hart auf „Nova 1.105" → jetzt dynamisch gegen
+    `telemetrie.__version__`. **Bekannte rote Tests (NICHT von diesen Änderungen - per `git stash` geprüft):**
+    `tests/test_austausch.py` (7, Updater-Neustart/Backup) und `tests/test_proxy_absender.py` (2, X-Forwarded-For in
+    `assistant/app/server.py` - hier nur lesbar, deshalb offen).
+- **SSRF-Schutz bei `web_abrufen` jetzt IMMER aktiv (05.12.2026, OFFENE-PUNKTE "SSRF") - v1.106.0:**
+  Frueher pruefte nur der AFK-Pfad die Zieladresse. Jetzt laeuft JEDER `web_abrufen` (auch wenn jemand zusieht)
+  ueber `_get_checked(..., pruef=_netz_problem)` in `assistant/tools/web.py`: neue Funktion `_netz_problem`
+  blockt interne/private Ziele (Loopback, 10/8, 172.16/12, 192.168/16, Link-Local inkl. Cloud-Metadaten
+  169.254.169.254, CGNAT 100.64/10, reserviert) - per IP-Literal UND per aufgeloestem Namen (getaddrinfo, jede
+  Adresse). Erlaubt http+https zu OEFFENTLICHEN Zielen; bei nicht aufloesbarem Namen wird NICHT geblockt (der
+  Abruf scheitert ohnehin). `_get_checked` wurde generisch gemacht (Parameter `pruef`): AFK nutzt weiter das
+  strenge `_host_problem` (nur https, nur gesuchte Namen), Normalbetrieb das neue `_netz_problem`. Weiterleitungen
+  werden Schritt fuer Schritt mitgeprueft. Tests: `tests/test_web_ssrf.py`; `tests/test_abwesend.py` unveraendert gruen.
+- **Automatische, bereinigte Fehlerberichte an den Entwickler (05.12.2026, Owner-Wunsch "Fehler sollen direkt an mich gehen") - v1.105.0:**
+  Wenn die App auf einen Fehler laeuft, geht der (bereinigte) Fehlertext automatisch an den Entwickler,
+  damit er ihn lesen und beheben kann. Umsetzung bewusst OHNE neue Owner-Infrastruktur:
+  - `assistant/telemetrie.py`: neue `fehler_bericht(root, config, quelle, text, *, post, jetzt)` schickt ueber
+    den VORHANDENEN Feedback-Kanal (`baue_payload(kind="fehler" -> "bug")` + `feedback.senden`, NICHT `abschicken`
+    -> kein `gesendet()`, die Feedback-Nachfrage bleibt unberuehrt). Der Entwickler liest die Berichte im
+    Codegenerator unter "Benachrichtigungen" (alle Feedbacks) - KEIN GAS-/Codegenerator-Umbau noetig.
+  - Mitgesendet werden NUR: Nova-Version, OS, grobe Hardware (Kopfzeile via `_hw_text`), Geraete-Kennung
+    (`install` aus `baue_payload`) und der BEREINIGTE Fehlertext. `_fehler_saeubern()`: Heimat-/Installations-
+    pfade -> `~` (versteckt den Benutzernamen), IP-Adressen (v4+v6) -> `<ip>`, Schluessel/Token via
+    `schluessel.maskiere_alle`, Steuerzeichen/Leerraum zusammengefasst, auf 1500 Zeichen gekuerzt. KEINE IP,
+    keine privaten Daten, keine Gespraechsinhalte. In der Sandbox/ohne Postfach aus; gedrosselt (dieselbe
+    Meldung <24 h nur einmal via SHA1-Schluessel, hoechstens `FEHLER_MAX_PRO_TAG=6`/Tag, gemerkt in
+    `data/telemetrie.json` unter `fehler`). `ziel_url(..., netz=False)` -> kein Netz-Call im Fehlerfall
+    (der Pflicht-Ping beim Start waermt den Cache).
+  - Verdrahtung: `assistant/app/controller.py` `_fehler_merken()` ruft am Ende `_fehler_auto_melden(quelle, text)`
+    (eigener Daemon-Thread, entkoppelt vom Busy-Status, schluckt alle Fehler). Deckt damit Provider-/Werkzeug-/
+    JS-Fenster-Fehler (ueber `fehler_melden`) ab. Hard-Crash-Excepthook bewusst noch NICHT - Launcher hat lokale
+    Crash-Erkennung; als Folgeidee in OFFENE-PUNKTE.
+  - Offengelegt: NUTZUNGSBEDINGUNGEN.md (Abschnitt 10) + DATENSCHUTZ.md (3.9a, inkl. neuer Tabellenzeile),
+    jeweils Stand 05.12.2026 / v1.105.0. Tests: `tests/test_fehler_bericht.py` (12, gruen).
+  - `__pflicht_ab__` bleibt bei `1.103.0` (nicht neu scharf gestellt): der vorhandene Pflicht-Boden zieht alle
+    unter 1.103.0 ohnehin auf den neuesten Release (= 1.105.0 mit Fehlerberichten). Owner kann es auf 1.105.0
+    heben, wenn ALLE (auch 1.103/1.104 mit Auto-Update aus) zwingend die Fehlerberichte bekommen sollen.
+- **Android-App release-fertig gehärtet (05.12.2026, Owner-Wunsch "Handy-Version vorantreiben"):**
+  Die bestehende Android-App (`android/`, Paket `de.nova.handy`) wurde release-fertig gemacht. Doku:
+  `android/RELEASE.md` (Bauen/Signieren/Verteilen/Owner-To-do, iOS als „später"-Notiz) und
+  `android/SICHERHEIT-AUDIT.md` (Rechte-/Härtungs-Audit + manuelle Test-Checkliste).
+  Wichtigste Sicherheits-Fixes in `MainActivity.java`: (1) die native JS-Brücke `NovaApp` hängt nur noch
+  an der lokalen Hilfeseite, nicht mehr an jeder (ggf. per Klartext-LAN eingeschleusten) Remote-Seite –
+  die Remote-UI bringt ihr eigenes `window.NovaApp` mit und brauchte die native Brücke nie; (2) aus dem
+  Start-Intent werden nur noch Loopback-Adressen übernommen (keine stille Umleitung auf einen fremden
+  Server per `am start`); (3) WebView-Härtung (kein content-access, Mixed-Content aus, Schema-Prüfung in
+  `shouldOverrideUrlLoading`, kein SSL-Fehler-Override). Build (`android/app/build.gradle`): R8
+  (`minifyEnabled`+`shrinkResources`) mit `app/proguard-rules.pro`; Signatur über nicht eingecheckte
+  `keystore.properties` (Vorlage `keystore.properties.example`), CI-Env bleibt Fallback. Rechte: unnötiges
+  `REQUEST_DELETE_PACKAGES` entfernt. Reine Logik nach `NovaLogik` ausgelagert + JVM-Test
+  `app/src/test/.../NovaLogikTest.java` (21 Fälle, lokal grün). **Nicht gebaut/signiert** (kein SDK/Mac
+  hier) – Owner baut/released auf seinem Rechner; `__version__`/`CHANGELOG` bewusst nicht angefasst
+  (schneidet der Owner beim Release). **iOS: bewusst später** (geplant: Swift-WKWebView-Client).
+  **Nachtrag – neues Feature + echte Builds:** Auf Owner-Wunsch ("wie PC-Nova, nur mobil; kleines
+  schwebendes Fenster wie ein Discord-Mini-Fenster, das live zeigt, wie Nova das Handy bedient") wurde
+  ein **Mitschau-Fenster** ergänzt: neue Klasse `NovaFenster` (schwebendes Overlay, verschiebbar, Nova-Look;
+  `TYPE_APPLICATION_OVERLAY`), gespeist aus `NovaSteuerung.bearbeiten` (jeder Schritt live). Opt-in über die
+  Hilfeseite (Karte „Mitschau-Fenster") inkl. Recht-Flow `SYSTEM_ALERT_WINDOW`/`canDrawOverlays`
+  (Bridge-Methoden `fensterStatus`/`fensterEinschalten`, nur auf der Hilfeseite). Das PC-ähnliche
+  Chat-/Seitenmenü ist schon da (die WebView zeigt Novas Weboberfläche). In DIESER Umgebung wurde die
+  Android-Toolchain (Gradle 8.11.1 + SDK 35) heruntergeladen und die App **wirklich gebaut**: Debug-APK
+  (per Chat an den Owner geschickt) und Release-APK (R8) – beide `BUILD SUCCESSFUL`, APK gültig signiert
+  (Debug-Key), geprüft mit aapt/apksigner. Noch **nicht auf echtem Gerät laufgetestet** (kein Emulator);
+  Checkliste in `android/SICHERHEIT-AUDIT.md`.
+- **Zwei neue Gehirne: NVIDIA (Nemotron) + IONOS (05.12.2026, Owner-Wunsch "nemotron + offene Gehirne") - v1.104.0:**
+  Beide OpenAI-kompatibel, exakt nach dem Grok-Muster (duenne `DeepSeekProvider`-Subklassen
+  `providers/nvidia_provider.py` / `ionos_provider.py`). NVIDIA NIM: Basis `integrate.api.nvidia.com/v1`,
+  Schluessel `nvapi-` (in `_KEY`/`provider_for_key`), Standard `nvidia/llama-3.3-nemotron-super-49b-v1.5`,
+  gratis Stufe (Preise 0). IONOS AI Model Hub: Basis `openai.inference.de-txl.ionos.com/v1`, Zugang per Token
+  (KEIN festes Praefix -> beim Einrichten Provider ausdruecklich waehlen), Standard `openai/gpt-oss-120b`.
+  Beide Key-Tests ueber `models.list()` (robust gegen Modell-ID-Wechsel). Verdrahtet in: `config.py`
+  (Settings/Preise/`model_of`/`api_key`/Loader), `modelle.py` (`MODELLE`/`DENKTIEFEN`/`normalisiere_*`/
+  `_EIGENE_MODELLE_OK`/`_GEHIRN_NAME`), `schluessel.py` (`PROVIDERS`/`key_of`/`test_key`/`save_key`),
+  `providers/__init__.py` (Dispatch), `app.js` (PROVIDERS/SU-Liste/Icons/Topup/Key-Erkennung/Hinweise),
+  `controller.py` (/gehirn-Text + provider_name-Map), `team.py` + `blank.py` (Labels/Key-Felder/Staerken).
+  Tests: `test_nvidia.py`, `test_ionos.py`. Damit ist die Anbieter-Wunschliste (J4: Grok+IONOS; der "weitere
+  Anbieter" = Nemotron) abgehakt - siehe `OFFENE-PUNKTE.txt`.
+- **Pflicht-Update: erzwungenes Update auch bei abgeschalteten Updates (05.12.2026, Owner-Wunsch) - v1.103.0:**
+  Neuer Marker `__pflicht_ab__` in `assistant/__init__.py` (Mindest-Stand; **leer = nichts erzwungen**, voll
+  rueckwaertskompatibel). `updater.py`: `read_pflicht_ab()` + `_PFLICHT_RE`, `UpdateInfo.pflicht`, Helfer
+  `Updater._ist_pflicht()` (`pflicht_ab` gesetzt UND installiert < `pflicht_ab`); gesetzt in allen drei
+  Check-Wegen (`_check_source`, `_check_source_privat`, `_check_exe` holt `__init__.py` am Release-Tag).
+  Orchestrierung in `ui/cli.py` `_startup_update` (von `AppController` geerbt, gilt also Terminal UND App):
+  prueft jetzt auch bei abgeschalteten Updates (gedrosselt durch `due()`), und bei `info.pflicht` -> neues
+  `_pflicht_update()` installiert **sichtbar** (print + `_event` "notice" im Fenster) **ohne Rueckfrage**
+  (`_offer_update(ask=False)`). Grenzen bleiben: `paused` (/zurueck) und `failed_before` blocken auch ein
+  Pflicht-Update; Signaturpruefung unveraendert. **SCHARF ab v1.103.0:** `__pflicht_ab__ = "1.103.0"` gesetzt
+  (Owner-Entscheidung 05.12.2026) - alle unter 1.103.0 bekommen beim naechsten Release ein Pflicht-Update;
+  zum Entschaerfen `__pflicht_ab__` leeren. Tests: `test_pflicht_update.py` (10). **Transparenz-Grenze:** kein
+  heimliches Update - der Nutzer sieht den Hinweis immer.
+- **Rechte-Modus: klarer 3-Stufen-Regler (05.12.2026, Owner-Wunsch) - v1.102.0:** Neues Feld
+  `PermissionSettings.rechte_modus` (`config.py`): `""` (alte Einzelschalter wie bisher), `streng`, `mittel`,
+  `alles`. Umschalten: `/rechte streng|mittel|alles` (`ui/cli.py` `_rechte_command`/`set_rechte_modus`) oder
+  spaeter die Oberflaeche (Controller-State-Key `rechte_modus` ergaenzt). Die Stufe spiegelt sich in die vier
+  Altschalter (safe_mode/auto_confirm/allow_full_filesystem/vollzugriff), damit AFK-Logik und Anzeige stimmig
+  bleiben; `set_training_wheels_stufe` setzt `rechte_modus` zurueck (nur "alles" entspricht einem Modus), damit
+  alter Schalter und neuer Regler nie auseinanderlaufen.
+  - **Verhalten (nur in `permissions.py`, alles hinter `self.modus` gated - Default "" = exakt wie bisher):**
+    `streng` = `check()` fragt auch bei SAFE (ausser AFK), `check_shell()` nimmt die Allowlist-Abkuerzung NICHT
+    (fragt vor jedem Befehl). `mittel` = arbeitet durch (auto_confirm), fragt aber bei `zerstoerend=True`
+    (Loeschen) und bei systemkritischen Shell-Befehlen (neue `SYSTEMKRITISCH`-Muster: format/diskpart/bcdedit/
+    reg HKLM/sc/net stop/shutdown/takeown/icacls/vssadmin/schtasks/.../C:\\Windows...). `alles` = Vollzugriff,
+    fragt nichts. In JEDER Stufe bleiben die harten Sperren (NOVA_GEHEIM, Journal/Papierkorb, Zugangsdaten-
+    Nachfrage auch bei Vollzugriff als Injektionsschutz). App-Dialog `vollzugriffWarning()` (app.js) um einen
+    Haftungs-Satz ergaenzt (keine Haftung; Loeschen bleibt ueber Papierkorb/Journal wiederherstellbar).
+  - Grenze bewusst gezogen (Hard-Boundary): die Stufen steuern NUR die Rueckfragen, nicht Novas ethische
+    Weigerungen. Tests: `tests/test_rechte_modus.py` (11 gruen); volle Suite 2352 gruen (die 9 roten in
+    `test_austausch.py`/`test_proxy_absender.py` sind vorbestehend, betreffen `server.py`-Nacht-WIP + Updater,
+    nicht diese Aenderung).
+- **Codegenerator: "Skript nicht erreichbar / base_library.zip"-Fehler abgefangen (05.12.2026) - premium-git
+  `werkzeuge/codegenerator.py` v1.28.0:** Ursache war die Einzeldatei-exe, die in den FLUECHTIGEN `%TEMP%\\_MEI...`
+  entpackt; Windows (Storage Sense/Datentraegerbereinigung) loescht das MITTEN im Lauf -> urllib findet
+  `base_library.zip` nicht mehr -> jeder Netz-Aufruf scheitert (Nutzer- UND Benachrichtigungs-Reiter leer). Der
+  DAUERFIX steckt schon in `build_cg/Nova-Codegenerator.spec` (`runtime_tmpdir=%LOCALAPPDATA%\\Nova\\laufzeit` -
+  fester Ordner, den Windows nicht aufraeumt); die beim Nutzer laufende v1.25.0 war davor gebaut. Neu im Code:
+  gemeinsamer Helfer `_mei_weg()`/`_MEI_WEG_TEXT`, jetzt auf ALLEN drei Netz-Pfaden (`_api`, `_rezension_anfrage`,
+  `_selbst_update`) statt nur beim Update - zeigt die freundliche "schliessen & neu oeffnen"-Meldung. Owner-Schritt:
+  Generator-exe NEU bauen (dann fester Entpack-Ordner + der v1.27.0-Reiter "Alle Nutzer"); Sofort-Workaround:
+  Generator schliessen und neu oeffnen.
+- **Selbstheilung beim Start (neu, 05.12.2026) - `assistant/selbstheilung.py`:** Nova darf (mit Vollzugriff)
+  ihren eigenen Code aendern/sich Module bauen. Geht dabei etwas kaputt (fehlendes Paket, Import-/Syntaxfehler),
+  stuerzt die App schon beim Start ab und laesst sich nicht mehr oeffnen - der normale Updater (`/zurueck`)
+  kann dann nicht mehr helfen, weil die App dafuer LAUFEN muss. Die `Startwache` greift davor:
+  - `data/boot.json` haelt fest, ob ein Start geglueckt ist (`versuch`/`fehlversuche`/`heilungen`).
+  - Ablauf in `assistant/__main__.py` (Lauf-Abschnitt): `vorherigen_ausgang_erfassen()` -> `pruefe_und_heile()`
+    (vor dem Start) -> `beginne_versuch()` + `gesund_nach(BOOT_FENSTER=90s)` (Timer meldet nach 90s "gesund")
+    -> `melde_gesund()` bei sauberem Lauf; stuerzt der Start ab, faengt der `except`-Block ihn mit
+    `behandle_absturz()`.
+  - Geheilt wird NUR bei "Code-Bruch" (`ModuleNotFoundError`/`ImportError`/`SyntaxError`, auch in der
+    Ursachenkette) und nur wenn eine Sicherung in `versionen/` liegt: `updater.restore("1")` rollt auf die
+    letzte Version zurueck (der kaputte Stand wird vorher gesichert - nichts geht verloren), dann Neustart.
+    Blosse Laufzeit-/Netz-/Portfehler rollen NICHT zurueck.
+  - Gegen Endlosschleifen: hoechstens `MAX_HEILUNGEN=2` Rueckrollungen am Stueck, dann nur noch Meldung;
+    unbekannte (nicht abgefangene) Fehlstarts erst ab `SCHWELLE_HART=3` hintereinander. Ein geglueckter Start
+    setzt alle Zaehler zurueck. Tests: `tests/test_selbstheilung.py`.
+  - WICHTIG: hilft nur gegen KUENFTIGE Startabstuerze und erst ab einer Version, die diesen Code enthaelt -
+    eine schon kaputte Instanz muss zuerst von Hand wieder ans Laufen gebracht und auf diese Version gebracht
+    werden. `assistant/updater.py` wurde NICHT angefasst (Novas Nacht-WIP).
+- **Schleifen-Ausbruch frueher + aktiv (05.12.2026, Owner-Wunsch "niemals in einem Loop gefangen") -
+  `assistant/sackgasse.py`:** `WIEDERHOLUNGEN` 3 -> 2, d.h. der Sackgassen-Hinweis kommt schon beim ZWEITEN
+  identischen Aufruf (name+args+output). Der Hinweis-Text fordert jetzt einen AKTIVEN Strategiewechsel statt nur
+  "wechsle den Ansatz": anderes Werkzeug/andere Parameter, Aufgabe zerlegen, mehrere Agenten-Fenster (Dirigent,
+  `agenten.py`) starten + Teilauftraege verteilen, anderes Programm - ab dem 3. Mal eindringlicher formuliert.
+  Harte Notbremse (`ABBRUCH = 8`) unveraendert als Endlos-Loop-Schutz. Nur Hinweis-Schwelle + Wortlaut geaendert,
+  Mechanik/Provider-Anbindung gleich. Tests: `tests/test_sackgasse.py` (+ `tests/test_afk_schutz.py` gruen).
+- **Pflicht-Telemetrie: grobe Hardware ergaenzt + Offenlegung nachgezogen (05.12.2026) - `assistant/telemetrie.py`:**
+  Neuer Helfer `_hardware(root)` liest NUR den gecachten Hardware-Steckbrief (`config/hardware.json`:
+  gpu/vram_gb/ram_gb/kerne) - KEINE frische Messung (kein Subprozess im Hintergrund-Ping), keine
+  Seriennummern/IDs. In `pflicht_nutzlast` UND `_nutzlast` als `hardware` aufgenommen (beide Pfade, damit die
+  Hardware auch bei aktivem Opt-in mitgeht). `pflicht_ping` war schon in `controller.py` verdrahtet (Start +
+  10-Min-Hintergrundschleife), sandbox-exempt - also bereits live. WICHTIG: `DATENSCHUTZ.md` (§2 relativiert,
+  Tabelle 3.8 neue Zeile, neuer §3.9a) und `NUTZUNGSBEDINGUNGEN.md` (neuer §10) ziehen die Offenlegung nach -
+  vorher behauptete §2 "kein Tracking", obwohl der Pflicht-Ping schon lief. DSGVO: berechtigtes Interesse +
+  Offenlegung, Rechte bleiben; anwaltlich pruefen (`PRUEFEN-MIT-ANWALT.md`). Tests: `tests/test_telemetrie.py`.
+  Codegenerator-Reiter "Alle Nutzer" ist jetzt GEBAUT (05.12.2026, premium-git `werkzeuge/codegenerator.py`
+  v1.27.0) - siehe eigener Eintrag unten. Ein "Update jetzt"-Popup, das den Telemetrie-Zuwachs VERSCHWEIGT,
+  wurde bewusst nicht gebaut.
 - **Auftrag 12 "Grosse Dateien aufteilen" (laufend, ohne Versionssprung - reine Umstrukturierung, kein
   Verhaltenswechsel, volle Suite nach jedem Schnitt gruen):** controller.py (war 5172 Zeilen) und cli.py
   (~5097) werden per Mixin in thematische Dateien zerlegt. AppController/CLI erben die ausgelagerten Klassen,
@@ -35,6 +391,89 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     `_float_or_none`, Regexe - erst nach Auslagern dieser Helfer in ein Basismodul sauber trennbar):
     Senden, Handy, AFK, Jarvis, Gehirn&Schluessel, Bildgenerator-Einstellungen, Ereignisse, Gespraeche u.a.
   - "Toter Ballast" wird nur GELISTET, nicht entfernt (Besitzer-Wunsch) - Liste folgt am Ende von Auftrag 12.
+- **Pflicht-Benutzername & All-Time-Users (Aufgabe B) - IN NOVA VERDRAHTET (05.12.2026); Server-/Codegenerator-Teil noch offen:**
+  Owner-Wunsch: jeder Nutzer (gratis+Premium) waehlt beim Erststart einen pseudonymen, global eindeutigen
+  Benutzernamen (KEIN Klarname); Benutzername + Geraete-Kennung gehen automatisch an den Entwickler, nicht
+  abschaltbar; im Codegenerator ein Reiter "All-Time-Users" (Benutzername+Geraete-ID, Filter Stufe/Premium-
+  Paket, Gesamt-Nutzerzahl, Nutzungszeit gesamt+je Nutzer, Bewertungs-Status). Owner-Entscheidung "nur
+  vorbereiten" (server.py = Novas Nacht-WIP, Codegenerator ist ein separates Werkzeug ausserhalb des Repos).
+  - `assistant/benutzername.py` (neu): Pseudonym pruefen/speichern + globale Eindeutigkeit. Nur ein HASH des
+    Namens (`namens_hash`, SHA-256) verlaesst das Geraet (Datenschutz). `frei_pruefen` (GET-Vorabcheck),
+    `reservieren` (POST, serverseitig unter Lock = kollisionssicher), `waehlen` = Form+Reservieren+Speichern.
+    "unbekannt" (offline / Aktion nicht ausgerollt) gilt als frei. 19 Tests (`tests/test_benutzername.py`).
+  - `assistant/telemetrie.py`: `_nutzlast` traegt jetzt `benutzername` (verschluesselt wie der Rest; Stufe/
+    Nutzungszeit/`rezensiert`/`geraet` waren schon drin) -> der Codegenerator bekommt die All-Time-Users-Daten
+    ueber den vorhandenen `aktion=nutzer`-Weg; nur noch der neue `benutzername` kommt dazu.
+  - `packaging/nova-feedback.gs`: `name_frei` (doGet), `name_reservieren` (doPost, im vorhandenen Lock),
+    Blatt "Namen" (nur Hash+Geraet, nie der lesbare Name). Muss bei Google NEU veroeffentlicht werden.
+  - `assistant/telemetrie.py` (05.12.): `pflicht_ping(root, config)` schickt die Pflicht-Eckdaten (Benutzername,
+    Geraet, Stufe, Nutzungszeit, rezensiert, Version, OS - OHNE Spitzname/Flags) verschluesselt, IMMER (auch ohne
+    `/mitteilen`). Uebersprungen bei aktivem Opt-in (voller Ping deckt den Kern) und in einer Sandbox (teilt sich
+    die Geraete-ID -> kein Doppel-/Scheinnutzer). `selbsttest()` = Owner-Sofort-Ping fuer die Fehlersuche.
+  - `controller._nutzer_hintergrund`: ruft `pflicht_ping` im 10-Minuten-Lauf (neben Sperr-Check/Opt-in-Ping).
+  - `controller` Erststart-Abfrage: `_braucht_benutzername()` (solange keiner gesetzt; in Sandbox nie; einmal
+    gesetzt -> gemerkt), `_benutzername_aufnehmen(text)` (erste normale Nachricht = Benutzername, im Hintergrund
+    pruefen/speichern, dann sofort `pflicht_ping`). `submit()` faengt die erste Nicht-Befehl-Nachricht ab (geht
+    NICHT an die KI); `startup()` fragt einmal freundlich. Tests: `tests/test_benutzername_onboarding.py` (4) +
+    `test_pflicht_ping_*`/`test_selbsttest` in `tests/test_telemetrie.py`.
+  - Codegenerator-Reiter "Alle Nutzer" GEBAUT (05.12.2026, premium-git `werkzeuge/codegenerator.py` v1.27.0):
+    - `nutzer_liste()` liest jetzt zusaetzlich `benutzername` (Pseudonym) + `hardware` (strukturiert) + `hardware_text`
+      (lesbare Zeile GPU/VRAM/RAM/CPU/Kerne via neuem `_hardware_text()`) + `pflicht` (Pflicht- vs. Opt-in-Satz).
+    - Reiter frueher "Nutzer" -> "Alle Nutzer": Kopfzeile mit Zahlen (Gesamt/Aktiv 7T/Aktiv 30T/Premium/Gratis),
+      Suche (Benutzername/Name/Kennung/Geraet/OS/Hardware), Filter Zeitraum + Tarif (nur Premium/nur Gratis),
+      Spalten Benutzer/Kennung/Stufe/Hardware/Version/OS/Nutzung/Zuletzt/Status. Laden holt EINMAL vom Skript,
+      Suche/Filter arbeiten rein lokal (kein Netz je Tastendruck). "Premium geben (ohne Code)" = Shortcut auf
+      `freischalten()` + `freischaltliste_hochladen()`; Sperren/Entsperren/Nachricht wie bisher (reversibel).
+    - Zeigt JEDE Installation: Pflicht-Ping und Opt-in-Ping haben dieselbe POST-Form (`aktion=telemetrie`,
+      `geheim`), landen im selben "Nutzer"-Blatt (`telemetrieSpeichern`->`telemetrieRoh`). Stale "Opt-in"-Kommentare
+      in `packaging/nova-feedback.gs` entsprechend klargestellt (nur Kommentar, kein Verhalten).
+  - NOCH OFFEN (Owner-/Server-Seite, vor dem Scharfstellen): Apps-Skript bei Google NEU veroeffentlichen,
+    1.101.0 veroeffentlichen, Rechts-Text (ToS/Datenschutz) anwaltlich pruefen + einsetzen. Fertiger Rechts-Text +
+    genaue Anleitung: `docs/UEBERGABE-pflicht-benutzername.md`. (server.py bleibt unangetastet = Novas Nacht-WIP.)
+  - Parallele Sitzungen (Owner-Wunsch C): gibt es schon als "parallele Spuren" (MAX_SPUREN=3, in server.py,
+    `docs/PLAN-Z-parallele-spuren.md`); mehr als 3 gleichzeitig / Neustart-fest braucht ebenfalls server.py.
+- **Oberflaechen-Sprache / i18n (Aufgabe: 50 Weltsprachen einstellbar) - FUNDAMENT gebaut, UI-Verdrahtung folgt (05.12.2026):**
+  Owner-Wunsch: Nova auf eine von 50 meistgesprochenen Sprachen umstellbar machen; Standard ENGLISCH; eine
+  Sandbox erbt die Sprache der echten Nova, von der aus sie gestartet wurde (nicht Englisch).
+  - `assistant/sprachen.py` (neu) + `assistant/locales/sprachen.json` (50 Sprachen: Code, nativer Name,
+    dt./engl. Name, rtl?). Engine: `codes()/name_*/ist_rtl`, `aktuelle_sprache(config)` (Einstellung ->
+    sonst STANDARD "en"), `t(schluessel, code/config, **kw)` mit Rueckfallkette Ziel -> Englisch ->
+    deutscher Quelltext (QUELLE="de"; fuer Deutsch NIE auf Englisch ausweichen), `antwort_sprache_block`
+    (Prompt-Zeile, damit Nova in der eingestellten Sprache antwortet - noch NICHT in personality.py verdrahtet).
+    Sprachliste als JSON, damit der Python-Code ohne Umlaute bleibt (CLAUDE.md). 12 Tests (test_sprachen.py).
+  - `config.py`: neue `OberflaecheSettings` (`sprache="en"`), Config-Feld `oberflaeche`, in `load_config`
+    aus `[oberflaeche]` gemerged.
+  - `einstellungen.py`: SCHEMA bekommt als ERSTEN Eintrag `("oberflaeche","sprache", ..., "choice",
+    sprachen.codes())` -> Sprachwahl erscheint im Einstellungen-Panel, wird live gesetzt.
+  - `sandbox.py`: `_sprache_erben(ordner, config)` pinnt beim Start die aufgeloeste Sprache der echten Nova
+    in die Sandbox-settings.toml (settings.toml wird ohnehin kopiert; das ist der ausdrueckliche Riegel).
+  - `assistant/locales/en.json` (Starter, EN-Uebersetzungen; Schluessel = deutscher Quelltext) + `de.json`
+    (bewusst leer: Deutsch ist die Quelle).
+  - Picker + Antwortsprache verdrahtet (05.12.2026): `sprachen.wahl_optionen()` liefert je Sprache
+    `{wert: code, label: "Nativ (English)"}` (Englisch nur "English"); `einstellungen.SCHEMA` nutzt sie,
+    `schreiben` validiert gegen die Werte (`_erlaubte_werte`, akzeptiert String- ODER {wert,label}-Optionen),
+    und der Panel-Renderer (`app/static/app.js`, choice-Zweig) zeigt `label`, speichert `wert`. Der Picker
+    zeigt also native Namen statt Codes. `personality.build_system_prompt` haengt `antwort_sprache_block`
+    ein -> Nova antwortet in der eingestellten Sprache (Englisch als Standard, bei Deutsch kein Zusatz).
+    Tests: `test_wahl_optionen_native_namen` + `test_system_prompt_setzt_antwortsprache` (test_sprachen.py),
+    `test_sprach_picker_zeigt_native_namen_speichert_code` (test_einstellungen.py).
+  - Phase 2a: Durchreich-Bruecke Python -> Oberflaeche gebaut (05.12.2026). server.py ist tabu, deshalb reist
+    der Katalog im VORHANDENEN `/api/state` mit: `sprachen.katalog_fuer(code)` liefert `{dt. Quelltext ->
+    Zielsprache}` (schon aufgeloest; __-Doku-Schluessel raus), `controller._i18n_block()` haengt
+    `i18n:{code,rtl,texte}` an `state()`. Im JS (`app/static/app.js`): `T(key, vars)` schlaegt nur nach,
+    `setI18n` setzt `<html lang/dir>` (rtl fuer ar/he/...), `applyI18n` uebertraegt markierte Stellen; in
+    `applyState` einmal angewandt, danach nur bei Sprachwechsel. Markierungen im HTML: `data-i18n` (Textknoten),
+    `data-i18n-ph/-title/-aria` (Attribute, immer gefahrlos; bei Buttons mit Icon den Text in ein eigenes
+    `<span data-i18n>` packen, sonst loescht textContent das Icon). Migrierte Flaechen: Eingabeleiste +
+    Feedback-Karte + Hero + Anhang-Leiste (Phase 2a) UND die ganze Seitenleiste (Kopf, Neues Gespraech,
+    Charakter&Profil, Gespraeche/Wissen, Spielmodus, komplette Werkzeug-Leiste mit Labels + Tooltips). en.json
+    ist die Stammliste (95 Schluessel, 71 Marker im HTML); voll uebersetzt: es, fr, pt, it, nl (je 95). Alle
+    anderen der 50 Sprachen fallen (noch) sauber auf Englisch zurueck. Neue Schluessel immer ZUERST in en.json,
+    dann die Marker. Tests: `test_katalog_fuer_aufgeloest`, `test_controller_i18n_block` (test_sprachen.py).
+  - NOCH OFFEN (Phase 2b, die eigentliche Masse): die restlichen ~330 sichtbaren Strings in
+    index.html/app.js (und cli.py/Tutorial) schrittweise markieren/auf `T()` umstellen und die uebrigen
+    ~45 Sprachen fuellen. Rein mechanisch, aber viel - am besten flaechenweise (ein Panel nach dem anderen)
+    und sprachenweise (grosse Sprachen zuerst). Muster steht; neue Schluessel immer zuerst in en.json.
 - **1.100.0 (Feedback: Hardware-Bauteile + installierte Software mitsenden; + Bugfix return-im-finally):**
   Owner-Wunsch 04.12.2026: Beim Feedback/Bug-Melden soll man mehr als Windows- und Nova-Version mitschicken
   koennen - aus welchen Bauteilen der PC besteht UND welche Programme installiert sind, damit Fehler besser

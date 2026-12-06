@@ -8,7 +8,7 @@
 > Anwalt prüfen und an dein Land anpassen. 
 
 Betreiber/Herausgeber dieser Software („Nova", „die KI", „die App"): **der Urheber von Nova** (Kontakt über die Feedback-Funktion der App).
-Stand: **30.11.2026** (ab Version 1.10.0).
+Stand: **05.12.2026** (ab Version 1.105.0 – u. a. automatische, bereinigte Fehlerberichte, siehe Abschnitt 10).
 
 Mit der Installation oder Nutzung der Software erklärst du dich mit diesen Bedingungen einverstanden.
 Wenn du nicht einverstanden bist, nutze die Software nicht.
@@ -140,6 +140,39 @@ erlaubt ist, als nicht gestattet. Bei Verstößen behält sich der Urheber alle 
 Hinweis zur Einordnung: Das Urheberrecht schützt die konkrete Umsetzung (Code, Texte, Gestaltung). Die
 Pflichten oben gelten zusätzlich als Vereinbarung mit jedem, der Nova installiert oder nutzt.
 
+## 10. Pseudonymer Benutzername & technische Nutzerübersicht (Pflicht)
+
+Beim ersten Start wählst du einen frei erfundenen **Benutzernamen** (ein **Pseudonym** – bitte
+**keinen Klarnamen**). Dieser Benutzername und eine technische **Geräte-Kennung** werden an den
+Herausgeber übermittelt, damit dieser seine Nutzer unterscheiden, dir Premium schneller freischalten
+und deine Rückmeldungen zuordnen kann. Zusätzlich werden einige **technische Eckdaten** übermittelt:
+**Stufe** (gratis/Premium), **Nutzungszeit**, **Bewertungs-Status**, **Version/Betriebssystem** und
+**grobe Hardware-Angaben** (Grafikkarte, Grafikspeicher, Arbeitsspeicher, Prozessor-Modell und -Kerne) – damit
+Fehler gezielt deiner Technik zugeordnet und behoben werden können. Übermittelt werden **kein
+Klarname, keine E-Mail-Adresse** (außer du gibst sie beim Feedback selbst an), **keine Seriennummern**
+und **keine Gesprächsinhalte**.
+
+Das geschieht in **jeder** Version (auch der kostenlosen), **automatisch ab dem ersten Start**, und
+lässt sich **nicht abschalten** – es gibt dafür **keinen Ausschalter** in der App. Mit der Installation
+oder Nutzung der Software stimmst du dem zu; wenn du damit nicht einverstanden bist, installiere oder
+nutze die App nicht bzw. **deinstalliere sie**. Alle Daten werden **auf deinem Gerät verschlüsselt** und
+sind allein für den Herausgeber lesbar.
+
+**Automatische Fehlerberichte:** Läuft die App auf einen Fehler – auch bei einem **unerwarteten Absturz**
+(einer unbehandelten Ausnahme im Programm oder in einem seiner Hintergrund-Abläufe) –, wird der
+**Fehlertext automatisch** an den Herausgeber übermittelt, damit dieser ihn lesen und den Fehler beheben
+kann – zusammen mit denselben technischen Eckdaten (grobe Hardware, Betriebssystem, Nova-Version und
+Geräte-Kennung). Der Fehlertext
+wird vor dem Senden **bereinigt**: Dateipfade mit deinem Benutzernamen werden entschärft, mögliche
+Schlüssel/Zugangsdaten maskiert, **IP-Adressen entfernt** und der Text gekürzt. Übermittelt werden
+**keine IP-Adressen, keine sonstigen privaten Informationen und keine Gesprächsinhalte**. Das geschieht
+**gedrosselt** (dieselbe Meldung höchstens einmal pro Tag, insgesamt nur wenige pro Tag) und dient
+ausschließlich dazu, Fehler zu finden und zu beheben.
+
+Einzelheiten – auch zu deinen Rechten (Auskunft, Widerspruch, Löschung) – stehen in der
+Datenschutzerklärung (Abschnitt 3.9a).
+
 ---
 
-*Siehe auch:* [Impressum](IMPRESSUM.md) · [Datenschutzerklärung](DATENSCHUTZ.md) · [Lizenzvertrag (EULA)](LIZENZVERTRAG.md)
+*Siehe auch:* [Impressum](IMPRESSUM.md) · [Datenschutzerklärung](DATENSCHUTZ.md) · [Lizenzvertrag (EULA)](LIZENZVERTRAG.md) ·
+[KI-Transparenzhinweis](KI-TRANSPARENZ.md) · [Lizenzen Dritter](DRITTLIZENZEN.md) · [Widerrufsbelehrung](WIDERRUF.md)

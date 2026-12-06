@@ -17,6 +17,7 @@ from __future__ import annotations
 import glob as _glob
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -208,3 +209,59 @@ def export_stl(scad_text: str, ziel_stl: str, openscad: str | None = None,
     run = lauf or _lauf
     run([openscad, "-o", str(ziel_stl), str(scad_datei)])
     return str(ziel_stl)
+
+
+# -- STL vermessen -----------------------------------------------------------
+def _stl_eckpunkte(roh: bytes) -> list[tuple[float, float, float]]:
+    """Alle Dreiecks-Eckpunkte aus binaerem ODER ASCII-STL (reine Logik, gut testbar)."""
+    # Binaer? 80-Byte-Kopf + uint32-Anzahl + Anzahl*50 Byte passt GENAU zur Dateilaenge.
+    if len(roh) >= 84:
+        (anzahl,) = struct.unpack_from("<I", roh, 80)
+        if 0 < anzahl and 84 + anzahl * 50 == len(roh):
+            punkte: list[tuple[float, float, float]] = []
+            pos = 84
+            for _ in range(anzahl):
+                w = struct.unpack_from("<12f", roh, pos)   # Normale(3) + 3 Eckpunkte(je 3)
+                punkte.append((w[3], w[4], w[5]))
+                punkte.append((w[6], w[7], w[8]))
+                punkte.append((w[9], w[10], w[11]))
+                pos += 50
+            return punkte
+    # ASCII: jede 'vertex x y z'-Zeile ist ein Eckpunkt.
+    punkte = []
+    for zeile in roh.decode("latin-1", errors="replace").splitlines():
+        teile = zeile.split()
+        if len(teile) == 4 and teile[0].lower() == "vertex":
+            try:
+                punkte.append((float(teile[1]), float(teile[2]), float(teile[3])))
+            except ValueError:
+                pass
+    return punkte
+
+
+def masse_messen(stl_pfad: str) -> dict:
+    """Misst die Aussenmasse (Bounding Box) eines STL-Modells.
+    -> {ok, dreiecke, breite, tiefe, hoehe, bericht}. STL ist einheitenlos; ueblich sind Millimeter."""
+    p = Path(str(stl_pfad).strip().strip('"'))
+    if not p.exists():
+        return {"ok": False, "bericht": f"Die Datei gibt es nicht: {p}"}
+    if p.suffix.lower() != ".stl":
+        return {"ok": False, "bericht": "Messen kann ich nur STL-Dateien (.stl). Anderes Format bitte erst als STL."}
+    try:
+        roh = p.read_bytes()
+    except OSError as exc:
+        return {"ok": False, "bericht": f"Datei nicht lesbar: {exc}"}
+    punkte = _stl_eckpunkte(roh)
+    if not punkte:
+        return {"ok": False, "bericht": "Keine Dreiecke in der STL gefunden (leer oder beschaedigt)."}
+    xs = [v[0] for v in punkte]
+    ys = [v[1] for v in punkte]
+    zs = [v[2] for v in punkte]
+    breite = round(max(xs) - min(xs), 2)
+    tiefe = round(max(ys) - min(ys), 2)
+    hoehe = round(max(zs) - min(zs), 2)
+    dreiecke = len(punkte) // 3
+    bericht = (f"STL-Masse (Bounding Box): Breite {breite} x Tiefe {tiefe} x Hoehe {hoehe} mm (X/Y/Z), "
+               f"{dreiecke} Dreiecke. Hinweis: STL hat keine Einheit gespeichert - ueblicherweise sind es "
+               "Millimeter.")
+    return {"ok": True, "dreiecke": dreiecke, "breite": breite, "tiefe": tiefe, "hoehe": hoehe, "bericht": bericht}

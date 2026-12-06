@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..permissions import Risk
 from .base import Tool, ToolContext
 
 
@@ -15,8 +16,9 @@ class Modell3dTool(Tool):
     description = (
         "Baut ein einfaches 3D-Modell als STL (druckbar) oder passt ein vorhandenes auf Masse an. "
         "aktion: 'erzeugen' (form: 'quader'|'zylinder'|'kugel'|'text'|'relief'), 'skalieren' (ein "
-        "vorhandenes Modell quelle auf Wunschmasse bringen) oder 'slicer' (3D-Programm suchen/oeffnen/"
-        "installieren). Masse in Millimetern: breite/tiefe/hoehe bzw. durchmesser; 0 = diese Richtung "
+        "vorhandenes Modell quelle auf Wunschmasse bringen), 'messen' (die Aussenmasse/Bounding Box einer "
+        "vorhandenen STL in quelle ausmessen - Breite x Tiefe x Hoehe in mm, Anzahl Dreiecke) oder 'slicer' "
+        "(3D-Programm suchen/oeffnen/installieren). Masse in Millimetern: breite/tiefe/hoehe bzw. durchmesser; 0 = diese Richtung "
         "frei/proportional. 'relief' macht aus einem BILD (quelle, am besten PNG) ein Relief/eine "
         "Lithophane (Helligkeit -> Hoehe). text: Text fuer form 'text'. name: Dateiname. Ergebnis landet "
         "unter modelle/. EHRLICH: ein Objekt aus einem Foto komplett als 3D nachzubauen geht NICHT - "
@@ -26,9 +28,10 @@ class Modell3dTool(Tool):
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "description": "'erzeugen', 'skalieren' oder 'slicer'"},
+            "aktion": {"type": "string", "description": "'erzeugen', 'skalieren', 'messen' oder 'slicer'"},
             "form": {"type": "string", "description": "'quader', 'zylinder', 'kugel', 'text' oder 'relief'"},
-            "quelle": {"type": "string", "description": "Bild (bei 'relief') oder Modell-Datei (bei 'skalieren')"},
+            "quelle": {"type": "string",
+                       "description": "Bild (bei 'relief') bzw. Modell-Datei (bei 'skalieren'/'messen')"},
             "text": {"type": "string", "description": "Text (bei form 'text')"},
             "breite": {"type": "number", "description": "Breite X in mm (0 = frei)"},
             "tiefe": {"type": "number", "description": "Tiefe Y in mm (0 = frei)"},
@@ -49,7 +52,17 @@ class Modell3dTool(Tool):
         a = (aktion or "").strip().lower()
 
         if a.startswith("slic") or a.startswith("program"):
-            return self._slicer(drucken3d, slicer_aktion, programm)
+            return self._slicer(ctx, drucken3d, slicer_aktion, programm)
+
+        if a.startswith("mess") or a.startswith("measure"):
+            if not (quelle or "").strip():
+                return "Fuer 'messen' brauche ich die Modell-Datei (quelle = Pfad zur .stl)."
+            ctx.permissions.require(Risk.SAFE, f"3D-Modell vermessen: {quelle}")
+            try:
+                src = ctx.permissions.resolve_path(quelle, must_exist=True)
+            except FileNotFoundError:
+                return f"Die Datei finde ich nicht: {quelle}"
+            return drucken3d.masse_messen(str(src)).get("bericht", "Ging nicht.")
 
         ws = getattr(ctx.permissions, "workspace_root", None)
         if not ws:
@@ -94,9 +107,11 @@ class Modell3dTool(Tool):
             return drucken3d.scad_relief(str(src), breite or 100, tiefe or 100, hoehe or 3)
         return None
 
-    def _slicer(self, drucken3d, slicer_aktion, programm):
+    def _slicer(self, ctx, drucken3d, slicer_aktion, programm):
         sa = (slicer_aktion or "suchen").strip().lower()
         if sa.startswith("install"):
+            # Software installieren (Download + Installer) - wie jede veraendernde Aktion vorher nachfragen.
+            ctx.permissions.require(Risk.MODERATE, f"3D-Programm installieren: {programm or 'OpenSCAD'}")
             ok, txt = drucken3d.installiere(programm or "OpenSCAD")
             return txt
         gefunden = drucken3d.finde_programme()
@@ -109,6 +124,8 @@ class Modell3dTool(Tool):
             if ziel is None:
                 liste = ", ".join(n for n, _ in gefunden)
                 return f"'{programm}' habe ich nicht gefunden. Da ist aber: {liste}."
+            # Ein externes Programm starten - wie programm_starten (apps.py) vorher nachfragen.
+            ctx.permissions.require(Risk.MODERATE, f"3D-Programm oeffnen: {ziel[0]}")
             try:
                 drucken3d.oeffne(ziel[1])
             except Exception as exc:  # noqa: BLE001

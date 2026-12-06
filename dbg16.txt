@@ -1,0 +1,46 @@
+400                     return self._send(code, _VERALTET_HTML, "text/html; charset=utf-8")
+401                 self._json({"ok": False, "error": "nicht erlaubt"}, code)
+402 
+403             def do_GET(self):  # noqa: N802
+404                 url = urlparse(self.path)
+405                 query = parse_qs(url.query)
+406                 if url.path == "/gesund":  # fuer den Cloud-Anbieter: laeuft Nova? (verraet sonst nichts)
+407                     return self._send(200, b"ok", "text/plain; charset=utf-8")
+408                 if url.path == "/lizenz/sperrliste":   # Lizenzserver (nur Cloud des Entwicklers, sonst 404)
+409                     return self._lizenz_sperrliste()
+410                 if url.path == "/lizenz/freischaltung":  # No-Code-Upgrade: vom Entwickler vergebene Stufen
+411                     return self._lizenz_freischaltung()
+412                 if not self._host_ok():
+413                     return self._deny()
+414                 if url.path in ("/", "/index.html"):
+415                     if not self._token_ok(query):
+416                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+417                     return self._static("index.html")
+418                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
+419                     if not self._token_ok(query):
+420                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+421                     return self._static("blank.html")
+422                 if url.path.startswith("/static/"):
+423                     return self._static(url.path[len("/static/"):])
+424                 if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat
+425                     return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
+426                 if not self._token_ok(query):
+427                     return self._deny()
+428                 ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
+429                 if url.path == "/api/events":
+430                     return self._events()
+431                 if url.path == "/api/geraet/auftrag":   # die Handy-App holt Auftraege ab (wartet bis zu 25 s)
+432                     from ..handy_app import KANAL
+433 
+434                     info = {k: (v or [""])[0] for k, v in query.items() if k != "t"}
+435                     return self._json({"ok": True, "auftrag": KANAL.abholen(info)})
+436                 if url.path == "/api/state":
+437                     return self._json(ctl.state())
+438                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
+439                     return self._json(ctl.einstellungen_lesen())
+440                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
+441                     return self._json(ctl.wegwerfmail_zustand())
+442                 if url.path == "/api/werkstatt":       # KI-Werkstatt: gemeinsamer Chatraum lesen
+443                     return self._json(ctl.werkstatt_zustand())
+444                 if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: externe App-Zugaenge lesen
+445                     return self._json(ctl.zugaenge_zustand())

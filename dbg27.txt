@@ -1,0 +1,25 @@
+331             def _absender(self) -> str:
+332                 # X-Forwarded-For ist eine BEHAUPTUNG des Absenders: jeder kann sie faelschen und damit
+333                 # die Sperre umgehen (jede Anfrage mit neuer Adresse) oder einen Unschuldigen sperren.
+334                 # Darum gilt sie nur, wenn die Anfrage wirklich von einem vertrauenswuerdigen Proxy kommt
+335                 # (Loopback oder in NOVA_TRUSTED_PROXIES eingetragen). Sonst zaehlt die echte TCP-Adresse.
+336                 # Regel steht in AppServer._absender_aus_kopf: Kopf nur von vertrauenswuerdigem Proxy,
+337                 # in der Kette von hinten gelesen. Sonst gilt die echte TCP-Adresse.
+338                 return server._absender_aus_kopf(self.headers.get("X-Forwarded-For") or "",
+339                                                  self.client_address[0])
+340 
+341             def _token_ok(self, query: dict) -> bool:
+342                 # Bremse nur, wenn Nova von aussen erreichbar ist (Cloud) - am PC wuerde sie sonst alte,
+343                 # nach einem Neustart ungueltige Fenster und damit dich selbst aussperren.
+344                 bremse = bool(server.hosts)
+345                 absender = self._absender()
+346                 if bremse and server.gesperrt(absender):
+347                     return False
+348                 given = self.headers.get("X-KI-Token") or (query.get("t") or [""])[0]
+349                 # Ein "+" im Schluessel (z.B. von Render erzeugt) wird in Adressen zu einem Leerzeichen.
+350                 ok = hmac.compare_digest(given.replace(" ", "+").encode(), server.token.encode())
+351                 if not ok and bremse:
+352                     server.fehlversuch(absender)
+353                 return ok
+354 
+355             def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None) -> None:

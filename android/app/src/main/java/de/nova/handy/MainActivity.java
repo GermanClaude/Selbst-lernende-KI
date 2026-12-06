@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import java.util.Locale;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,9 +30,12 @@ import android.webkit.WebViewClient;
  */
 public class MainActivity extends Activity {
     private static final int DATEI_WAHL = 7;
+    private static final String HILFE = "file:///android_asset/hilfe.html";
     private WebView web;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> dateiRueckruf;
+    // Die maechtige native Bruecke gibt es nur EINMAL und wird nur auf der lokalen Hilfeseite angehaengt.
+    private final Bruecke bruecke = new Bruecke();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,17 +46,27 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(true);
-        web.addJavascriptInterface(new Bruecke(), "NovaApp");
+        // WebView-Haertung (Least-Privilege):
+        s.setAllowFileAccess(false);                 // keine beliebigen file:// vom Geraet (Assets gehen trotzdem)
+        s.setAllowContentAccess(false);              // kein content:// laden (Bild-Upload laeuft ueber den Dateiwaehler)
+        s.setAllowFileAccessFromFileURLs(false);     // Hilfeseite darf nicht quer auf andere Dateien zugreifen
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);  // auf https-Seiten kein http nachladen
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        // Bruecke NICHT global anhaengen - nur die lokale Hilfeseite bekommt sie (siehe brueckeNur()).
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri ziel = req.getUrl();
                 String gespeichert = prefs.getString("url", "");
                 Uri nova = gespeichert.isEmpty() ? null : Uri.parse(gespeichert);
+                // "Eigen" nur bei der lokalen Hilfeseite ODER exakt derselben Nova-Herkunft
+                // (gleiches Schema + Host + Port). Das Schema MUSS passen, damit eine https-Cloud
+                // nicht heimlich auf http heruntergestuft und in der WebView geladen wird.
                 boolean eigen = "file".equals(ziel.getScheme())
-                        || (nova != null && ziel.getHost() != null && ziel.getHost().equals(nova.getHost())
+                        || (nova != null && ziel.getHost() != null && ziel.getScheme() != null
+                            && ziel.getHost().equals(nova.getHost())
+                            && ziel.getScheme().equals(nova.getScheme())
                             && ziel.getPort() == nova.getPort());
                 if (eigen) return false;
                 try {
@@ -60,6 +74,9 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException ignored) { }
                 return true;
             }
+
+            // Bewusst KEIN onReceivedSslError-Override: ein Zertifikatsfehler bricht so (sicher) ab,
+            // statt ihn zu ignorieren. Fuer Handy/LAN wird http genutzt, die Cloud ist sauberes https.
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
@@ -101,11 +118,18 @@ public class MainActivity extends Activity {
         }
         Uri d = intent != null ? intent.getData() : null;
         if (d != null && ("http".equals(d.getScheme()) || "https".equals(d.getScheme()))) {
-            prefs.edit().putString("url", d.toString()).apply();
+            // Nur eine Adresse, die auf das Handy selbst zeigt (Termux: 127.0.0.1), aus dem Start-Intent
+            // uebernehmen. Fremde/Internet-Adressen muessen ueber die Hilfeseite ("Verbinden") gesetzt
+            // werden - sonst koennte jede App per `am start -d ...` Nova still auf einen fremden Server umbiegen.
+            if (istLoopback(d.getHost())) prefs.edit().putString("url", d.toString()).apply();
         }
         String url = prefs.getString("url", "");
-        if (url.isEmpty()) zeigeHilfe();
-        else web.loadUrl(url);
+        if (url.isEmpty()) {
+            zeigeHilfe();
+        } else {
+            brueckeNur(false);
+            web.loadUrl(url);
+        }
     }
 
     private static final int ERLAUBNIS = 9;
@@ -132,7 +156,33 @@ public class MainActivity extends Activity {
     }
 
     private void zeigeHilfe() {
-        web.loadUrl("file:///android_asset/hilfe.html");
+        brueckeNur(true);
+        web.loadUrl(HILFE);
+    }
+
+    /**
+     * Haengt die native Bruecke NUR fuer die naechste Ladung an (Hilfeseite) oder entfernt sie (Remote-Seite).
+     * Kernschutz: die maechtigen Methoden (verbinden/deinstallieren/Bedienungshilfe oeffnen) sind damit von
+     * einer geladenen Remote-/Fremdseite aus gar nicht erst erreichbar. Die Remote-Nova-UI braucht sie nicht -
+     * sie bringt ihr eigenes JS-Objekt "NovaApp" mit.
+     * (add/removeJavascriptInterface wirken ab der naechsten Ladung - genau hier vor loadUrl aufgerufen.)
+     */
+    private void brueckeNur(boolean an) {
+        if (an) web.addJavascriptInterface(bruecke, "NovaApp");
+        else web.removeJavascriptInterface("NovaApp");
+    }
+
+    /** Ist gerade die lokale Hilfeseite offen? (nur im UI-Thread aufrufen) */
+    private boolean hilfeAktiv() {
+        String u = web.getUrl();
+        return u != null && u.startsWith(HILFE);
+    }
+
+    /** Zeigt die Adresse auf das Handy selbst? (Termux laeuft auf 127.0.0.1) */
+    private static boolean istLoopback(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.equals("127.0.0.1") || h.equals("localhost") || h.equals("::1") || h.equals("[::1]");
     }
 
     @Override
@@ -231,6 +281,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void deinstallieren() {
             runOnUiThread(() -> {
+                if (!hilfeAktiv()) return;      // nur von der Hilfeseite (zusaetzlich zur Bruecken-Begrenzung)
                 try {
                     startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + getPackageName())));
                 } catch (ActivityNotFoundException ignored) { }
@@ -247,6 +298,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void steuerungPausieren(boolean pause) {
             prefs.edit().putBoolean("steuern_pause", pause).apply();
+        }
+
+        /** Mitschau-Fenster (NovaFenster): "aus", "kein_recht" oder "an". */
+        @JavascriptInterface
+        public String fensterStatus() {
+            if (!NovaFenster.an(MainActivity.this)) return "aus";
+            return NovaFenster.erlaubt(MainActivity.this) ? "an" : "kein_recht";
+        }
+
+        @JavascriptInterface
+        public void fensterEinschalten(boolean an) {
+            prefs.edit().putBoolean("fenster", an).apply();
+            runOnUiThread(() -> {
+                if (!hilfeAktiv()) return;
+                if (!an) {
+                    NovaFenster.verbergen();
+                } else if (!NovaFenster.erlaubt(MainActivity.this)) {
+                    try {                              // Androids eigene Freigabe "Ueber anderen Apps anzeigen"
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (ActivityNotFoundException ignored) { }
+                } else {
+                    NovaFenster.schritt(MainActivity.this, "Mitschau-Fenster an.");   // sofort sichtbar
+                }
+            });
         }
 
         @JavascriptInterface
@@ -273,8 +349,12 @@ public class MainActivity extends Activity {
             if (adresse == null) return;
             String a = adresse.trim();
             if (!(a.startsWith("http://") || a.startsWith("https://"))) return;
-            prefs.edit().putString("url", a).apply();
-            runOnUiThread(() -> web.loadUrl(a));
+            runOnUiThread(() -> {
+                if (!hilfeAktiv()) return;      // umschalten nur von der Hilfeseite aus
+                prefs.edit().putString("url", a).apply();
+                brueckeNur(false);
+                web.loadUrl(a);
+            });
         }
     }
 }

@@ -72,6 +72,14 @@ def build_provider(
         from .grok_provider import GrokProvider
 
         return GrokProvider(config, system_prompt, registry, tool_ctx, client=client)
+    if config.active_provider == "nvidia":
+        from .nvidia_provider import NvidiaProvider
+
+        return NvidiaProvider(config, system_prompt, registry, tool_ctx, client=client)
+    if config.active_provider == "ionos":
+        from .ionos_provider import IonosProvider
+
+        return IonosProvider(config, system_prompt, registry, tool_ctx, client=client)
     if config.active_provider == "strata":
         from .strata_provider import StrataProvider
 

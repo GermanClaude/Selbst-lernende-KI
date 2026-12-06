@@ -1,0 +1,23 @@
+240             except Exception:  # noqa: BLE001
+241                 pass
+242         try:
+243             self.httpd.shutdown()
+244             self.httpd.server_close()
+245         except Exception:  # noqa: BLE001
+246             pass
+247 
+248     # -- Parallele Chat-Spuren ----------------------------------------------------
+249     # Jede Spur ist ein eigener Controller (eigener Provider, busy, Warteschlange, Arbeits-Thread,
+250     # Gespraechsfaden) -> echte Parallelitaet. Die Haupt-Spur bleibt server.controller; globale
+251     # Hintergrund-Dienste laufen nur dort (startup vs. startup_nebenspur).
+252     def lane(self, spur):
+253         """Controller einer Spur; leer/unbekannt -> Haupt-Spur (so bleibt alles Alte unveraendert)."""
+254         return self.lanes.get(spur) or self.controller
+255 
+256     def _lane_broadcast(self, spur):
+257         hub = self.hub
+258         def bc(ev):
+259             hub.broadcast(ev if ev.get("spur") else dict(ev, spur=spur))
+260         return bc
+261 
+262     def lane_neu(self, spur, name=""):

@@ -4,7 +4,7 @@ Nur lesen - hier wird nie etwas geloescht, verschoben oder veraendert. Ablauf:
 
   1. sammeln()   - ein PowerShell-Skript sammelt Rohdaten (Windows-Defender-Status und -Funde,
                    Autostarts, geplante Aufgaben, laufende Programme, neue Programmdateien,
-                   Netzwerkverbindungen, hosts-Datei)
+                   Netzwerkverbindungen, hosts-Datei, Browser-Erweiterungen)
   2. signaturen()- prueft bei verdaechtigen Kandidaten die digitale Signatur
   3. bewerten()  - Faustregeln machen daraus nummerierte Funde (hoch / mittel / niedrig)
   4. bericht()   - Text fuer Nova und fuer dich; Nova bewertet die Funde danach fachlich
@@ -92,7 +92,7 @@ _SPEICHER_ORDNER = "sicherheit"
 @dataclass
 class Fund:
     stufe: str                 # "hoch" | "mittel" | "niedrig"
-    bereich: str               # "Virenschutz", "Autostart", "Aufgabe", "Programm", "Datei", "Netzwerk", "hosts"
+    bereich: str               # "Virenschutz", "Autostart", "Aufgabe", "Programm", "Datei", "Netzwerk", "hosts", "Browser"
     titel: str
     pfad: str = ""
     gruende: list[str] = field(default_factory=list)
@@ -265,6 +265,68 @@ $r.netz = @(Get-NetTCPConnection -State Listen, Established | Select-Object -Fir
 # hosts-Datei
 $h = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $r.hosts = @(Get-Content -LiteralPath $h | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') } | Select-Object -First 200)
+
+# Browser-Erweiterungen (Chromium: Chrome/Edge/Brave/Vivaldi/Opera) - nur lesen.
+$ext = New-Object System.Collections.ArrayList
+# Von einem Programm/einer Richtlinie erzwungene oder extern registrierte Erweiterungen (haeufiger Adware-Trick).
+$forced = @{}
+foreach ($hive in 'HKLM:', 'HKCU:') {
+  foreach ($prod in 'Google\Chrome', 'Microsoft\Edge', 'BraveSoftware\Brave') {
+    try { (Get-ItemProperty -LiteralPath ($hive + '\SOFTWARE\Policies\' + $prod + '\ExtensionInstallForcelist')).PSObject.Properties |
+      Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object {
+        $id = ([string]$_.Value -split ';')[0].Trim(); if ($id) { $forced[$id] = $true } } } catch {}
+  }
+  foreach ($prod in 'Google\Chrome\Extensions', 'Microsoft\Edge\Extensions', 'Wow6432Node\Google\Chrome\Extensions') {
+    try { Get-ChildItem -LiteralPath ($hive + '\SOFTWARE\' + $prod) | ForEach-Object { $forced[$_.PSChildName] = $true } } catch {}
+  }
+}
+function Lies-Manifest($mfPfad, $browser, $profil, $id, $extern) {
+  try { $m = Get-Content -LiteralPath $mfPfad -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return }
+  $name = [string]$m.name
+  if ($name -like '__MSG_*') {
+    $key = ($name -replace '^__MSG_', '') -replace '__$', ''
+    $loc = [string]$m.default_locale; if (-not $loc) { $loc = 'en' }
+    $dir = Split-Path $mfPfad
+    foreach ($l in @($loc, 'en', 'en_US')) {
+      $msgs = Join-Path $dir ('_locales\' + $l + '\messages.json')
+      if (Test-Path -LiteralPath $msgs) {
+        try { $mj = Get-Content -LiteralPath $msgs -Raw -Encoding UTF8 | ConvertFrom-Json
+          $eintrag = $mj.$key; if ($eintrag -and $eintrag.message) { $name = [string]$eintrag.message; break } } catch {}
+      }
+    }
+  }
+  $perm = @(); if ($m.permissions) { $perm = @($m.permissions | Where-Object { $_ -is [string] }) }
+  $wirte = @(); if ($m.host_permissions) { $wirte = @([string[]]$m.host_permissions) }
+  $wirte += @($perm | Where-Object { $_ -match '://' -or $_ -eq '<all_urls>' })
+  [void]$ext.Add([ordered]@{ browser = $browser; profil = $profil; id = $id; name = $name;
+    version = [string]$m.version;
+    berechtigungen = @($perm | Where-Object { $_ -notmatch '://' -and $_ -ne '<all_urls>' });
+    host_rechte = @($wirte); extern = [bool]$extern })
+}
+$basen = @(
+  @{ b = 'Chrome';   p = (Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data') },
+  @{ b = 'Edge';     p = (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data') },
+  @{ b = 'Brave';    p = (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data') },
+  @{ b = 'Vivaldi';  p = (Join-Path $env:LOCALAPPDATA 'Vivaldi\User Data') },
+  @{ b = 'Opera';    p = (Join-Path $env:APPDATA 'Opera Software\Opera Stable') },
+  @{ b = 'Opera GX'; p = (Join-Path $env:APPDATA 'Opera Software\Opera GX Stable') })
+foreach ($base in $basen) {
+  if (-not (Test-Path -LiteralPath $base.p)) { continue }
+  $profs = @(Get-ChildItem -LiteralPath $base.p -Directory | Where-Object { $_.Name -eq 'Default' -or $_.Name -like 'Profile *' })
+  if (-not $profs) { $profs = @(Get-Item -LiteralPath $base.p) }
+  foreach ($pf in $profs) {
+    $extDir = Join-Path $pf.FullName 'Extensions'
+    if (-not (Test-Path -LiteralPath $extDir)) { continue }
+    foreach ($idDir in (Get-ChildItem -LiteralPath $extDir -Directory)) {
+      if ($idDir.Name -eq 'Temp') { continue }
+      $ver = Get-ChildItem -LiteralPath $idDir.FullName -Directory | Sort-Object Name | Select-Object -Last 1
+      if (-not $ver) { continue }
+      $mf = Join-Path $ver.FullName 'manifest.json'
+      if (Test-Path -LiteralPath $mf) { Lies-Manifest $mf $base.b $pf.Name $idDir.Name ($forced.ContainsKey($idDir.Name)) }
+    }
+  }
+}
+$r.erweiterungen = @($ext)
 
 # Neue Programmdateien (mit Zeitbudget)
 $endungen = @('__ENDUNGEN__')
@@ -617,6 +679,71 @@ def _hosts_funde(daten: dict) -> list[Fund]:
                  + [f"Eintrag: {u}" for u in umgeleitet[:8]])]
 
 
+# Erweiterung darf auf ALLEN Webseiten mitlesen/eingreifen (sehr weites Zugriffsrecht).
+_BREITE_HOSTS = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*", "*://*/", "http://*/", "https://*/",
+                 "*://*", "file:///*", "file://*/*", "*://*.*/*"}
+# Heikle Erweiterungs-Rechte - Klartext fuer den Bericht.
+_HEIKEL_RECHTE = {
+    "nativeMessaging": "darf lokale Programme auf dem PC ansprechen (nativeMessaging)",
+    "proxy": "darf den gesamten Internetverkehr umleiten (proxy)",
+    "debugger": "darf Webseiten fernsteuern (debugger-Schnittstelle)",
+    "webRequest": "darf den Web-Verkehr mitlesen (webRequest)",
+    "webRequestBlocking": "darf den Web-Verkehr abfangen und aendern (webRequestBlocking)",
+    "declarativeNetRequest": "darf Web-Anfragen umschreiben oder blockieren",
+    "declarativeNetRequestWithHostAccess": "darf Web-Anfragen umschreiben oder blockieren",
+    "cookies": "darf Cookies lesen (Anmelde-Sitzungen)",
+    "management": "darf andere Erweiterungen verwalten/abschalten",
+    "privacy": "darf Datenschutz-Einstellungen des Browsers aendern",
+}
+# Besonders maechtige Rechte - zusammen mit Zugriff auf ALLE Seiten ernster zu nehmen.
+_SEHR_HEIKEL = ("nativeMessaging", "proxy", "debugger", "webRequest", "webRequestBlocking")
+
+
+def _host_breit(host: str) -> bool:
+    """Gilt das Host-Muster fuer praktisch jede Webseite (Wirt ist '*')?"""
+    h = (host or "").strip().lower()
+    if h in _BREITE_HOSTS:
+        return True
+    if "://" in h:
+        wirt = h.split("://", 1)[1].split("/", 1)[0]
+        return wirt in ("*", "*.*", "")
+    return False
+
+
+def _erweiterung_funde(daten: dict) -> list[Fund]:
+    """Browser-Erweiterungen mit weitreichenden Rechten oder fremder Herkunft - Hinweise, keine Urteile.
+    (Viele serioese Erweiterungen - Werbeblocker, Passwort-Manager - haben zu Recht weite Rechte.)"""
+    funde: list[Fund] = []
+    for e in daten.get("erweiterungen") or []:
+        if not isinstance(e, dict):
+            continue
+        rechte = [str(r) for r in (e.get("berechtigungen") or [])]
+        breit = any(_host_breit(str(h)) for h in (e.get("host_rechte") or []))
+        heikel = [text for recht, text in _HEIKEL_RECHTE.items() if recht in rechte]
+        sehr = [r for r in _SEHR_HEIKEL if r in rechte]
+        extern = bool(e.get("extern"))
+        stufe: str | None = None
+        gruende: list[str] = []
+        if extern:
+            stufe = "mittel"
+            gruende.append("von einem Programm oder einer Richtlinie installiert (nicht von Hand aus dem "
+                           "Browser-Store) - ein haeufiger Weg fuer unerwuenschte oder Schad-Erweiterungen")
+        if breit and (sehr or "cookies" in rechte):
+            stufe = stufe or "niedrig"
+        if stufe is None:
+            continue
+        if breit:
+            gruende.append("darf auf ALLEN Webseiten mitlesen und eingreifen (Zugriff auf alle Adressen)")
+        gruende += heikel
+        name = str(e.get("name") or e.get("id") or "Erweiterung")
+        browser = str(e.get("browser") or "Browser")
+        version = str(e.get("version") or "")
+        titel = f"{browser}-Erweiterung: {name}" + (f" (v{version})" if version else "")
+        funde.append(Fund(stufe, "Browser", titel, pfad=str(e.get("id") or ""),
+                          gruende=gruende or ["auffaellige Rechte-Kombination"]))
+    return funde
+
+
 def bewerten(daten: dict, sigs: dict[str, dict] | None = None, orte: Orte | None = None,
              eigene: set[str] | None = None) -> list[Fund]:
     """Alle Faustregeln. Ergebnis: hoch zuerst, dann mittel, dann niedrig."""
@@ -630,6 +757,7 @@ def bewerten(daten: dict, sigs: dict[str, dict] | None = None, orte: Orte | None
     funde += _ordner_zusammenfassen(_datei_funde(daten, orte, sigs, {f.pfad.lower() for f in prozesse} | eigene),
                                     orte)
     funde += _hosts_funde(daten)
+    funde += _erweiterung_funde(daten)
     return sorted(funde, key=lambda f: STUFEN.index(f.stufe) if f.stufe in STUFEN else 9)
 
 
@@ -691,26 +819,35 @@ def _eigene_dateien() -> set[str]:
 # ---------------------------------------------------------------------------
 #  3) Bericht
 # ---------------------------------------------------------------------------
-def bericht(daten: dict, funde: list[Fund], gruendlich: bool) -> str:
+def bericht(daten: dict, funde: list[Fund], gruendlich: bool, neu: set[str] | None = None) -> str:
     zahl = {s: sum(1 for f in funde if f.stufe == s) for s in STUFEN}
     jetzt = datetime.now().strftime("%d.%m.%Y %H:%M")
+    geprueft = (f"Geprueft: {len(daten.get('autostart') or [])} Autostarts/Aufgaben, "
+                f"{len(daten.get('prozesse') or [])} laufende Programme, "
+                f"{len(daten.get('netz') or [])} Netzwerkverbindungen, "
+                f"{len(daten.get('dateien') or [])} neue Programmdateien/Skripte")
+    if "erweiterungen" in daten:
+        geprueft += f", {len(daten.get('erweiterungen') or [])} Browser-Erweiterungen"
+    if daten.get("dateien_abgebrochen"):
+        geprueft += " (Zeitlimit erreicht - nicht alle Ordner durchsucht)"
     zeilen = [f"Sicherheits-Check vom {jetzt} ({'gruendlich, 30 Tage' if gruendlich else 'schnell, 7 Tage'})",
-              f"Geprueft: {len(daten.get('autostart') or [])} Autostarts/Aufgaben, "
-              f"{len(daten.get('prozesse') or [])} laufende Programme, "
-              f"{len(daten.get('netz') or [])} Netzwerkverbindungen, "
-              f"{len(daten.get('dateien') or [])} neue Programmdateien/Skripte"
-              + (" (Zeitlimit erreicht - nicht alle Ordner durchsucht)" if daten.get("dateien_abgebrochen") else "")]
+              geprueft]
     d = daten.get("defender")
     if isinstance(d, dict):
         zeilen.append(f"Windows Defender: {'an' if d.get('aktiv') else 'AUS'}, Echtzeitschutz "
                       f"{'an' if d.get('echtzeit') else 'AUS'}, Definitionen vom {str(d.get('signaturen'))[:10]}, "
                       f"letzter Vollscan: {str(d.get('vollscan') or 'nie')[:10]}")
     zeilen.append(f"Ergebnis: {zahl['hoch']} hoch, {zahl['mittel']} mittel, {zahl['niedrig']} niedrig")
+    if neu is not None:   # None = kein vorheriger Scan zum Vergleichen
+        zeilen.append(f"Neu seit dem letzten Check: {len(neu)}")
     zeilen.append("")
     if not funde:
         zeilen.append("Keine Auffaelligkeiten nach den Faustregeln.")
     for i, fund in enumerate(funde, start=1):
-        zeilen += fund.zeilen(i)
+        zs = fund.zeilen(i)
+        if neu and zs and _schluessel(fund) in neu:
+            zs[0] += "  (NEU seit dem letzten Check)"
+        zeilen += zs
     zeilen += ["", "Hinweis: Das sind Faustregeln, keine Urteile. Viele Funde sind harmlos (z.B. eigene oder "
                    "unsignierte Hobby-Programme). Nichts wurde geloescht oder veraendert."]
     return "\n".join(zeilen)
@@ -758,6 +895,22 @@ def speichern(text: str, ordner: Path, funde: list[Fund] | None = None) -> Path 
 
 _IGNORIERT = "ignoriert.json"
 _LETZTE_FUNDE = "letzte-funde.json"
+
+
+def _letzte_schluessel(ordner: Path) -> set[str] | None:
+    """Die Schluessel der Funde aus dem VORIGEN Scan (fuer 'neu seit dem letzten Check').
+    None = es gab noch keinen vorherigen Scan - dann wird nichts als neu markiert."""
+    try:
+        roh = (Path(ordner) / _SPEICHER_ORDNER / _LETZTE_FUNDE).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        liste = json.loads(roh)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(liste, list):
+        return None
+    return {str(e.get("schluessel", "")).strip().lower() for e in liste if isinstance(e, dict)}
 
 
 def ignoriert_laden(ordner: Path) -> dict[str, str]:
@@ -828,9 +981,12 @@ def pc_scannen(gruendlich: bool = False, ordner: Path | None = None) -> tuple[st
     sigs = signaturen(kandidaten(daten, orte))
     funde = bewerten(daten, sigs, orte, _eigene_dateien())
     weg = 0
+    vorher = None
     if ordner is not None:
         funde, weg = ignorierte_entfernen(funde, ignoriert_laden(ordner))
-    text = bericht(daten, funde, gruendlich)
+        vorher = _letzte_schluessel(ordner)   # VOR dem Speichern lesen - speichern() ueberschreibt die Datei
+    neu = None if vorher is None else {_schluessel(f) for f in funde if _schluessel(f) not in vorher}
+    text = bericht(daten, funde, gruendlich, neu)
     if weg:
         text += f"\n{weg} Fund(e) auf deinen Wunsch ignoriert (Liste: sicherheit/{_IGNORIERT} im Arbeitsordner)."
     gespeichert = speichern(text, ordner, funde) if ordner is not None else None
@@ -894,3 +1050,29 @@ def datei_pruefen(pfad: str) -> str:
         except subprocess.TimeoutExpired:
             zeilen.append("Windows Defender: Pruefung hat zu lange gedauert.")
     return "\n".join(zeilen)
+
+
+def defender_schnellscan(timeout: int = 1200) -> str:
+    """Stoesst einen Windows-Defender-Schnellscan an und wartet auf das Ergebnis (nur Windows).
+    Defender selbst entscheidet ueber einen Fund (ggf. Quarantaene) - Nova loescht/veraendert nichts."""
+    if sys.platform != "win32":
+        return "Der Defender-Schnellscan geht nur unter Windows."
+    mp = _mpcmdrun()
+    if mp is None:
+        return ("Windows Defender (MpCmdRun) ist auf diesem PC nicht verfuegbar - vielleicht ist ein anderer "
+                "Virenscanner installiert. Einen Schnellscan kannst du in der Windows-Sicherheit von Hand starten.")
+    try:
+        proc = subprocess.run([str(mp), "-Scan", "-ScanType", "1"], capture_output=True, timeout=timeout,
+                              stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return ("Der Windows-Defender-Schnellscan laeuft noch (er hat hier das Zeitlimit erreicht). Das Ergebnis "
+                "siehst du spaeter in der Windows-Sicherheit unter 'Schutzverlauf'.")
+    ausgabe = proc.stdout.decode("utf-8", errors="replace")
+    treffer = [z.strip() for z in ausgabe.splitlines() if z.strip() and ("Threat" in z or "Bedrohung" in z)]
+    if proc.returncode == 0:
+        return "Windows-Defender-Schnellscan fertig: keine Bedrohung gefunden."
+    if proc.returncode == 2:
+        return ("Windows-Defender-Schnellscan fertig: BEDROHUNG GEFUNDEN. Defender hat sie behandelt "
+                "(Details in der Windows-Sicherheit unter 'Schutzverlauf'). " + " | ".join(treffer[:6])).strip()
+    return (f"Windows-Defender-Schnellscan nicht moeglich (Code {proc.returncode}). "
+            "Starte ihn notfalls von Hand in der Windows-Sicherheit.")

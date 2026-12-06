@@ -1,0 +1,39 @@
+262     def lane_neu(self, spur, name=""):
+263         if not spur or spur == "haupt":
+264             return self.controller
+265         if spur in self.lanes:
+266             return self.lanes[spur]
+267         if len(self.lanes) >= self.MAX_SPUREN:
+268             return None   # Limit erreicht: nicht beliebig viele Spuren gleichzeitig
+269         ctl = self._factory(self._lane_broadcast(spur))
+270         ctl.primary = False
+271         ctl.spur = spur
+272         ctl.spur_name = name or spur
+273         try:
+274             ctl.startup_nebenspur()
+275         except Exception:  # noqa: BLE001 - eine Neben-Spur darf den Server nie stoppen
+276             logger.exception("Neben-Spur %s konnte nicht starten", spur)
+277         self.lanes[spur] = ctl
+278         return ctl
+279 
+280     def lane_liste(self):
+281         return [{"id": s, "name": getattr(c, "spur_name", "") or s, "busy": bool(getattr(c, "busy", False))}
+282                 for s, c in self.lanes.items()]
+283 
+284     def lane_schliessen(self, spur):
+285         ctl = self.lanes.pop(spur, None) if spur != "haupt" else None
+286         if ctl is not None and ctl is not self.controller:
+287             try:
+288                 ctl.shutdown()
+289             except Exception:  # noqa: BLE001
+290                 logger.exception("Neben-Spur %s schliessen", spur)
+291 
+292     def spur_aktion(self, body):
+293         aktion = str((body or {}).get("action") or "liste")
+294         if aktion == "liste":
+295             return {"ok": True, "spuren": self.lane_liste()}
+296         if aktion == "neu":
+297             spur = str((body or {}).get("spur") or "") or ("spur-" + secrets.token_hex(3))
+298             ctl = self.lane_neu(spur, str((body or {}).get("name") or ""))
+299             if ctl is None:
+300                 return {"ok": False, "error": f"Mehr als {self.MAX_SPUREN} Spuren gehen nicht gleichzeitig "

@@ -1,0 +1,21 @@
+360                 self.send_header("X-Content-Type-Options", "nosniff")
+361                 self.send_header("Referrer-Policy", "no-referrer")
+362                 for key, value in (extra or {}).items():
+363                     self.send_header(key, value)
+364                 self.end_headers()
+365                 self.wfile.write(body)
+366 
+367             def _json(self, data: dict, code: int = 200) -> None:
+368                 self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+369 
+370             def _extern_bridge(self) -> None:
+371                 # Fremd-App-Zugang (Roadmap AC, Stufe 1). Eigene, strenge Auth - NICHT der UI-Token:
+372                 #  - nur lokal (127.0.0.1); - Webseiten raus (ein Origin-Header kommt nur vom Browser);
+373                 #  - eigener App-Schluessel im Header X-Nova-App-Key; - nur Scope 'fragen' (read-only).
+374                 if not self._host_ok():
+375                     return self._deny()
+376                 if (self.headers.get("Origin") or "").strip():
+377                     return self._json({"ok": False, "error": "Webseiten duerfen diese Schnittstelle nicht nutzen."}, 403)
+378                 key = (self.headers.get("X-Nova-App-Key") or "").strip()
+379                 try:
+380                     length = int(self.headers.get("Content-Length") or 0)

@@ -36,6 +36,51 @@ STANDARD_DOMAINS = (
 )
 
 
+# Heuristik fuer das Urteil je Domain (nur ein Hinweis, kein sicheres Wissen).
+# Ganze Namensteile (Labels), die auf Werbung bzw. Tracking deuten ...
+_WERBE_LABELS = {"ad", "ads", "adv", "adserver", "adservice", "adsystem", "ad-delivery", "banner",
+                 "popunder", "sponsor", "promoted"}
+_TRACK_LABELS = {"track", "tracker", "tracking", "analytics", "telemetry", "metrics", "stats",
+                 "beacon", "pixel", "collector", "logging"}
+# ... und eindeutige Wortbestandteile, die auch mitten im Namen zaehlen.
+_WERBE_WORTE = ("adserver", "adservice", "adsystem", "doubleclick", "pagead", "popunder", "adnxs", "adroll")
+_TRACK_WORTE = ("analytics", "telemetry", "tracker", "tracking", "scorecard", "quantserve", "clarity")
+
+
+def urteil(domain: str) -> dict:
+    """Heuristisches Urteil zu einer Domain: 'werbung', 'tracker' oder 'unbekannt' (nur ein Hinweis,
+    kein sicheres Wissen). -> {domain, kategorie, grund}."""
+    dom = str(domain or "").strip().lower().rstrip(".")
+    if dom.startswith(("http://", "https://")):
+        dom = dom.split("://", 1)[1]
+    dom = dom.split("/", 1)[0].split(":", 1)[0]
+    if not dom or not _DOMAIN.match(dom):
+        return {"domain": dom, "kategorie": "ungueltig", "grund": "keine gueltige Domain"}
+    for bekannt in STANDARD_DOMAINS:
+        if dom == bekannt or dom.endswith("." + bekannt):
+            return {"domain": dom, "kategorie": "werbung",
+                    "grund": f"steht auf der bekannten Werbe-/Tracker-Liste ({bekannt})"}
+    labels = set(dom.split("."))
+    if labels & _WERBE_LABELS or any(w in dom for w in _WERBE_WORTE):
+        return {"domain": dom, "kategorie": "werbung",
+                "grund": "Name deutet auf Werbung (z.B. 'ads', 'adserver', 'doubleclick')"}
+    if labels & _TRACK_LABELS or any(w in dom for w in _TRACK_WORTE):
+        return {"domain": dom, "kategorie": "tracker",
+                "grund": "Name deutet auf Tracking/Statistik (z.B. 'analytics', 'telemetry', 'pixel')"}
+    return {"domain": dom, "kategorie": "unbekannt",
+            "grund": "kein eindeutiges Werbe-/Tracking-Merkmal im Namen - sieht nach normalem Inhalt aus"}
+
+
+def urteil_text(domain: str) -> str:
+    u = urteil(domain)
+    if u["kategorie"] == "ungueltig":
+        return f"'{domain}' ist keine gueltige Domain."
+    kopf = {"werbung": "Wahrscheinlich WERBUNG", "tracker": "Wahrscheinlich TRACKING/Statistik",
+            "unbekannt": "Unauffaellig"}.get(u["kategorie"], u["kategorie"])
+    return (f"{u['domain']}: {kopf} - {u['grund']}. (Heuristik, kein sicheres Urteil. Mit 'erlauben' "
+            "durchlassen bzw. 'sperren' wieder von der Erlaubnisliste nehmen.)")
+
+
 def _erlaubt_pfad(root) -> Path:
     return Path(root) / "data" / "adblocker_erlaubt.json"
 

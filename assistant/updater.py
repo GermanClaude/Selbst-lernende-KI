@@ -13,6 +13,12 @@ Ablauf:
   4. Neustart: Rueckgabecode 42 -> start.bat / start.sh starten die KI neu.
 
 Als KI.exe kommt die neue Version aus den GitHub-Releases (Datei KI.exe).
+
+Sicherheit: Jede heruntergeladene Datei wird VOR dem Einspielen kryptografisch geprueft
+(update.sig, RSA-3072/SHA-256 gegen den oeffentlichen Schluessel des Entwicklers). Fehlt die
+Signatur oder passt sie nicht, wird nichts geaendert. Damit kann auch ein uebernommenes
+GitHub-Konto kein fremdes Update einschleusen. Erzeugt wird die Signatur mit
+packaging/update_signieren.py (privater Schluessel, nur beim Entwickler).
 """
 from __future__ import annotations
 
@@ -32,6 +38,7 @@ from urllib.parse import quote
 
 from . import __version__
 from .logging_setup import get_logger
+from .premium import signatur_ok   # RSA-Pruefung der Update-Signatur (derselbe Schluessel wie Premium)
 
 logger = get_logger()
 
@@ -57,9 +64,27 @@ OEFFENTLICHES_REPO = "GermanClaude/Selbst-lernende-KI"   # sichere Rueckfall-Que
 
 # Quelle-Pinning: Updates NUR von Repos dieses GitHub-Kontos. Schuetzt davor, dass eine umgebogene
 # Quelle (Umgebungsvariable NOVA_QUELLE_REPO oder update.repo in der Config) ein untergeschobenes
-# "Update" liefert, das z.B. Premium freischaltet oder Code ausfuehrt. (Eine echte Signaturpruefung der
-# heruntergeladenen Dateien ist die naechste Stufe - siehe docs/SICHERHEIT-NOVA-PENTEST.md.)
+# "Update" liefert, das z.B. Premium freischaltet oder Code ausfuehrt.
 VERTRAUTER_EIGENTUEMER = "germanclaude"
+
+# --- Signaturpruefung der heruntergeladenen Update-Dateien (Stufe 2) ------------------------------
+# Das Pinning oben schuetzt nur, solange das GitHub-Konto GermanClaude sicher ist: wer es uebernimmt,
+# koennte sonst ein Update ausliefern, das Premium fuer ALLE freischaltet oder fremden Code startet.
+# Deshalb prueft der Updater jede heruntergeladene Datei kryptografisch gegen den OEFFENTLICHEN
+# Schluessel des Entwicklers (denselben, der schon Premium-Codes, Sperrliste und Paket signiert).
+# Signiert wird ueber den SHA-256 der Datei - so bleibt die Signatur klein (RSA-3072, 384 Byte) und
+# passt als Text in eine Datei neben der Version.
+#
+# Ablage (eine der beiden Formen, erste gefundene gilt):
+#   update.sig        im Repo-Wurzelverzeichnis (Branch) bzw. als Release-Asset neben der .exe
+#                     Inhalt: {"version": "1.96.0", "sha256": "<hex>", "sig": "<base64>"}
+#   update.sig.json   dito (falls der Host .sig nicht mag)
+# Fehlt die Signatur, wird NICHTS installiert (fail closed) - ausser der Entwickler hat in
+# data/update.json ausdruecklich "signatur_aus": true gesetzt (Notfall, nur fuer ihn gedacht).
+# Format-Version 1. Aeltere Nova-Staende kennen die Datei nicht und installieren weiter wie bisher -
+# die Pruefung wirkt also ab dieser Version.
+SIG_DATEIEN = ("update.sig", "update.sig.json")
+SIG_FORMAT = 1
 
 
 _REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
@@ -87,6 +112,7 @@ def _github_holen(url: str, token: str, timeout: float) -> bytes:
 
 
 _VERSION_RE = re.compile(r"""__version__\s*=\s*["']([^"']+)["']""")
+_PFLICHT_RE = re.compile(r"""__pflicht_ab__\s*=\s*["']([^"']*)["']""")
 
 
 class UpdateError(Exception):
@@ -103,6 +129,8 @@ class UpdateInfo:
     notes: str           # Neuerungen (Auszug aus CHANGELOG.md bzw. Release-Text)
     download_url: str
     kind: str            # "quelle" oder "exe"
+    signatur: object = None   # Inhalt von update.sig, falls schon beim Pruefen mitgekommen
+    pflicht: bool = False     # True = Pflicht-Update: installierte Version liegt unter __pflicht_ab__
 
 
 @dataclass
@@ -150,6 +178,13 @@ def read_version(init_text: str) -> str | None:
     return match.group(1) if match else None
 
 
+def read_pflicht_ab(init_text: str) -> str:
+    """Liest __pflicht_ab__ aus assistant/__init__.py (Mindest-Stand fuer ein Pflicht-Update).
+    Leer, wenn der Eintrag fehlt (aeltere Staende) oder leer ist - dann wird nie etwas erzwungen."""
+    match = _PFLICHT_RE.search(init_text)
+    return (match.group(1).strip() if match else "")
+
+
 def changelog_between(changelog: str, old: str, new: str) -> str:
     """Alle Abschnitte '## <version>' mit  old < version <= new."""
     parts = []
@@ -182,6 +217,55 @@ def changelog_summary(changelog: str, version: str) -> str:
                 return s[2:].strip().strip("*").strip()
             return s.strip("*").strip()
     return ""
+
+
+def sha256_hex(daten: bytes) -> str:
+    """SHA-256 als Hex - genau die Form, die in update.sig steht."""
+    import hashlib
+
+    return hashlib.sha256(daten).hexdigest()
+
+
+def sig_pruefen(daten: bytes, huelle, version: str | None = None) -> tuple[bool, str]:
+    """Prueft eine heruntergeladene Update-Datei gegen ihre Signatur.
+
+    'huelle' ist der Inhalt von update.sig (dict, JSON-Text oder bytes). Gibt (ok, grund) zurueck -
+    'grund' ist eine kurze, verstaendliche Meldung fuer den Fall, dass es NICHT passt.
+    Geprueft wird zweierlei: der SHA-256 der Datei muss zur Angabe passen UND die Angabe muss vom
+    Entwickler unterschrieben sein (RSA-3072/SHA-256). Nur die zweite Pruefung allein wuerde reichen,
+    aber so faellt ein abgebrochener Download sofort mit klarer Meldung auf.
+    """
+    import base64
+
+    if huelle is None:
+        return False, "keine Signatur gefunden"
+    try:
+        if isinstance(huelle, (bytes, bytearray)):
+            huelle = json.loads(bytes(huelle).decode("utf-8", "replace"))
+        elif isinstance(huelle, str):
+            huelle = json.loads(huelle)
+    except (ValueError, UnicodeDecodeError):
+        return False, "Signaturdatei ist unlesbar"
+    if not isinstance(huelle, dict):
+        return False, "Signaturdatei hat ein unbekanntes Format"
+    if int(huelle.get("format") or SIG_FORMAT) != SIG_FORMAT:
+        return False, "Signaturdatei hat eine neuere Format-Version"
+    erwartet = str(huelle.get("sha256") or "").strip().lower()
+    if len(erwartet) != 64:
+        return False, "Signaturdatei enthaelt keinen gueltigen SHA-256"
+    if version and str(huelle.get("version") or "").strip() not in ("", str(version)):
+        return False, (f"Signatur gilt fuer Version {huelle.get('version')}, "
+                       f"heruntergeladen wurde {version}")
+    try:
+        signatur = base64.b64decode(str(huelle.get("sig") or ""), validate=False)
+    except (ValueError, TypeError):
+        return False, "Signatur ist kein gueltiges Base64"
+    # Unterschrieben ist der SHA-256 der Datei (als Text) - so ist die Signatur an genau diese Bytes gebunden.
+    if not signatur_ok(erwartet.encode("ascii"), signatur):
+        return False, "Signatur ist nicht vom Entwickler (oder die Datei wurde veraendert)"
+    if sha256_hex(daten) != erwartet:
+        return False, "SHA-256 der heruntergeladenen Datei passt nicht zur Signatur (Download beschaedigt?)"
+    return True, ""
 
 
 def _http_get(url: str, timeout: float = 15) -> bytes:
@@ -364,6 +448,11 @@ class Updater:
                            repo, OEFFENTLICHES_REPO)
         return OEFFENTLICHES_REPO
 
+    def _ist_pflicht(self, pflicht_ab: str) -> bool:
+        """Pflicht-Update? Nur wenn ein Mindest-Stand veroeffentlicht ist UND die installierte
+        Version darunter liegt. Leerer Mindest-Stand (aeltere Releases) -> nie erzwungen."""
+        return bool(pflicht_ab) and is_newer(pflicht_ab, self.current)
+
     def _check_source(self) -> UpdateInfo | None:
         privat = self._privat()
         if privat is not None:
@@ -371,9 +460,8 @@ class Updater:
         repo = self._sichere_repo()
         ref = self._ref() or "HEAD"  # HEAD = Standard-Branch
         base = f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/"
-        remote = read_version(
-            self.fetch(base + "assistant/__init__.py", timeout=8).decode("utf-8", "replace")
-        )
+        init_text = self.fetch(base + "assistant/__init__.py", timeout=8).decode("utf-8", "replace")
+        remote = read_version(init_text)
         self.last_seen = remote
         if not remote or not is_newer(remote, self.current):
             return None
@@ -388,14 +476,15 @@ class Updater:
             notes=changelog_between(changelog, self.current, remote),
             download_url=f"https://api.github.com/repos/{repo}/zipball{zip_ref}",
             kind="quelle",
+            pflicht=self._ist_pflicht(read_pflicht_ab(init_text)),
         )
 
     def _check_source_privat(self, repo: str, token: str) -> UpdateInfo | None:
         ref = self._ref()
         suffix = f"?ref={quote(ref, safe='')}" if ref else ""
         api = f"https://api.github.com/repos/{repo}"
-        remote = read_version(_github_holen(f"{api}/contents/assistant/__init__.py{suffix}", token, 10)
-                              .decode("utf-8", "replace"))
+        init_text = _github_holen(f"{api}/contents/assistant/__init__.py{suffix}", token, 10).decode("utf-8", "replace")
+        remote = read_version(init_text)
         self.last_seen = remote
         if not remote or not is_newer(remote, self.current):
             return None
@@ -405,7 +494,8 @@ class Updater:
             changelog = ""
         zip_ref = f"/{quote(ref, safe='/')}" if ref else ""
         return UpdateInfo(current=self.current, new=remote, notes=changelog_between(changelog, self.current, remote),
-                          download_url=f"token:{api}/zipball{zip_ref}", kind="quelle")
+                          download_url=f"token:{api}/zipball{zip_ref}", kind="quelle",
+                          pflicht=self._ist_pflicht(read_pflicht_ab(init_text)))
 
     def _check_exe(self) -> UpdateInfo | None:
         repo = self._sichere_repo()
@@ -423,11 +513,18 @@ class Updater:
         if asset is None:
             return None
         notes = release.get("body") or ""
+        tag = quote(str(release.get("tag_name")), safe="")
         try:  # alle uebersprungenen Versionen erklaeren, nicht nur die neueste
-            tag = quote(str(release.get("tag_name")), safe="")
             changelog = self.fetch(f"https://raw.githubusercontent.com/{repo}/{tag}/CHANGELOG.md", timeout=8)
             notes = changelog_between(changelog.decode("utf-8", "replace"), self.current, remote) or notes
         except Exception:  # noqa: BLE001
+            pass
+        pflicht_ab = ""
+        try:  # Mindest-Stand fuer ein Pflicht-Update aus __init__.py der neuen Version
+            init_text = self.fetch(f"https://raw.githubusercontent.com/{repo}/{tag}/assistant/__init__.py",
+                                   timeout=8).decode("utf-8", "replace")
+            pflicht_ab = read_pflicht_ab(init_text)
+        except Exception:  # noqa: BLE001 - nicht erreichbar -> kein Zwang (sicherer Standard)
             pass
         return UpdateInfo(
             current=self.current,
@@ -435,7 +532,57 @@ class Updater:
             notes=notes,
             download_url=asset["browser_download_url"],
             kind="exe",
+            pflicht=self._ist_pflicht(pflicht_ab),
         )
+
+    # -- Signatur -----------------------------------------------------------
+    @property
+    def signatur_pflicht(self) -> bool:
+        """Signaturpruefung aktiv? Standard JA. Nur ein ausdrueckliches "signatur_aus": true in
+        data/update.json schaltet sie ab (Notfall - der Entwickler weiss, was er tut)."""
+        return not bool(self._state().get("signatur_aus"))
+
+    def _signatur_holen(self, info: UpdateInfo) -> object:
+        """Holt update.sig zu genau dieser Version. None = nirgends gefunden."""
+        if info.signatur is not None:          # schon beim Pruefen mitgekommen (z.B. Release-Asset)
+            return info.signatur
+        if info.kind == "exe":
+            # Neben der .exe als Release-Asset (gleiches Release) - das ist der saubere Weg.
+            try:
+                release = json.loads(self.fetch(
+                    f"https://api.github.com/repos/{self._sichere_repo()}/releases/latest", timeout=8))
+                for asset in release.get("assets", []):
+                    if str(asset.get("name", "")).lower() in SIG_DATEIEN:
+                        return self.fetch(asset["browser_download_url"], timeout=15)
+            except Exception:  # noqa: BLE001 - offline/kein Asset: unten weiter
+                pass
+            return None
+        repo = self._sichere_repo()
+        privat = self._privat()
+        if privat is not None:
+            repo = privat[0]
+        ref = self._ref() or "HEAD"
+        for name in SIG_DATEIEN:
+            try:
+                return self.fetch(f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/{name}",
+                                  timeout=8)
+            except Exception:  # noqa: BLE001 - 404: naechste Form probieren
+                continue
+        return None
+
+    def _signatur_erzwingen(self, daten: bytes, info: UpdateInfo) -> None:
+        """Bricht ab, wenn die Datei nicht signiert ist. Wird VOR jedem Eingriff ins Programm gerufen."""
+        if not self.signatur_pflicht:
+            logger.warning("Update-Signaturpruefung ist abgeschaltet (data/update.json: signatur_aus) - "
+                           "es wird ungeprueft installiert.")
+            return
+        huelle = self._signatur_holen(info)
+        ok, grund = sig_pruefen(daten, huelle, info.new)
+        if not ok:
+            raise UpdateError(
+                f"Update abgebrochen: {grund}. Es wurde nichts geaendert. "
+                "(Diese Nova prueft Updates kryptografisch - ein untergeschobenes Update kommt so nicht durch.)"
+            )
 
     # -- Installieren -------------------------------------------------------
     def install(self, info: UpdateInfo, say: Callable[[str], None] = print) -> str:
@@ -469,6 +616,7 @@ class Updater:
             data = _github_holen(info.download_url[len("token:"):], privat[1], 180)
         else:
             data = self.fetch(info.download_url, timeout=180)
+        self._signatur_erzwingen(data, info)      # kryptografisch pruefen, BEVOR etwas angefasst wird
         with tempfile.TemporaryDirectory() as tmp:
             new_root = _extract_zip(data, Path(tmp))
             new_version = read_version(
@@ -495,6 +643,7 @@ class Updater:
         exe = self.exe_path
         say(f"Lade KI.exe {info.new} herunter …")
         data = self.fetch(info.download_url, timeout=600)
+        self._signatur_erzwingen(data, info)      # kryptografisch pruefen, BEVOR etwas ersetzt wird
         if not data.startswith(b"MZ") or len(data) < 1_000_000:
             raise UpdateError("Die heruntergeladene Datei ist keine gueltige KI.exe - nichts geaendert.")
         new_exe = exe.with_name(exe.name + ".neu")

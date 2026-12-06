@@ -9,8 +9,12 @@ Der Abschnitt (section) ist zugleich der TOML-Abschnitt UND das Config-Attribut 
 """
 from __future__ import annotations
 
+from . import sprachen
+
 # (section, key, label, typ, optionen)
 SCHEMA = [
+    ("oberflaeche", "sprache", "Sprache der App (Standard Englisch; neu laden fuer volle Wirkung)",
+     "choice", sprachen.wahl_optionen()),
     ("voice", "sofort_senden", "Gesprochenes sofort senden (nach F2)", "bool", None),
     ("voice", "f2_aufnahme", "Sprechtaste F2 aktiv", "bool", None),
     ("voice", "live_mitschrift", "Live-Mitschrift im Sprachmodus", "bool", None),
@@ -44,6 +48,12 @@ def _wert(config, section: str, key: str):
         return getattr(getattr(config, section), key)
     except AttributeError:
         return None
+
+
+def _erlaubte_werte(optionen) -> list[str]:
+    """Die gueltigen Werte einer choice-Einstellung. optionen darf eine Liste aus einfachen Strings
+    ODER aus {"wert", "label"}-Objekten sein (z.B. der Sprach-Picker mit nativen Namen)."""
+    return [o["wert"] if isinstance(o, dict) else o for o in (optionen or [])]
 
 
 def lesen(config) -> list[dict]:
@@ -101,8 +111,9 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
         toml = repr(neu)
     elif typ == "choice":
         neu = str(wert).strip()
-        if optionen and neu not in optionen:
-            return {"ok": False, "error": f"Erlaubt: {', '.join(optionen)}."}
+        erlaubt = _erlaubte_werte(optionen)
+        if erlaubt and neu not in erlaubt:
+            return {"ok": False, "error": f"Erlaubt: {', '.join(erlaubt)}."}
         toml = toml_string(neu)
     else:  # text
         neu = str(wert).strip()[:200]

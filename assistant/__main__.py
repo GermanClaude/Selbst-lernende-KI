@@ -82,6 +82,16 @@ def main(argv: list[str] | None = None) -> int:
         print(exc)
         return 1
 
+    # Globaler Absturz-Melder: unbehandelte Ausnahmen (Hauptthread + Worker-Threads) automatisch,
+    # bereinigt und gedrosselt an den Entwickler melden (wie telemetrie.fehler_bericht). Darf den Start
+    # nie stoeren, falls das schiefgeht.
+    try:
+        from . import telemetrie as _telemetrie
+
+        _telemetrie.installiere_absturz_hooks(config.project_root, config)
+    except Exception:  # noqa: BLE001
+        pass
+
     from .selbststart import SILENT_EXIT_CODE, StartGuard
 
     if not cloud and not app_mode and not args.terminal and config.ki.oberflaeche.strip().lower() == "app" \
@@ -129,34 +139,58 @@ def main(argv: list[str] | None = None) -> int:
         _first_setup(config)
         return 0
 
-    # Spaetimport, damit --version/--einrichten ohne anthropic funktionieren.
-    try:
-        from .ui.cli import run_cli
-        if app_mode:
-            from .app.launcher import run_app
-    except ImportError as exc:  # pragma: no cover
-        message = f"Fehlende Abhaengigkeit: {exc}\nBitte 'pip install -r requirements.txt' ausfuehren."
-        if app_mode:
-            from .app.launcher import message_box
-
-            message_box(message)
-        print(message)
-        return 1
-
     guard.acquire()
+    from .selbstheilung import Startwache, behandle_absturz, pruefe_und_heile
+
+    # Selbstheilung: hat ein frueherer Start nicht durchgehalten (z.B. weil Nova mit Vollzugriff
+    # ihren eigenen Code beschaedigt hat), notfalls auf die letzte funktionierende Version zuruckrollen,
+    # damit sich die App ueberhaupt wieder oeffnen laesst.
+    wache = Startwache(config.project_root, __version__)
+    wache.vorherigen_ausgang_erfassen()
+    geheilt = pruefe_und_heile(wache, config, app_mode=app_mode)
+    if geheilt is not None:
+        guard.release()
+        return geheilt
+
+    gesund_timer = None
     try:
+        # Spaetimport, damit --version/--einrichten ohne anthropic funktionieren.
+        try:
+            from .ui.cli import run_cli
+            if app_mode:
+                from .app.launcher import run_app
+        except ImportError as exc:
+            ergebnis = behandle_absturz(wache, config, exc, app_mode=app_mode)
+            return ergebnis if ergebnis is not None else 1
+
+        wache.beginne_versuch()
+        gesund_timer = wache.gesund_nach()
         if cloud:
             from .app.handy_server import run_cloud
 
-            return run_cloud(config)
-        if args.server:
+            ergebnis = run_cloud(config)
+        elif args.server:
             from .app.handy_server import run_server
 
-            return run_server(config, port=args.port, oeffnen=not args.nicht_oeffnen)
-        if app_mode:
-            return run_app(config, started_by=started_by if unexpected else None, browser=args.browser)
-        return run_cli(config, started_by=started_by if unexpected else None)
+            ergebnis = run_server(config, port=args.port, oeffnen=not args.nicht_oeffnen)
+        elif app_mode:
+            ergebnis = run_app(config, started_by=started_by if unexpected else None, browser=args.browser)
+        else:
+            ergebnis = run_cli(config, started_by=started_by if unexpected else None)
+        if ergebnis != 1:   # ein sauberer Lauf setzt die Fehlversuch-Zaehler zurueck
+            wache.melde_gesund()
+        return ergebnis
+    except SystemExit:
+        raise
+    except BaseException as exc:  # noqa: BLE001 - Startabsturz: wenn moeglich selbst heilen statt wegsterben
+        log.exception("Start fehlgeschlagen")
+        ergebnis = behandle_absturz(wache, config, exc, app_mode=app_mode)
+        if ergebnis is not None:
+            return ergebnis
+        raise
     finally:
+        if gesund_timer is not None:
+            gesund_timer.cancel()
         guard.release()
 
 

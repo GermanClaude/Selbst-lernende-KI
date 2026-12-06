@@ -1,0 +1,19 @@
+222         return f"http://127.0.0.1:{self.port}/?t={self.token}"
+223 
+224     def start(self) -> None:
+225         self.controller = self._factory(self.hub.broadcast)   # Haupt-Spur: Events ungetaggt (wie bisher)
+226         try:
+227             self.controller.spur = "haupt"
+228             self.controller.spur_name = "Haupt"
+229         except Exception:  # noqa: BLE001 - z.B. ein Test-Dummy ohne diese Felder
+230             pass
+231         self.lanes = {"haupt": self.controller}
+232         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
+233 
+234     def stop(self) -> None:
+235         self.stopping.set()
+236         self.hub.broadcast({"type": "bye"})
+237         for spur in [s for s in getattr(self, "lanes", {}) if s != "haupt"]:
+238             try:
+239                 self.lane_schliessen(spur)
+240             except Exception:  # noqa: BLE001

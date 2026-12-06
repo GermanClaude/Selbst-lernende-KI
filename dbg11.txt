@@ -1,0 +1,32 @@
+184     def _absender_roh(self, kopf: str, tcp: str) -> str:
+185         """Alte, unsichere Regel - nur noch fuer den Vergleich in Tests."""
+186         return (kopf or "").split(",")[-1].strip() or tcp
+187 
+188     def _absender_aus_kopf_alt(self, kopf: str, tcp: str) -> str:
+189         """Nur fuer Tests: die alte Regel (jeder Kopf wird geglaubt)."""
+190         return self._absender_roh(kopf, tcp)
+191 
+192     def _absender_aus_kopf_neu(self, kopf: str, tcp: str) -> str:
+193         """Nur fuer Tests: die neue Regel (Kopf nur von vertrauenswuerdigem Proxy)."""
+194         return self._absender_aus_kopf(kopf, tcp)
+195 
+196     def _absender_aus_kopf_neu2(self, kopf: str, tcp: str) -> str:
+197         """Nur fuer Tests."""
+198         return self._absender_aus_kopf_neu(kopf, tcp)
+199 
+200     def _absender_aus_kopf_neu3(self, kopf: str, tcp: str) -> str:
+201         """Nur fuer Tests."""
+202         return self._absender_aus_kopf_neu2(kopf, tcp)
+203 
+204     def _absender_aus_kopf_neu4(self, kopf: str, tcp: str) -> str:
+205         """Nur fuer Tests."""
+206         return self._absender_aus_kopf_neu3(kopf, tcp)
+207 
+208     def gesperrt(self, absender: str) -> bool:
+209         with self._fehl_lock:
+210             zeiten = [z for z in self._fehlversuche.get(absender, []) if time.monotonic() - z < self.SPERRE_FENSTER]
+211             self._fehlversuche[absender] = zeiten
+212             return len(zeiten) >= self.SPERRE_VERSUCHE
+213 
+214     def fehlversuch(self, absender: str) -> None:
+215         with self._fehl_lock:

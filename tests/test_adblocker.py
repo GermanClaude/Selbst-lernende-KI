@@ -111,3 +111,18 @@ def test_erlaubnisliste_persistenz(tmp_path):
     assert set(A.erlaubt_laden(tmp_path)) == {"shop.example", "zweite.example"}   # klein, persistent
     A.erlaubt_setzen(tmp_path, "shop.example", an=False)
     assert A.erlaubt_laden(tmp_path) == ["zweite.example"]
+
+
+def test_urteil_je_domain():
+    assert A.urteil("doubleclick.net")["kategorie"] == "werbung"          # bekannte Liste
+    assert A.urteil("sub.google-analytics.com")["kategorie"] == "werbung"  # Subdomain einer bekannten
+    assert A.urteil("ads.example.com")["kategorie"] == "werbung"           # Label 'ads'
+    assert A.urteil("adserver.foo.net")["kategorie"] == "werbung"
+    assert A.urteil("telemetry.beispiel.de")["kategorie"] == "tracker"     # Label 'telemetry'
+    assert A.urteil("pixel.shop.de")["kategorie"] == "tracker"
+    assert A.urteil("www.wikipedia.org")["kategorie"] == "unbekannt"       # unauffaellig
+    assert A.urteil("nachrichten.example")["kategorie"] == "unbekannt"
+    assert A.urteil("kein domain name")["kategorie"] == "ungueltig"
+    # URL wird auf die Domain reduziert
+    assert A.urteil("https://ads.example.com/pfad")["domain"] == "ads.example.com"
+    assert "WERBUNG" in A.urteil_text("doubleclick.net")

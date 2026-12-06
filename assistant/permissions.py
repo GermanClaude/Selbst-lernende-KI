@@ -33,10 +33,57 @@ logger = logging.getLogger("ki.permissions")
 
 # Verschleierungs-/Umgehungsmuster in Shell-Befehlen (Auftrag 10, S3): codierte Befehle und versteckte
 # Fenster verbergen, was wirklich laeuft. Nie still verwerfen - immer mit klarer Meldung.
-_VERSCHLEIERT = (
-    "-encodedcommand", "/encodedcommand", "-enc ", " -e ", "frombase64string",
-    "cmd /k", "cmd.exe /k", "-windowstyle hidden", "-w hidden", "-noprofile -enc",
-)
+#
+# Statt fester Teilzeichenketten (zu leicht zu umgehen) wird der Befehl zuerst NORMALISIERT (klein,
+# Anfuehrungszeichen/Backticks/cmd-Caret weg, Unicode-Striche -> '-', Mehrfach-Leerraum -> ein Leerzeichen)
+# und dann gegen praefix-bewusste Muster geprueft. So greifen auch PowerShell-Abkuerzungen
+# (-enc, -enco, ... -encodedcommand), En-/Em-Striche (-EncodedCommand), Tabs/Zeilenumbrueche und
+# cmd-Trennzeichen (Backtick, ^), mit denen die alte Liste umgangen werden konnte.
+_UNICODE_STRICHE = "‐‑‒–—―−⁃﹘－"
+
+
+def _norm_befehl(command: str) -> str:
+    """Normalisiert einen Shell-Befehl fuer die Verschleierungs-Pruefung (siehe oben)."""
+    text = command.lower().replace('"', "").replace("'", "").replace("`", "").replace("^", "")
+    for strich in _UNICODE_STRICHE:
+        text = text.replace(strich, "-")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _praefix(wort: str) -> str:
+    """Regex-Teil, der jedes nicht-leere Praefix von 'wort' matcht: 'abc' -> 'a(?:b(?:c)?)?'."""
+    muster = ""
+    for ch in reversed(wort):
+        muster = re.escape(ch) + (f"(?:{muster})?" if muster else "")
+    return muster
+
+
+_B64_BLOB = r"[A-Za-z0-9+/=]{20,}"
+# -EncodedCommand und jede PowerShell-Abkuerzung ab -enc (auch /enc): immer verdaechtig.
+_RE_ENC_LANG = re.compile(r"(?:^| )[-/]enc(?:" + _praefix("odedcommand") + r")?(?= |$)")
+# Kurzform -e / -en direkt gefolgt von einem Base64-Block (codierter Befehl ohne langen Parameternamen).
+_RE_ENC_B64 = re.compile(r"(?:^| )[-/]en? +" + _B64_BLOB)
+# Verstecktes Fenster: -WindowStyle Hidden / -w hidden (jede Abkuerzung von windowstyle und hidden).
+_RE_HIDDEN = re.compile(r"(?:^| )[-/]w(?:" + _praefix("indowstyle") + r")? +h(?:" + _praefix("idden") + r")?(?= |$)")
+# cmd /k haelt ein Fenster offen / haengt Befehle an.
+_RE_CMD_K = re.compile(r"(?:^| )cmd(?:\.exe)? +/k(?= |$)")
+# Kurzform -e / -en als eigenstaendiges Token - nur verdaechtig, wenn powershell/pwsh im Spiel ist
+# (sonst zu viele Fehlalarme: grep -e, node -e, sed -e ...).
+_RE_ENC_KURZ = re.compile(r"(?:^| )[-/]en?(?= |$)")
+
+
+def _ist_verschleiert(command: str) -> bool:
+    """True, wenn der Befehl codiert/verschleiert ist (EncodedCommand, Base64, verstecktes Fenster, cmd /k)."""
+    text = _norm_befehl(command)
+    if _RE_ENC_LANG.search(text) or _RE_ENC_B64.search(text):
+        return True
+    if "frombase64string" in text:
+        return True
+    if _RE_HIDDEN.search(text) or _RE_CMD_K.search(text):
+        return True
+    if ("powershell" in text or "pwsh" in text) and _RE_ENC_KURZ.search(text):
+        return True
+    return False
 
 from .config import PermissionSettings
 from .freigaben import OHNE_RUECKFRAGE, VOLLER_ZUGRIFF
@@ -206,6 +253,21 @@ class PermissionManager:
     # Shell-Befehle HART gesperrt - wie fuer die Datei-Werkzeuge, auch mit vollem Zugriff, ohne Nachfrage.
     # (Externe Zugaenge wie SSH/AWS oben bleiben beim Nachfragen - die nutzt der Besitzer evtl. selbst.)
     NOVA_GEHEIM = ("privat.pem", "nova-premium", "pins.json", "generator-lock", "data/premium", "data\\premium")
+    # "Systemkritisch": Shell-Befehle, die Windows/das Betriebssystem treffen oder schwer umkehrbar sind.
+    # Im Rechte-Modus "mittel" fragt Nova VOR diesen nach, obwohl sie sonst durcharbeitet. Reine
+    # Mustererkennung, keine harte Sperre: "streng" fragt ohnehin bei allem, "alles" fragt nie.
+    SYSTEMKRITISCH = (
+        "format ", "diskpart", "bcdedit", "bootrec", "bcdboot", "vssadmin delete", "wbadmin delete",
+        "reg delete hklm", "reg add hklm", "reg import", "reg delete hkey_local_machine",
+        "sc delete", "sc stop", "sc config", "net stop", "shutdown", "logoff", "restart-computer",
+        "stop-computer", "takeown", "icacls ", "cacls ", "cipher /w", "fsutil", "mountvol", "label ",
+        "schtasks /create", "schtasks /delete", "new-service", "remove-service", "set-service",
+        "disable-computerrestore", "clear-eventlog", "wevtutil cl", "wmic ", "del /f /s /q c:\\",
+        "rd /s /q c:\\", "rmdir /s /q c:\\", "format c:", "c:\\windows\\system32", "c:\\windows\\",
+    )
+
+    def _ist_systemkritisch(self, lowered: str) -> bool:
+        return any(m in lowered for m in self.SYSTEMKRITISCH)
 
     def ist_zugangsdatei(self, resolved: Path) -> bool:
         resolved = _ohne_langpfad_praefix(resolved)
@@ -289,6 +351,12 @@ class PermissionManager:
         except Exception:  # noqa: BLE001 - eine kaputte Freigabe darf nie Rechte VERGEBEN
             return False
 
+    @property
+    def modus(self) -> str:
+        """Der Rechte-Modus (streng|mittel|alles) oder '' (dann gelten die alten Einzelschalter)."""
+        m = str(getattr(self.settings, "rechte_modus", "") or "").strip().lower()
+        return m if m in ("streng", "mittel", "alles") else ""
+
     # -- Aktionsfreigabe ----------------------------------------------------
     def check(self, risk: Risk, description: str, zerstoerend: bool = False) -> Decision:
         """Entscheidet, ob eine Aktion der gegebenen Risikostufe laufen darf.
@@ -309,6 +377,10 @@ class PermissionManager:
         if zerstoerend and self.away and not self._afk_darf_loeschen:
             return Decision(False, _AFK_LOESCH_DENIED)
         if risk == Risk.SAFE:
+            # Rechte-Modus "streng": vor JEDEM Schritt nachfragen - auch beim harmlosen Lesen. Ist niemand
+            # da (AFK), bleibt Lesen wie bisher erlaubt (es gaebe sonst niemanden, der zustimmen koennte).
+            if self.modus == "streng" and not self.away:
+                return Decision(True) if self.confirm_fn(description, risk) else Decision(False, "Vom Nutzer abgelehnt.")
             return Decision(True)
         if self.away:
             # AFK mit Vollmacht: handeln ohne Rueckfrage (safe_mode bleibt die harte Grenze oben).
@@ -319,6 +391,10 @@ class PermissionManager:
             if risk == Risk.MODERATE and write_ok:
                 return Decision(True)
             return Decision(False, _away_denied())
+        # Rechte-Modus "mittel": sonst arbeitet Nova durch - aber vor dem Loeschen/Archivieren (schwer
+        # umkehrbar) wird nachgefragt. (Systemkritische Shell-Befehle fragt check_shell gesondert ab.)
+        if self.modus == "mittel" and zerstoerend:
+            return Decision(True) if self.confirm_fn(description, risk) else Decision(False, "Vom Nutzer abgelehnt.")
         # auto_confirm ODER eine laufende Zusatz-Freigabe "ohne Rueckfrage" (P2.1). Safe Mode wurde oben
         # schon geprueft - eine Freigabe kann ihn also nicht aushebeln.
         if self.settings.auto_confirm or self._freigabe(OHNE_RUECKFRAGE):
@@ -470,7 +546,7 @@ class PermissionManager:
                 return Decision(False, "Programm hat sich geaendert - vom Nutzer nicht gestartet. " + warnung)
         # S3: verschleierte/codierte Befehle (z.B. -EncodedCommand, cmd /k, verstecktes Fenster) nie
         # stillschweigend ausfuehren. Owner/Vollzugriff bleibt handlungsfaehig - aber es wird protokolliert.
-        if any(m in lowered for m in _VERSCHLEIERT):
+        if _ist_verschleiert(command):
             logger.warning("Verschleierter Shell-Befehl erkannt: %s", command)   # immer melden, nie still
             meldung = ("ACHTUNG: Dieser Befehl ist verschleiert/codiert (z.B. -EncodedCommand, cmd /k oder "
                        "verstecktes Fenster) - was wirklich laeuft, ist nicht direkt lesbar. Nur zulassen, "
@@ -509,13 +585,25 @@ class PermissionManager:
             return self.confirm_always(f"{AUTOSTART_WARNING}\n    {command}")
         if starts_the_ki(command, self.app_root, cwd):
             return self.confirm_always(f"{SELF_START_WARNING}\n    {command}")
+        # Rechte-Modus "mittel": sonst arbeitet Nova durch - aber vor systemkritischen Befehlen
+        # (Windows/System, schwer umkehrbar) fragt sie nach. Vollzugriff ("alles") faellt oben schon
+        # durch, "streng" fragt ohnehin unten bei allem nach.
+        if self.modus == "mittel" and self._ist_systemkritisch(lowered):
+            frage = ("ACHTUNG: Dieser Befehl koennte Windows/das System treffen oder ist schwer umkehrbar. "
+                     "Nur zulassen, wenn du das gerade willst:\n    " + command)
+            if self.confirm_fn(frage, Risk.DANGEROUS):
+                return Decision(True)
+            return Decision(False, "Systemkritischer Befehl - vom Nutzer nicht erlaubt.")
         first_word = lowered.split()[0] if lowered.split() else ""
         # auto_confirm ODER laufende Zusatz-Freigabe "ohne Rueckfrage" (P2.1). Verbotsliste, Safe Mode,
         # Zugangsdaten- und Autostart-Rueckfragen wurden oben schon geprueft - die Freigabe umgeht nur
         # die normale Nachfrage, nicht diese harten Grenzen.
         if self.settings.auto_confirm or self._freigabe(OHNE_RUECKFRAGE):
             return Decision(True)
-        if (first_word in [c.lower() for c in self.settings.shell_allowlist]
+        # Im Rechte-Modus "streng" auch die Abkuerzung fuer harmlose Standardbefehle NICHT nehmen -
+        # dann wird wirklich vor jedem Befehl nachgefragt.
+        if (self.modus != "streng"
+                and first_word in [c.lower() for c in self.settings.shell_allowlist]
                 and not any(z in command for z in _SHELL_VERKETTUNG)):
             return Decision(True)  # Harmlose Standardbefehle ohne Rueckfrage - aber nur ohne Verkettung.
         if self.confirm_fn(f"Shell-Befehl ausfuehren:\n    {command}", Risk.DANGEROUS):

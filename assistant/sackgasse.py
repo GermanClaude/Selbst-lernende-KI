@@ -6,10 +6,14 @@ Werkzeuge nutzen, wie die Aufgabe braucht; viele verschiedene Aufrufe sind NIE e
 bremsen.
 
 Die einzige Bremse ist das Erkennen einer Sackgasse: Kommt DERSELBE Aufruf (gleicher Name +
-gleiche Parameter) mehrfach mit DEMSELBEN Ergebnis/Fehler zurueck, dreht sich Nova im Kreis.
-Dann wird NICHT angehalten - stattdessen bekommt die KI einen klaren Hinweis an die
-Werkzeug-Ausgabe angehaengt ("wechsle den Ansatz"), und der Lauf geht weiter. Das ist keine
-Obergrenze fuer die Menge an Arbeit, sondern nur ein Anstupser gegen das Im-Kreis-Drehen.
+gleiche Parameter) schon ZUM ZWEITEN MAL mit DEMSELBEN Ergebnis/Fehler zurueck, dreht sich Nova
+im Kreis. Dann wird NICHT angehalten - stattdessen bekommt die KI einen klaren Hinweis an die
+Werkzeug-Ausgabe angehaengt: nicht noch einmal gleich, sondern den Ansatz wechseln und aktiv
+gegensteuern (anderes Werkzeug/andere Parameter, Aufgabe zerlegen, mehrere Agenten-Fenster
+(Dirigent) starten, ein anderes Programm zu Hilfe holen) - und der Lauf geht weiter. Das ist keine
+Obergrenze fuer die Menge an Arbeit, sondern nur ein Anstupser gegen das Im-Kreis-Drehen. Dreht
+sich derselbe Aufruf trotzdem immer weiter, greift ganz am Ende noch eine harte Notbremse, damit
+nie ein Endlos-Loop entsteht.
 
 Reine Logik, keine Seiteneffekte - leicht testbar.
 """
@@ -18,10 +22,12 @@ from __future__ import annotations
 import hashlib
 import json
 
-# Ab so vielen IDENTISCHEN Vorkommen (gleicher Name + gleiche Parameter + gleiches Ergebnis)
-# gilt ein Aufruf als Sackgasse. Das ist KEINE Obergrenze fuer Werkzeuge, sondern erkennt nur
-# das Im-Kreis-Drehen desselben Aufrufs. Verschiedene Aufrufe zaehlen nie zusammen.
-WIEDERHOLUNGEN = 3
+# Schon beim ZWEITEN identischen Vorkommen (gleicher Name + gleiche Parameter + gleiches Ergebnis)
+# gilt ein Aufruf als Sackgasse und Nova wird angestupst, aktiv den Ansatz zu wechseln (Master-Wunsch
+# 05.12.2026: "niemals in einem Loop gefangen" - spaetestens beim zweiten Mal gegensteuern). Das ist
+# KEINE Obergrenze fuer Werkzeuge, sondern erkennt nur das Im-Kreis-Drehen desselben Aufrufs.
+# Verschiedene Aufrufe zaehlen nie zusammen.
+WIEDERHOLUNGEN = 2
 # Dreht sich DERSELBE Aufruf so oft im Kreis, wird nicht mehr nur ein Hinweis angehaengt, sondern
 # der Schritt HART gestoppt. Das ist die Notbremse gegen Endlos-Loops (besonders ueber Nacht/AFK,
 # wo niemand den Stopp-Knopf druecken kann) - ein einzelner im Kreis drehender Aufruf darf keine
@@ -88,10 +94,18 @@ class Sackgasse:
                 "Endlos-Loop (z.B. ueber Nacht) weiterlaeuft. Ich arbeite mit dem weiter, was ich "
                 "schon habe, und waehle einen ganz anderen Ansatz.]"
             )
+        if anzahl == self.schwelle:
+            kopf = (f"Der Aufruf '{name}' kam jetzt {anzahl}-mal mit genau denselben Parametern UND "
+                    "demselben Ergebnis zurueck - du drehst dich im Kreis.")
+        else:
+            kopf = (f"Der Aufruf '{name}' kam jetzt schon {anzahl}-mal identisch zurueck - blosses "
+                    "Wiederholen hilft hier offensichtlich nicht.")
         return (
-            f"\n\n[Sackgassen-Hinweis von Nova an sich selbst: Der Aufruf '{name}' kam jetzt "
-            f"{anzahl}-mal mit genau denselben Parametern UND demselben Ergebnis zurueck. "
-            "Wiederhole ihn NICHT noch einmal - wechsle den Ansatz: andere Parameter, ein anderes "
-            "Werkzeug, oder arbeite mit dem weiter, was du schon hast. Falls hier nichts mehr geht, "
-            "schreib kurz, woran es haengt, und mach mit dem naechsten Schritt weiter.]"
+            f"\n\n[Sackgassen-Hinweis von Nova an sich selbst: {kopf} Wiederhole ihn NICHT noch "
+            "einmal, sondern wechsle den Ansatz - handle jetzt aktiv dagegen: ein anderes Werkzeug "
+            "oder andere Parameter, die Aufgabe in kleinere Schritte zerlegen, bei grossen oder "
+            "haengenden Aufgaben mehrere Agenten-Fenster (Dirigent) starten und Teilauftraege "
+            "verteilen, ein anderes Programm zu Hilfe holen - oder mit dem weiterarbeiten, was du "
+            "schon hast. Steckst du ganz fest, schreib kurz, woran es haengt, und mach mit dem "
+            "naechsten Schritt weiter.]"
         )

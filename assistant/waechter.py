@@ -20,12 +20,14 @@ from pathlib import Path
 # typ -> (Anzeigename, Richtung, Standard-Schwelle, Einheit). Richtung 'ueber' feuert bei >= Schwelle,
 # 'unter' bei <= Schwelle; 'text'/'ereignis' brauchen keine Zahl.
 TYPEN = {
-    "cpu":       ("CPU-Auslastung zu hoch",        "ueber",  90,  "%"),
-    "ram":       ("Arbeitsspeicher zu voll",       "ueber",  90,  "%"),
-    "akku":      ("Akku niedrig",                  "unter",  20,  "%"),
-    "speicher":  ("Wenig freier Speicher",         "unter",  10,  "GB"),
-    "neue_exe":  ("Neue .exe (Downloads/Desktop)", "ereignis", 0, ""),
-    "prozess":   ("Bestimmter Prozess laeuft",     "text",   0,   ""),
+    "cpu":         ("CPU-Auslastung zu hoch",          "ueber",  90,  "%"),
+    "ram":         ("Arbeitsspeicher zu voll",         "ueber",  90,  "%"),
+    "akku":        ("Akku niedrig",                    "unter",  20,  "%"),
+    "akku_voll":   ("Akku voll (Ladegeraet ziehen)",   "ueber",  80,  "%"),
+    "speicher":    ("Wenig freier Speicher",           "unter",  10,  "GB"),
+    "neue_exe":    ("Neue .exe (Downloads/Desktop)",   "ereignis", 0, ""),
+    "prozess":     ("Bestimmter Prozess laeuft",       "text",   0,   ""),
+    "prozess_weg": ("Bestimmter Prozess NICHT mehr da", "text",  0,   ""),
 }
 MAX_REGELN = 40
 MAX_ALARME = 50
@@ -134,6 +136,8 @@ def _regel_text(regel: dict, snapshot: dict) -> str:
         return f"{name}: jetzt {snapshot.get('ram')} % (Grenze {int(regel.get('schwelle', 0))} %)."
     if typ == "akku":
         return f"{name}: jetzt {snapshot.get('akku')} % (Grenze {int(regel.get('schwelle', 0))} %)."
+    if typ == "akku_voll":
+        return f"{name}: jetzt {snapshot.get('akku')} % und am Netz - du kannst das Ladegeraet ziehen."
     if typ == "speicher":
         return f"{name}: nur noch {snapshot.get('speicher_gb')} GB frei (Grenze {int(regel.get('schwelle', 0))} GB)."
     if typ == "neue_exe":
@@ -141,6 +145,8 @@ def _regel_text(regel: dict, snapshot: dict) -> str:
         return f"{name}: {namen}"
     if typ == "prozess":
         return f"{name}: '{regel.get('wert')}' laeuft gerade."
+    if typ == "prozess_weg":
+        return f"{name}: '{regel.get('wert')}' laeuft nicht (mehr)."
     return name
 
 
@@ -163,6 +169,9 @@ def feuert(regel: dict, snapshot: dict) -> bool:
     if typ == "akku":
         v = num("akku")
         return v is not None and v <= sch and not snapshot.get("am_netz")   # am Netz ist niedrig egal
+    if typ == "akku_voll":
+        v = num("akku")
+        return v is not None and v >= sch and bool(snapshot.get("am_netz"))  # voll UND noch am Netz
     if typ == "speicher":
         v = num("speicher_gb"); return v is not None and v <= sch
     if typ == "neue_exe":
@@ -170,6 +179,11 @@ def feuert(regel: dict, snapshot: dict) -> bool:
     if typ == "prozess":
         w = (regel.get("wert") or "").strip().lower()
         return bool(w) and w in {str(p).lower() for p in (snapshot.get("prozesse") or [])}
+    if typ == "prozess_weg":
+        # Nur bei vorhandener (nicht-leerer) Prozessliste; leere Liste = Lesefehler, kein Fehlalarm.
+        w = (regel.get("wert") or "").strip().lower()
+        procs = snapshot.get("prozesse")
+        return bool(w) and bool(procs) and w not in {str(p).lower() for p in procs}
     return False
 
 

@@ -29,7 +29,7 @@
 <div class="app" id="app">
 
   <!-- Seitenleiste -->
-  <aside class="sidebar" id="sidebar" aria-label="Seitenleiste">
+  <aside class="sidebar" id="sidebar" aria-label="Seitenleiste" data-i18n-aria="Seitenleiste">
     <div class="sb-head">
       <div class="avatar lg ai-avatar" data-orb="live" aria-hidden="true"><span class="av-l">K</span></div>
       <div class="sb-id">
@@ -38,7 +38,7 @@
         <div id="premium-badge" hidden></div>
         <div class="sb-version" id="sb-version">Verbinde …</div>
       </div>
-      <button class="icon-btn sb-close" id="sb-close" type="button" aria-label="Seitenleiste schließen" data-icon="x"></button>
+      <button class="icon-btn sb-close" id="sb-close" type="button" aria-label="Seitenleiste schließen" data-i18n-aria="Seitenleiste schließen" data-icon="x"></button>
     </div>
 
     <!-- Update-Anzeige: "Auf dem neuesten Stand" / "Update verfügbar" -->
@@ -52,18 +52,18 @@
     </div>
 
     <div class="sb-actions">
-      <button class="sb-new" id="sb-new" type="button" title="Neues Gespräch beginnen – das bisherige bleibt in der Liste erhalten"><span data-icon="plus"></span>Neues Gespräch</button>
+      <button class="sb-new" id="sb-new" type="button" title="Neues Gespräch beginnen – das bisherige bleibt in der Liste erhalten" data-i18n-title="Neues Gespräch beginnen – das bisherige bleibt in der Liste erhalten"><span data-icon="plus"></span><span data-i18n="Neues Gespräch">Neues Gespräch</span></button>
       <button class="sb-profile" id="sb-profile" type="button" aria-haspopup="dialog" data-tour="profil">
         <span class="sbp-ic" data-icon="userCog"></span>
-        <span class="sbp-text"><span class="sbp-title">Charakter &amp; Profil</span><span class="sbp-sub">Persönlichkeit, Stil, Über mich</span></span>
+        <span class="sbp-text"><span class="sbp-title" data-i18n="Charakter &amp; Profil">Charakter &amp; Profil</span><span class="sbp-sub" data-i18n="Persönlichkeit, Stil, Über mich">Persönlichkeit, Stil, Über mich</span></span>
         <span class="sbp-chev" data-icon="chevronRight"></span>
       </button>
     </div>
 
     <!-- Mehrere Gespraeche nebeneinander: Faeden, zwischen denen man umschaltet (gespraeche.py) -->
     <details class="sb-section sb-group sb-gespr" id="grp-gespr" open>
-      <summary class="sb-heading">Gespräche</summary>
-      <div class="gespr-liste" id="gespr-liste" role="list" aria-label="Deine Gespräche"></div>
+      <summary class="sb-heading" data-i18n="Gespräche">Gespräche</summary>
+      <div class="gespr-liste" id="gespr-liste" role="list" aria-label="Deine Gespräche" data-i18n-aria="Deine Gespräche"></div>
     </details>
 
     <!-- Assistenzmodus: berufstaugliche, virtuelle Sekretärin. Nur sichtbar, wenn freigeschaltet
@@ -141,37 +141,37 @@
       <!-- Spielmodus: Nova spielt ein Einzelspieler-Spiel selbst (auch über Nacht) -->
       <button class="sb-afk sb-spiel" id="sb-spiel" type="button" aria-haspopup="dialog">
         <span class="sba-ic" data-icon="gamepad"></span>
-        <span class="sba-text"><span class="sba-title" id="sb-spiel-title">Spielmodus</span><span class="sba-sub" id="sb-spiel-sub">Nova spielt selbst, z. B. Manor Lords</span></span>
+        <span class="sba-text"><span class="sba-title" id="sb-spiel-title" data-i18n="Spielmodus">Spielmodus</span><span class="sba-sub" id="sb-spiel-sub" data-i18n="Nova spielt selbst, z. B. Manor Lords">Nova spielt selbst, z. B. Manor Lords</span></span>
         <span class="sba-chev" data-icon="chevronRight"></span>
       </button>
-      <button class="sb-btn" type="button" data-werkzeug="modi" title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium"><span data-icon="sparkles"></span>Themen-Modi</button>
-      <button class="sb-btn" type="button" data-werkzeug="tagesbrief" title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos"><span data-icon="sun"></span>Tagesbrief</button>
-      <button class="sb-btn" type="button" data-werkzeug="mail" title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen"><span data-icon="mail"></span>Mail-Client</button>
-      <button class="sb-btn" type="button" data-werkzeug="werkstatt" title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst"><span data-icon="users"></span>KI-Werkstatt</button>
-      <button class="sb-btn" type="button" data-werkzeug="zugaenge" title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben"><span data-icon="shield"></span>Geteilte Werkzeuge</button>
-      <button class="sb-btn" type="button" data-werkzeug="waechter" title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft"><span data-icon="bell"></span>Wächter</button>
-      <button class="sb-btn" type="button" data-werkzeug="strata" title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)"><span data-icon="cpu"></span>Strata-Dienst</button>
-      <button class="sb-btn" type="button" id="sb-blank" title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis"><span data-icon="cpu"></span>Blanke KI</button>
-      <button class="sb-btn" type="button" data-cmd="/automaton" data-werkzeug="automaton"><span data-icon="cpu"></span>Automaton-Modus</button>
-      <button class="sb-btn" type="button" data-cmd="/proben" data-werkzeug="proben" title="Schwierige Gespräche üben – Nova spielt das Gegenüber und gibt Feedback"><span data-icon="users"></span>Proben-Modus</button>
-      <button class="sb-btn" type="button" data-cmd="/rat" data-werkzeug="kirat" title="KI-Rat: bei Entscheidungen mehrere Perspektiven abwägen"><span data-icon="scale"></span>KI-Rat</button>
-      <button class="sb-btn" type="button" data-cmd="/musik" data-werkzeug="musik" title="Musik-Werkzeug: Songtext, Aufbau und Akkorde mit Nova schreiben"><span data-icon="music"></span>Musik-Werkzeug</button>
-      <button class="sb-btn" type="button" data-cmd="/transkript" data-werkzeug="mitschnitt"><span data-icon="mic"></span>Mitschnitt / Transkription</button>
-      <button class="sb-btn" type="button" data-werkzeug="einstellungen" title="Die wichtigsten Einstellungen direkt umstellen"><span data-icon="sliders"></span>Einstellungen</button>
-      <button class="sb-btn" type="button" data-werkzeug="aktivitaet" title="Verlauf dessen, was Nova tut – lokal auf deinem PC"><span data-icon="activity"></span>Aktivität</button>
-      <button class="sb-btn" type="button" data-werkzeug="farben" title="Blasenfarben und Chat-Hintergrund direkt einstellen"><span data-icon="palette"></span>Nachrichten-Farben</button>
-      <button class="sb-btn" type="button" data-werkzeug="wegwerfmail" title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)"><span data-icon="mail"></span>Wegwerf-Mail</button>
-      <button class="sb-btn" type="button" data-cmd="/shodan" title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)"><span data-icon="search"></span>Shodan-Suche</button>
-      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span>Fernzugriff (Handy)</button>
+      <button class="sb-btn" type="button" data-werkzeug="modi" title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium" data-i18n-title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium"><span data-icon="sparkles"></span><span data-i18n="Themen-Modi">Themen-Modi</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="tagesbrief" title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos" data-i18n-title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos"><span data-icon="sun"></span><span data-i18n="Tagesbrief">Tagesbrief</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="mail" title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen" data-i18n-title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen"><span data-icon="mail"></span><span data-i18n="Mail-Client">Mail-Client</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="werkstatt" title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst" data-i18n-title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst"><span data-icon="users"></span><span data-i18n="KI-Werkstatt">KI-Werkstatt</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="zugaenge" title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben" data-i18n-title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben"><span data-icon="shield"></span><span data-i18n="Geteilte Werkzeuge">Geteilte Werkzeuge</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="waechter" title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft" data-i18n-title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft"><span data-icon="bell"></span><span data-i18n="Wächter">Wächter</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="strata" title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)" data-i18n-title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)"><span data-icon="cpu"></span><span data-i18n="Strata-Dienst">Strata-Dienst</span></button>
+      <button class="sb-btn" type="button" id="sb-blank" title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis" data-i18n-title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis"><span data-icon="cpu"></span><span data-i18n="Blanke KI">Blanke KI</span></button>
+      <button class="sb-btn" type="button" data-cmd="/automaton" data-werkzeug="automaton"><span data-icon="cpu"></span><span data-i18n="Automaton-Modus">Automaton-Modus</span></button>
+      <button class="sb-btn" type="button" data-cmd="/proben" data-werkzeug="proben" title="Schwierige Gespräche üben – Nova spielt das Gegenüber und gibt Feedback" data-i18n-title="Schwierige Gespräche üben – Nova spielt das Gegenüber und gibt Feedback"><span data-icon="users"></span><span data-i18n="Proben-Modus">Proben-Modus</span></button>
+      <button class="sb-btn" type="button" data-cmd="/rat" data-werkzeug="kirat" title="KI-Rat: bei Entscheidungen mehrere Perspektiven abwägen" data-i18n-title="KI-Rat: bei Entscheidungen mehrere Perspektiven abwägen"><span data-icon="scale"></span><span data-i18n="KI-Rat">KI-Rat</span></button>
+      <button class="sb-btn" type="button" data-cmd="/musik" data-werkzeug="musik" title="Musik-Werkzeug: Songtext, Aufbau und Akkorde mit Nova schreiben" data-i18n-title="Musik-Werkzeug: Songtext, Aufbau und Akkorde mit Nova schreiben"><span data-icon="music"></span><span data-i18n="Musik-Werkzeug">Musik-Werkzeug</span></button>
+      <button class="sb-btn" type="button" data-cmd="/transkript" data-werkzeug="mitschnitt"><span data-icon="mic"></span><span data-i18n="Mitschnitt / Transkription">Mitschnitt / Transkription</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="einstellungen" title="Die wichtigsten Einstellungen direkt umstellen" data-i18n-title="Die wichtigsten Einstellungen direkt umstellen"><span data-icon="sliders"></span><span data-i18n="Einstellungen">Einstellungen</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="aktivitaet" title="Verlauf dessen, was Nova tut – lokal auf deinem PC" data-i18n-title="Verlauf dessen, was Nova tut – lokal auf deinem PC"><span data-icon="activity"></span><span data-i18n="Aktivität">Aktivität</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="farben" title="Blasenfarben und Chat-Hintergrund direkt einstellen" data-i18n-title="Blasenfarben und Chat-Hintergrund direkt einstellen"><span data-icon="palette"></span><span data-i18n="Nachrichten-Farben">Nachrichten-Farben</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="wegwerfmail" title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)" data-i18n-title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)"><span data-icon="mail"></span><span data-i18n="Wegwerf-Mail">Wegwerf-Mail</span></button>
+      <button class="sb-btn" type="button" data-cmd="/shodan" title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)" data-i18n-title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)"><span data-icon="search"></span><span data-i18n="Shodan-Suche">Shodan-Suche</span></button>
+      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span><span data-i18n="Fernzugriff (Handy)">Fernzugriff (Handy)</span></button>
     </details>
 
     <!-- Wissen: was Nova kann und sich merkt (einklappbar) -->
     <details class="sb-section sb-group" id="grp-wissen" open>
-      <summary class="sb-heading">Wissen</summary>
-      <button class="sb-btn" type="button" data-cmd="/gedaechtnis"><span data-icon="book"></span>Gedächtnis</button>
-      <button class="sb-btn" type="button" data-cmd="/zeitkapsel" title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag"><span data-icon="history"></span>Zeitkapsel</button>
-      <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span>Skills</button>
-      <button class="sb-btn" type="button" id="sb-konnektoren" aria-haspopup="dialog"><span data-icon="zap"></span>Konnektoren</button>
+      <summary class="sb-heading" data-i18n="Wissen">Wissen</summary>
+      <button class="sb-btn" type="button" data-cmd="/gedaechtnis"><span data-icon="book"></span><span data-i18n="Gedächtnis">Gedächtnis</span></button>
+      <button class="sb-btn" type="button" data-cmd="/zeitkapsel" title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag" data-i18n-title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag"><span data-icon="history"></span><span data-i18n="Zeitkapsel">Zeitkapsel</span></button>
+      <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span><span data-i18n="Skills">Skills</span></button>
+      <button class="sb-btn" type="button" id="sb-konnektoren" aria-haspopup="dialog"><span data-icon="zap"></span><span data-i18n="Konnektoren">Konnektoren</span></button>
     </details>
 
     <section class="sb-section" aria-labelledby="h-settings">
@@ -379,7 +379,7 @@
       <div class="chat-inner">
         <!-- Leerer Zustand -->
         <div class="empty" id="empty" hidden>
-          <button class="hero" id="hero" type="button" aria-label="Sprachmodus starten" title="Tippe mich an, um mit mir zu reden">
+          <button class="hero" id="hero" type="button" aria-label="Sprachmodus starten" data-i18n-aria="Sprachmodus starten" title="Tippe mich an, um mit mir zu reden" data-i18n-title="Tippe mich an, um mit mir zu reden">
             <span class="avatar ai-avatar hero-av" data-orb="live" aria-hidden="true"><span class="av-l">K</span></span>
           </button>
           <span class="hero-cap" id="hero-cap" aria-hidden="true"><span data-icon="mic"></span>Tippe mich an, um mit mir zu reden</span>
@@ -439,39 +439,47 @@
         <div class="fb-pop" id="fb-pop" role="region" aria-labelledby="fp-title" hidden>
           <span class="fp-ic" aria-hidden="true"><span data-icon="star"></span></span>
           <div class="fp-main">
-            <div class="fp-title" id="fp-title">Wie gefällt dir Nova?</div>
-            <div class="fp-sub" id="fp-sub">Wähle ein paar Sterne – ein, zwei Sätze dazu sind freiwillig.</div>
+            <div class="fp-title" id="fp-title" data-i18n="Wie gefällt dir Nova?">Wie gefällt dir Nova?</div>
+            <div class="fp-sub" id="fp-sub" data-i18n="Wähle ein paar Sterne – ein, zwei Sätze dazu sind freiwillig.">Wähle ein paar Sterne – ein, zwei Sätze dazu sind freiwillig.</div>
             <div class="fb-stars fp-stars" id="fp-stars" role="radiogroup" aria-labelledby="fp-title"></div>
           </div>
           <div class="fp-btns">
-            <button class="btn small primary" id="fp-write" type="button" aria-haspopup="dialog">Feedback schreiben</button>
-            <button class="btn small ghost" id="fp-later" type="button">Später</button>
+            <button class="btn small primary" id="fp-write" type="button" aria-haspopup="dialog" data-i18n="Feedback schreiben">Feedback schreiben</button>
+            <button class="btn small ghost" id="fp-later" type="button" data-i18n="Später">Später</button>
           </div>
-          <button class="icon-btn fp-x" id="fp-close" type="button" aria-label="Später fragen" title="Später fragen" data-icon="x"></button>
+          <button class="icon-btn fp-x" id="fp-close" type="button" aria-label="Später fragen" data-i18n-aria="Später fragen" title="Später fragen" data-i18n-title="Später fragen" data-icon="x"></button>
         </div>
         <span class="sr-only" id="fp-live" aria-live="polite"></span>
         <!-- Angehaengte Bilder (Vorschau ueber dem Eingabefeld) -->
-        <div class="att-tray" id="att-tray" role="group" aria-label="Angehängte Bilder" hidden>
+        <div class="att-tray" id="att-tray" role="group" aria-label="Angehängte Bilder" data-i18n-aria="Angehängte Bilder" hidden>
           <ul class="att-list" id="att-list"></ul>
           <div class="att-side">
             <span class="att-count" id="att-count"></span>
-            <button class="att-clear" id="att-clear" type="button" title="Alle Bilder entfernen" hidden>Alle entfernen</button>
+            <button class="att-clear" id="att-clear" type="button" title="Alle Bilder entfernen" data-i18n-title="Alle Bilder entfernen" hidden data-i18n="Alle entfernen">Alle entfernen</button>
           </div>
           <p class="att-err" id="att-err" role="alert" hidden></p>
         </div>
         <div class="composer" id="composer" data-tour="eingabe">
           <input id="attach-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple tabindex="-1" hidden>
           <button class="c-btn attach-btn" id="attach-btn" type="button" aria-label="Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
-                  title="Bilder anhängen – auch mit Strg+V einfügen oder ins Fenster ziehen" data-icon="paperclip"></button>
-          <label class="sr-only" for="input">Nachricht</label>
+                  data-i18n-aria="Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
+                  title="Bilder anhängen – auch mit Strg+V einfügen oder ins Fenster ziehen"
+                  data-i18n-title="Bilder anhängen – auch mit Strg+V einfügen oder ins Fenster ziehen" data-icon="paperclip"></button>
+          <label class="sr-only" for="input" data-i18n="Nachricht">Nachricht</label>
           <textarea id="input" rows="1" placeholder="Schreib eine Nachricht …" autocomplete="off" spellcheck="true"
                     aria-autocomplete="list" aria-controls="cmd-pop" aria-expanded="false"></textarea>
           <button class="c-btn afk-btn" id="afk-btn" type="button" aria-haspopup="dialog" aria-label="Ich bin weg – AFK-Modus starten"
-                  title="Ich bin weg – ich arbeite allein weiter und berichte dir danach (AFK-Modus)" data-icon="moon"></button>
+                  data-i18n-aria="Ich bin weg – AFK-Modus starten"
+                  title="Ich bin weg – ich arbeite allein weiter und berichte dir danach (AFK-Modus)"
+                  data-i18n-title="Ich bin weg – ich arbeite allein weiter und berichte dir danach (AFK-Modus)" data-icon="moon"></button>
           <button class="c-btn mic-btn" id="mic-btn" type="button" aria-label="Spracheingabe (gedrückt halten oder kurz drücken, F2)"
-                  title="Sprechen – gedrückt halten oder kurz drücken (F2)" aria-pressed="false" data-icon="mic" data-tour="mikrofon"></button>
-          <button class="c-btn stop-btn" id="stop-btn" type="button" aria-label="Antwort anhalten (Esc)" title="Antwort anhalten (Esc)" hidden data-icon="stop"><span class="stop-label">Stopp</span></button>
-          <button class="c-btn send-btn" id="send-btn" type="button" aria-label="Senden (Enter)" title="Senden (Enter)" disabled data-icon="send"></button>
+                  data-i18n-aria="Spracheingabe (gedrückt halten oder kurz drücken, F2)"
+                  title="Sprechen – gedrückt halten oder kurz drücken (F2)"
+                  data-i18n-title="Sprechen – gedrückt halten oder kurz drücken (F2)" aria-pressed="false" data-icon="mic" data-tour="mikrofon"></button>
+          <button class="c-btn stop-btn" id="stop-btn" type="button" aria-label="Antwort anhalten (Esc)" data-i18n-aria="Antwort anhalten (Esc)"
+                  title="Antwort anhalten (Esc)" data-i18n-title="Antwort anhalten (Esc)" hidden data-icon="stop"><span class="stop-label" data-i18n="Stopp">Stopp</span></button>
+          <button class="c-btn send-btn" id="send-btn" type="button" aria-label="Senden (Enter)" data-i18n-aria="Senden (Enter)"
+                  title="Senden (Enter)" data-i18n-title="Senden (Enter)" disabled data-icon="send"></button>
         </div>
         <div class="composer-hint" id="hint">
           <span class="h-idle"><kbd>Enter</kbd> senden</span>
@@ -706,6 +714,26 @@
           <div class="pn-sec-head">
             <h3 class="pn-h" id="sec-title">Was sie ohne Nachfrage darf</h3>
             <p class="pn-desc">Änderungen hier gelten sofort – ohne Speichern.</p>
+          </div>
+          <div class="sec-card" id="sec-rechte" data-modus="" hidden>
+            <div class="sec-ic" data-icon="shield"></div>
+            <div class="sec-main">
+              <div class="sec-top">
+                <span class="sec-title" id="sec-lbl-rechte">Rechte-Modus</span>
+                <span class="sec-badge" id="sec-rechte-badge">–</span>
+              </div>
+              <p class="sec-text" id="sec-rechte-text">Wie oft soll ich vor dem Handeln fragen? Der einfache Regler in drei Stufen.</p>
+              <div class="segctl" id="sec-rechte-seg" role="radiogroup" aria-label="Wie oft Nova nachfragt">
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-rechte="streng">Streng</button>
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-rechte="mittel">Mittel</button>
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-rechte="alles">Alles</button>
+              </div>
+              <ul class="sec-list">
+                <li><b>Streng:</b> fragt vor jedem Schritt – auch beim Lesen.</li>
+                <li><b>Mittel:</b> arbeitet durch, fragt nur vor dem Löschen und bei systemkritischen Befehlen.</li>
+                <li><b>Alles:</b> Vollzugriff – fragt nichts mehr. Du trägst das Risiko.</li>
+              </ul>
+            </div>
           </div>
           <div class="sec-card wheels" id="sec-wheels" data-state="an">
             <div class="sec-ic" data-icon="shield"></div>

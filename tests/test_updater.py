@@ -103,12 +103,97 @@ def _updater(root, routes, current="0.1.0", runs=None, **settings):
                    frozen=False, run=run)
 
 
-def _routes(remote=REMOTE_FILES, version="0.2.0"):
-    return {
+def _routes(remote=REMOTE_FILES, version="0.2.0", signatur=True):
+    """Antworten des Fake-Servers. signatur=True haengt eine gueltige update.sig an das Zip."""
+    zip_daten = make_zip(remote)
+    routes = {
         RAW + "assistant/__init__.py": _init(version),
         RAW + "CHANGELOG.md": CHANGELOG,
-        ZIP: make_zip(remote),
+        ZIP: zip_daten,
     }
+    if signatur:
+        routes[RAW + SIG_DATEIEN[0]] = _sig_datei(zip_daten, version)
+    return routes
+
+
+# --- Signaturpruefung: Testschluessel (RSA-1024, nur fuer Tests) ---------------------------------
+# Der echte Schluessel ist RSA-3072 und liegt nur beim Entwickler. Fuer die Tests wird ein eigener
+# kleiner Schluessel erzeugt und premium.signatur_ok ueber den Parameter n umgelenkt - so bleibt das
+# Verfahren (PKCS#1 v1.5 / SHA-256) dasselbe, ohne den privaten Schluessel des Entwicklers zu brauchen.
+import base64  # noqa: E402
+import hashlib  # noqa: E402
+import random  # noqa: E402
+
+from assistant import premium as _premium  # noqa: E402
+from assistant.updater import SIG_DATEIEN, sig_pruefen, sha256_hex  # noqa: E402
+
+
+def _primzahl(bits, rng):
+    while True:
+        n = rng.getrandbits(bits) | (1 << (bits - 1)) | 1
+        if all(n % p for p in (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)):
+            # Miller-Rabin, 24 Runden - fuer Tests reicht das weit
+            d, s = n - 1, 0
+            while d % 2 == 0:
+                d //= 2
+                s += 1
+            ok = True
+            for _ in range(24):
+                a = rng.randrange(2, n - 1)
+                x = pow(a, d, n)
+                if x in (1, n - 1):
+                    continue
+                for _ in range(s - 1):
+                    x = pow(x, 2, n)
+                    if x == n - 1:
+                        break
+                else:
+                    ok = False
+                    break
+            if ok:
+                return n
+
+
+def _schluessel():
+    rng = random.Random(20261204)
+    e = 65537
+    while True:
+        p, q = _primzahl(512, rng), _primzahl(512, rng)
+        phi = (p - 1) * (q - 1)
+        if p != q and phi % e:
+            return p * q, e, pow(e, -1, phi)
+
+
+TEST_N, TEST_E, TEST_D = _schluessel()
+
+
+def _signieren(daten: bytes) -> bytes:
+    """RSA-PKCS#1-v1.5/SHA-256 - genau das Format, das premium.signatur_ok erwartet."""
+    k = (TEST_N.bit_length() + 7) // 8
+    t = _premium._SHA256_INFO + hashlib.sha256(daten).digest()
+    em = b"\x00\x01" + b"\xff" * (k - len(t) - 3) + b"\x00" + t
+    return pow(int.from_bytes(em, "big"), TEST_D, TEST_N).to_bytes(k, "big")
+
+
+def _sig_datei(daten: bytes, version="0.2.0", **extra) -> str:
+    return json.dumps({"format": 1, "version": version, "sha256": sha256_hex(daten),
+                       "sig": base64.b64encode(_signieren(sha256_hex(daten).encode("ascii"))).decode(),
+                       **extra})
+
+
+@pytest.fixture(autouse=True)
+def _testschluessel(monkeypatch):
+    """Alle Signaturpruefungen in diesem Modul laufen gegen den Testschluessel."""
+    echt = _premium.signatur_ok
+
+    def test_ok(daten, sig, n=None, e=TEST_E):
+        return echt(daten, sig, TEST_N, e)
+
+    monkeypatch.setattr(_premium, "signatur_ok", test_ok)
+    # updater hat die Funktion beim Import gebunden - dort ebenfalls umlenken
+    import assistant.updater as _upd
+    monkeypatch.setattr(_upd, "signatur_ok", test_ok, raising=False)
+    return TEST_N
 
 
 def test_versions():
@@ -196,8 +281,10 @@ def test_git_checkout_is_not_overwritten(tmp_path):
 
 def test_unsafe_zip_is_rejected(tmp_path):
     root = _install_dir(tmp_path)
-    routes = _routes()
-    routes[ZIP] = make_zip({**REMOTE_FILES, "../../boese.txt": "x"})
+    boese = make_zip({**REMOTE_FILES, "../../boese.txt": "x"})
+    routes = _routes(signatur=False)
+    routes[ZIP] = boese
+    routes[RAW + SIG_DATEIEN[0]] = _sig_datei(boese)   # korrekt signiert - der Pfad muss trotzdem auffallen
     up = _updater(root, routes)
     with pytest.raises(UpdateError, match="Unsicher"):
         up.install(up.check(), say=lambda m: None)
@@ -208,8 +295,10 @@ def test_unsafe_zip_is_rejected(tmp_path):
 
 def test_download_not_newer_changes_nothing(tmp_path):
     root = _install_dir(tmp_path)
-    routes = _routes()
-    routes[ZIP] = make_zip({**REMOTE_FILES, "assistant/__init__.py": _init("0.1.0")})
+    alt = make_zip({**REMOTE_FILES, "assistant/__init__.py": _init("0.1.0")})
+    routes = _routes(signatur=False)
+    routes[ZIP] = alt
+    routes[RAW + SIG_DATEIEN[0]] = _sig_datei(alt)     # signiert, aber eben nicht neuer
     up = _updater(root, routes)
     with pytest.raises(UpdateError, match="nicht neuer"):
         up.install(up.check(), say=lambda m: None)
@@ -445,3 +534,95 @@ def test_status_shows_a_known_new_version_even_with_updates_off_and_friendly_err
     msg = friendly_check_error(urllib.error.URLError("[Errno -3] Temporary failure in name resolution"))
     assert msg.startswith("Keine Internetverbindung")
     assert "zu viele Anfragen" in friendly_check_error(urllib.error.HTTPError("u", 403, "rate limit", {}, None))
+
+
+# ---------------------------------------------------------------- Signaturpruefung (Auftrag 15.1)
+def test_sig_pruefen_akzeptiert_gueltige_signatur():
+    daten = b"PK\x03\x04 ein zip"
+    ok, grund = sig_pruefen(daten, _sig_datei(daten, "0.2.0"), "0.2.0")
+    assert ok and grund == ""
+
+
+def test_sig_pruefen_weist_manipulierte_bytes_ab():
+    """Das ist der eigentliche Angriff: die Signatur ist echt, aber die Datei wurde ausgetauscht."""
+    echt = b"PK\x03\x04 das echte zip"
+    gefaelscht = b"PK\x03\x04 das BOESE zip"
+    ok, grund = sig_pruefen(gefaelscht, _sig_datei(echt, "0.2.0"), "0.2.0")
+    assert not ok and "SHA-256" in grund
+
+
+def test_sig_pruefen_weist_fremde_signatur_ab():
+    daten = b"PK\x03\x04 ein zip"
+    huelle = json.loads(_sig_datei(daten, "0.2.0"))
+    huelle["sig"] = base64.b64encode(b"\x00" * 128).decode()   # irgendeine Signatur
+    ok, grund = sig_pruefen(daten, huelle, "0.2.0")
+    assert not ok and "nicht vom Entwickler" in grund
+
+
+def test_sig_pruefen_weist_fehlende_signatur_ab():
+    ok, grund = sig_pruefen(b"egal", None, "0.2.0")
+    assert not ok and "keine Signatur" in grund
+
+
+def test_sig_pruefen_weist_falsche_version_ab():
+    daten = b"PK\x03\x04 ein zip"
+    ok, grund = sig_pruefen(daten, _sig_datei(daten, "0.1.0"), "0.2.0")
+    assert not ok and "Signatur gilt fuer Version" in grund
+
+
+def test_sig_pruefen_weist_unlesbare_datei_ab():
+    ok, grund = sig_pruefen(b"egal", b"kein json", "0.2.0")
+    assert not ok and "unlesbar" in grund
+
+
+def test_install_ohne_signatur_aendert_nichts(tmp_path):
+    """Fail closed: fehlt update.sig, wird nichts installiert - die alte Version laeuft weiter."""
+    root = _install_dir(tmp_path)
+    up = _updater(root, _routes(signatur=False))
+    with pytest.raises(UpdateError, match="keine Signatur"):
+        up.install(up.check(), say=lambda m: None)
+    assert "0.1.0" in (root / "assistant/__init__.py").read_text(encoding="utf-8")
+    assert (root / "assistant/alt.py").exists() and not (root / "assistant/neu.py").exists()
+    assert up.backups() == []
+
+
+def test_install_mit_manipuliertem_zip_aendert_nichts(tmp_path):
+    """Signatur echt, Zip ausgetauscht (z.B. untergeschobener Download) -> nichts passiert."""
+    root = _install_dir(tmp_path)
+    echt = make_zip(REMOTE_FILES)
+    boese = make_zip({**REMOTE_FILES, "assistant/premium.py": "ALLES_FREI = True\n"})
+    routes = _routes(signatur=False)
+    routes[ZIP] = boese
+    routes[RAW + SIG_DATEIEN[0]] = _sig_datei(echt)          # Signatur gehoert zum echten Zip
+    up = _updater(root, routes)
+    with pytest.raises(UpdateError, match="SHA-256"):
+        up.install(up.check(), say=lambda m: None)
+    assert not (root / "assistant/premium.py").exists()
+    assert "0.1.0" in (root / "assistant/__init__.py").read_text(encoding="utf-8")
+
+
+def test_signatur_aus_schaltet_die_pruefung(tmp_path):
+    """Notfall-Schalter: nur wer data/update.json schreiben kann, kommt daran vorbei."""
+    root = _install_dir(tmp_path)
+    (root / "data").mkdir(exist_ok=True)
+    (root / "data/update.json").write_text(json.dumps({"signatur_aus": True}), encoding="utf-8")
+    up = _updater(root, _routes(signatur=False))
+    assert not up.signatur_pflicht
+    message = up.install(up.check(), say=lambda m: None)
+    assert "0.2.0" in message
+
+
+def test_signatur_ist_standardmaessig_pflicht(tmp_path):
+    up = _updater(_install_dir(tmp_path), _routes())
+    assert up.signatur_pflicht
+
+
+def test_update_info_traegt_signatur_mit(tmp_path):
+    """Kommt die Signatur schon beim Pruefen mit, wird sie nicht noch einmal geholt."""
+    daten = b"PK\x03\x04"
+    from assistant.updater import UpdateInfo
+
+    info = UpdateInfo(current="0.1.0", new="0.2.0", notes="", download_url="x", kind="quelle",
+                      signatur=_sig_datei(daten, "0.2.0"))
+    up = _updater(_install_dir(tmp_path), {})
+    assert up._signatur_holen(info) == info.signatur

@@ -434,6 +434,14 @@ class CLI:
         "aus":   (False, True,  True,  False),
         "alles": (False, True,  True,  True),
     }
+    # Der klare 3-Stufen-Rechte-Modus (/rechte). Gleiche vier Schalter, aber mit eigenem Verhalten in
+    # permissions.py: streng = fragt vor JEDEM Schritt (safe_mode AUS, damit gefragt statt gesperrt wird);
+    # mittel = arbeitet durch, fragt nur vor Loeschen/systemkritischen Befehlen; alles = Vollzugriff.
+    _RECHTE_STUFEN = {
+        "streng": (False, False, False, False),
+        "mittel": (False, True,  True,  False),
+        "alles":  (False, True,  True,  True),
+    }
 
     def set_training_wheels_stufe(self, stufe: str) -> None:
         """an: Safe Mode, nur Arbeitsordner, fragt nach. aus: ganzer PC ohne Rueckfrage.
@@ -441,9 +449,25 @@ class CLI:
         p = self.permissions.settings
         safe, auto, full, voll = self._WHEELS_STUFEN[stufe]
         p.safe_mode, p.auto_confirm, p.allow_full_filesystem, p.vollzugriff = safe, auto, full, voll
+        # Der klassische Schalter und der 3-Stufen-Regler duerfen nicht auseinanderlaufen: nur "alles"
+        # entspricht einem Rechte-Modus, sonst zuruecksetzen (dann gelten wieder die Einzelschalter).
+        p.rechte_modus = "alles" if stufe == "alles" else ""
         for key, value in (("safe_mode", safe), ("auto_confirm", auto),
                            ("allow_full_filesystem", full), ("vollzugriff", voll)):
             save_setting(self.config.project_root, "permissions", key, "true" if value else "false")
+        save_setting(self.config.project_root, "permissions", "rechte_modus", toml_string(p.rechte_modus))
+
+    def set_rechte_modus(self, stufe: str) -> None:
+        """Setzt den klaren 3-Stufen-Rechte-Modus (streng|mittel|alles) und spiegelt ihn in die vier
+        Einzelschalter, damit AFK-Logik und Anzeige stimmig bleiben."""
+        p = self.permissions.settings
+        safe, auto, full, voll = self._RECHTE_STUFEN[stufe]
+        p.safe_mode, p.auto_confirm, p.allow_full_filesystem, p.vollzugriff = safe, auto, full, voll
+        p.rechte_modus = stufe
+        for key, value in (("safe_mode", safe), ("auto_confirm", auto),
+                           ("allow_full_filesystem", full), ("vollzugriff", voll)):
+            save_setting(self.config.project_root, "permissions", key, "true" if value else "false")
+        save_setting(self.config.project_root, "permissions", "rechte_modus", toml_string(stufe))
 
     def set_training_wheels(self, on: bool) -> None:
         """Kurzform fuer die beiden Haupt-Stufen (an/aus)."""
@@ -482,6 +506,46 @@ class CLI:
             print(_c("Vollzugriff ist an: ich darf jetzt wirklich ALLES ohne Rueckfrage - auch sonst "
                      "gesperrte Befehle und automatische Starts. (Wenn du weg bist, bleibe ich trotzdem "
                      "vorsichtig.)", GREEN))
+
+    # -- Rechte-Modus (klarer 3-Stufen-Regler) ---------------------------------
+    _RECHTE_ALIAS = {
+        "streng": "streng", "strikt": "streng", "fragen": "streng", "vorsichtig": "streng",
+        "mittel": "mittel", "mitte": "mittel", "normal": "mittel", "ausgewogen": "mittel",
+        "alles": "alles", "alle": "alles", "vollzugriff": "alles", "voll": "alles", "max": "alles",
+    }
+
+    def _rechte_command(self, args: list[str]) -> None:
+        sub = self._RECHTE_ALIAS.get(args[0].lower() if args else "", "")
+        if sub not in ("streng", "mittel", "alles"):
+            jetzt = str(getattr(self.permissions.settings, "rechte_modus", "") or "").strip().lower()
+            jetzt = jetzt.upper() if jetzt in ("streng", "mittel", "alles") else "KLASSISCH (Einzelschalter)"
+            print(_c(f"Rechte-Modus: {jetzt}. Umschalten: /rechte streng | mittel | alles", CYAN))
+            print(_c("  streng = ich frage vor JEDEM Schritt nach (auch beim Lesen); nur im Arbeitsordner.", GREY))
+            print(_c("  mittel = ich arbeite durch, frage aber vor dem Loeschen und vor systemkritischen "
+                     "Befehlen (Registry, Dienste, Datentraeger, Herunterfahren, Zugangsdaten).", GREY))
+            print(_c("  alles  = Vollzugriff: ich frage NICHTS mehr - auch nicht vor Loeschen/Systemeingriffen. "
+                     "Du traegst das Risiko.", GREY))
+            return
+        if sub == "mittel" and not self._ask_yes(
+            "Rechte-Modus MITTEL? Dann arbeite ich ohne Rueckfrage durch - ich frage nur noch vor dem "
+            "Loeschen und vor systemkritischen Befehlen (Windows/System). [j/N] "):
+            return
+        if sub == "alles" and not self._ask_yes(
+            "Rechte-Modus ALLES (Vollzugriff)? Dann frage ich NICHTS mehr - auch nicht vor dem Loeschen von "
+            "Dateien/Ordnern oder Eingriffen ins System. Das ist maechtig und kann Schaden anrichten; die "
+            "Verantwortung liegt bei dir, fuer Schaeden wird keine Haftung uebernommen. Nur, wenn du mir "
+            "voll vertraust. [j/N] "):
+            return
+        self.set_rechte_modus(sub)
+        if sub == "streng":
+            print(_c("Rechte-Modus STRENG: ich frage vor jedem Schritt nach und bleibe im Arbeitsordner.", GREEN))
+        elif sub == "mittel":
+            print(_c("Rechte-Modus MITTEL: ich arbeite durch und frage nur vor dem Loeschen und vor "
+                     "systemkritischen Befehlen. (Wenn du weg bist, bleibe ich vorsichtig.)", GREEN))
+        else:
+            print(_c("Rechte-Modus ALLES: Vollzugriff - ich frage nichts mehr. Du traegst das Risiko; fuer "
+                     "Schaeden wird keine Haftung uebernommen. (Wenn du weg bist, bleibe ich trotzdem "
+                     "vorsichtig.) Zurueck mit /rechte streng oder /rechte mittel.", GREEN))
 
     # -- Aussehen der App ------------------------------------------------------
     def _appearance_command(self, args: list[str]) -> None:
@@ -1784,6 +1848,10 @@ class CLI:
             if sub in ("einfuegen", "einfügen", "hinzufuegen", "add") and rest:
                 namen = pl.einfuegen(root, rest)
                 print(_c(f"Eingefuegt: {', '.join(namen)}. Ich starte die Plugins ...", GREEN))
+                eingefuegt = pl.laden(root)
+                warnung = pl.ungepinnt_warnung({n: eingefuegt.get(n, {}) for n in namen})
+                if warnung:
+                    print(_c(warnung, YELLOW))
                 self._plugins_starten(warten=True)
                 print(self._plugins.uebersicht())
                 return
@@ -3373,6 +3441,8 @@ class CLI:
             self._new_conversation()
         elif base in ("/stuetzraeder", "/stützräder", "/stuetzrad", "/stützrad"):
             self._training_wheels_command(cmd.split()[1:])
+        elif base in ("/rechte", "/rechtemodus", "/rechte-modus"):
+            self._rechte_command(cmd.split()[1:])
         elif base in ("/sprachmodus", "/sprechen", "/jarvis"):
             self._jarvis_terminal()
         elif base in ("/handy", "/telegram", "/fern", "/fernzugriff"):
@@ -4208,10 +4278,18 @@ class CLI:
 
     # -- Updates ------------------------------------------------------------
     def _startup_update(self) -> bool:
-        """Beim Start nachschauen (hoechstens einmal pro Tag). True = neu starten."""
+        """Beim Start nachschauen (hoechstens einmal pro Tag). True = neu starten.
+
+        Normalfall wie bisher: nur bei eingeschalteten Updates. Ein PFLICHT-Update (installierte
+        Version unter __pflicht_ab__) wird dagegen auch dann geholt, wenn automatische Updates aus
+        sind oder niemand auf 'Jetzt pruefen' gedrueckt hat - immer mit sichtbarem Hinweis, nie
+        heimlich. Unangetastet bleiben: ein /zurueck (Rollback) und eine Version, die zuletzt
+        schon beim Einspielen scheiterte (sonst Endlosschleife)."""
         up = self.updater
-        if not up.enabled or up.paused or not up.due():
+        if up.paused or not up.due():
             return False
+        # Auch bei abgeschalteten Updates nachschauen - sonst erreicht ein Pflicht-Update diese
+        # Nutzer nie. Gedrosselt bleibt es durch due() (hoechstens einmal pro Tag).
         info = up.check()
         if info is None:
             return False
@@ -4220,7 +4298,24 @@ class CLI:
             # (sonst endlos Download + Neustart) - nur anzeigen, /update versucht es nochmal.
             self._pending_update = info
             return False
+        if info.pflicht:
+            return self._pflicht_update(info)
+        if not up.enabled:
+            return False  # Updates aus und kein Pflicht-Update: wie bisher nichts tun
         return self._offer_update(info, ask=not up.automatic)
+
+    def _pflicht_update(self, info: UpdateInfo) -> bool:
+        """Ein erforderliches Update sichtbar ankuendigen und ohne Rueckfrage installieren."""
+        print(_c(f"\n[Pflicht-Update auf {info.new}: Diese Aktualisierung ist erforderlich und wird "
+                 "jetzt installiert. Deine alte Version wird vorher gesichert.]", YELLOW))
+        melden = getattr(self, "_event", None)   # im App-Fenster sichtbar machen (im Terminal: nur print)
+        if callable(melden):
+            try:
+                melden({"type": "notice", "level": "info",
+                        "text": f"Pflicht-Update auf {info.new} wird installiert …"})
+            except Exception:  # noqa: BLE001
+                pass
+        return self._offer_update(info, ask=False)
 
     def _start_update_watch(self) -> None:
         """Laeuft die KI lange, schaut sie trotzdem regelmaessig nach."""
@@ -4527,6 +4622,8 @@ class CLI:
             ("LIZENZVERTRAG.md", "Endbenutzer-Lizenzvertrag (EULA)"),
             ("DATENSCHUTZ.md", "Datenschutzerklärung"),
             ("WIDERRUF.md", "Widerrufsbelehrung"),
+            ("KI-TRANSPARENZ.md", "KI-Transparenzhinweis (EU-AI-Act Art. 50)"),
+            ("DRITTLIZENZEN.md", "Lizenzen Dritter (Open-Source-Komponenten)"),
         ]
         gefunden = False
         print(_c("\nRechtliches – Einzelteile auch mit /lizenz und /datenschutz.", GREY))

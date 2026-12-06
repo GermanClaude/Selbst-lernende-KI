@@ -1,0 +1,50 @@
+61     "<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#111318;color:#e6e8ee;"
+62     "display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}"
+63     ".box{max-width:430px}h1{font-size:20px;margin:0 0 10px}p{color:#9aa0ac;line-height:1.55}</style></head>"
+64     "<body><div class=box><h1>Diese Adresse ist veraltet</h1>"
+65     "<p>Dieses Fenster geh\u00f6rt zu einer fr\u00fcheren Sitzung von Nova. Bitte schlie\u00dfe es und starte "
+66     "Nova neu \u2013 dann \u00f6ffnet sich das aktuelle Fenster von selbst.</p></div></body></html>"
+67 ).encode("utf-8")
+68 
+69 
+70 class EventHub:
+71     """Verteilt Ereignisse an alle offenen Fenster (jedes hat eine eigene Warteschlange)."""
+72 
+73     def __init__(self):
+74         self._clients: list[queue.Queue] = []
+75         self._lock = threading.Lock()
+76         self.last_seen = time.monotonic()
+77         self.ever_connected = False
+78 
+79     def subscribe(self) -> queue.Queue:
+80         q: queue.Queue = queue.Queue(maxsize=5000)
+81         with self._lock:
+82             self._clients.append(q)
+83             self.ever_connected = True
+84             self.last_seen = time.monotonic()
+85         return q
+86 
+87     def unsubscribe(self, q: queue.Queue) -> None:
+88         with self._lock:
+89             if q in self._clients:
+90                 self._clients.remove(q)
+91             self.last_seen = time.monotonic()
+92 
+93     @property
+94     def connected(self) -> int:
+95         with self._lock:
+96             return len(self._clients)
+97 
+98     def broadcast(self, event: dict) -> None:
+99         data = json.dumps(event, ensure_ascii=False)
+100         with self._lock:
+101             clients = list(self._clients)
+102         for q in clients:
+103             try:
+104                 q.put_nowait(data)
+105             except queue.Full:  # Fenster haengt - nicht die KI aufhalten
+106                 pass
+107 
+108 
+109 class AppServer:
+110     def __init__(self, controller_factory, host: str = "127.0.0.1", port: int = 0, token: str | None = None,

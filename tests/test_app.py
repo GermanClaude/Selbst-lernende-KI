@@ -1126,7 +1126,9 @@ def test_failed_update_is_told_at_the_next_start(app):
     server = app([])
     ctl = server.controller
     from assistant.austausch import record_failure
+    from assistant import benutzername
 
+    benutzername.setzen(ctl.config.project_root, "Tester")   # kein Erststart -> startup() fragt nicht nach dem Namen
     record_failure(ctl.updater.root, "Die neue Version konnte nicht eingesetzt werden.")
     ctl.startup()
     events = _events_until(server, "notice")

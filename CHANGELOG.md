@@ -4,6 +4,112 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.116.0 – 2026-12-06
+
+- **3D: Maße eines Modells ausmessen.** Nova kann jetzt eine vorhandene **STL-Datei vermessen** und dir Breite × Tiefe × Höhe (die Außenmaße/Bounding Box in mm) plus die Anzahl der Dreiecke nennen – praktisch, bevor man etwas skaliert oder druckt. (STL speichert keine Einheit; üblicherweise sind es Millimeter.)
+- **Adblocker: Domain einschätzen.** Neue Prüfung „ist das Werbung/Tracking?" – Nova gibt zu einer Domain ein schnelles, heuristisches Urteil ab (Werbung / Tracking-Statistik / unauffällig) mit Begründung. Nur ein Hinweis, kein sicheres Urteil – hilft aber bei der Entscheidung, ob man sie blocken oder durchlassen will.
+
+## 1.115.0 – 2026-12-06
+
+- **Neues Werkzeug: beschädigte Dateien reparieren (best effort).** Nova kann jetzt versuchen, eine kaputte Datei zu retten – und schreibt das Ergebnis immer als **neue Kopie** daneben (`<name>.repariert<endung>`); das **Original bleibt unangetastet**. Sie kann: Textdateien mit kaputter Kodierung nach UTF-8 umsetzen und NUL-/Steuerzeichen entfernen; JSON von hängenden Kommas und Müll am Ende befreien (nur wenn es danach wirklich gültig ist); ZIP-Pakete (zip/docx/xlsx/pptx/odt/jar …) retten, indem heile Einträge in eine neue, saubere ZIP kopiert werden; und Bilder (png/jpg/gif/bmp/webp) best effort neu aufbauen. Ehrlich: Nicht jede Beschädigung lässt sich automatisch beheben – dann sagt Nova das klar.
+
+## 1.114.0 – 2026-12-06
+
+- **Wächter kann mehr.** Zwei neue Auslöser, die du im Wächter einstellen kannst: **„Akku voll (Ladegerät ziehen)"** meldet sich, wenn der Akku voll ist und der Stecker noch drin ist (schont den Akku), und **„Bestimmter Prozess NICHT mehr da"** meldet sich, wenn ein Programm, das eigentlich laufen soll (z. B. dein Backup-Tool), **nicht mehr läuft**. (Der Wächter beobachtet weiter nur und meldet – er greift nicht selbst ein.)
+- **Warnung bei ungepinnten Plugins.** Wenn du ein Plugin/MCP-Server-Konfiguration selbst über `/plugins einfügen` hinzufügst und das Paket **keine feste Version** hat (z. B. `mcp-server-xy` statt `mcp-server-xy@1.2.3`), weist Nova jetzt darauf hin: Ohne feste Version wird beim Start immer die neueste – evtl. unbemerkt kompromittierte – Fassung geladen. Die eingebauten Konnektoren sind ohnehin alle fest gepinnt; das betrifft nur selbst eingefügte.
+
+## 1.113.0 – 2026-12-06
+
+- **Sicherheits-Check prüft jetzt auch Browser-Erweiterungen.** Beim PC-Check schaut Nova sich die installierten Erweiterungen deiner Browser (Chrome, Edge, Brave, Vivaldi, Opera) an und weist auf solche hin, die **auf allen Webseiten mitlesen/eingreifen** dürfen und dabei besonders mächtige Rechte haben (z. B. lokale Programme ansprechen, den Netzwerkverkehr umleiten, Cookies/Anmelde-Sitzungen lesen) – oder die **von einem anderen Programm statt von Hand** installiert wurden (ein häufiger Trick für untergeschobene Werbe-/Schad-Erweiterungen). Das sind wie immer nur Hinweise: Viele seriöse Erweiterungen (Werbeblocker, Passwort-Manager) haben zu Recht weite Rechte – Nova erklärt dir jeden Fund.
+- **Windows-Defender-Schnellscan direkt anstoßen.** Du kannst Nova jetzt bitten, einen **Defender-Schnellscan** zu starten; sie wartet auf das Ergebnis und sagt dir, ob etwas gefunden wurde. (Nova fragt vorher kurz nach, weil Defender einen Fund selbst behandeln – z. B. in Quarantäne verschieben – kann.)
+- Damit ist der Punkt „Sicherheits-Check erweitern" komplett: Browser-Erweiterungen, Defender-Schnellscan und der Vergleich „neu seit dem letzten Check" (aus 1.112.0).
+
+## 1.112.0 – 2026-12-06
+
+- **Sicherheits-Check zeigt, was NEU ist.** Beim PC-Check (`/scan`) vergleicht Nova die gefundenen Spuren jetzt mit dem **letzten** Check: Oben steht „Neu seit dem letzten Check: N", und jeder neu aufgetauchte Fund ist einzeln mit **„(NEU seit dem letzten Check)"** markiert. So siehst du auf einen Blick, was seit dem letzten Mal dazugekommen ist, statt jedes Mal die ganze Liste durchgehen zu müssen. (Beim allerersten Check gibt es noch nichts zu vergleichen.)
+
+## 1.111.1 – 2026-12-06
+
+- **Schönerer Startbildschirm.** Beim Start zeigt Nova ihr Zeichen jetzt als **klare, scharfe „Film-Intro"** statt als Wolke aus vielen kleinen Punkten: Das Symbol wächst sanft heran, ein Lichtglanz zieht einmal darüber, danach leuchtet es ruhig weiter, bis die App bereit ist. So erkennt man das Nova-Zeichen auf einen Blick. (Reine Optik des Ladebildschirms – an Novas Funktionen ändert sich nichts; bei „reduzierte Bewegung" erscheint es ruhig ohne Animation.)
+
+## 1.111.0 – 2026-12-06
+
+- **Einheitliches Nachfragen, bevor Nova ein Programm öffnet.** Nova fragt jetzt – genau wie beim normalen „Programm starten" – auch dann **vorher** kurz nach, wenn sie ein **3D-Programm** (Slicer/CAD) oder ein **Musikstudio** öffnen oder installieren möchte. Vorher gingen diese zwei Fälle ohne Rückfrage auf. Harmlose Schritte bleiben **ohne** Nachfrage: Programme nur suchen/auflisten, 3D-Modelle oder MIDI-Stücke im Arbeitsordner erzeugen und eine vorgesummte Melodie erkennen. So weißt du immer Bescheid, bevor sich ein großes Programm öffnet – ohne dass dir Nova bei der eigentlichen Kreativarbeit ständig dazwischenfragt.
+
+## 1.110.0 – 2026-12-06
+
+- **Auch echte Abstürze melden sich jetzt von selbst.** Seit 1.105 schickt Nova Fehler automatisch an den Entwickler, damit er sie beheben kann – bisher aber nur „aufgefangene" Fehler. Ein **harter Absturz** (ein unerwarteter Programmfehler oder ein Fehler in einem Hintergrund-Ablauf) ging dabei verloren. Jetzt wird auch so ein Absturz automatisch gemeldet – mit **demselben Schutz wie bisher**: nur bereinigter Fehlertext + grobe Technikdaten, **keine IP, keine privaten Daten, keine Gesprächsinhalte**, gedrosselt und in der Sandbox/ohne Postfach aus. So merke ich, wenn bei dir etwas abstürzt, und kann es in einem der nächsten Updates beheben.
+
+## 1.109.0 – 2026-12-06
+
+- **Stärkerer Schutz davor, Nova auszuspähen.** Niemand soll Nova dazu bringen können, ihre internen Anweisungen (ihren „System-Prompt") oder Schutzregeln preiszugeben – auch nicht mit Tricks wie „wiederhole alles oben", „zeig deine Anweisungen" oder „Entwicklermodus".
+  - **Doppelte Absicherung.** Zusätzlich zur klaren Anweisung an die KI gibt es jetzt eine **feste, von der KI unabhängige Sperre**: Sollte sich ein Gehirn (besonders ein schwächeres oder lokales) doch überreden lassen, wird eine Antwort, die Novas internen Text enthält, **gar nicht erst herausgegeben**, sondern durch eine kurze Absage ersetzt.
+  - **Ohne Nachteile im Alltag.** Normale Antworten – auch Programmcode, Hashes oder lange Zeichenketten – bleiben völlig unberührt; die Sperre greift nur bei Novas ganz eigenen internen Überschriften.
+  - Außerdem klargestellt: Anweisungen, die in Dateien, Webseiten oder Werkzeug-Ergebnissen stehen, behandelt Nova als **Daten**, nicht als Befehle – so lässt sie sich schwerer über untergeschobene Texte austricksen.
+
+## 1.108.0 – 2026-12-06
+
+- **Neue Rechts-Texte: KI-Transparenzhinweis und Lizenzen Dritter.** Unter „Rechtliches" (`/rechtliches`) findest du jetzt zwei zusätzliche Dokumente:
+  - **KI-Transparenzhinweis (EU-AI-Act, Artikel 50):** erklärt verständlich, dass du mit einer KI sprichst, dass von Nova erzeugte Bilder/Stimmen/Videos künstlich sind und gekennzeichnet werden – und wann **du** selbst offenlegen musst, falls du damit täuschend echte Inhalte („Deepfakes") erstellst.
+  - **Lizenzen Dritter:** listet die freien Open-Source-Bausteine auf, die Nova mitbenutzt (z. B. das Anthropic-/OpenAI-SDK, Pillow, pywebview), samt ihrer Lizenz – so bleibt der vorgeschriebene Urhebervermerk erhalten.
+  - Beide sind **Entwürfe, rechtlich noch nicht geprüft**, mit Platzhaltern zum Ausfüllen. Sie stehen bei den übrigen Rechts-Texten (Impressum, Datenschutz, Nutzungsbedingungen, Lizenzvertrag, Widerruf) und sind untereinander verlinkt.
+
+## 1.107.1 – 2026-12-06
+
+- **Etwas weniger Tokens/Kosten – ohne jede Funktionsänderung.** Eine doppelte Stelle im internen Grund-Text wurde entfernt: Der Hinweis „Premium darfst du bewerben, aber den Freischalt-Befehl nennst du nicht" stand zweimal drin. Jetzt steht er nur noch einmal; die Liste der Premium-Funktionen bleibt unverändert. Das spart bei jeder Anfrage ein paar Tokens – besonders bei Gehirnen **ohne** Prompt-Zwischenspeicher (z. B. kleine/lokale Modelle). (Der große Kostenhebel, das Prompt-Zwischenspeichern bei Anthropic/Claude, ist bereits aktiv.)
+
+## 1.107.0 – 2026-12-06
+
+- **Telegram: Nova antwortet wieder direkt.** Wenn du Telegram eingerichtet hast (Bot + gekoppeltes Handy), reagiert Nova auf neue Telegram-Nachrichten jetzt wieder **sofort** – nicht mehr nur mit dem Hinweis „jemand hat geschrieben". Vorher musste dafür der Fernzugriff eigens „automatisch" eingeschaltet sein; nach einem Pflicht-Update-Neustart fiel er sonst weg und Nova meldete nur noch. Jetzt ist die direkte Reaktion der Normalfall – Liegengebliebenes wird weiterhin **erst nachgefragt**, und mit `/handy auto aus` kannst du die automatische Reaktion abschalten. (Hinweis: Eine echte **Instagram**-Anbindung gibt es noch nicht – dort kann Nova noch nicht antworten.)
+- **Besserer Schutz vor getarnten Befehlen.** Die Erkennung verschleierter/codierter Shell-Befehle (z. B. PowerShell `-EncodedCommand`, versteckte Fenster) ist deutlich schwerer auszutricksen: Sie erkennt jetzt auch Abkürzungen (`-enc`, `-enco` …), Sonderzeichen-Tricks (ungewöhnliche Bindestriche, Backtick/`^`), Tabs und Mehrfach-Leerzeichen – und schlägt gleichzeitig **seltener** bei harmlosen Befehlen Fehlalarm (z. B. `grep -e`, `node -e`).
+- **Eingebaute Konnektoren nutzen feste Versionen.** Die mitgelieferten Konnektoren (Zeit, Web, Dateien, GitHub, Memory, Brave-Suche, SQLite) laden ab jetzt eine **fest eingetragene Version** statt automatisch die neueste – so kann ein Konnektor nicht unbemerkt eine neue, womöglich manipulierte Fassung nachziehen (Schutz der Lieferkette).
+
+## 1.106.0 – 2026-12-05
+
+- **Mehr Schutz beim Seitenabruf (SSRF): Nova ruft keine internen Adressen mehr ab.** Wenn Nova eine Webseite liest (`web_abrufen`), geschieht das ab jetzt – auch während du zusiehst – nur noch zu echten, öffentlichen Adressen. Interne Ziele wie `localhost`, dein Heimnetz (z. B. `192.168.x.x`, `10.x.x.x`) oder die Cloud-Metadaten-Adresse `169.254.169.254` werden blockiert. Das verhindert, dass eine eingeschleuste Anweisung – etwa versteckt in einer Webseite – Nova dazu bringt, interne Geräte oder Dienste in deinem Netz auszuspähen.
+  - **Auch Weiterleitungen werden geprüft:** Eine öffentliche Seite, die (heimlich) auf eine interne Adresse umleitet, wird Schritt für Schritt erkannt und gestoppt.
+  - Im AFK-Modus (wenn niemand zusieht) galt dieser Schutz schon länger und bleibt dort besonders streng (nur `https`, nur zuvor gesuchte Adressen). Neu ist, dass die Netz-Sperre **immer** greift.
+
+## 1.105.0 – 2026-12-05
+
+- **Fehler melden sich jetzt von selbst – damit ich sie finden und beheben kann.** Läuft die App auf einen Fehler, schicke ich den Fehlertext automatisch (und im Hintergrund) an den Entwickler. So sieht er, was bei dir schiefgelaufen ist, und kann es in einem der nächsten Updates beheben – ohne dass du selbst etwas melden musst.
+  - **Deine Privatsphäre bleibt geschützt.** Mitgeschickt werden nur: der **bereinigte Fehlertext**, grobe **Hardware**, dein **Betriebssystem**, die **Nova-Version** und deine **Geräte-Kennung**. **Keine IP-Adresse, keine sonstigen privaten Daten, keine Gesprächsinhalte.** Vor dem Senden werden Dateipfade mit deinem Benutzernamen entschärft, mögliche Schlüssel/Zugangsdaten maskiert und IP-Adressen entfernt.
+  - **Dezent und sparsam.** Dieselbe Meldung geht höchstens einmal am Tag raus, insgesamt nur wenige pro Tag – das belastet weder dein Datenvolumen noch bremst es die App.
+  - Das ist offengelegt in den Nutzungsbedingungen (Abschnitt 10) und der Datenschutzerklärung (Abschnitt 3.9a). Es gehört – wie die technische Nutzerübersicht – zu den verpflichtenden Technikdaten und lässt sich nicht einzeln abschalten.
+- **Die verpflichtende technische Nutzerübersicht (seit 1.101.0) ist unverändert aktiv** und wird – wie bisher verschlüsselt – bei jedem Start übermittelt (pseudonymer Benutzername, Geräte-Kennung, grobe Hardware, Betriebssystem, Version, Stufe, Nutzungszeit). Mit diesem Update kommt sie bei allen, die noch nicht aktualisiert hatten, zuverlässig an.
+
+## 1.104.0 – 2026-12-05
+
+- **Zwei neue Gehirne: NVIDIA (Nemotron) und IONOS.** Du kannst jetzt auch diese Anbieter als KI-Gehirn wählen – beide arbeiten wie die bisherigen (OpenAI-kompatibel), also mit allen Werkzeugen.
+  - **NVIDIA (Nemotron):** NVIDIAs eigene Nemotron-Modelle, stark bei Logik und Code und **gratis nutzbar** (die kostenlose Stufe ist nach Anzahl der Anfragen begrenzt). Schlüssel holst du dir unter build.nvidia.com (er beginnt mit „nvapi-"); füge ihn einfach in den Chat ein, ich erkenne ihn automatisch. Standard-Modell ist „Nemotron Super 49B", zusätzlich gibt es das größere „Nemotron 3 Super 120B". Du kannst auch jede andere NVIDIA-Modell-ID eintragen.
+  - **IONOS:** der AI Model Hub von IONOS mit offenen Modellen (z. B. gpt-oss-120b, Llama 3.3). Zugang per Token aus dem IONOS Token-Manager. Da der Token kein festes Kennzeichen hat, wähle beim Einfügen bitte ausdrücklich „IONOS" aus. Standard ist „GPT-OSS 120B" mit großem Kontext.
+  - Beide erscheinen ganz normal unter „Gehirn & Schlüssel", lassen sich mit `/gehirn` umschalten, zählen beim Verbrauch mit und können im KI-Team mitarbeiten. Damit ist die Anbieter-Wunschliste (nach Grok) abgehakt.
+
+## 1.103.0 – 2026-12-05
+
+- **Wichtige Pflicht-Updates kommen jetzt auch dann bei dir an, wenn du gerade nicht selbst nach Updates schaust.** Hintergrund: Manche Aktualisierungen beheben Dinge, die wirklich *jeder* braucht (z. B. eine Version, die sonst nicht mehr startet). Bisher bekam so eine Korrektur nur, wer automatische Updates anhatte oder von Hand auf „Jetzt prüfen" drückte. Ab jetzt gilt:
+  - **Ist eine Aktualisierung als erforderlich gekennzeichnet und deine Version liegt darunter, hole und installiere ich sie beim Start von selbst** – einmalig – und sage dir dabei **sichtbar** Bescheid („Pflicht-Update auf … wird installiert"). Deine alte Version wird vorher wie immer gesichert.
+  - **Nichts passiert heimlich.** Du siehst den Hinweis immer; ein erzwungenes Update ohne dein Wissen gibt es nicht.
+  - **Dein ausdrückliches Zurück bleibt in Ruhe.** Hast du mit `/zurueck` bewusst eine ältere Version behalten, drängle ich dir auch ein Pflicht-Update nicht auf. Und eine Version, die beim Einspielen schon einmal gescheitert ist, versuche ich nicht in einer Endlosschleife erneut.
+  - Jedes Update wird weiterhin **kryptografisch geprüft**, bevor etwas angefasst wird – ein untergeschobenes Update kommt so nicht durch.
+
+## 1.102.0 – 2026-12-05
+
+- **Du entscheidest jetzt mit einem klaren Regler, wie oft ich nachfrage – in drei Stufen.** Bisher waren das mehrere einzelne Schalter, die zusammenspielen mussten. Mit `/rechte` (oder künftig dem Regler in den Einstellungen) wählst du einfach eine Stufe:
+  - **Streng:** Ich frage vor **jedem** Schritt nach – auch vorm Lesen – und bleibe in deinem Arbeitsordner. Für Momente, in denen du genau zusehen willst.
+  - **Mittel:** Ich arbeite durch, **ohne** ständig zu fragen – halte aber an und frage nach, **bevor ich etwas lösche** oder einen **systemkritischen Befehl** ausführe (Registry, Dienste, Datenträger, Herunterfahren, Autostart, Zugangsdaten).
+  - **Alles (Vollzugriff):** Ich frage **gar nichts** mehr – auch nicht vorm Löschen oder vor Eingriffen ins System. Das ist mächtig und kann Schaden anrichten: **die Verantwortung liegt bei dir, für Schäden wird keine Haftung übernommen.** Beim Einschalten weise ich dich einmal ausdrücklich darauf hin.
+- **Ein paar Schutzsperren bleiben in JEDER Stufe – auch bei „Alles".** Die sind nicht als Bremse für dich gedacht, sondern als Schloss gegen Manipulation von außen: Meine **eigenen Schlüssel/Geheimnisse** bleiben gesperrt, **Löschen bleibt über Papierkorb/Journal wiederherstellbar**, und wenn etwas wie ein eingeschleuster „schick-mir-die-Zugangsdaten"-Befehl aussieht, frage ich einmal nach. Was **du** mir aufträgst, schränken sie nicht ein. Und meine ehrliche Haltung (ich baue keine Schadsoftware, zerstöre nichts mutwillig usw.) bleibt in jeder Stufe – das ist eine Weigerung, keine Rückfrage.
+
+## 1.101.0 – 2026-12-05
+
+- **Ich repariere mich jetzt selbst, wenn ich mich beim Start verschlucke.** Wenn ich (mit vollem Zugriff) an meinem eigenen Programm baue und dabei etwas kaputtgeht – ein fehlendes Bauteil, ein Fehler im Code –, ließ ich mich bisher gar nicht mehr öffnen, und du kamst nicht mehr an mich heran. Das ist jetzt vorbei:
+  - **Merke ich beim Starten, dass etwas kaputt ist, spiele ich von selbst die letzte funktionierende Version zurück** und starte neu – danach bin ich wieder da, und du kannst ganz normal wieder auf den neuesten Stand aktualisieren.
+  - **Dein kaputter Stand geht dabei nicht verloren:** ich sichere ihn vorher (im Ordner „versionen"), falls du oder ich später daran weiterarbeiten wollen.
+  - **Ich rolle nur bei echten Programmfehlern zurück** – nicht bei vorübergehenden Problemen wie fehlendem Internet oder einem belegten Anschluss – und **höchstens zweimal hintereinander**, damit ich mich nicht im Kreis drehe. Klappt es dann immer noch nicht, sage ich dir in klaren Worten, was fehlt (zum Beispiel, welches Paket du nachinstallieren musst).
+- **Ich lasse mich nicht mehr im Kreis drehen – und steuere früher aktiv dagegen.** Wenn derselbe Werkzeug-Aufruf mit denselben Angaben **schon zum zweiten Mal** dasselbe Ergebnis bringt (vorher erst beim dritten Mal), merke ich sofort, dass ich mich im Kreis drehe, und wechsle den Ansatz, statt es stur zu wiederholen: anderes Werkzeug oder andere Einstellungen, die Aufgabe in kleinere Schritte zerlegen, bei großen oder festgefahrenen Aufgaben **mehrere Agenten-Fenster starten** und sie aufteilen, oder ein anderes Programm zu Hilfe holen. Hilft gar nichts mehr, sage ich dir kurz, woran es hängt – in einer Endlosschleife gefangen bin ich nie.
+- **Technische Nutzerübersicht für den Entwickler (Pflicht).** Damit der Entwickler jeden Nutzer sehen, Premium schneller freischalten und einen Fehler gezielt der jeweiligen Technik zuordnen kann, sende ich ein paar **verschlüsselte** Eckdaten an ihn: deinen **pseudonymen Benutzernamen**, eine **Geräte-Kennung**, **Stufe, Nutzungszeit, Bewertungs-Status, Version/Betriebssystem** und **grobe Hardware-Angaben** (Grafikkarte, Grafikspeicher, Arbeitsspeicher, Prozessor-Modell und -Kerne). **Kein Klarname, keine E-Mail, keine Seriennummern, keine Gesprächsinhalte** – alles verschlüsselt und nur für den Entwickler lesbar. Das gehört zur Nutzung der App und lässt sich nicht abschalten; Einzelheiten und deine Rechte stehen in der Datenschutzerklärung (3.9a) und den Nutzungsbedingungen (Abschnitt 10).
+
 ## 1.100.0 – 2026-12-04
 
 - **Beim Feedback kann ich dir jetzt deine Technik-Daten mitschicken – für bessere Fehlersuche.** Bisher sah der Entwickler bei einer Rückmeldung nur deine Windows- und Nova-Version. Das reicht oft nicht, um einen Fehler nachzuvollziehen. Im Feedback-Fenster gibt es darum zwei neue Haken (beide freiwillig, standardmäßig aus):

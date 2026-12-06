@@ -48,6 +48,17 @@
   </div>
 
   <div class="karte">
+    <b>Mitschau-Fenster</b> – ein kleines Fenster schwebt über allem und zeigt live, was Nova gerade
+    auf dem Handy macht – auch während sie in einer anderen App arbeitet
+    <p id="fenster">…</p>
+    <button id="f_an" onclick="fenster(true)">Mitschau-Fenster einschalten</button>
+    <button id="f_aus" class="zweit" onclick="fenster(false)">Ausschalten</button>
+    <p class="klein">Beim ersten Mal fragt Android nach dem Recht „Über anderen Apps anzeigen“. Das
+       Fenster lässt sich mit dem Finger verschieben und mit ✕ schließen; der Knopf „Stopp“ pausiert
+       die Handy-Steuerung sofort.</p>
+  </div>
+
+  <div class="karte">
     <b>Sprachaktivierung</b> – Nova hört im Hintergrund auf dein Wachwort, auch wenn die App zu ist
     <p id="hoeren">…</p>
     <input id="wort" type="text" placeholder="Hey Nova" autocomplete="off" maxlength="60">
@@ -114,6 +125,22 @@
     try { NovaApp.steuerungPausieren(NovaApp.steuerungStatus() !== 'pausiert'); } catch (e) {}
     zeigen();
   }
+  function fensterZeigen() {
+    try {
+      var st = NovaApp.fensterStatus();
+      var t = {an: 'An – das Fenster erscheint, sobald Nova etwas auf dem Handy tut.',
+               kein_recht: 'Fast fertig – Android muss noch „Über anderen Apps anzeigen“ erlauben. Nochmal tippen.',
+               aus: 'Aus.'}[st] || '';
+      document.getElementById('fenster').textContent = t;
+      document.getElementById('f_an').textContent = st === 'aus' ? 'Mitschau-Fenster einschalten' : 'Nochmal versuchen';
+      document.getElementById('f_an').style.display = st === 'an' ? 'none' : '';
+      document.getElementById('f_aus').style.display = st === 'aus' ? 'none' : '';
+    } catch (e) {}
+  }
+  function fenster(an) {
+    try { NovaApp.fensterEinschalten(an); } catch (e) {}
+    setTimeout(fensterZeigen, 400);
+  }
   function hoerenZeigen() {
     try {
       var h = JSON.parse(NovaApp.hoerenStatus());
@@ -136,7 +163,8 @@
   }
   zeigen();
   hoerenZeigen();
-  document.addEventListener('visibilitychange', function () { zeigen(); hoerenZeigen(); });
+  fensterZeigen();
+  document.addEventListener('visibilitychange', function () { zeigen(); hoerenZeigen(); fensterZeigen(); });
   try {
     var a = window.NovaApp && NovaApp.adresse();
     if (a) document.getElementById('jetzt').textContent = 'Verbunden mit: ' + a;

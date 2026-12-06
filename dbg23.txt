@@ -1,0 +1,121 @@
+780                         return self._json(ctl.strata_dienst_starten())
+781                     if akt == "stoppen":
+782                         return self._json(ctl.strata_dienst_stoppen())
+783                     if akt == "neu_messen":
+784                         return self._json(ctl.strata_dienst_zustand(hardware_neu=True))
+785                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+786                 if url.path == "/api/tagesbrief":      # Tagesbrief: Ort/Regeln/Wetter speichern
+787                     b = body or {}
+788                     return self._json(ctl.tagesbrief_setzen(
+789                         ort=b.get("ort"), regeln=b.get("regeln"), wetter_an=b.get("wetter_an")))
+790                 if url.path == "/api/mail":            # Mail-Client: Konto/Ordner/Nachrichten (nur lesen)
+791                     b = body or {}
+792                     akt = str(b.get("aktion") or "")
+793                     if akt == "hinzufuegen":
+794                         return self._json(ctl.mail_konto_hinzufuegen(
+795                             adresse=b.get("adresse", ""), passwort=b.get("passwort", ""), name=b.get("name", ""),
+796                             host=b.get("host", ""), port=b.get("port", 993), user=b.get("user", ""),
+797                             smtp_host=b.get("smtp_host", ""), smtp_port=b.get("smtp_port", 587)))
+798                     if akt == "entfernen":
+799                         return self._json(ctl.mail_konto_entfernen(b.get("id")))
+800                     if akt == "test":
+801                         return self._json(ctl.mail_test(b.get("id")))
+802                     if akt == "ordner":
+803                         return self._json(ctl.mail_ordner(b.get("id")))
+804                     if akt == "nachrichten":
+805                         return self._json(ctl.mail_nachrichten(b.get("id"), b.get("ordner", "INBOX"), b.get("anzahl", 25)))
+806                     if akt == "nachricht":
+807                         return self._json(ctl.mail_nachricht(b.get("id"), b.get("uid"), b.get("ordner", "INBOX")))
+808                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+809                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
+810                     akt = str((body or {}).get("action") or "")
+811                     if akt == "start":
+812                         return self._json(ctl.show_start((body or {}).get("dauer")))
+813                     if akt == "stop":
+814                         return self._json(ctl.show_stop())
+815                     if akt == "demo":
+816                         return self._json(ctl.show_demo())
+817                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+818                 if url.path == "/api/rollen":          # Themen-Modi: Modus setzen / abschalten
+819                     akt = str((body or {}).get("action") or "")
+820                     if akt == "setzen":
+821                         return self._json(ctl.rollen_setzen(str((body or {}).get("schluessel") or "")))
+822                     if akt == "aus":
+823                         return self._json(ctl.rollen_aus())
+824                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+825                 if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
+826                     return self._json(ctl.aktivitaet_leeren())
+827                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail: neues Postfach / Mail im Volltext
+828                     akt = str((body or {}).get("action") or "")
+829                     if akt == "neu":
+830                         return self._json(ctl.wegwerfmail_neu())
+831                     if akt == "lesen":
+832                         return self._json(ctl.wegwerfmail_lesen((body or {}).get("id")))
+833                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
+834                 if url.path == "/api/appearance":      # Farben-Panel: Nachrichten-Farben direkt setzen
+835                     return self._json(ctl.appearance_setzen(body))
+836                 if url.path == "/api/appearance/hintergrund":   # Hintergrundbild setzen (Bild als data:-URL)
+837                     return self._json(ctl.hintergrundbild_setzen((body or {}).get("bild"),
+838                                                                  (body or {}).get("deckkraft", 0.35)))
+839                 if url.path == "/api/appearance/hintergrund-weg":   # Hintergrundbild entfernen
+840                     return self._json(ctl.hintergrundbild_entfernen())
+841                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
+842                     return self._json(ctl.assistenz_aktion(body))
+843                 if url.path == "/api/afk":
+844                     return self._json(ctl.afk(body))
+845                 if url.path == "/api/sehen":
+846                     return self._json(ctl.sehen_api(body))
+847                 if url.path == "/api/spiel":
+848                     return self._json(ctl.spiel_api(body))
+849                 if url.path == "/api/kamera/firewall":  # Handy-Kamera: Windows-Firewall freigeben (UAC)
+850                     return self._json(ctl.handy_firewall())
+851                 if url.path == "/api/stop":
+852                     ctl.stop()
+853                     return self._json({"ok": True})
+854                 if url.path == "/api/answer":
+855                     return self._json({"ok": ctl.answer(str(body.get("id", "")), str(body.get("value", "")))})
+856                 if url.path == "/api/voice":
+857                     return self._json(ctl.voice(str(body.get("action", ""))))
+858                 if url.path == "/api/toggle":
+859                     ctl.toggle(str(body.get("name", "")), bool(body.get("value")))
+860                     return self._json({"ok": True, "state": ctl.state()})
+861                 if url.path == "/api/profile":
+862                     try:
+863                         return self._json({"ok": True, "profile": ctl.save_profile(body)})
+864                     except (ValueError, OSError) as exc:
+865                         return self._json({"ok": False, "error": str(exc)})
+866                 if url.path == "/api/memory":
+867                     return self._json(ctl.memory_action(body))
+868                 if url.path == "/api/skills":
+869                     return self._json(ctl.skills_action(body))
+870                 if url.path == "/api/fehler":
+871                     return self._json(ctl.fehler_melden(body))
+872                 if url.path == "/api/jarvis":
+873                     return self._json(ctl.jarvis(str(body.get("action", "")), str(body.get("tts", "client")),
+874                                                  body.get("turn"), body.get("seq"), bool(body.get("progress"))))
+875                 if url.path == "/api/tutorial":
+876                     return self._json(ctl.tutorial_action(str(body.get("action", ""))))
+877                 if url.path == "/api/setup":
+878                     return self._json(ctl.setup_save(body))
+879                 if url.path == "/api/modell":
+880                     return self._json(ctl.choose_model(body))
+881                 if url.path == "/api/stimme":
+882                     return self._json(ctl.stimme_api(body))
+883                 if url.path == "/api/update":
+884                     return self._json(ctl.check_update_now())
+885                 if url.path == "/api/journal":         # Aenderungsjournal: liste / zuruecknehmen (P1.4)
+886                     return self._json(ctl.journal_aktion(body or {}))
+887                 if url.path == "/api/freigaben":       # Freigaben mit Ablauf: liste/geben/weg (P2.1)
+888                     return self._json(ctl.freigaben_aktion(body or {}))
+889                 if url.path == "/api/kontingent":      # Kosten-Warnschwelle setzen (P2.3)
+890                     return self._json(ctl.kontingent_aktion(body or {}))
+891                 if url.path == "/api/ollama/laden":
+892                     return self._json(ctl.ollama_laden(body))
+893                 if url.path == "/api/ollama/abbrechen":
+894                     return self._json(ctl.ollama_abbrechen())
+895                 if url.path == "/api/ollama/adresse":
+896                     return self._json(ctl.ollama_adresse(body))
+897                 if url.path == "/api/ollama/starten":
+898                     return self._json(ctl.ollama_starten())
+899                 return self._deny(404)
+900 

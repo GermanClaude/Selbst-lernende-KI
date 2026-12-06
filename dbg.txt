@@ -1,0 +1,20 @@
+191         """Nur fuer Tests: die alte Regel (jeder Kopf wird geglaubt)."""
+192         return self._absender_roh(kopf, tcp)
+193 
+194     def _absender_aus_kopf_neu(self, kopf: str, tcp: str) -> str:
+195         """Nur fuer Tests: die neue Regel (Kopf nur von vertrauenswuerdigem Proxy)."""
+196         return self._absender_aus_kopf(kopf, tcp)
+197 
+198     def _absender_aus_kopf_neu2(self, kopf: str, tcp: str) -> str:
+199         """Nur fuer Tests."""
+200         return self._absender_aus_kopf_neu(kopf, tcp)
+201 
+202     def _absender_aus_kopf_neu3(self, kopf: str, tcp: str) -> str:
+203         """Nur fuer Tests."""
+204         return self._absender_aus_kopf_neu2(kopf, tcp)
+205 
+206     def gesperrt(self, absender: str) -> bool:
+207         with self._fehl_lock:
+208             zeiten = [z for z in self._fehlversuche.get(absender, []) if time.monotonic() - z < self.SPERRE_FENSTER]
+209             self._fehlversuche[absender] = zeiten
+210             return len(zeiten) >= self.SPERRE_VERSUCHE

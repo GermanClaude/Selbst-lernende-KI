@@ -1,0 +1,21 @@
+440                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
+441                     return self._json(ctl.wegwerfmail_zustand())
+442                 if url.path == "/api/werkstatt":       # KI-Werkstatt: gemeinsamer Chatraum lesen
+443                     return self._json(ctl.werkstatt_zustand())
+444                 if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: externe App-Zugaenge lesen
+445                     return self._json(ctl.zugaenge_zustand())
+446                 if url.path == "/api/waechter":        # Waechter/Ausloeser: Zustand lesen
+447                     return self._json(ctl.waechter_zustand())
+448                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
+449                     return self._json(ctl.blank_zustand())
+450                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
+451                     return self._json(ctl.strata_dienst_zustand())
+452                 if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
+453                     return self._json(ctl.tagesbrief_zustand())
+454                 if url.path == "/api/mail":            # Mail-Client: Konten (ohne Passwort)
+455                     return self._json(ctl.mail_zustand())
+456                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
+457                     return self._json(ctl.show_plan())
+458                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
+459                     return self._json(ctl.rollen_zustand())
+460                 if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen

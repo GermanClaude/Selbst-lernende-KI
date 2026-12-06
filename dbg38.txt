@@ -1,0 +1,21 @@
+420                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+421                     return self._static("blank.html")
+422                 if url.path.startswith("/static/"):
+423                     return self._static(url.path[len("/static/"):])
+424                 if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat
+425                     return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
+426                 if not self._token_ok(query):
+427                     return self._deny()
+428                 ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
+429                 if url.path == "/api/events":
+430                     return self._events()
+431                 if url.path == "/api/geraet/auftrag":   # die Handy-App holt Auftraege ab (wartet bis zu 25 s)
+432                     from ..handy_app import KANAL
+433 
+434                     info = {k: (v or [""])[0] for k, v in query.items() if k != "t"}
+435                     return self._json({"ok": True, "auftrag": KANAL.abholen(info)})
+436                 if url.path == "/api/state":
+437                     return self._json(ctl.state())
+438                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
+439                     return self._json(ctl.einstellungen_lesen())
+440                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails

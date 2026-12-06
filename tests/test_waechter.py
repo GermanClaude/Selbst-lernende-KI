@@ -27,6 +27,23 @@ def test_feuert_bedingungen():
     assert not W.feuert({"typ": "cpu", "schwelle": 10, "aktiv": False}, {"cpu": 99})
 
 
+def test_neue_ausloeser_typen():
+    # akku_voll: voll UND noch am Netz -> Ladegeraet ziehen
+    assert W.feuert({"typ": "akku_voll", "schwelle": 80, "aktiv": True}, {"akku": 95, "am_netz": True})
+    assert not W.feuert({"typ": "akku_voll", "schwelle": 80, "aktiv": True}, {"akku": 95, "am_netz": False})
+    assert not W.feuert({"typ": "akku_voll", "schwelle": 80, "aktiv": True}, {"akku": 60, "am_netz": True})
+    # prozess_weg: Prozess fehlt in der (nicht-leeren) Liste
+    assert W.feuert({"typ": "prozess_weg", "wert": "Backup.exe", "aktiv": True},
+                    {"prozesse": {"chrome.exe", "explorer.exe"}})
+    assert not W.feuert({"typ": "prozess_weg", "wert": "Backup.exe", "aktiv": True},
+                        {"prozesse": {"backup.exe", "chrome.exe"}})
+    # leere/fehlende Prozessliste = Lesefehler -> KEIN Fehlalarm
+    assert not W.feuert({"typ": "prozess_weg", "wert": "Backup.exe", "aktiv": True}, {"prozesse": set()})
+    assert not W.feuert({"typ": "prozess_weg", "wert": "Backup.exe", "aktiv": True}, {})
+    # beide in der UI-Typliste und per hinzufuegen anlegbar
+    assert {"akku_voll", "prozess_weg"} <= set(W.TYPEN)
+
+
 def test_pruefen_mit_cooldown():
     regeln = [{"id": "a", "typ": "cpu", "schwelle": 90, "aktiv": True, "cooldown_min": 30, "letzte": 0}]
     jetzt = 1_000_000.0

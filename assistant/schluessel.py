@@ -96,6 +96,20 @@ PROVIDERS = {
         "url": "https://console.x.ai",
         "prefix": "xai-",
     },
+    "nvidia": {
+        "name": "NVIDIA (Nemotron)",
+        "env": "NVIDIA_API_KEY",
+        "info": "NVIDIAs Nemotron-Modelle (OpenAI-kompatibel), gratis Stufe; Schluessel beginnt mit „nvapi-“",
+        "url": "https://build.nvidia.com",
+        "prefix": "nvapi-",
+    },
+    "ionos": {
+        "name": "IONOS",
+        "env": "IONOS_API_KEY",
+        "info": "IONOS AI Model Hub: offene Modelle (gpt-oss, Llama, Mistral ...), Zugang per Token",
+        "url": "https://docs.ionos.com/cloud/ai/ai-model-hub",
+        "prefix": "",  # IONOS-Token (JWT) hat kein kurzes festes Praefix -> Anbieter ausdruecklich waehlen
+    },
     "ollama": {
         "name": "Ollama (kostenlos, auf deinem PC)",
         "env": "",
@@ -114,7 +128,7 @@ PROVIDERS = {
     },
 }
 
-_KEY = re.compile(r"(?<![A-Za-z0-9_\-])(sk-[A-Za-z0-9_\-]{20,}|gsk_[A-Za-z0-9_\-]{20,}|xai-[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ak_[A-Za-z0-9_\-]{20,})(?![A-Za-z0-9_\-])")
+_KEY = re.compile(r"(?<![A-Za-z0-9_\-])(sk-[A-Za-z0-9_\-]{20,}|gsk_[A-Za-z0-9_\-]{20,}|xai-[A-Za-z0-9_\-]{20,}|nvapi-[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ak_[A-Za-z0-9_\-]{20,})(?![A-Za-z0-9_\-])")
 
 
 def find_key(text: str) -> str | None:
@@ -156,6 +170,8 @@ def provider_for_key(key: str) -> str:
         return "groq"
     if key.startswith("xai-"):
         return "grok"
+    if key.startswith("nvapi-"):
+        return "nvidia"
     # sk-proj-/sk-svcacct-/sk-admin- gibt es nur bei OpenAI. Ein schlichtes "sk-..." ist nicht
     # eindeutig (DeepSeek und alte OpenAI-Schluessel sehen gleich aus) -> DeepSeek als Standard.
     if key.startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
@@ -208,6 +224,10 @@ def key_of(config, provider: str) -> str | None:
         return config.mammouth_api_key
     if provider == "grok":
         return config.grok_api_key
+    if provider == "nvidia":
+        return config.nvidia_api_key
+    if provider == "ionos":
+        return config.ionos_api_key
     return config.deepseek_api_key if provider == "deepseek" else config.anthropic_api_key
 
 
@@ -252,7 +272,9 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                  "openrouter": "openrouter.ai (Gratis-Modelle begrenzt; 10 $ einmalig = mehr Anfragen/Tag)",
                  "groq": "console.groq.com (Gratis-Stufe; fuer mehr die Developer-Stufe)",
                  "mammouth": "mammouth.ai unter \u201eAPI\u201c (Credits aufladen)",
-                 "grok": "console.x.ai (xAI-Guthaben aufladen)"}.get(
+                 "grok": "console.x.ai (xAI-Guthaben aufladen)",
+                 "nvidia": "build.nvidia.com (die Gratis-Stufe ist nach Anfragen begrenzt)",
+                 "ionos": "cloud.ionos.com (AI Model Hub)"}.get(
             provider, "console.anthropic.com unter \u201eBilling\u201c")
         return "balance", (f"Der Schluessel stimmt, aber dein {name}-Guthaben ist leer. Lade auf {where} "
                            "etwas auf - dann geht es sofort weiter.")
@@ -371,6 +393,18 @@ def test_key(config, provider: str, key: str) -> tuple[bool, str, str]:
                             timeout=Timeout(25.0, connect=10.0), max_retries=0)
             client.chat.completions.create(model=config.grok.model, max_tokens=1,
                                            messages=[{"role": "user", "content": "Hi"}])
+        elif provider == "nvidia":
+            from openai import OpenAI, Timeout
+
+            client = OpenAI(api_key=key, base_url=config.nvidia.base_url,
+                            timeout=Timeout(25.0, connect=10.0), max_retries=0)
+            client.models.list()  # kostet nichts und haengt nicht an einer bestimmten Modell-ID
+        elif provider == "ionos":
+            from openai import OpenAI, Timeout
+
+            client = OpenAI(api_key=key, base_url=config.ionos.base_url,
+                            timeout=Timeout(25.0, connect=10.0), max_retries=0)
+            client.models.list()  # kostet nichts und haengt nicht an einer bestimmten Modell-ID
         else:
             import anthropic
 
@@ -409,6 +443,10 @@ def save_key(config, provider: str, key: str) -> Path:
         config.mammouth_api_key = key
     elif provider == "grok":
         config.grok_api_key = key
+    elif provider == "nvidia":
+        config.nvidia_api_key = key
+    elif provider == "ionos":
+        config.ionos_api_key = key
     else:
         config.anthropic_api_key = key
     return path

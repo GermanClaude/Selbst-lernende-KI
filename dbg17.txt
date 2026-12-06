@@ -1,0 +1,56 @@
+445                     return self._json(ctl.zugaenge_zustand())
+446                 if url.path == "/api/waechter":        # Waechter/Ausloeser: Zustand lesen
+447                     return self._json(ctl.waechter_zustand())
+448                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
+449                     return self._json(ctl.blank_zustand())
+450                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
+451                     return self._json(ctl.strata_dienst_zustand())
+452                 if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
+453                     return self._json(ctl.tagesbrief_zustand())
+454                 if url.path == "/api/mail":            # Mail-Client: Konten (ohne Passwort)
+455                     return self._json(ctl.mail_zustand())
+456                 if url.path == "/api/show/plan":       # Show-Modus: Rundgang-Plan + Werkzeugliste + Dauer
+457                     return self._json(ctl.show_plan())
+458                 if url.path == "/api/rollen":          # Themen-Modi-Reiter: alle Rollen + die aktive
+459                     return self._json(ctl.rollen_zustand())
+460                 if url.path == "/api/aktivitaet":      # Aktivitaets-Reiter: Verlauf gefiltert lesen
+461                     typen = [t for t in (query.get("typ") or []) if t]
+462                     seit = (query.get("seit") or [""])[0]
+463                     limit = (query.get("limit") or [""])[0]
+464                     return self._json(ctl.aktivitaet_lesen(
+465                         typen=typen or None,
+466                         seit=(seit or None),
+467                         limit=int(limit) if limit.isdigit() else 300))
+468                 if url.path == "/api/system":          # Status-Deck: CPU/RAM/Akku (billig, zwischengespeichert)
+469                     from ..systemstatus import messen
+470 
+471                     return self._json(messen())
+472                 if url.path == "/api/history":
+473                     return self._json({"messages": ctl.history[-400:]})
+474                 if url.path == "/api/profile":
+475                     return self._json(ctl.profile())
+476                 if url.path == "/api/memory":
+477                     return self._json(ctl.memory_facts())
+478                 if url.path == "/api/skills":
+479                     return self._json(ctl.skills_info())
+480                 if url.path == "/api/tutorial":
+481                     return self._json(ctl.tutorial(ausfuehrlich=(query.get("detail") or [""])[0] == "1"))
+482                 if url.path == "/api/appearance":
+483                     return self._json(ctl.appearance())
+484                 if url.path == "/api/setup":
+485                     return self._json(ctl.setup_info())
+486                 if url.path == "/api/feedback":
+487                     return self._json(ctl.feedback_status())
+488                 if url.path == "/api/premium/uebersicht":   # alle Stufen + Funktionen (aktive hervorgehoben)
+489                     return self._json(ctl.premium_uebersicht())
+490                 if url.path == "/api/konnektoren":           # Katalog + aktive Konnektoren (MCP)
+491                     return self._json(ctl.konnektoren_info())
+492                 if url.path == "/api/bewertungen":
+493                     return self._json(ctl.bewertungen())
+494                 if url.path == "/api/ollama":
+495                     return self._json(ctl.ollama_info())
+496                 if url.path == "/api/kontolos":
+497                     return self._json(ctl.kontolos_info())
+498                 if url.path.startswith("/api/bild/"):
+499                     return self._bild(url.path[len("/api/bild/"):])
+500                 return self._deny(404)

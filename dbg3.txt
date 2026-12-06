@@ -1,0 +1,30 @@
+221 
+222     @property
+223     def url(self) -> str:
+224         return f"http://127.0.0.1:{self.port}/?t={self.token}"
+225 
+226     def start(self) -> None:
+227         self.controller = self._factory(self.hub.broadcast)   # Haupt-Spur: Events ungetaggt (wie bisher)
+228         try:
+229             self.controller.spur = "haupt"
+230             self.controller.spur_name = "Haupt"
+231         except Exception:  # noqa: BLE001 - z.B. ein Test-Dummy ohne diese Felder
+232             pass
+233         self.lanes = {"haupt": self.controller}
+234         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
+235 
+236     def stop(self) -> None:
+237         self.stopping.set()
+238         self.hub.broadcast({"type": "bye"})
+239         for spur in [s for s in getattr(self, "lanes", {}) if s != "haupt"]:
+240             try:
+241                 self.lane_schliessen(spur)
+242             except Exception:  # noqa: BLE001
+243                 pass
+244         try:
+245             self.httpd.shutdown()
+246             self.httpd.server_close()
+247         except Exception:  # noqa: BLE001
+248             pass
+249 
+250     # -- Parallele Chat-Spuren ----------------------------------------------------

@@ -151,4 +151,5 @@ sondern nur ein **begrenztes Nutzungsrecht**.
 ---
 
 *Siehe auch:* [Impressum](IMPRESSUM.md) · [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
-[Datenschutzerklärung](DATENSCHUTZ.md)
+[Datenschutzerklärung](DATENSCHUTZ.md) · [Widerrufsbelehrung](WIDERRUF.md) ·
+[KI-Transparenzhinweis](KI-TRANSPARENZ.md) · [Lizenzen Dritter](DRITTLIZENZEN.md)

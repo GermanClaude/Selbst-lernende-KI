@@ -1,0 +1,31 @@
+110     def __init__(self, controller_factory, host: str = "127.0.0.1", port: int = 0, token: str | None = None,
+111                  hosts: str | set | None = None):
+112         # token: fester Schluessel (Handy-Version: die APK merkt sich die Adresse) - sonst bei jedem Start neu
+113         # hosts: zusaetzlich erlaubte Host-Namen (Cloud: deine Adresse) oder "*" = jeder (dann schuetzt der
+114         #        Schluessel allein - nur fuer die Cloud hinter https, siehe handy_server.run_server).
+115         self.token = token if token and len(token) >= 24 else secrets.token_urlsafe(24)
+116         self.hosts = hosts if hosts == "*" else {h.strip().lower() for h in (hosts or ()) if h.strip()}
+117         self.telegram = None             # Cloud: (geheimer Pfad, Geheimnis, WebhookRelay) - siehe handy_server
+118         self._fehlversuche: dict[str, list[float]] = {}   # Absender -> Zeiten falscher Schluessel
+119         self._fehl_lock = threading.Lock()
+120         self.hub = EventHub()
+121         self.controller = None       # = die Haupt-Spur (Rueckwaertskompatibilitaet)
+122         self.lanes: dict = {}        # spur-id -> Controller (parallele Chat-Spuren)
+123         self._factory = controller_factory
+124         self.httpd = ThreadingHTTPServer((host, port), self._handler_class())
+125         self.httpd.daemon_threads = True
+126         self.port = self.httpd.server_address[1]
+127         self.stopping = threading.Event()
+128 
+129     SPERRE_VERSUCHE = 10      # so viele falsche Schluessel ...
+130     SPERRE_FENSTER = 600.0    # ... in 10 Minuten -> 10 Minuten gesperrt (Raten zwecklos)
+131     MAX_SPUREN = 3            # hoechstens so viele parallele Chat-Spuren (Haupt + 2) - Speicher/Token-Kosten
+132 
+133     # -- Wer darf X-Forwarded-For setzen? -----------------------------------------
+134     # Standard: nur Loopback (lokaler Proxy auf demselben Rechner). In der Cloud (Render & Co.) kommt die
+135     # Anfrage von einer anderen IP - dort traegt man die Proxy-Adressen in NOVA_TRUSTED_PROXIES ein
+136     # (Komma-getrennt, z.B. "10.0.0.0/8,172.16.0.0/12"). "*" = jedem glauben (nur hinter einem Proxy,
+137     # den man selbst kontrolliert - sonst laesst sich die Sperre umgehen).
+138     def _proxy_vertrauenswuerdig(self, ip: str) -> bool:
+139         if not hasattr(self, "_proxy_netze"):
+140             self._proxy_netze = self._proxy_netze_lesen()

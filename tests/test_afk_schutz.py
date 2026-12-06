@@ -20,7 +20,7 @@ def test_kreis_abbruch_nach_genug_wiederholungen():
 
 
 def test_hinweis_aber_kein_abbruch_unter_der_schwelle():
-    s = Sackgasse(aktiv=True)  # schwelle 3, abbruch 8
+    s = Sackgasse(aktiv=True)  # schwelle 2, abbruch 8
     msgs = [s.beobachte("t", {"a": 1}, "r") for _ in range(3)]
     assert s.abbruch is False
     assert msgs[-1] and "Sackgassen-Hinweis" in msgs[-1]

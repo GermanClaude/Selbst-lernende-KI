@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..permissions import Risk
 from .base import Tool, ToolContext
 
 
@@ -98,6 +99,8 @@ class MusikstudioOeffnenTool(Tool):
                 return f"'{name}' habe ich nicht gefunden. Da ist aber: {liste}. Welches soll ich oeffnen?"
         else:
             ziel = gefunden[0]
+        # Ein externes Programm (DAW) starten - wie programm_starten (apps.py) vorher nachfragen.
+        ctx.permissions.require(Risk.MODERATE, f"Musikstudio oeffnen: {ziel[0]}")
         try:
             musikstudio.oeffne(ziel[1])
         except Exception as exc:  # noqa: BLE001

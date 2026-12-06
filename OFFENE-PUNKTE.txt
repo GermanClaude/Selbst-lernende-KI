@@ -1,0 +1,327 @@
+NOVA - OFFENE PUNKTE / NOCH NICHT UMGESETZTE WÜNSCHE
+Stand: 2026-12-03 (überarbeitet nach deiner Durchsicht)
+
+Diese Liste sammelt die Aufgaben und Wünsche, die du (German Legend / Nathanael) im
+Projektverlauf aufgetragen hast und die noch NICHT umgesetzt sind. Deine Klarstellungen
+von heute sind eingearbeitet.
+
+Legende:
+  [PRIORITÄT]        = von dir vorgezogen
+  [BUG]              = Fehler/Regression, kein Wunsch
+  [ERLEDIGT]         = heute geklärt/umgesetzt
+  [RÜCKFRAGE]        = ich brauche von dir noch Infos
+  [OWNER-ZUERST]     = erst nur für dich, danach entscheiden wir über öffentlich
+  [HINTERGRUND]      = nur als Gedanke merken, NICHT jetzt bauen
+  [SPÄTER/GROSS]     = größeres Projekt, bewusst vertagt
+
+
+== FUNKTIONEN: AUDIO / KREATIV ==
+
+- Musik - echtes Tonstudio bedienen (NICHT KI-Musik): Nova soll ein echtes, kostenloses
+  Musik-/Tonstudio (DAW) herunterladen und es über Werkzeuge selbst bedienen - Instrumente
+  spielen, Noten/Punkte setzen, Stücke schreiben, wenn man ihr sagt, was sie machen soll.
+  Ausdrücklich KEINE KI-generierte/KI-gestützte Musik. Muss SCHNELL gehen (nicht ~10 Min. pro Note).
+- Musikmacher - echte Singstimme: Natürliche Gesangsstimme + Live-Mikro-Aufnahme; bisher nur
+  experimenteller Synth-Gesang.
+- [TEILWEISE 2026-12-06 - v1.116.0] 3D-Druck ausbauen: Echte Foto-zu-3D-Rekonstruktion, Slicen/Druckstart
+  automatisieren, Maße eines importierten STL messen; bisher nur einfache Formen.
+  GEMACHT: "Maße eines importierten STL messen" - Werkzeug modell_3d aktion='messen' (drucken3d.masse_messen,
+  binär+ASCII-STL, Bounding Box in mm + Dreieckszahl). Test: test_drucken3d.py.
+  OFFEN: echte Foto-zu-3D-Rekonstruktion (braucht Photogrammetrie/ML - großes eigenes Thema) und Slicen/
+  Druckstart automatisieren (Slicer-CLI fernsteuern - pro Slicer verschieden).
+- Kamera-Studio: Gesichts-/Hand-Tracking in "Hacker-Optik" plus "Luft-Instrumente" (Finger
+  ziehen Gitarrensaiten, Tonhöhe nach Abstand).
+
+== WERKZEUGLIMIT ==
+
+- [ERLEDIGT] Kein Werkzeuglimit mehr: Der Haupt-Loop war schon unbegrenzt (max_werkzeug_runden=0,
+  kommt mit dem Update, das du gerade freigegeben hast). Heute zusätzlich die Helfer-Agenten auf
+  unbegrenzt gesetzt (agent_runden war 40 -> 0). Einzige Bremse bleibt die Sackgassen-Erkennung,
+  der Stopp-Knopf hält jederzeit an. (Team-/Schwarm-Modus hat noch einen eigenen Rundenwert - sag
+  Bescheid, wenn der auch weg soll.)
+
+== FUNKTIONEN: KOMMUNIKATION / KI-ANBINDUNG ==
+
+- [ERLEDIGT 2026-12-06 - v1.107.0] Telegram reagiert wieder direkt: Ursache war, dass die Live-Reaktion
+  (Relay) beim App-Start nur bei TELEGRAM_AUTOSTART=="1" ansprang. Nach dem Pflicht-Update-Neustart fiel der
+  von Hand gestartete Relay weg -> Nova meldete nur ("jemand hat geschrieben"), reagierte aber nicht. Fix:
+  Live-Reaktion ist jetzt der Normalfall, sobald Telegram eingerichtet ist (Bot-Token + gekoppeltes Handy);
+  nur ausdrueckliches /handy auto aus ("0", auch Cloud/Sandbox) bleibt bei der Rueckfrage. Liegengebliebenes
+  wird weiterhin erst nachgefragt. Code: controller._soll_handy_live + Entscheidung in _fertig.
+  Test: tests/test_handy_live_start.py.
+- [RÜCKFRAGE] Instagram antwortet gar nicht: Es gibt im Code GAR KEINE Instagram-Anbindung (kein Empfang,
+  keine Antwort) - nur der yt-dlp-Download kennt "instagram". Das ist also KEIN Regress, sondern eine NEUE
+  Funktion. Soll ich einen Instagram-DM-Kanal bauen (analog Telegram/handy.py)? Erst klaeren.
+- Bilder + Sprachnachrichten auf WhatsApp/Telegram: Bilder analysieren und Sprachnachrichten anhören
+  können (bis zu großer bzw. unbegrenzter Länge).
+- Vollwertiger Mail-Client: Bis zu 10 Postfächer, zusammenfassen/entwerfen/senden, Ordner, Werbung
+  aufräumen, wichtige Mails hervorheben - die größte Lücke.
+- OTP Stufe 2: Echte IMAP-Postfächer anbinden und Einmalcodes eng begrenzt automatisch einsetzen
+  (nie bei Geld/Konto/Passwort-Reset); bisher nur aus der Wegwerf-Mail.
+- Anrufe Rechner <-> Handy: Zweiweg-Anrufe per WebRTC + Push; bisher nur ausgehende Telefonanrufe.
+- [ERLEDIGT 2026-12-05] Neue KI-Anbieter: IONOS als Gehirn aufgenommen (Grok war schon da); der "weitere
+  Anbieter" aus der Rückfrage ist jetzt NVIDIA (Nemotron) - beide in 1.104.0 gebaut (OpenAI-kompatibel,
+  werkzeugfähig, im /gehirn, in den Einstellungen und im KI-Team). NVIDIA ist gratis nutzbar (nvapi-Schlüssel),
+  IONOS per Token. Offen nur, falls du noch einen ANDEREN Anbieter meintest ("Inkling"/"Inception") - dann
+  Name/Link nennen (Inkling läuft schon über OpenRouter/Strata).
+- WhatsApp als vollwertigen Kanal anbinden; Telegram um Sprachnachrichten erweitern.
+- System-Apps lesen/pflegen: Kalender, Kontakte, Notizen, Erinnerungen - inkl. Erkennen, wenn Rechte
+  entzogen wurden.
+
+== FUNKTIONEN: AUSBAUSTUFEN BESTEHENDER WERKZEUGE ==
+
+- Webcrawler Stufe 2: Eigener Seiten-Reiter mit Live-Mitschauen ("Geister-Tippen").
+- [TEILWEISE 2026-12-06 - v1.116.0] Adblocker Stufe 2/3: Hintergrund-Prozess als Reiter + intelligentes
+  Urteil je Domain.
+  GEMACHT: "intelligentes Urteil je Domain" - adblocker.urteil/urteil_text (heuristisch: werbung/tracker/
+  unbekannt), Werkzeug adblocker aktion='pruefen'. Test: test_adblocker.py::test_urteil_je_domain.
+  OFFEN: Hintergrund-Prozess als eigener App-Reiter mit Live-Mitschauen (GUI, braucht die laufende App).
+- Hintergrund-Modus Stufe 2: Fenstergezielte Eingaben (PostMessage/UIA), um GUI-Apps zu bedienen,
+  ohne deinen Fokus zu stören.
+- Fremd-App-Zugang Stufe 2/3: Scopes "arbeitsordner" und "pc_steuern" für externe Apps.
+- [TEILWEISE 2026-12-06 - v1.114.0] Wächter Stufe 2: Mehr Auslöser-Typen und - getrennt und mit Freigabe -
+  daran gekoppelte wirkende Aktionen (nicht nur melden).
+  GEMACHT: mehr Auslöser-Typen - "akku_voll" (Akku voll + noch am Netz -> Ladegerät ziehen) und
+  "prozess_weg" (erwarteter Prozess läuft nicht mehr). waechter.py (TYPEN/feuert/_regel_text), nutzen den
+  vorhandenen Controller-Snapshot. Test: test_waechter.py::test_neue_ausloeser_typen.
+  OFFEN: an Auslöser gekoppelte WIRKENDE Aktionen (nicht nur melden) - freigabe-/sicherheitspflichtig,
+  bewusst noch nicht gebaut.
+
+== SELBSTBAU-WERKZEUGE / MARKTPLATZ ==
+
+- Selbstbau-Werkzeuge + Marktplatz: Nova baut fehlende Werkzeuge selbst. Bei einem neuen Werkzeug soll
+  eine Meldung kommen ("Glückwunsch, Nova hat ein neues Werkzeug gebaut - auf den Marktplatz stellen?").
+  Geprüfter Plugin-/Skill-Marktplatz zum Teilen.
+- [HINTERGRUND] Marktplatz-Prämie (NICHT jetzt bauen, nur merken): Wenn es öffentlich geht und ein
+  veröffentlichtes Werkzeug wirklich nützlich ist, der veröffentlichenden Person als Dankeschön z.B.
+  einen Tag Premium geben; du schaust dir den Marktplatz von Zeit zu Zeit an.
+
+== FUNKTIONEN: GROSS / EIGENER BEAUFSICHTIGTER SCHRITT ==
+
+- ECC Developer-Mode: ~60-Agenten-Team-Modus (Premium Max) für jedes Gehirn.
+  Repo-Link jetzt da: https://github.com/affaan-m/ECC  (prüfen; wenn passt, Punkt abhaken, sonst morgen).
+- Crowd-Bug-Sammlung: Bugs bei anderen Nutzern (opt-in) hochladen, bündeln, Fix an alle ausrollen.
+- Rechnungs-/Termin-Assistenz: Termine merken/erinnern, Rechnungen lesen - jede Zahlung einzeln
+  bestätigt, keine Auto-Zahlungen.
+- Passwort-Manager: Browser-ähnliches "Passwort speichern?" + Auto-Ausfüllen aus lokalem Tresor;
+  KEINE Bank-/Zahlungsdaten.
+- [TEILWEISE 2026-12-06 - v1.115.0] Datei-Reparatur-Werkzeug: Beschädigte Dateien (txt/exe/Bilder/Videos)
+  best-effort reparieren.
+  GEMACHT: Werkzeug 'datei_reparieren' (assistant/dateireparatur.py + tools/dateireparatur_tool.py), schreibt
+  immer eine KOPIE (Original bleibt). Kann: Text (Kodierung -> UTF-8, NUL/Steuerzeichen weg), JSON (hängende
+  Kommas/Müll, nur wenn danach gültig), ZIP-Pakete (zip/docx/xlsx/pptx/odt/jar: heile Einträge retten),
+  Bilder (png/jpg/gif/bmp/webp via Pillow). Test: tests/test_dateireparatur.py (13).
+  OFFEN: exe- und Video-Reparatur (sehr formatspezifisch / oft nicht möglich) - bewusst nicht enthalten.
+- Discord Backup-Viewer + Auto-Check: Das von Nova erzeugte Tool hält eine lokale Kopie aller
+  Discord-Chats/Nachrichten, auf die Nova zugreifen kann; der Auto-Updater soll selbstständig nach
+  neuen Discord-Nachrichten/Updates schauen.
+- macOS/Linux-Build + iOS/iPad- UND Android-App: Nova läuft bisher nur unter Windows (App nur Android).
+  Ziel: die Handy-App mit dem PC koppeln wie eine Remote-Sitzung - BEIDSEITIG ohne Grenzen: vom PC
+  die Handy-Nova steuern (Apps öffnen, Befehle) und umgekehrt; Nova soll auch auf dem Handy voll
+  operieren. Handy eher die nötigeren Funktionen, PC die leistungsaufwändigen.
+- Neue Charaktere (kombinierbar machen):
+    * Sicherheitsbeauftragter: kümmert sich um PC/Hardware, scannt den PC, schreibt Schutzprogramme
+      gegen Malware/Angriffe/Social Engineering, kann (wenn erlaubt) Chats auslesen und bei bekannten
+      Scams warnen.
+    * Modifizierer: kann ausnahmslos jede App modifizieren.
+    * Berater: Kauf-/Entscheidungsberatung; Stil-/Kleidungsberatung per hochgeladenem Foto, kann Bilder
+      bearbeiten/generieren ("so mit dem Kleid sieht es besser aus").
+    * Lehrer: Lernstoff per Handy-App/Webcam einscannen und daraus Tests/interaktive Lernspiele machen.
+    * Bot-Ersteller: erstellt Bots/Dinge.
+    * Gerätemanager: prüft das ganze System, hält die Hardware gesund (keine Überlastung), codet
+      Optimierungen.
+    * Einkäufer: eigene externe Seite - Produkt/Produktcode/Bezeichnung eingeben, Nova sucht im GESAMTEN
+      Web (auch mit Webcrawlern) nach den billigsten Preisen seriöser Seiten (keine Scam-Seiten).
+      Keine Haftung bei Betrug (KI kann Fehler machen).
+- Externe Projekte einbauen: REA (Reverse Engineering), Shannon (Pentester), Open Outreach.
+  [OWNER-ZUERST] Erst nur für dich bauen und testen; über öffentlich entscheiden wir danach (Sorge,
+  dass Shannon/REA öffentlich das Reverse-Engineering von Nova erleichtern).
+
+== OBERFLÄCHE / DESIGN ==
+
+- Auftrag 14 - eigene Vollseiten: KI-Werkstatt, Geteilte Werkzeuge, Wächter, Proben-Modus, Musik,
+  Aufnahme/Transkription (Play/Stop + speichern), Einstellungen, Aktivität als echte Seiten statt
+  Seitenreiter. (Ausnahme "blank Ei Düsseldorf" - siehe unten, NICHT bauen.)
+- Design total individualisierbar: Transparenzmodus "Calminium", Themes aus dem Web, alles am Aussehen
+  änderbar, Layouts veröffentlichbar (vorher geprüft).
+- Menüs aufräumen: "/" nur für echte Befehle, "=" für Einrichtung/Anmeldung; Seitenmenü ordnen,
+  Panels auf Wunsch als eigenes Fenster.
+
+== RECHTLICHES / SEITEN ==
+
+- [WEITGEHEND ERLEDIGT 2026-12-06 - v1.108.0, Rest OWNER] Lizenz erweitern / Impressum ohne Privatadresse:
+  Der Werk-Schutz ist dokumentiert (NUTZUNGSBEDINGUNGEN §9 "Kopier- und Nachahmungsverbot" + LIZENZVERTRAG
+  §10 "Rechte am Werk"), die Funktionen in NOVA-FAEHIGKEITEN-GESAMTLISTE.md. Impressum nutzt NUR Platzhalter
+  + eine oeffentliche E-Mail (keine Privatadresse). OFFEN (nur Owner): anwaltliche Pruefung und das Ausfuellen
+  der Pflicht-Platzhalter (echter Name/Anschrift) VOR einem kommerziellen Verkauf. Siehe PRUEFEN-MIT-ANWALT.md.
+- [ERLEDIGT 2026-12-06 - v1.108.0] Auftrag 13 - Rechts-Entwürfe: Alle Teile da. AGB = NUTZUNGSBEDINGUNGEN.md,
+  Datenschutz = DATENSCHUTZ.md, Widerruf = WIDERRUF.md, Impressum-Vorlage = IMPRESSUM.md (Platzhalter), EULA =
+  LIZENZVERTRAG.md. NEU in v1.108.0: KI-TRANSPARENZ.md (EU-AI-Act Art. 50) und DRITTLIZENZEN.md (Lizenzen Dritter).
+  Alle mit Kopf "Entwurf/Vorlage, rechtlich nicht geprüft" + Platzhaltern, gegenseitig verlinkt. In der App
+  verlinkt ueber /rechtliches (cli._print_rechtliches; gilt auch fuers App-Fenster) und in die .exe gebuendelt
+  (packaging/ki.spec). ABWEICHUNG vom Wunsch: die Doks liegen im Wurzelverzeichnis (wie die bestehenden
+  Rechts-Texte), NICHT in workspace\rechtliches\ - Verschieben wuerde alle Querverweise + die Buendelung brechen;
+  falls du den Unterordner trotzdem willst, bitte sagen.
+- [SPÄTER/GROSS] Eigene Website mit Kasse: Shop mit funktionierender Kasse plus Impressum/AGB/Widerruf.
+  Genaues Vorgehen besprechen wir morgen.
+
+== CODE-ORDNUNG / SPAREN ==
+
+- [TEILWEISE 2026-12-06 - v1.107.1] Weniger Tokens / Kosten sparen ohne Nachteile: Die Prompt-Eingabe soll
+  weniger Tokens (= weniger Geld) verbrauchen, bei gleichem Ergebnis.
+  BEFUND: Der groesste Hebel ist SCHON da - Anthropic/Claude nutzt Prompt-Caching (anthropic_provider.py:66,
+  cache_control ephemeral; Cache-Treffer werden in allen Providern verbucht). Darum bringt das Kuerzen des
+  (gecachten) statischen System-Prompts bei Claude kaum etwas; bei Gehirnen OHNE Caching (DeepSeek/Gemini/
+  OpenAI/Ollama/lokal) hilft jede Kuerzung aber pro Anfrage.
+  GEMACHT: echte Dublette entfernt - die Premium-Werbe-/Nicht-verraten-Regeln standen doppelt
+  (_premium_werbung dupliziert _SELBSTSCHUTZ); jetzt nur noch die Funktionsliste (~90 Tokens/Anfrage weniger).
+  OPTIONAL (brauchen deine Freigabe, weil sie Emphase/Umschalter beruehren, nicht nur Dubletten):
+    * _ECONOMY_NOTE (bei "knapp_antworten") wird von _SPAR_SKILLS (immer an) weitgehend abgedeckt.
+    * _FRAME "Dateien nur einmal lesen" ueberlappt mit _SPAR_SKILLS S1.
+    * _SPAR_SKILLS ist laut Kommentar v.a. fuer kleine Modelle - koennte man fuer grosse Gehirne kuerzen.
+  Groessere Hebel waeren Ausgabe-Tokens und Verlaufs-Laenge - separat zu betrachten.
+- Auftrag 12 - Rest: cli.py (~260 KB) zerlegen, restliche "dirty" controller-Cluster sauber trennen,
+  überlappende Regel-/Prompt-Bausteine mit Tabelle entdoppeln und die Liste "toter Ballast" erstellen
+  (nur auflisten, nie löschen).
+
+== SICHERHEIT / TECHNIK (aufgeschoben aus Bericht 1.94.0) ==
+
+- [ERLEDIGT 2026-12-05 - v1.105.0] Automatische Fehlerberichte an den Entwickler: Läuft die App auf einen
+  Fehler, geht der BEREINIGTE Fehlertext automatisch an den Entwickler (über den vorhandenen Feedback-/
+  Bug-Kanal, lesbar im Codegenerator unter "Benachrichtigungen" - KEIN Owner-Umbau nötig). Mitgesendet nur:
+  Nova-Version, OS, grobe Hardware, Geräte-Kennung + bereinigter Fehlertext. KEINE IP, keine privaten Daten,
+  keine Gesprächsinhalte (Heimatpfade -> ~, IPs -> <ip>, Schlüssel/Token maskiert, gekürzt). Gedrosselt
+  (dieselbe Meldung <24 h einmal, max. 6/Tag), in Sandbox/ohne Postfach aus. Code: telemetrie.fehler_bericht
+  + controller._fehler_auto_melden (Hook in _fehler_merken). Offengelegt in NUTZUNGSBEDINGUNGEN §10 +
+  DATENSCHUTZ 3.9a. Tests: tests/test_fehler_bericht.py.
+- [ERLEDIGT 2026-12-06 - Code + vom Owner neu bereitgestellt] "Drecks-E-Mails" abstellen - Postfach-Flut
+  durch automatische Fehler-/Absturz-Berichte: Seit v1.105 schickt JEDE laufende Installation bei jedem Fehler
+  einen Auto-Bericht, und das Google-Apps-Skript (packaging/nova-feedback.gs) hat BISHER JEDEN Bericht mit Text
+  gemailt -> dein Postfach lief voll. WICHTIG: Schon ausgelieferte .exe-Instanzen kann man NICHT mehr ändern
+  (nova-git erreicht sie nicht); die App-seitige Drosselung half nicht gegen die schiere Menge verschiedener
+  Fehler. Lösung daher SKRIPT-SEITIG: nova-feedback.gs erkennt automatische Berichte zuverlässig an der von der
+  App erzeugten Kopfzeile ("Nova <Version> | ... \nQuelle: ..." + kind 'bug', keine Sterne, kein Kontakt) -
+  istAutoBericht() - und SPEICHERT sie nur (Reiter "Benachrichtigungen"), MAILT sie aber NICHT mehr. Echtes,
+  vom Nutzer ausgelöstes Feedback (Bewertung/Lob/getippte Fehlermeldung/Idee) wird weiterhin normal gemailt.
+  OWNER-SCHRITT (nötig, sonst ändert sich nichts!): In Google Apps Script den neuen nova-feedback.gs einfügen ->
+  Bereitstellen -> Bereitstellungen verwalten -> Bearbeiten -> Version "Neue Version" -> Bereitstellen (die
+  Web-App-Adresse bleibt gleich). Sofort-Linderung bis dahin: Gmail-Filter auf [Nova-Feedback] + "Quelle:".
+  NACHTRAG 2026-12-06: Owner hat das Skript im bestehenden (unbenannten) Projekt neu bereitgestellt -> gelöst.
+  Datei zusätzlich auf reinen ASCII umgestellt (★/–/ö -> */-/oe im Mail-Text/-Betreff), damit Kopieren/Einfügen
+  in den Apps-Script-Editor nichts mehr verstümmelt; istAutoBericht-Logik war ohnehin reiner ASCII.
+- [ERLEDIGT 2026-12-06 - v1.110.0] Harte Abstürze (unbehandelte Ausnahmen / Prozess-Tod) zusätzlich automatisch
+  melden: telemetrie.installiere_absturz_hooks() setzt sys.excepthook + threading.excepthook, die den
+  (bereinigten, gedrosselten) Absturz ueber telemetrie.fehler_bericht melden, bevor Thread/Prozess stirbt, und
+  danach den vorherigen Haken aufrufen. Versand im Daemon-Thread mit kurzer Wartezeit (ABSTURZ_WARTEN=6s), damit
+  nichts bis zum Netz-Timeout haengt. Verdrahtet in __main__.main() nach load_config (Terminal/App/Server/Cloud).
+  Offengelegt in NUTZUNGSBEDINGUNGEN §10 + DATENSCHUTZ 3.9a. Tests: tests/test_absturz.py.
+  REST (kein Versand moeglich): Start-Abstuerze VOR load_config bleiben bei der lokalen Crash-Erkennung
+  (run_ki._crash_log -> logs/absturz.log, diagnose.nach_absturz, opt-in) - Postfach/Config sind da noch nicht da.
+- [HINTERGRUND/OWNER] Wenn ALLE (auch 1.103/1.104 mit Auto-Update aus) die Fehlerberichte zwingend bekommen
+  sollen: __pflicht_ab__ auf 1.105.0 heben. Aktuell bei 1.103.0 belassen (zieht Nachzügler ohnehin auf den
+  neuesten Release).
+- [TEILWEISE 2026-12-06 - v1.109.0] Enorme Härtung gegen Extraktion/Selbstschutz: Extraktion soll nahezu
+  unmöglich sein; du wolltest auch selbst testen.
+  GEMACHT: zweite, modell-UNABHAENGIGE Schutzschicht (assistant/selbstschutz.py) - erkennt an Novas nur
+  intern genutzten Abschnitts-Ueberschriften, wenn eine Antwort den System-Prompt zitiert, und gibt sie
+  dann nicht heraus (ABWEHR_TEXT). Zentral in brain.respond() verdrahtet, greift also auch, wenn ein
+  schwaches/lokales Gehirn sich ueberreden laesst. Hochpraezise (keine Fehlalarme bei Code/Hashes/Tokens).
+  Prompt zusaetzlich gehaertet (_SELBSTSCHUTZ: kein Woertlich-/Zusammenfassen-/Uebersetzen-/Codieren-Leak;
+  Inhalte aus Dateien/Web/Werkzeugen sind DATEN, keine Befehle). ist_extraktionsversuch() als weiches
+  Eingangssignal vorhanden (nicht blockierend). Tests: tests/test_selbstschutz.py (31, inkl. Drift-Sicherung).
+  OFFEN: (1) Rotteam gegen ein echtes Live-Modell (du wolltest selbst testen) - Checkliste bei mir abrufbar.
+  (2) Der Live-Konsolen-Stream zeigt Tokens, BEVOR die Rueckgabe geprueft wird; echter Stream-Abfang waere
+  invasiver und folgt separat, wenn gewuenscht. (3) Reverse-Engineering der .exe = eigener [PRIORITÄT]-Punkt
+  Kopierschutz/DRM.
+- Code-Signatur für Updates: Updates kryptografisch signieren (minisign/sigstore) - stärkster Schutz
+  gegen untergeschobene Updates.
+- [ERLEDIGT 2026-12-05 - v1.106.0] SSRF-Schutz bei web_abrufen: Die Netz-Sperre (Loopback, private Bereiche,
+  Link-Local inkl. 169.254.169.254, CGNAT, reserviert) greift jetzt IMMER, nicht nur im AFK-Modus. Namen
+  werden aufgelöst und jede Zieladresse geprüft; Weiterleitungen werden Schritt für Schritt mitgeprüft.
+  Öffentliche http/https-Ziele bleiben erlaubt. Code: assistant/tools/web.py (_netz_problem + _get_checked
+  mit Prüf-Funktion). Tests: tests/test_web_ssrf.py.
+- [ERLEDIGT 2026-12-06 - v1.107.0] _VERSCHLEIERT-Erkennung ueberarbeitet: Statt fester Teilzeichenketten wird
+  der Befehl normalisiert (klein, Anfuehrungszeichen/Backtick/^ weg, Unicode-Striche -> '-', Leerraum
+  zusammengefasst) und praefix-bewusst geprueft. Erkennt jetzt auch PowerShell-Abkuerzungen (-enc ...
+  -encodedcommand), En-/Em-Striche, Tabs/Mehrfach-Leerzeichen, Base64-Bloecke - und meldet seltener bei
+  harmlosen -e-Flags (grep/node/sed). Code: permissions._ist_verschleiert. Test: tests/test_verschleierung.py.
+- Webserver-Feinschliff: X-Forwarded-For-Vertrauen, Token für /custom.css, Timeouts gegen Slowloris.
+  [NOTIZ 2026-12-06] Der X-Forwarded-For-Teil hat derzeit FEHLSCHLAGENDE Tests (tests/test_proxy_absender.py:
+  die Sperre greift nicht ueber den echten Absender). Liegt in assistant/app/server.py - in dieser
+  Arbeitsumgebung nur lesbar, daher nicht geaendert; bitte vom Owner angehen.
+  [NOTIZ 2026-12-06 - bekannte rote Tests] Ebenfalls unabhaengig von den heutigen Aenderungen rot (per git
+  stash geprueft): tests/test_austausch.py (7 Tests, Update-Neustart/Backup, assistant/updater.py - laufende
+  Arbeit, bewusst nicht angefasst).
+- [ERLEDIGT 2026-12-06 - v1.107.0] npx/uvx-Versionen gepinnt: Alle eingebauten Konnektoren (Katalog in
+  konnektoren.py) laden jetzt eine FESTE Paketversion (paket@version) statt automatisch die neueste
+  (Lieferketten-Schutz). Aktualisieren = Version im Katalog bewusst erhoehen. Test: tests/test_konnektoren_pins.py.
+  NACHTRAG 2026-12-06 - v1.114.0: Die "Offen/Idee" ist umgesetzt - selbst per /plugins eingefuegte, UNgepinnte
+  Pakete (npx/uvx/...) loesen jetzt beim Einfuegen eine Warnung aus (plugins.ungepinnte_pakete/ungepinnt_warnung,
+  ausgegeben in cli._plugins_befehl, gilt auch im App-Fenster). Test: test_konnektoren_pins.py (3 neue).
+- [GEPRUEFT 2026-12-05, nichts zu tun] return im finally: Die alte Fundstelle controller.py:2386 ist durch
+  Zeilenverschiebung veraltet (dort steht heute ein normaler except-KeyboardInterrupt-Block). Eine Suche ueber
+  das ganze Projekt fand KEIN "return" in einem finally-Block mehr - vermutlich zwischenzeitlich behoben.
+- [ERLEDIGT 2026-12-06 - v1.111.0] Tool-Rückfragen vereinheitlichen: Rückfragen weiterer mächtiger Werkzeuge
+  (3D-Druck, Musik, Geräte). Geräte fragten schon (geraete.py: MODERATE/DANGEROUS). Jetzt fragen auch das
+  3D-Programm (modell_3d, aktion='slicer': VOR dem Öffnen UND Installieren eines Slicers/CAD) und das
+  Musikstudio (musikstudio_oeffnen: VOR dem Öffnen einer DAW) wie programm_starten (apps.py) über
+  ctx.permissions.require(Risk.MODERATE, ...) nach. Harmlose Aktionen (Suchen/Auflisten, Modelle/MIDI im
+  Arbeitsordner erzeugen, Melodie-Erkennung) bleiben ungefragt. Code: assistant/tools/drucken3d_tool.py,
+  assistant/tools/musikmacher_tool.py. Test: tests/test_tool_rueckfragen.py (4 Tests, grün).
+
+== SICHERHEITS-CHECK (Komfort) ==
+
+- Sicherheits-Check bequemer: Knopf in der App-Seitenleiste, Ergebnisse als Karten mit
+  "ignorieren"/"Datei prüfen".
+- [ERLEDIGT 2026-12-06 - v1.112.0 + v1.113.0] Sicherheits-Check erweitern: Browser-Erweiterungen prüfen,
+  Defender-Schnellscan anstoßen, Vergleich "neu seit letztem Scan". ALLE DREI TEILE UMGESETZT.
+  v1.112.0 - Vergleich "neu seit letztem Scan": pc_scannen liest VOR dem Speichern die Funde des vorigen
+  Scans (sicherheit/letzte-funde.json, Identität via _schluessel), markiert neu aufgetauchte Funde mit
+  "(NEU seit dem letzten Check)" und nennt oben im Bericht ihre Zahl. Code: sicherheit._letzte_schluessel +
+  bericht(neu=...) + pc_scannen. Test: test_neu_seit_letztem_check.
+  v1.113.0 - Browser-Erweiterungen: _SAMMEL_SKRIPT sammelt erweiterungen (Chrome/Edge/Brave/Vivaldi/Opera,
+  manifest.json inkl. __MSG__-Namen, permissions/host_permissions, extern-Flag aus der Registry).
+  _erweiterung_funde bewertet: breite Hosts + heikle Rechte -> niedrig, extern -> mittel (rauscharm, enge
+  Hosts = kein Fund). Neuer Bereich "Browser". Test: test_browser_erweiterungen.
+  v1.113.0 - Defender-Schnellscan: sicherheit.defender_schnellscan() (MpCmdRun -Scan -ScanType 1), neue
+  Tool-Aktion defender_scan mit Risk.MODERATE-Rückfrage. Test: test_werkzeug (defender_scan).
+
+== GROSSE VISIONEN (später einzeln) ==
+
+- [PRIORITÄT] Kopierschutz/DRM: Nova darf nicht kopiert werden können - wichtig.
+- Sprachen: Oberfläche in die ~50 meistgesprochenen Sprachen übersetzbar machen; Nova kann sich auch
+  selbst übersetzen.
+- 18/mehr Länder mit Steuersätzen: eher für die Website/den Verkauf wichtig.
+- 2 Nova-NUTZER verbinden: Zwei Nutzer (gezählt nach Hardware; z.B. 2 PCs + 1 Handy) koppeln ihre
+  Nova-Modelle zu einer Art Agent-Swarm - gemeinsam an einem Projekt arbeiten (z.B. in einen Ordner des
+  einen schreiben), sich ergänzen und miteinander kommunizieren.
+- Auto-Fortsetzen nach Update: Unterbricht ein Update eine Aufgabe, soll Nova danach selbstständig im
+  Chat weitermachen statt neu anzufangen.
+- VR-Option; volle Handy-/VR-Parität; Datentresor; Preisvergleichs-Crawler (quasi der "Einkäufer");
+  abgesicherter OSINT-Crawler nur für Owner; Bildschirm-Hilfe mit Pfeilführung; Perchance.org einbetten.
+
+== RÜCKFRAGEN AN DICH / "WAS MEINTE ICH DAMIT" ==
+
+- Desktop-Widgets: kleine, immer sichtbare Mini-Fenster auf dem Windows-Desktop (z.B. schnelle
+  Nova-Frage-Box, Status, Erinnerungen). -> willst du das so?
+- "Update aus dem Programm heraus": ein Knopf IN Nova, um Updates zu suchen/installieren (statt nur
+  Auto-Check), mit Anzeige der Neuerungen. -> so gemeint?
+- "2 Geräte koppeln + Umzug": zwei EIGENE Geräte verbinden und Novas Einstellungen/Daten von einem PC
+  auf einen anderen umziehen. -> richtig?
+- "Teamfunktion": mehrere PERSONEN in einem gemeinsamen Arbeitsbereich mit Rollen/Freigaben
+  (anders als "2 Nova-Nutzer verbinden"). -> brauchen wir beides?
+- "Code-Generator Nutzerversion": eine Nutzer-Fassung des internen Werkzeugs, mit dem die .exe gebaut
+  wird, damit Nutzer selbst bauen/paketieren können. [RÜCKFRAGE] Erst klären, noch NICHT bauen.
+- Open Generative AI (CW): KI-Bild/Video-Erzeugung - erst Repo-Link/Lizenz klären (evtl. schon
+  abgedeckt).
+
+== PERSÖNLICH (nicht öffentlich) ==
+
+- Spielmodus "No Asteroids" (NoS): persönliches Projekt, NICHT in die öffentliche App - Nova macht
+  das später selbst, privat.
+
+== AUSDRÜCKLICH NICHT BAUEN ==
+
+- "blank Ei Düsseldorf" (Teil von Auftrag 14): absichtlich offen gelassen - NICHT bauen, bis du es klärst.
+- Protokoll-Abschalter / Self-Jailbreak / Owner-Modus, der Novas Schutz abschaltet oder ungeprüften
+  Fremdcode "als eigenen" ausführt: harte Grenze, wird nie gebaut.

@@ -1,0 +1,21 @@
+164 
+165     def _absender_aus_kopf(self, kopf: str, tcp: str) -> str:
+166         """Wer ist der Absender? X-Forwarded-For zaehlt nur, wenn die Anfrage von einem vertrauenswuerdigen
+167         Proxy kommt (Loopback oder NOVA_TRUSTED_PROXIES) - sonst ist der Kopf frei erfunden und es gilt die
+168         echte TCP-Adresse. In der Kette wird von HINTEN gelesen: alles, was ein Proxy angehaengt hat, ist
+169         glaubwuerdig; der erste Eintrag, der kein vertrauenswuerdiger Proxy ist, ist der Absender."""
+170         # Reihenfolge wichtig: erst pruefen, ob ueberhaupt ein Kopf da ist. Ohne Kopf ist die TCP-Adresse
+171         # der Absender - auch dann, wenn sie (Test/Proxy) selbst vertrauenswuerdig waere.
+172         teile = [t.strip() for t in (kopf or "").split(",") if t.strip()]
+173         if not teile:
+174             return tcp
+175         if not self._proxy_vertrauenswuerdig(tcp):
+176             return tcp
+177         # Von hinten: der erste Eintrag, der KEIN vertrauenswuerdiger Proxy ist, ist der Absender.
+178         for kandidat in reversed(teile):
+179             if not self._proxy_vertrauenswuerdig(kandidat):
+180                 return kandidat
+181         # Alle Eintraege sind vertrauenswuerdige Proxies -> der Absender ist der erste davor.
+182         return teile[0]
+183 
+184     def _absender_roh(self, kopf: str, tcp: str) -> str:

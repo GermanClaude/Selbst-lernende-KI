@@ -1,0 +1,61 @@
+560                     update = json.loads(self.rfile.read(length) or b"{}")
+561                 except ValueError:
+562                     return self._json({"ok": False}, 400)
+563                 self._json({"ok": True})             # sofort quittieren, die Antwort kommt per sendMessage
+564                 relay.einwerfen(update)
+565 
+566             def _vonage_webhook(self, pfad: str) -> None:
+567                 from ..anruf_vonage import webhook_bearbeiten
+568 
+569                 try:
+570                     length = int(self.headers.get("Content-Length") or 0)
+571                 except ValueError:
+572                     length = -1
+573                 if not 0 <= length <= 65536:
+574                     self.close_connection = True
+575                     return self._deny(404)
+576                 try:
+577                     nutzlast = json.loads(self.rfile.read(length) or b"{}") if length else {}
+578                 except ValueError:
+579                     nutzlast = {}
+580                 antwort = webhook_bearbeiten(pfad, nutzlast)
+581                 if antwort is None:
+582                     return self._deny(404)
+583                 return self._send(200, antwort, "application/json")
+584 
+585             def do_POST(self):  # noqa: N802
+586                 url = urlparse(self.path)
+587                 if server.telegram is not None and url.path == server.telegram[0]:
+588                     return self._telegram_webhook()
+589                 if url.path.startswith("/vonage/"):   # laufender Anruf (Cloud) - geschuetzt durch geheimen Pfad
+590                     return self._vonage_webhook(url.path)
+591                 if url.path == "/lizenz/paket":       # Lizenzserver: Paket nur gegen gueltigen Code
+592                     return self._lizenz_paket()
+593                 if url.path == "/api/extern":         # Fremd-App-Zugang (eigener App-Schluessel, NICHT der UI-Token)
+594                     return self._extern_bridge()
+595                 if not self._host_ok() or not self._token_ok({}):
+596                     self.close_connection = True  # Inhalt ungelesen -> nicht weiter auf dieser Verbindung
+597                     return self._deny()
+598                 if url.path == "/api/kamera/bild":
+599                     return self._kamera_bild()
+600                 try:
+601                     length = int(self.headers.get("Content-Length") or 0)
+602                     if length < 0:
+603                         raise ValueError("Content-Length")
+604                     grenze = _MAX_BODY_BILDER if url.path in _GROSSE_ANFRAGEN else _MAX_BODY
+605                     if length > grenze:
+606                         self._verwerfen(length)
+607                         return self._send(413, json.dumps({"ok": False, "error": _ZU_GROSS}, ensure_ascii=False)
+608                                           .encode("utf-8"), "application/json; charset=utf-8",
+609                                           {"Connection": "close"})
+610                     body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+611                 except (ValueError, json.JSONDecodeError):
+612                     self.close_connection = True
+613                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+614                 if not isinstance(body, dict):
+615                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+616                 try:
+617                     return self._post(url, body)
+618                 except (TypeError, ValueError, AttributeError, KeyError) as exc:  # kaputte Anfrage
+619                     return self._json({"ok": False, "error": f"ungueltige Anfrage: {exc}"}, 400)
+620                 except Exception as exc:  # noqa: BLE001 - Antwort statt abgebrochener Verbindung

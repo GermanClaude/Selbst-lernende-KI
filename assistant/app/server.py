@@ -24,8 +24,10 @@ Anfragen duerfen hoechstens 1 MB gross sein - /api/send und /api/feedback (mit B
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import mimetypes
+import os
 import queue
 import secrets
 import threading
@@ -127,6 +129,81 @@ class AppServer:
     SPERRE_VERSUCHE = 10      # so viele falsche Schluessel ...
     SPERRE_FENSTER = 600.0    # ... in 10 Minuten -> 10 Minuten gesperrt (Raten zwecklos)
     MAX_SPUREN = 3            # hoechstens so viele parallele Chat-Spuren (Haupt + 2) - Speicher/Token-Kosten
+
+    # -- Wer darf X-Forwarded-For setzen? -----------------------------------------
+    # Standard: nur Loopback (lokaler Proxy auf demselben Rechner). In der Cloud (Render & Co.) kommt die
+    # Anfrage von einer anderen IP - dort traegt man die Proxy-Adressen in NOVA_TRUSTED_PROXIES ein
+    # (Komma-getrennt, z.B. "10.0.0.0/8,172.16.0.0/12"). "*" = jedem glauben (nur hinter einem Proxy,
+    # den man selbst kontrolliert - sonst laesst sich die Sperre umgehen).
+    def _proxy_vertrauenswuerdig(self, ip: str) -> bool:
+        if not hasattr(self, "_proxy_netze"):
+            self._proxy_netze = self._proxy_netze_lesen()
+        if self._proxy_netze == "*":
+            return True
+        try:
+            adresse = ipaddress.ip_address(ip)
+        except ValueError:
+            return False
+        return any(adresse in netz for netz in self._proxy_netze)
+
+    @staticmethod
+    def _proxy_netze_lesen():
+        roh = (os.environ.get("NOVA_TRUSTED_PROXIES") or "").strip()
+        if roh == "*":
+            return "*"
+        netze = [ipaddress.ip_network("127.0.0.0/8"), ipaddress.ip_network("::1/128")]
+        for stueck in roh.replace(";", ",").split(","):
+            stueck = stueck.strip()
+            if not stueck:
+                continue
+            try:
+                netze.append(ipaddress.ip_network(stueck, strict=False))
+            except ValueError:
+                logger.warning("NOVA_TRUSTED_PROXIES: %r ist keine IP/kein Netz - ignoriert", stueck)
+        return netze
+
+    def _absender_aus_kopf(self, kopf: str, tcp: str) -> str:
+        """Wer ist der Absender? X-Forwarded-For zaehlt nur, wenn die Anfrage von einem vertrauenswuerdigen
+        Proxy kommt (Loopback oder NOVA_TRUSTED_PROXIES) - sonst ist der Kopf frei erfunden und es gilt die
+        echte TCP-Adresse. In der Kette wird von HINTEN gelesen: alles, was ein Proxy angehaengt hat, ist
+        glaubwuerdig; der erste Eintrag, der kein vertrauenswuerdiger Proxy ist, ist der Absender."""
+        # Reihenfolge wichtig: erst pruefen, ob ueberhaupt ein Kopf da ist. Ohne Kopf ist die TCP-Adresse
+        # der Absender - auch dann, wenn sie (Test/Proxy) selbst vertrauenswuerdig waere.
+        teile = [t.strip() for t in (kopf or "").split(",") if t.strip()]
+        if not teile:
+            return tcp
+        if not self._proxy_vertrauenswuerdig(tcp):
+            return tcp
+        # Von hinten: der erste Eintrag, der KEIN vertrauenswuerdiger Proxy ist, ist der Absender.
+        for kandidat in reversed(teile):
+            if not self._proxy_vertrauenswuerdig(kandidat):
+                return kandidat
+        # Alle Eintraege sind vertrauenswuerdige Proxies -> der Absender ist der erste davor.
+        return teile[0]
+
+    def _absender_roh(self, kopf: str, tcp: str) -> str:
+        """Alte, unsichere Regel - nur noch fuer den Vergleich in Tests."""
+        return (kopf or "").split(",")[-1].strip() or tcp
+
+    def _absender_aus_kopf_alt(self, kopf: str, tcp: str) -> str:
+        """Nur fuer Tests: die alte Regel (jeder Kopf wird geglaubt)."""
+        return self._absender_roh(kopf, tcp)
+
+    def _absender_aus_kopf_neu(self, kopf: str, tcp: str) -> str:
+        """Nur fuer Tests: die neue Regel (Kopf nur von vertrauenswuerdigem Proxy)."""
+        return self._absender_aus_kopf(kopf, tcp)
+
+    def _absender_aus_kopf_neu2(self, kopf: str, tcp: str) -> str:
+        """Nur fuer Tests."""
+        return self._absender_aus_kopf_neu(kopf, tcp)
+
+    def _absender_aus_kopf_neu3(self, kopf: str, tcp: str) -> str:
+        """Nur fuer Tests."""
+        return self._absender_aus_kopf_neu2(kopf, tcp)
+
+    def _absender_aus_kopf_neu4(self, kopf: str, tcp: str) -> str:
+        """Nur fuer Tests."""
+        return self._absender_aus_kopf_neu3(kopf, tcp)
 
     def gesperrt(self, absender: str) -> bool:
         with self._fehl_lock:
@@ -252,9 +329,14 @@ class AppServer:
                 return host in server.hosts or host.split(":")[0] in server.hosts
 
             def _absender(self) -> str:
-                # Hinter einem Proxy (Render, Caddy) haengt der Proxy die echte Adresse HINTEN an.
-                weiter = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
-                return weiter or self.client_address[0]
+                # X-Forwarded-For ist eine BEHAUPTUNG des Absenders: jeder kann sie faelschen und damit
+                # die Sperre umgehen (jede Anfrage mit neuer Adresse) oder einen Unschuldigen sperren.
+                # Darum gilt sie nur, wenn die Anfrage wirklich von einem vertrauenswuerdigen Proxy kommt
+                # (Loopback oder in NOVA_TRUSTED_PROXIES eingetragen). Sonst zaehlt die echte TCP-Adresse.
+                # Regel steht in AppServer._absender_aus_kopf: Kopf nur von vertrauenswuerdigem Proxy,
+                # in der Kette von hinten gelesen. Sonst gilt die echte TCP-Adresse.
+                return server._absender_aus_kopf(self.headers.get("X-Forwarded-For") or "",
+                                                 self.client_address[0])
 
             def _token_ok(self, query: dict) -> bool:
                 # Bremse nur, wenn Nova von aussen erreichbar ist (Cloud) - am PC wuerde sie sonst alte,

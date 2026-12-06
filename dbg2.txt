@@ -1,0 +1,16 @@
+205 
+206     def _absender_aus_kopf_neu4(self, kopf: str, tcp: str) -> str:
+207         """Nur fuer Tests."""
+208         return self._absender_aus_kopf_neu3(kopf, tcp)
+209 
+210     def gesperrt(self, absender: str) -> bool:
+211         with self._fehl_lock:
+212             zeiten = [z for z in self._fehlversuche.get(absender, []) if time.monotonic() - z < self.SPERRE_FENSTER]
+213             self._fehlversuche[absender] = zeiten
+214             return len(zeiten) >= self.SPERRE_VERSUCHE
+215 
+216     def fehlversuch(self, absender: str) -> None:
+217         with self._fehl_lock:
+218             if len(self._fehlversuche) > 10000:   # Speicher begrenzen
+219                 self._fehlversuche.clear()
+220             self._fehlversuche.setdefault(absender, []).append(time.monotonic())

@@ -1,0 +1,61 @@
+500                 return self._deny(404)
+501 
+502             def _bild(self, rest: str) -> None:
+503                 """Ein Bild aus einem der beiden Bilder-Ordner - nie ein anderer Pfad, nie SVG."""
+504                 from ..bilder import erkenne_typ
+505                 from ..bildgenerator import DATEINAME_MUSTER
+506 
+507                 kind, _, name = rest.partition("/")
+508                 if kind not in _BILD_ARTEN or not DATEINAME_MUSTER.match(name):
+509                     return self._deny(404)
+510                 ordner = server.controller.bild_ordner(kind, name)
+511                 if ordner is None:
+512                     return self._deny(404)
+513                 try:
+514                     ordner = Path(ordner).resolve()
+515                     pfad = ordner / name
+516                     # Auch ein Verweis (Symlink) im Ordner darf nicht nach draussen zeigen.
+517                     if pfad.resolve().parent != ordner or not pfad.is_file():
+518                         return self._deny(404)
+519                     if pfad.stat().st_size > _MAX_BILD_DATEI:
+520                         return self._deny(404)
+521                     data = pfad.read_bytes()
+522                 except OSError:
+523                     return self._deny(404)
+524                 mime = erkenne_typ(data)  # Typ an den Bytes, nicht am Namen (nie HTML/SVG ausliefern)
+525                 if mime is None:
+526                     return self._deny(415)
+527                 self._send(200, data, mime, {"Content-Disposition": f'inline; filename="{name}"',
+528                                              "Content-Security-Policy": "default-src 'none'; sandbox"})
+529 
+530             def _verwerfen(self, length: int) -> None:
+531                 """Zu grosse Anfrage: den Rest lesen und wegwerfen (sonst haelt die Gegenseite die
+532                 Antwort nie in der Hand) und danach die Verbindung schliessen - die ungelesenen
+533                 Bytes duerfen nie als naechste Anfrage gelten."""
+534                 self.close_connection = True
+535                 if length > _MAX_VERWERFEN:
+536                     return
+537                 try:
+538                     self.connection.settimeout(10)
+539                     rest = length
+540                     while rest > 0:
+541                         stueck = self.rfile.read(min(rest, 1 << 20))
+542                         if not stueck:
+543                             break
+544                         rest -= len(stueck)
+545                 except OSError:
+546                     pass
+547 
+548             def _telegram_webhook(self) -> None:
+549                 """Telegram schickt eine Nachricht (Cloud). Geschuetzt durch geheimen Pfad UND Kopfzeile."""
+550                 _pfad, geheim, relay = server.telegram
+551                 kopf = self.headers.get("X-Telegram-Bot-Api-Secret-Token") or ""
+552                 try:
+553                     length = int(self.headers.get("Content-Length") or 0)
+554                 except ValueError:
+555                     length = -1
+556                 if not hmac.compare_digest(kopf.encode(), geheim.encode()) or not 0 < length <= _MAX_BODY:
+557                     self.close_connection = True
+558                     return self._deny()
+559                 try:
+560                     update = json.loads(self.rfile.read(length) or b"{}")

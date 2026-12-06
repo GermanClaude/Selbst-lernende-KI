@@ -43,6 +43,17 @@ from .controller_oberflaeche import OberflaecheMixin
 
 logger = get_logger()
 
+
+def _soll_handy_live(autostart: str | None, hat_token: bool, hat_chat_id: bool) -> bool:
+    """Beim App-Start die LIVE-Reaktion (Telegram-Relay) starten statt nur der Rueckfrage?
+
+    Normalfall: ja, sobald Telegram eingerichtet ist (Bot-Token + gekoppeltes Handy) - dann holt der Relay
+    Liegengebliebenes ab, fragt nach UND reagiert danach live. Nur ein ausdrueckliches Abschalten bleibt bei
+    der reinen Rueckfrage: /handy auto aus speichert "0", Cloud-Webhook und Sandbox setzen ebenfalls "0".
+    Frueher lief die Live-Reaktion nur bei TELEGRAM_AUTOSTART == "1"; nach dem Pflicht-Update-Neustart fiel
+    der von Hand gestartete Relay dann weg und Nova 'meldete nur, reagierte aber nicht mehr'."""
+    return bool(hat_token) and bool(hat_chat_id) and autostart != "0"
+
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _TOOL_LINE = re.compile(r"^\s*… nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
 _AGENT_TOOL = re.compile(r"^\s*\[Agent (\w+)\] … nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
@@ -78,6 +89,7 @@ COMMANDS = [
     ("/tour2", "Grosse Tour mit Sprachausgabe - erklaert alle Funktionen und Befehle genauer"),
     ("/show", "Nova fuehrt dir live vor, was sie alles kann - als Simulation (fuehrt nichts wirklich aus)"),
     ("/stuetzraeder", "Stuetzraeder an/aus/alles (Vollzugriff)"),
+    ("/rechte", "Rechte-Modus: streng | mittel | alles - wie viel Nova ohne Rueckfrage darf"),
     ("/arbeitsordner waehlen", "Arbeitsordner waehlen - dort legst du Dateien fuer Nova ab"),
     ("/stimme", "Stimme waehlen: gratis oder realistisch"),
     ("/transkript start", "Ton lokal mitschreiben: System + Mikrofon zusammen - bis /transkript stop"),
@@ -92,7 +104,7 @@ COMMANDS = [
     ("/name", "der KI einen anderen Namen geben"),
     ("/sprache", "Stand der Spracheingabe"),
     ("/sprache einrichten", "Spracheingabe installieren"),
-    ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth AI, Grok (xAI), Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
+    ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth AI, Grok (xAI), NVIDIA (Nemotron), IONOS, Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
     ("/ollama", "Ollama: kostenlose KI auf deinem PC (Stand, Modelle laden)"),
     ("/kontolos", "laeuft Nova ganz ohne Anmeldung? (Ollama + AI Horde + Wegwerf-Mail) + naechste Schritte"),
     ("/sprachmodus", "einfach reden, live (frueher Jarvis-Modus)"),
@@ -298,6 +310,18 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.history.append({"role": "notice", "text": text, "level": level})
         self._event({"type": "notice", "level": level, "text": text})
 
+    def _i18n_block(self) -> dict:
+        """Oberflaechen-Sprache fuers Fenster: Code, Schreibrichtung (rtl) und der fertig aufgeloeste
+        Katalog (deutscher Quelltext -> Zielsprache). Das JS schlaegt damit nur noch nach (T(...)),
+        ohne eigene Uebersetzungslogik. Faellt still auf Englisch/leer zurueck."""
+        try:
+            from .. import sprachen
+
+            code = sprachen.aktuelle_sprache(self.config)
+            return {"code": code, "rtl": sprachen.ist_rtl(code), "texte": sprachen.katalog_fuer(code)}
+        except Exception:  # noqa: BLE001
+            return {"code": "en", "rtl": False, "texte": {}}
+
     def state(self) -> dict:
         self._nutzer_start()        # beim Fensterstart den Nachrichten-/Sperr-Check anwerfen
         usage = self.brain.usage
@@ -311,6 +335,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "name": self.config.ki.name,
             "meaning": self.config.ki.bedeutung,
             "version": __version__,
+            "i18n": self._i18n_block(),   # Oberflaechen-Sprache + fertiger Katalog (JS schlaegt nur nach)
             "provider": self.config.active_provider,
             "model": self.config.active_model,
             "model_name": schoen(kurzbeschreibung(self.config)),
@@ -345,6 +370,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                                      "abliteration": "Abliteration AI", "venice": "Venice AI",
                                      "nanogpt": "NanoGPT", "openrouter": "OpenRouter", "groq": "Groq",
                                      "mammouth": "Mammouth AI", "grok": "Grok (xAI)",
+                                     "nvidia": "NVIDIA (Nemotron)", "ionos": "IONOS",
                                      "strata": "Strata (lokal, kostenlos)",
                                      "ollama": "Ollama (kostenlos)"}.get(
                 self.config.active_provider, self.config.active_provider)),
@@ -355,6 +381,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "jarvis_state": self._live.state if self._jarvis_active() else "off",  # fuer ein neu geoeffnetes Fenster
             "jarvis_live": bool(self._jarvis_active() and self._live.ear.live),
             "stuetzraeder": self.training_wheels_state(),
+            "rechte_modus": str(getattr(self.permissions.settings, "rechte_modus", "") or ""),  # streng|mittel|alles|""
             "full_access": bool(self.permissions.settings.allow_full_filesystem),
             "vollzugriff": bool(self.permissions.settings.vollzugriff),
             "autostart": self._autostart_an(),               # startet Nova mit Windows?
@@ -751,6 +778,60 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._state_changed()
         return {"ok": True, "an": bool(an)}
 
+    # -- Benutzername beim Erststart (pseudonym, global eindeutig) -----------------------
+    _BENUTZERNAME_FRAGE = (
+        "Kurz zum Start: Wie moechtest du von Nova genannt werden? Schreib mir einfach einen frei "
+        "erfundenen Benutzernamen (KEIN Klarname) - 3 bis 24 Zeichen, erlaubt sind Buchstaben, Ziffern "
+        "und . _ - . Daran erkennt dich der Entwickler, ohne deinen echten Namen zu kennen."
+    )
+
+    def _braucht_benutzername(self) -> bool:
+        """True, solange beim Erststart noch kein Benutzername gewaehlt ist. In einer Sandbox NIE
+        (Testinstanz, kein echter Nutzer). Ist einmal einer da, wird das gemerkt (kein Platten-Check
+        bei jeder Nachricht mehr)."""
+        if getattr(self, "_benutzername_ok", False):
+            return False
+        try:
+            from .. import benutzername, sandbox
+
+            if sandbox.aktiv() is not None or benutzername.vorhanden(self.config.project_root):
+                self._benutzername_ok = True
+                return False
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _benutzername_aufnehmen(self, text: str) -> None:
+        """Erststart: die erste getippte Nachricht ist der gewuenschte Benutzername. Form + globale
+        Eindeutigkeit beim Server pruefen (hier im Hintergrund, weil Netz), dann lokal speichern und die
+        Pflicht-Eckdaten SOFORT einmal melden, damit der Nutzer gleich in der Uebersicht auftaucht.
+        Bei ungueltigem/vergebenem Namen freundlich um einen anderen bitten (der Erststart laeuft weiter)."""
+        try:
+            from .. import benutzername
+        except Exception:  # noqa: BLE001
+            return
+        root, cfg = self.config.project_root, self.config
+        try:
+            ok, meldung, name = benutzername.waehlen(root, cfg, text)
+        except Exception:  # noqa: BLE001
+            logger.debug("Benutzername waehlen ging nicht", exc_info=True)
+            self._notice("Das hat gerade nicht geklappt - bitte schick den Benutzernamen gleich noch mal.", "info")
+            return
+        if not ok:
+            self._notice(meldung + " Schreib mir bitte einen anderen Benutzernamen.", "info")
+            return
+        self._benutzername_ok = True
+        self._benutzername_wartet = False   # erledigt - ab jetzt gehen Nachrichten wieder an die KI
+        self._notice(f'Alles klar - ich merke mir den Benutzernamen "{name}". Jetzt kann es losgehen: '
+                     "schreib mir einfach.", "info")
+        self._state_changed()
+        try:
+            from .. import telemetrie as T
+
+            T.pflicht_ping(root, cfg)   # sofort melden statt erst beim naechsten Hintergrund-Lauf
+        except Exception:  # noqa: BLE001
+            logger.debug("Pflicht-Ping nach Benutzername ging nicht", exc_info=True)
+
     def _alter_fragen(self) -> bool:
         """Beim ERSTEN Start einmal freiwillig nach dem Alter fragen (fuer altersgerechte Sprache).
         Nicht mehr fragen, wenn schon gefragt wurde oder bereits ein Alter im Profil steht."""
@@ -1069,6 +1150,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 if T.ist_gesperrt(root, cfg):
                     self._gesperrt = True
                     self._notice(self._SPERR_TEXT, "error")
+                T.pflicht_ping(root, cfg)   # Pflicht-Eckdaten (auch ohne /mitteilen) - nicht abschaltbar
                 if T.aktiv(root):
                     if T.ping_faellig(root):
                         T.ping(root, cfg)
@@ -1270,6 +1352,16 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if images and _mask_key(text)[0].startswith("/"):
             return {"ok": False, "error": schoen("Befehle (mit / am Anfang) und Schluessel bitte ohne Bilder "
                                                  "schicken.")}
+        # Erststart: hat startup() nach dem Benutzernamen gefragt (Flag), ist die erste normale Nachricht
+        # (kein Befehl) der gewuenschte Benutzername - sie geht NICHT an die KI, sondern wird geprueft und
+        # gespeichert. Gegengeprueft mit _braucht_benutzername(), falls inzwischen doch schon einer da ist.
+        if (getattr(self, "_benutzername_wartet", False) and not text.startswith("/")
+                and self._braucht_benutzername()):
+            if text:
+                self.run_background(lambda: self._benutzername_aufnehmen(text))
+            else:
+                self._notice(self._BENUTZERNAME_FRAGE, "info")
+            return {"ok": True}
         # die Nachricht ins Aktivitaets-Protokoll (hier, nach den Schluessel-/Befehls-Pruefungen oben,
         # damit nie ein Schluessel oder Generator-Passwort protokolliert wird)
         self._nachricht_protokollieren(text)
@@ -2999,8 +3091,26 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             liste = self.__dict__.setdefault("_fehler", [])
             liste.append({"zeit": time.time(), "quelle": quelle, "text": text, "gesehen": False})
             del liste[:-20]
+        self._fehler_auto_melden(quelle, text)
         if reagieren:
             self._fehler_reaktion(quelle, text)
+
+    def _fehler_auto_melden(self, quelle: str, text: str) -> None:
+        """Schickt den (bereinigten) Fehler automatisch an den Entwickler - Pflicht-Technikdaten
+        (Hardware/OS/Version/Geraete-Kennung) + bereinigter Fehlertext, KEINE IP/privaten Daten. Laeuft
+        im Hintergrund, gedrosselt, und darf die App nie stoeren (siehe telemetrie.fehler_bericht)."""
+        def lauf() -> None:
+            try:
+                from .. import telemetrie as T
+
+                T.fehler_bericht(self.config.project_root, self.config, quelle, text)
+            except Exception:  # noqa: BLE001
+                logger.debug("Auto-Fehlerbericht ging nicht", exc_info=True)
+
+        try:
+            threading.Thread(target=lauf, name="fehler-bericht", daemon=True).start()
+        except Exception:  # noqa: BLE001
+            pass
 
     def _fehler_reaktion(self, quelle: str, text: str) -> None:
         if not self.config.api_key:
@@ -3779,6 +3889,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     logger.warning("Einstellung nicht gespeichert: %s", exc)
             self._state_changed()
             return
+        if name == "rechte_modus":  # 3-Stufen-Regler; die Oberflaeche hat bei mittel/alles schon gewarnt
+            stufe = str(value or "").strip().lower()
+            if stufe in ("streng", "mittel", "alles"):
+                self.set_rechte_modus(stufe)
+            self._state_changed()
+            return
         if name == "autostart":
             # Erststart-Frage ODER Schalter in den Einstellungen - beides laeuft hierueber.
             self.autostart_setzen(bool(value))
@@ -4017,6 +4133,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)
         threading.Thread(target=self._wachwort_beim_start, name="wachwort", daemon=True).start()
+        if self._braucht_benutzername():   # Erststart: einmal freundlich nach dem (pseudonymen) Benutzernamen fragen
+            self._benutzername_wartet = True   # erst jetzt faengt submit() die erste Nachricht als Namen ab
+            self._notice(self._BENUTZERNAME_FRAGE, "info")
         try:
             failed = self.updater.take_install_failure()
         except OSError:
@@ -4039,10 +4158,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._premium_sig = self._premium_signatur()   # Ausgangsstand merken (fuer Fenster-Neustart bei Entzug)
         self._start_premium_watch()   # entzogen/abgelaufen? -> altes Fenster zu, neues auf
         self._start_feedback_watch()  # Nutzungszeit zaehlen, Feedback-Ausgang nachsenden
-        # Nachrichten vom Handy, waehrend Nova aus war: abholen und nachfragen (im Hintergrund - Netz)
-        # Fernzugriff automatisch (/handy auto an) - der holt Liegengebliebenes selbst ab und fragt nach.
-        if (os.environ.get("TELEGRAM_AUTOSTART") == "1" and os.environ.get("TELEGRAM_BOT_TOKEN")
-                and self._handy_chat_id() is not None):
+        # Nachrichten vom Handy, waehrend Nova aus war: abholen und nachfragen (im Hintergrund - Netz).
+        # Ist Telegram eingerichtet (Bot-Token + gekoppeltes Handy), startet NORMAL die Live-Reaktion: der
+        # Relay holt Liegengebliebenes ab, fragt nach UND reagiert danach live. Nur wer den Fernzugriff
+        # ausdruecklich abgeschaltet hat (/handy auto aus -> "0"; Cloud-Webhook und Sandbox ebenso), bekommt
+        # beim Start nur die Rueckfrage. (Frueher nur bei "1" - nach dem Pflicht-Update-Neustart blieb der von
+        # Hand gestartete Relay sonst weg: "meldet nur, reagiert nicht mehr".)
+        if _soll_handy_live(os.environ.get("TELEGRAM_AUTOSTART"), bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
+                            self._handy_chat_id() is not None):
             threading.Thread(target=lambda: self._handy_befehl([]), name="handy-autostart", daemon=True).start()
         else:
             threading.Thread(target=self._handy_beim_start, name="handy-rueckstand", daemon=True).start()

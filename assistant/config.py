@@ -46,6 +46,16 @@ MAMMOUTH_BASE_URL = "https://api.mammouth.ai/v1"
 # ID notfalls unter docs.x.ai; jede per Schluessel erreichbare ID ist erlaubt (eigene Modell-ID eintragbar).
 DEFAULT_GROK_MODEL = "grok-4.7"
 GROK_BASE_URL = "https://api.x.ai/v1"
+# NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel, Adresse https://integrate.api.nvidia.com/v1, Schluessel
+# beginnt mit "nvapi-". Standard ist ein Nemotron-Modell (NVIDIAs eigene, werkzeugfaehige Reihe). NVIDIA
+# aendert den Katalog oefter - jede per Schluessel erreichbare ID ist erlaubt (eigene ID eintragbar).
+DEFAULT_NVIDIA_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+# IONOS AI Model Hub: OpenAI-kompatibel, Adresse https://openai.inference.de-txl.ionos.com/v1, Zugang per
+# Token (aus dem IONOS Token-Manager). Offene Modelle (gpt-oss, Llama, Mistral, Qwen ...); jede per Token
+# erreichbare ID ist erlaubt. Standard: ein starkes, werkzeugfaehiges Modell mit grossem Kontext.
+DEFAULT_IONOS_MODEL = "openai/gpt-oss-120b"
+IONOS_BASE_URL = "https://openai.inference.de-txl.ionos.com/v1"
 DEFAULT_STRATA_MODEL = "qwen3.8-flash-next"
 STRATA_BASE_URL = "http://127.0.0.1:8080/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
@@ -246,6 +256,30 @@ class GrokSettings:
 
 
 @dataclass
+class NvidiaSettings:
+    # NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel. Adresse https://integrate.api.nvidia.com/v1. Modell-ID
+    # frei waehlbar (jede per Schluessel erreichbare ID, z.B. "nvidia/llama-3.3-nemotron-super-49b-v1.5" oder
+    # "nvidia/nemotron-3-super-120b-a12b"); Schluessel beginnt mit "nvapi-". Gratis-Stufe (nach Anfragen begrenzt).
+    model: str = DEFAULT_NVIDIA_MODEL
+    base_url: str = NVIDIA_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
+class IonosSettings:
+    # IONOS AI Model Hub: OpenAI-kompatibel. Adresse https://openai.inference.de-txl.ionos.com/v1. Zugang per
+    # Token (IONOS Token-Manager). Modell-ID frei waehlbar (jede per Token erreichbare ID, z.B.
+    # "openai/gpt-oss-120b", "meta-llama/Llama-3.3-70B-Instruct").
+    model: str = DEFAULT_IONOS_MODEL
+    base_url: str = IONOS_BASE_URL
+    max_tokens: int = 8192
+    temperature: float = 0.7
+    denken: str = "aus"
+
+
+@dataclass
 class StrataSettings:
     # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Konto/Schluessel. Mit 'strata launch'
     # starten; Modell-IDs = Namen der geladenen Modelle. Grosse MoE-Modelle laufen mit wenig VRAM, weil nur
@@ -376,6 +410,14 @@ class PriceSettings:
     grok_input: float = 3.0
     grok_cache_hit: float = 0.75
     grok_output: float = 15.0
+    # NVIDIA NIM: Gratis-Stufe (nach Anfragen begrenzt) - kostet nichts (grobe Schaetzung 0).
+    nvidia_input: float = 0.0
+    nvidia_cache_hit: float = 0.0
+    nvidia_output: float = 0.0
+    # IONOS AI Model Hub: guenstig, je Modell - grobe Mischschaetzung (z.B. gpt-oss-120b).
+    ionos_input: float = 0.15
+    ionos_cache_hit: float = 0.0
+    ionos_output: float = 0.65
     # Strata: laeuft lokal auf deinem PC - kostet nichts.
     strata_input: float = 0.0
     strata_cache_hit: float = 0.0
@@ -406,6 +448,10 @@ class PriceSettings:
             return (self.mammouth_input, self.mammouth_cache_hit, self.mammouth_output)
         if provider == "grok":
             return (self.grok_input, self.grok_cache_hit, self.grok_output)
+        if provider == "nvidia":
+            return (self.nvidia_input, self.nvidia_cache_hit, self.nvidia_output)
+        if provider == "ionos":
+            return (self.ionos_input, self.ionos_cache_hit, self.ionos_output)
         if provider == "strata":
             return (self.strata_input, self.strata_cache_hit, self.strata_output)
         return (self.claude_input, self.claude_cache_hit, self.claude_output)
@@ -637,6 +683,25 @@ class PermissionSettings:
     # Wirkt nur, wenn du Nova ohnehin volle Freiheit gegeben hast (Stuetzraeder "aus" oder "alles").
     # Automatische Starts bleiben im AFK immer gesperrt. false = AFK bleibt vorsichtig (nur Vorschlaege).
     afk_autonom: bool = True
+    # Rechte-Modus: der klare 3-Stufen-Regler, der die vier Schalter oben verstaendlich zusammenfasst
+    # (gesetzt ueber /rechte oder die Oberflaeche). Leer = die alten Einzelschalter gelten wie bisher.
+    #   "streng" = Nova fragt vor JEDEM Schritt nach (auch beim Lesen); sie bleibt im Arbeitsordner.
+    #   "mittel" = Nova arbeitet durch, fragt aber vor dem Loeschen und vor systemkritischen Befehlen
+    #              (Registry, Dienste, Datentraeger, Herunterfahren, Autostart, Zugangsdaten).
+    #   "alles"  = Vollzugriff: Nova fragt NICHTS mehr - auch nicht vor Loeschen/Systemeingriffen. Du
+    #              traegst das Risiko; fuer Schaeden wird keine Haftung uebernommen.
+    # Die Stufe spiegelt sich in safe_mode/auto_confirm/allow_full_filesystem/vollzugriff, damit AFK-Logik
+    # und Anzeige stimmig bleiben. Die HARTEN Sperren (Novas eigene Geheimnisse, Journal/Papierkorb, Schutz
+    # vor eingeschleusten Befehlen/Zugangsdaten-Abgriff) bleiben in JEDER Stufe bestehen.
+    rechte_modus: str = ""
+
+
+@dataclass
+class OberflaecheSettings:
+    # Sprache der App-Oberflaeche als ISO-Code (z.B. "en", "de", "es"). Standard: Englisch.
+    # Eine Sandbox-Nova erbt diese Einstellung von der echten Nova, von der sie gestartet wurde
+    # (sandbox.py kopiert settings.toml und pinnt die Sprache) - sie faellt NICHT auf Englisch zurueck.
+    sprache: str = "en"
 
 
 @dataclass
@@ -663,6 +728,7 @@ class Config:
     persona_extra_text: str = ""
     update: UpdateSettings = field(default_factory=UpdateSettings)
     style: StyleSettings = field(default_factory=StyleSettings)
+    oberflaeche: OberflaecheSettings = field(default_factory=OberflaecheSettings)  # Sprache der App
     about: dict = field(default_factory=dict)  # "Ueber mich" (config/ueber_mich.json)
     provider_auto_switched: str = ""  # eingestelltes Gehirn hatte keinen Schluessel -> gewechselt
     afk: AfkSettings = field(default_factory=AfkSettings)
@@ -691,6 +757,10 @@ class Config:
     mammouth_api_key: str | None = None
     grok: GrokSettings = field(default_factory=GrokSettings)  # Grok (xAI), OpenAI-kompatibel
     grok_api_key: str | None = None
+    nvidia: NvidiaSettings = field(default_factory=NvidiaSettings)  # NVIDIA NIM (Nemotron), OpenAI-kompatibel
+    nvidia_api_key: str | None = None
+    ionos: IonosSettings = field(default_factory=IonosSettings)  # IONOS AI Model Hub, OpenAI-kompatibel
+    ionos_api_key: str | None = None
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
@@ -730,6 +800,10 @@ class Config:
             return self.mammouth.model
         if provider == "grok":
             return self.grok.model
+        if provider == "nvidia":
+            return self.nvidia.model
+        if provider == "ionos":
+            return self.ionos.model
         if provider == "strata":
             return self.strata.model
         return self.claude.model
@@ -759,6 +833,10 @@ class Config:
             return self.mammouth_api_key
         if self.active_provider == "grok":
             return self.grok_api_key
+        if self.active_provider == "nvidia":
+            return self.nvidia_api_key
+        if self.active_provider == "ionos":
+            return self.ionos_api_key
         return self.deepseek_api_key if self.active_provider == "deepseek" else self.anthropic_api_key
 
     @property
@@ -965,6 +1043,8 @@ def load_config(project_root: Path | None = None) -> Config:
     groq = _merge(GroqSettings(), raw.get("groq", {}))
     mammouth = _merge(MammouthSettings(), raw.get("mammouth", {}))
     grok = _merge(GrokSettings(), raw.get("grok", {}))
+    nvidia = _merge(NvidiaSettings(), raw.get("nvidia", {}))
+    ionos = _merge(IonosSettings(), raw.get("ionos", {}))
     strata = _merge(StrataSettings(), raw.get("strata", {}))
     if os.environ.get("KI_MODEL"):
         wanted = (provider.aktiv or "claude").strip().lower() if isinstance(provider.aktiv, str) else "claude"
@@ -990,14 +1070,19 @@ def load_config(project_root: Path | None = None) -> Config:
             mammouth.model = os.environ["KI_MODEL"]
         elif wanted == "grok":
             grok.model = os.environ["KI_MODEL"]
+        elif wanted == "nvidia":
+            nvidia.model = os.environ["KI_MODEL"]
+        elif wanted == "ionos":
+            ionos.model = os.environ["KI_MODEL"]
         elif wanted == "strata":
             strata.model = os.environ["KI_MODEL"]
         else:
             claude.model = os.environ["KI_MODEL"]
     # Abgeschaltete DeepSeek-Namen (deepseek-chat/-reasoner) auf die aktuellen umstellen.
     from .modelle import (normalisiere_abliteration, normalisiere_claude, normalisiere_deepseek,
-                          normalisiere_gemini, normalisiere_grok, normalisiere_groq, normalisiere_nanogpt,
-                          normalisiere_openai, normalisiere_mammouth, normalisiere_openrouter,
+                          normalisiere_gemini, normalisiere_grok, normalisiere_groq, normalisiere_ionos,
+                          normalisiere_nanogpt, normalisiere_nvidia, normalisiere_openai,
+                          normalisiere_mammouth, normalisiere_openrouter,
                           normalisiere_ollama, normalisiere_strata, normalisiere_venice)
 
     normalisiere_deepseek(deepseek, denken_gesetzt="denken" in raw.get("deepseek", {}))
@@ -1012,6 +1097,8 @@ def load_config(project_root: Path | None = None) -> Config:
     normalisiere_groq(groq)
     normalisiere_mammouth(mammouth)
     normalisiere_grok(grok)
+    normalisiere_nvidia(nvidia)
+    normalisiere_ionos(ionos)
     normalisiere_strata(strata)
 
     cfg = Config(
@@ -1035,6 +1122,7 @@ def load_config(project_root: Path | None = None) -> Config:
         settings_file=settings_path,
         update=_merge(UpdateSettings(), raw.get("update", {})),
         style=_merge(StyleSettings(), raw.get("stil", {})),
+        oberflaeche=_merge(OberflaecheSettings(), raw.get("oberflaeche", {})),
         about=_load_about(config_dir / "ueber_mich.json"),
         afk=_merge(AfkSettings(), raw.get("afk", {})),
         bilder=_merge(BilderSettings(), raw.get("bilder", {})),
@@ -1062,6 +1150,10 @@ def load_config(project_root: Path | None = None) -> Config:
         mammouth_api_key=os.environ.get("MAMMOUTH_API_KEY") or None,
         grok=grok,
         grok_api_key=os.environ.get("XAI_API_KEY") or os.environ.get("GROK_API_KEY") or None,
+        nvidia=nvidia,
+        nvidia_api_key=os.environ.get("NVIDIA_API_KEY") or os.environ.get("NVIDIA_NIM_API_KEY") or None,
+        ionos=ionos,
+        ionos_api_key=os.environ.get("IONOS_API_KEY") or os.environ.get("IONOS_TOKEN") or None,
         strata=strata,
         tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
@@ -1081,7 +1173,8 @@ def load_config(project_root: Path | None = None) -> Config:
             "openai": cfg.openai_api_key, "abliteration": cfg.abliteration_api_key,
             "venice": cfg.venice_api_key, "nanogpt": cfg.nanogpt_api_key,
             "openrouter": cfg.openrouter_api_key, "groq": cfg.groq_api_key,
-            "mammouth": cfg.mammouth_api_key, "grok": cfg.grok_api_key}
+            "mammouth": cfg.mammouth_api_key, "grok": cfg.grok_api_key,
+            "nvidia": cfg.nvidia_api_key, "ionos": cfg.ionos_api_key}
     active = cfg.active_provider
     if active not in ("ollama", "strata") and not keys.get(active):
         other = next((name for name, key in keys.items() if key and name != active), None)

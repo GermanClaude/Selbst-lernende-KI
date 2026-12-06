@@ -16,7 +16,7 @@ def test_katalog_hat_eintraege():
 def test_hinzufuegen_ohne_platzhalter(tmp_path):
     assert K.hinzufuegen(tmp_path, "zeit") == "zeit"
     alle = plugins.laden(tmp_path)
-    assert alle["zeit"]["command"] == "uvx" and "mcp-server-time" in alle["zeit"]["args"]
+    assert alle["zeit"]["command"] == "uvx" and any(a.startswith("mcp-server-time@") for a in alle["zeit"]["args"])
 
 
 def test_platzhalter_pflicht(tmp_path):

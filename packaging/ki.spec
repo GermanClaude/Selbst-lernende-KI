@@ -33,6 +33,8 @@ added_files = [
     (str(project_root / "LIZENZVERTRAG.md"), "."),  # fuer /lizenz und /rechtliches
     (str(project_root / "DATENSCHUTZ.md"), "."),  # fuer /datenschutz und /rechtliches
     (str(project_root / "WIDERRUF.md"), "."),  # fuer /rechtliches
+    (str(project_root / "KI-TRANSPARENZ.md"), "."),  # fuer /rechtliches (EU-AI-Act Art. 50)
+    (str(project_root / "DRITTLIZENZEN.md"), "."),  # fuer /rechtliches (Open-Source-Lizenzen)
 ]
 
 # Live-Mitschrift im Jarvis-Modus (Vosk): die DLL liegt im Paketordner.

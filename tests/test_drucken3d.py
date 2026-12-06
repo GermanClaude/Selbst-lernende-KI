@@ -4,9 +4,31 @@ OpenSCAD und der Finder werden ueber Fakes ersetzt; keine 3D-Software noetig.
 """
 from __future__ import annotations
 
+import struct
+
 import pytest
 
 from assistant import drucken3d
+
+# Zwei Dreiecke, die zusammen eine Bounding Box 10 x 20 x 30 (X/Y/Z) aufspannen.
+_TRI = [[(0, 0, 0), (10, 0, 0), (0, 20, 0)], [(0, 0, 30), (10, 20, 30), (0, 0, 0)]]
+
+
+def _bin_stl(dreiecke) -> bytes:
+    roh = b"\x00" * 80 + struct.pack("<I", len(dreiecke))
+    for tri in dreiecke:
+        werte = [0.0, 0.0, 0.0]
+        for v in tri:
+            werte += [float(x) for x in v]
+        roh += struct.pack("<12f", *werte) + b"\x00\x00"
+    return roh
+
+
+def _ascii_stl(dreiecke) -> str:
+    def facet(tri):
+        return "\n".join(["facet normal 0 0 0", "outer loop",
+                          *[f"vertex {x} {y} {z}" for (x, y, z) in tri], "endloop", "endfacet"])
+    return "solid test\n" + "\n".join(facet(t) for t in dreiecke) + "\nendsolid test\n"
 
 
 # -- SCAD-Erzeugung (rein) ---------------------------------------------------
@@ -128,3 +150,48 @@ def test_drucker3d_charakter_existiert():
     c = profil.character("drucker3d")
     assert c is not None
     assert "3d" in c.text.lower() or "modell" in c.text.lower()
+
+
+# -- STL vermessen -----------------------------------------------------------
+
+def test_stl_messen_binaer(tmp_path):
+    p = tmp_path / "teil.stl"
+    p.write_bytes(_bin_stl(_TRI))
+    r = drucken3d.masse_messen(str(p))
+    assert r["ok"] and r["dreiecke"] == 2
+    assert (r["breite"], r["tiefe"], r["hoehe"]) == (10.0, 20.0, 30.0)
+    assert "Breite 10.0" in r["bericht"] and "Hoehe 30.0" in r["bericht"]
+
+
+def test_stl_messen_ascii(tmp_path):
+    p = tmp_path / "ascii.stl"
+    p.write_text(_ascii_stl(_TRI), encoding="utf-8")
+    r = drucken3d.masse_messen(str(p))
+    assert r["ok"] and r["dreiecke"] == 2
+    assert (r["breite"], r["tiefe"], r["hoehe"]) == (10.0, 20.0, 30.0)
+
+
+def test_stl_messen_fehlerfaelle(tmp_path):
+    assert drucken3d.masse_messen(str(tmp_path / "weg.stl"))["ok"] is False      # fehlt
+    leer = tmp_path / "leer.stl"
+    leer.write_bytes(_bin_stl([]))
+    assert drucken3d.masse_messen(str(leer))["ok"] is False                      # keine Dreiecke
+    other = tmp_path / "x.obj"
+    other.write_text("x", encoding="utf-8")
+    assert drucken3d.masse_messen(str(other))["ok"] is False                     # kein STL
+
+
+def test_modell_3d_messen_tool(tmp_path):
+    from assistant.config import load_config
+    from assistant.permissions import PermissionManager
+    from assistant.tools import build_registry
+    from assistant.tools.base import ToolContext
+
+    reg = build_registry(include_computer=False, include_agents=False)
+    (tmp_path / "teil.stl").write_bytes(_bin_stl(_TRI))
+    pm = PermissionManager(load_config().permissions, tmp_path, confirm_fn=lambda m, r: True)
+    ctx = ToolContext(permissions=pm, extra={"config": load_config(tmp_path)})
+    out, err = reg.execute(ctx, "modell_3d", {"aktion": "messen", "quelle": "teil.stl"})
+    assert not err and "Breite 10.0" in out
+    out2, _ = reg.execute(ctx, "modell_3d", {"aktion": "messen", "quelle": ""})
+    assert "brauche ich die Modell-Datei" in out2

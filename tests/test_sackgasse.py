@@ -54,3 +54,33 @@ def test_ergebnis_marke_unterscheidet_inhalte():
 def test_standard_schwelle_ist_klein_aber_nicht_eins():
     assert WIEDERHOLUNGEN >= 2            # ein einzelner Wiederholer ist noch keine Sackgasse
     assert Sackgasse(schwelle=1).schwelle >= 2   # wird auf mindestens 2 angehoben
+
+
+def test_standard_stupst_schon_beim_zweiten_mal():
+    # Master-Wunsch 05.12.2026: "niemals in einem Loop gefangen" - spaetestens beim 2. Mal gegensteuern.
+    assert WIEDERHOLUNGEN == 2
+    s = Sackgasse()                                        # Standard-Schwelle
+    assert s.beobachte("werkzeug", {"x": 1}, "gleich") is None   # 1. Mal
+    hinweis = s.beobachte("werkzeug", {"x": 1}, "gleich")        # 2. Mal -> Sackgasse
+    assert hinweis is not None
+    assert "sackgasse" in hinweis.lower()
+
+
+def test_hinweis_nennt_konkrete_ausweichwege():
+    s = Sackgasse()
+    s.beobachte("w", {}, "gleich")
+    hinweis = s.beobachte("w", {}, "gleich")
+    low = hinweis.lower()
+    assert "wechsle den ansatz" in low
+    assert "anderes werkzeug" in low
+    assert "agenten-fenster" in low          # Ausbruch per Dirigent / mehrere Agenten
+    assert "anderes programm" in low
+
+
+def test_wortlaut_wird_ab_dem_dritten_mal_eindringlicher():
+    s = Sackgasse()
+    s.beobachte("w", {}, "gleich")                         # 1. Mal (noch kein Hinweis)
+    zweites = s.beobachte("w", {}, "gleich")               # 2. Mal
+    drittes = s.beobachte("w", {}, "gleich")               # 3. Mal
+    assert "im kreis" in zweites.lower()
+    assert "offensichtlich nicht" in drittes.lower()

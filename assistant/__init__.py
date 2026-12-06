@@ -13,6 +13,13 @@ Module:
 
 Version: bei jeder Aenderung, die Nutzer bekommen sollen, __version__ erhoehen und
 CHANGELOG.md ergaenzen - daran erkennt der Updater neue Versionen.
+
+__pflicht_ab__: Mindest-Stand fuer ein PFLICHT-Update. Ist dieser Wert gesetzt und die
+installierte Version liegt DARUNTER, holt der Updater das Update auch dann (einmalig, mit
+sichtbarem Hinweis), wenn automatische Updates aus sind oder der Nutzer nicht auf "Jetzt
+pruefen" gedrueckt hat - fuer wichtige Korrekturen, die jeder bekommen MUSS. Leer = nichts
+erzwungen (alles laeuft wie bisher). Ein ausdrueckliches /zurueck (Rollback) bleibt unangetastet.
 """
 
-__version__ = "1.100.0"
+__version__ = "1.116.0"
+__pflicht_ab__ = "1.103.0"

@@ -123,3 +123,102 @@ def test_einwilligung_gefragt_merken(tmp_path):
     assert T.aktiv(tmp_path) is False
     T.setzen(tmp_path, an=True)
     assert T.aktiv(tmp_path) is True
+
+
+# -- Pflicht-Eckdaten (IMMER, auch ohne Opt-in) -------------------------------
+def test_pflicht_ping_sendet_ohne_optin(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "https://script.example/exec")
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    calls = []
+    assert T.aktiv(tmp_path) is False                      # kein Opt-in
+    assert T.pflicht_ping(tmp_path, _cfg(tmp_path), post=lambda u, b: calls.append((u, b))) is True
+    payload = json.loads(calls[-1][1])
+    assert payload["aktion"] == "telemetrie" and payload.get("geheim")
+    assert "benutzername" not in payload and "geraet" not in payload   # alles verschluesselt im 'geheim'-Block
+    # direkt danach nicht mehr faellig (3-Stunden-Deckel)
+    assert T.pflicht_ping(tmp_path, _cfg(tmp_path), post=lambda u, b: calls.append((u, b))) is False
+
+
+def test_pflicht_ping_uebersprungen_bei_optin(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "https://script.example/exec")
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    T.setzen(tmp_path, an=True)          # freiwillige Telemetrie an -> voller Ping deckt den Kern ab
+    gesendet = []
+    assert T.pflicht_ping(tmp_path, _cfg(tmp_path), post=lambda u, b: gesendet.append(b)) is False
+    assert not gesendet
+
+
+def test_pflicht_ping_uebersprungen_in_sandbox(tmp_path, monkeypatch):
+    from assistant import sandbox
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "https://script.example/exec")
+    monkeypatch.setattr(sandbox, "aktiv", lambda: {"system": "Test"})   # DIESE Nova ist eine Sandbox
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    gesendet = []
+    assert T.aktiv(tmp_path) is False                      # kein Opt-in
+    # trotzdem KEIN Pflicht-Ping: eine Testinstanz teilt sich die Geraete-ID, darf nicht als Nutzer zaehlen
+    assert T.pflicht_ping(tmp_path, _cfg(tmp_path), post=lambda u, b: gesendet.append(b)) is False
+    assert not gesendet
+
+
+def test_pflicht_nutzlast_kern_ohne_spitzname(tmp_path, monkeypatch):
+    import assistant.profil as P
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    monkeypatch.setattr(P, "load_about", lambda root: {"anrede": "Chef"})   # Spitzname darf NICHT rein
+    last = T.pflicht_nutzlast(tmp_path, _cfg(tmp_path))
+    assert last["aktion"] == "telemetrie" and last["pflicht"] is True
+    assert last["kennung"] and last["geraet"] and "nutzung_min" in last and "benutzername" in last
+    assert "name" not in last and "flags" not in last     # Spitzname/Markierungen bleiben der Opt-in-Telemetrie
+
+
+def _schreibe_hardware(root, d: dict) -> None:
+    (root / "config").mkdir(parents=True, exist_ok=True)
+    (root / "config" / "hardware.json").write_text(json.dumps(d), encoding="utf-8")
+
+
+def test_hardware_in_pflicht_und_optin(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    monkeypatch.setattr(T, "_cpu_modell", lambda: "AMD Test CPU")   # deterministisch, nicht maschinenabhaengig
+    # Gecachter Steckbrief mit Zusatzfeldern ('zeit', 'seriennr') - nur die groben Eckdaten duerfen raus.
+    _schreibe_hardware(tmp_path, {"gpu": "NVIDIA RTX 4090", "vram_gb": 24.0, "ram_gb": 64.0,
+                                  "kerne": 16, "zeit": 123456.0, "seriennr": "GEHEIM-SN-123"})
+    erwartet = {"gpu": "NVIDIA RTX 4090", "vram_gb": 24.0, "ram_gb": 64.0, "kerne": 16, "cpu": "AMD Test CPU"}
+    kern = T.pflicht_nutzlast(tmp_path, _cfg(tmp_path))["hardware"]
+    assert kern == erwartet
+    assert "seriennr" not in kern and "zeit" not in kern      # keine Seriennummern/IDs, kein Ballast
+    T.setzen(tmp_path, an=True)
+    assert T._nutzlast(tmp_path, _cfg(tmp_path))["hardware"] == erwartet   # auch im Opt-in-Ping
+
+
+def test_hardware_leer_ohne_cache(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    monkeypatch.setattr(T, "_cpu_modell", lambda: "")   # auch der CPU-Read liefert nichts
+    # Kein config/hardware.json -> hardware bleibt leer, es wird NICHTS gemessen (kein Subprozess)
+    assert T.pflicht_nutzlast(tmp_path, _cfg(tmp_path))["hardware"] == {}
+
+
+def test_selbsttest(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(premium, "stufe", lambda root, *a, **k: None)
+    monkeypatch.setattr(geraet, "_spiegel_pfade", lambda: [tmp_path / "m.id"])
+    geraet._cache.clear()
+    monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "")          # keine URL -> klarer Fehler
+    assert T.selbsttest(tmp_path, _cfg(tmp_path))["ok"] is False
+    monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "https://script.example/exec")
+    assert T.selbsttest(tmp_path, _cfg(tmp_path), post=lambda u, b: b'{"ok":true}')["ok"] is True
+    assert T.selbsttest(tmp_path, _cfg(tmp_path), post=lambda u, b: b'{"ok":false}')["ok"] is False

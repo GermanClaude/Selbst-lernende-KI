@@ -80,6 +80,20 @@ def _sandbox_absichern(ordner: Path) -> None:
             pass
 
 
+def _sprache_erben(ordner: Path, config) -> None:
+    """Die Oberflaechensprache der echten Nova in die Sandbox pinnen. Die Sandbox soll in DERSELBEN Sprache
+    laufen wie die Nova, von der aus sie gestartet wurde - NICHT auf Englisch zurueckfallen. settings.toml
+    wird zwar kopiert; falls die echte Nova aber auf dem Standard lief und nichts drinstand, schreiben wir
+    die aufgeloeste Sprache hier ausdruecklich hinein."""
+    try:
+        from . import sprachen
+        from .config import save_setting, toml_string
+
+        save_setting(ordner, "oberflaeche", "sprache", toml_string(sprachen.aktuelle_sprache(config)))
+    except Exception:  # noqa: BLE001 - lieber ohne gepinnte Sprache starten als gar nicht
+        pass
+
+
 def aktiv() -> dict | None:
     """Laeuft DIESE Nova als Sandbox? Dann das Profil, sonst None."""
     roh = os.environ.get("NOVA_SIM_HW", "").strip()
@@ -182,6 +196,7 @@ def starten(config, stufe: str | None, spawn=None, env_setzen=None, auftrag: str
     if q.is_file():
         shutil.copyfile(q, ordner / "config" / "settings.toml")   # Provider-/Stimme-Vorlieben erben
     _sandbox_absichern(ordner)   # ... aber die Rechte HART auf sicher zwingen (erbt NIE Vollzugriff)
+    _sprache_erben(ordner, config)   # Oberflaechensprache der echten Nova uebernehmen (nicht Englisch)
     if auftrag and auftrag.strip():
         (ordner / "data" / "sim_auftrag.txt").write_text(auftrag.strip()[:8000], encoding="utf-8")
     profil = hardware_profil(sid)

@@ -209,6 +209,30 @@ GROK_MODELLE = [
      "preis": (0.2, 0.05, 0.5), "sieht_bilder": False, "denkt": False},
 ]
 
+# NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel, Adresse https://integrate.api.nvidia.com/v1. NVIDIAs
+# eigene Nemotron-Reihe (werkzeugfaehig, teils mit Nachdenken). NVIDIA aendert den Katalog oefter - die IDs
+# hier sind der Stand Ende 2026; jede per Schluessel erreichbare ID ist erlaubt (eigene ID eintragbar).
+# Gratis-Stufe (nach Anfragen begrenzt), darum Preise 0.
+NVIDIA_MODELLE = [
+    {"id": "nvidia/llama-3.3-nemotron-super-49b-v1.5", "name": "Nemotron Super 49B (NVIDIA)", "kurz": "nemotron",
+     "info": "NVIDIAs werkzeugfaehiges Nemotron - stark bei Logik/Code, gratis Stufe - der Standard",
+     "tempo": "schnell", "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": True},
+    {"id": "nvidia/nemotron-3-super-120b-a12b", "name": "Nemotron 3 Super 120B (NVIDIA)", "kurz": "nemotron120",
+     "info": "groesseres, agentenstarkes Nemotron (Planen, Werkzeuge, Code)", "tempo": "schnell",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": True},
+]
+
+# IONOS AI Model Hub: OpenAI-kompatibel, Adresse https://openai.inference.de-txl.ionos.com/v1. Offene Modelle
+# (gpt-oss, Llama, Mistral, Qwen ...); jede per Token erreichbare ID ist erlaubt. Preise grob geschaetzt.
+IONOS_MODELLE = [
+    {"id": "openai/gpt-oss-120b", "name": "GPT-OSS 120B (IONOS)", "kurz": "ionososs",
+     "info": "starkes offenes Modell mit grossem Kontext, werkzeugfaehig - der Standard", "tempo": "schnell",
+     "preis": (0.15, 0.0, 0.65), "sieht_bilder": False, "denkt": False},
+    {"id": "meta-llama/Llama-3.3-70B-Instruct", "name": "Llama 3.3 70B (IONOS)", "kurz": "ionosllama",
+     "info": "vielseitiges Meta-Modell, guenstig", "tempo": "schnell",
+     "preis": (0.10, 0.0, 0.40), "sieht_bilder": False, "denkt": False},
+]
+
 # Strata: lokale Inferenz-Engine (OpenAI-kompatibel), GRATIS, kein Schluessel. Modell-IDs = Namen der
 # geladenen Modelle; jede erreichbare ID ist erlaubt. Standard: qwen3.8-flash-next.
 STRATA_MODELLE = [
@@ -241,7 +265,8 @@ OLLAMA_MODELLE = _ollama_modelle()
 MODELLE = {"claude": CLAUDE_MODELLE, "deepseek": DEEPSEEK_MODELLE, "gemini": GEMINI_MODELLE,
            "openai": OPENAI_MODELLE, "abliteration": ABLITERATION_MODELLE, "venice": VENICE_MODELLE,
            "nanogpt": NANOGPT_MODELLE, "openrouter": OPENROUTER_MODELLE, "groq": GROQ_MODELLE,
-           "mammouth": MAMMOUTH_MODELLE, "grok": GROK_MODELLE, "strata": STRATA_MODELLE,
+           "mammouth": MAMMOUTH_MODELLE, "grok": GROK_MODELLE, "nvidia": NVIDIA_MODELLE,
+           "ionos": IONOS_MODELLE, "strata": STRATA_MODELLE,
            "ollama": OLLAMA_MODELLE}
 
 # Denk-Tiefen: (Wert in settings.toml, Name fuer Menschen, Erklaerung)
@@ -294,6 +319,12 @@ DENKTIEFEN = {
     ],
     "grok": [
         ("aus", "schnell", "antwortet direkt - Grok denkt je nach Modell selbst, ohne Extra-Stufe"),
+    ],
+    "nvidia": [
+        ("aus", "schnell", "antwortet direkt - Nemotron denkt je nach Modell selbst"),
+    ],
+    "ionos": [
+        ("aus", "schnell", "antwortet direkt - je nach gewaehltem IONOS-Modell"),
     ],
     "strata": [
         ("aus", "schnell", "antwortet direkt - laeuft lokal, Tempo je nach PC und Modell"),
@@ -758,6 +789,48 @@ def normalisiere_grok(g) -> None:
         g.temperature = 0.7
 
 
+def normalisiere_nvidia(n) -> None:
+    """Unsinnige Werte aus [nvidia] abfangen. Modell-IDs duerfen frei sein (jede per Schluessel erreichbare
+    NVIDIA-ID, z.B. 'nvidia/llama-3.3-nemotron-super-49b-v1.5'; IDs enthalten '/'). Adresse muss https:// sein."""
+    from .config import DEFAULT_NVIDIA_MODEL, NVIDIA_BASE_URL
+
+    if not isinstance(n.model, str) or not n.model.strip():
+        n.model = DEFAULT_NVIDIA_MODEL
+    n.model = n.model.strip()
+    n.denken = "aus"
+    if not isinstance(n.base_url, str) or not n.base_url.startswith("https://"):
+        n.base_url = NVIDIA_BASE_URL
+    try:
+        n.max_tokens = min(32768, max(512, int(n.max_tokens)))
+    except (TypeError, ValueError):
+        n.max_tokens = 8192
+    try:
+        n.temperature = min(2.0, max(0.0, float(n.temperature)))
+    except (TypeError, ValueError):
+        n.temperature = 0.7
+
+
+def normalisiere_ionos(i) -> None:
+    """Unsinnige Werte aus [ionos] abfangen. Modell-IDs duerfen frei sein (jede per Token erreichbare IONOS-ID,
+    z.B. 'openai/gpt-oss-120b'; IDs enthalten '/'). Adresse muss https:// sein."""
+    from .config import DEFAULT_IONOS_MODEL, IONOS_BASE_URL
+
+    if not isinstance(i.model, str) or not i.model.strip():
+        i.model = DEFAULT_IONOS_MODEL
+    i.model = i.model.strip()
+    i.denken = "aus"
+    if not isinstance(i.base_url, str) or not i.base_url.startswith("https://"):
+        i.base_url = IONOS_BASE_URL
+    try:
+        i.max_tokens = min(32768, max(512, int(i.max_tokens)))
+    except (TypeError, ValueError):
+        i.max_tokens = 8192
+    try:
+        i.temperature = min(2.0, max(0.0, float(i.temperature)))
+    except (TypeError, ValueError):
+        i.temperature = 0.7
+
+
 def normalisiere_mammouth(m) -> None:
     """Unsinnige Werte aus [mammouth] abfangen. Modell-IDs duerfen frei sein (Aggregator - jede ID moeglich,
     z.B. 'claude-opus-5-5', 'gpt-6-luna'). Adresse muss https:// sein."""
@@ -807,7 +880,7 @@ def normalisiere_strata(s) -> None:
 
 
 _EIGENE_MODELLE_OK = {"deepseek", "gemini", "openai", "abliteration", "venice", "nanogpt", "openrouter",
-                      "groq", "mammouth", "grok", "strata"}
+                      "groq", "mammouth", "grok", "nvidia", "ionos", "strata"}
 
 
 def _gueltige_modell_id(model: str) -> bool:
@@ -921,7 +994,8 @@ def waehle(config, provider: str | None = None, model: str | None = None,
 _GEHIRN_NAME = {"claude": "Claude", "deepseek": "DeepSeek", "gemini": "Gemini", "openai": "ChatGPT",
                 "abliteration": "Abliteration AI", "venice": "Venice AI", "nanogpt": "NanoGPT",
                 "openrouter": "OpenRouter", "groq": "Groq", "mammouth": "Mammouth AI",
-                "grok": "Grok (xAI)", "strata": "Strata", "ollama": "Ollama"}
+                "grok": "Grok (xAI)", "nvidia": "NVIDIA (Nemotron)", "ionos": "IONOS",
+                "strata": "Strata", "ollama": "Ollama"}
 
 
 def _ollama_fehlt(config, modell: str, http=None) -> str:

@@ -12,13 +12,15 @@ class AdblockerTool(Tool):
         "Domains erlauben (echte Angebote durchlassen) bzw. wieder sperren. aktion: 'status', 'an' "
         "(Werbe-/Tracker-Domains systemweit blocken), 'aus', 'aktualisieren' (groessere Liste inkl. "
         "Betrug/Phishing), 'erlauben' (wert=Domain -> nie blocken), 'sperren' (wert=Domain -> von der "
-        "Erlaubnisliste nehmen). Wirkt fuer ALLE Programme, braucht Administratorrechte zum Aendern. "
+        "Erlaubnisliste nehmen), 'pruefen' (wert=Domain -> heuristisches Urteil: Werbung/Tracker/unauffaellig, "
+        "nur ein Hinweis). Wirkt fuer ALLE Programme, braucht Administratorrechte zum Aendern. "
         "Blockt KEINE Werbung, die von derselben Domain wie der Inhalt kommt (z.B. YouTube)."
     )
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "description": "status | an | aus | aktualisieren | erlauben | sperren"},
+            "aktion": {"type": "string",
+                       "description": "status | an | aus | aktualisieren | erlauben | sperren | pruefen"},
             "wert": {"type": "string", "description": "bei erlauben/sperren: die Domain, z.B. shop.example"},
         },
         "required": ["aktion"],
@@ -39,6 +41,10 @@ class AdblockerTool(Tool):
             frei = f" Erlaubt (durchgelassen): {', '.join(erlaubt)}." if erlaubt else ""
             return ((f"Adblocker ist AN - {s['anzahl']} Domains werden systemweit geblockt.{frei}")
                     if s["aktiv"] else f"Adblocker ist aus.{frei}")
+        if aktion in ("pruefen", "urteil", "pruefe"):
+            if not (wert or "").strip():
+                return "Bitte eine Domain angeben (wert), z.B. ads.example."
+            return adblocker.urteil_text(wert)
         if aktion in ("erlauben", "sperren"):
             if root is None:
                 return "Kein Projektordner - Erlaubnisliste nicht verfuegbar."

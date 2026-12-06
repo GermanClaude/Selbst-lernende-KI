@@ -2,11 +2,25 @@ plugins {
     id 'com.android.application'
 }
 
-// Version kommt aus dem Workflow (aus assistant/__init__.py), lokal "dev".
+// --- Version ---------------------------------------------------------------
+// Im CI kommt sie aus dem Workflow (aus assistant/__init__.py), lokal "dev"/1.
 def novaVersion = System.getenv("NOVA_VERSION") ?: "dev"
 def novaCode = (System.getenv("NOVA_VERSION_CODE") ?: "1") as Integer
-// Fester Signierschluessel (GitHub-Secret NOVA_KEYSTORE_B64 -> android/nova.keystore). Ohne ihn: Debug-Schluessel.
-def schluessel = rootProject.file("nova.keystore")
+
+// --- Signatur --------------------------------------------------------------
+// Zwei Wege, beide NICHT eingecheckt (siehe .gitignore):
+//   1) Lokal am Build-Rechner: android/keystore.properties (Vorlage: keystore.properties.example).
+//   2) Im CI (GitHub Action): Secret NOVA_KEYSTORE_B64 -> android/nova.keystore, Pass in NOVA_KEYSTORE_PASS.
+// Fehlt beides (z.B. "Handy-App pruefen"), wird mit dem Debug-Schluessel signiert.
+def keystoreProps = rootProject.file("keystore.properties")
+def keystoreDatei = rootProject.file("nova.keystore")
+def ciPass = System.getenv("NOVA_KEYSTORE_PASS")
+
+def props = new java.util.Properties()
+if (keystoreProps.exists()) {
+    keystoreProps.withInputStream { props.load(it) }
+}
+def hatDateiSignatur = keystoreProps.exists() || (keystoreDatei.exists() && ciPass != null)
 
 android {
     namespace 'de.nova.handy'
@@ -21,21 +35,31 @@ android {
     }
 
     signingConfigs {
-        if (schluessel.exists()) {
+        if (hatDateiSignatur) {
             nova {
-                storeFile schluessel
-                storeType "pkcs12"
-                storePassword System.getenv("NOVA_KEYSTORE_PASS")
-                keyAlias "nova"
-                keyPassword System.getenv("NOVA_KEYSTORE_PASS")
+                if (keystoreProps.exists()) {
+                    storeFile rootProject.file(props.getProperty("storeFile", "nova.keystore"))
+                    storeType props.getProperty("storeType", "pkcs12")
+                    storePassword props.getProperty("storePassword")
+                    keyAlias props.getProperty("keyAlias", "nova")
+                    keyPassword props.getProperty("keyPassword", props.getProperty("storePassword"))
+                } else {
+                    storeFile keystoreDatei
+                    storeType "pkcs12"
+                    storePassword ciPass
+                    keyAlias "nova"
+                    keyPassword ciPass
+                }
             }
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig schluessel.exists() ? signingConfigs.nova : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig hatDateiSignatur ? signingConfigs.nova : signingConfigs.debug
         }
     }
 
@@ -43,4 +67,12 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

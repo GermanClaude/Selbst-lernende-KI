@@ -106,6 +106,9 @@ function doGet(e) {
   if (aktion === 'geraete_sperre') {   // signierte Geraete-Sperrliste (die App prueft die Unterschrift selbst)
     return antwort(geraeteSperreHolen());
   }
+  if (aktion === 'name_frei') {        // Erststart: ist dieser Benutzername (als Hash) noch frei?
+    return antwort(nameFrei(e.parameter.nh));
+  }
   return antwort({ok: true, dienst: 'nova-feedback'});
 }
 
@@ -260,6 +263,27 @@ function kennungAus(d) {
   return String(d.install || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
 }
 
+/**
+ * Erkennt AUTOMATISCHE Fehler-/Absturz-Berichte, die die App selbst schickt
+ * (assistant/telemetrie.py: fehler_bericht / melde_absturz). Die kommen als kind 'bug',
+ * aber OHNE Sterne, OHNE Kontakt und mit einem festen Kopf im Text:
+ *     "Nova <Version> | <System> | <Hardware>\nQuelle: <Quelle>\n<Fehlertext>"
+ * Genau diese Struktur kann ein Mensch, der von Hand einen Fehler meldet, nicht tippen -
+ * daran erkennt das Skript sie zuverlaessig, auch bei schon ausgelieferten App-Versionen
+ * (die man nicht mehr aendern kann). Solche Berichte werden nur GESPEICHERT (Reiter
+ * "Benachrichtigungen"), aber NICHT gemailt - sonst flutet jeder Programmfehler aus jeder
+ * laufenden Installation das Postfach. Echtes, vom Nutzer ausgeloestes Feedback (Bewertung,
+ * Lob, getippte Fehlermeldung, Idee) wird weiterhin ganz normal gemailt.
+ */
+function istAutoBericht(d) {
+  if (!d || d.kind !== 'bug') return false;
+  var s = Number(d.stars);
+  if (s >= 1 && s <= 5) return false;                 // echte Bewertung -> kein Auto-Bericht
+  if (String(d.contact || '').trim()) return false;   // Kontakt angegeben -> echtes Feedback
+  var t = String(d.text || '');
+  return /(^|\n)Quelle:\s/.test(t) && /^Nova\s+\d/.test(t.replace(/^\s+/, ''));
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -274,8 +298,22 @@ function doPost(e) {
         d.aktion === 'nutzer' || d.aktion === 'nachricht' || d.aktion === 'geraete_sperre_setzen') {
       return antwort(verwaltung(d));   // signierte Entwickler-Aktionen
     }
-    if (d.aktion === 'telemetrie') {   // Opt-in Nutzer-Ping (unsigniert, wie Feedback) - kein Mailversand
+    if (d.aktion === 'telemetrie') {   // Nutzer-Ping (unsigniert, wie Feedback) - kein Mailversand; deckt Pflicht-Kern UND Opt-in ab (gleiche Form)
       return antwort(telemetrieSpeichern(d));
+    }
+    if (d.aktion === 'name_reservieren') {   // Erststart: Benutzername (als Hash) verbindlich sichern (unter Lock)
+      return antwort(nameReservieren(d.nh, d.geraet));
+    }
+    if (istAutoBericht(d)) {
+      // Automatischer Fehler-/Absturz-Bericht: NUR in die Tabelle (Reiter "Benachrichtigungen"),
+      // NIEMALS per Mail und NICHT aufs Stunden-/Mail-Limit anrechnen. So siehst du die Fehler
+      // weiterhin gebuendelt im Codegenerator, ohne dass dein Postfach volllaeuft.
+      var autoText = String(d.text || '').slice(0, 20000);
+      try {
+        var autoId = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+        bewertungSpeichern(0, false, '', autoText, d, autoId);
+      } catch (ignored) {}
+      return antwort({ok: true, hinweis: 'gespeichert'});
     }
     var cache = CacheService.getScriptCache();
     var zaehler = Number(cache.get('anzahl') || 0);
@@ -301,6 +339,13 @@ function doPost(e) {
     var sterne = Number(d.stars) >= 1 && Number(d.stars) <= 5 ? Math.round(Number(d.stars)) : 0;
     var kontakt = String(d.contact || '').trim().slice(0, 200);
     var text = String(d.text || '').slice(0, 20000);
+    // Ab hier nur noch ECHTES, vom Nutzer ausgeloestes Feedback (automatische Fehler-/Absturz-Berichte
+    // sind oben schon abgefangen und werden nur gespeichert). Leere Rueckmeldung (keine Sterne, kein
+    // Text, kein Bild) NICHT mailen/speichern - schuetzt vor einer Postfach-Flut durch veraltete/
+    // fehlerhafte Clients, die versehentlich leere Feedbacks senden.
+    if (!sterne && !text.trim() && anhaenge.length === 0) {
+      return antwort({ok: true, hinweis: 'leer'});
+    }
     var oeffentlich = d.public === true && sterne > 0;
     var wochenlimit = false;
     if (oeffentlich && kuerzlichOeffentlich(kennungAus(d))) {   // nur einmal pro Woche oeffentlich
@@ -311,13 +356,13 @@ function doPost(e) {
     var name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     var zeilen = [
       'Art: ' + art,
-      'Sterne: ' + (sterne ? new Array(sterne + 1).join('★') + ' (' + sterne + '/5)' : '-'),
+      'Sterne: ' + (sterne ? new Array(sterne + 1).join('*') + ' (' + sterne + '/5)' : '-'),
       'Oeffentlich zeigen: ' + (oeffentlich ? 'ja' + (name ? ' (als "' + name + '")' : ' (ohne Namen)') :
         (wochenlimit ? 'nein (Wochenlimit - diese Woche schon eine oeffentliche Rezension)' : 'nein')),
       'Version: ' + String(d.version || '?').slice(0, 30),
       'System: ' + String(d.os || '?').slice(0, 120),
       'Gehirn: ' + String(d.brain || '?').slice(0, 80),
-      'Anlass: ' + (d.trigger === 'popup' ? 'Nachfrage nach Nutzung' : 'selbst geöffnet'),
+      'Anlass: ' + (d.trigger === 'popup' ? 'Nachfrage nach Nutzung' : 'selbst geoeffnet'),
       'Kontakt: ' + (kontakt || '-'),
       'Bilder: ' + anhaenge.length,
       '',
@@ -331,7 +376,7 @@ function doPost(e) {
     }
     var mail = {
       to: empfaenger(),
-      subject: '[Nova-Feedback] ' + art + (sterne ? ' ' + sterne + '★' : '') + ' – v' + String(d.version || '?').slice(0, 30),
+      subject: '[Nova-Feedback] ' + art + (sterne ? ' ' + sterne + '*' : '') + ' - v' + String(d.version || '?').slice(0, 30),
       body: zeilen.join('\n'),
       name: 'Nova Feedback',
       attachments: anhaenge
@@ -457,6 +502,8 @@ function antwort(objekt) {
 // =====================================================================================
 // Opt-in Nutzer-Uebersicht, Entwickler-Nachrichten (Kundendienst) und Geraete-Sperre.
 // Nutzer-Pings (aktion 'telemetrie') sind UNsigniert (wie Feedback) und landen im Blatt "Nutzer".
+// Das gilt fuer BEIDE Pings in gleicher Form: den verpflichtenden Kern-Ping (jede Installation) und den
+// zusaetzlichen Opt-in-Ping (/mitteilen). Beide stehen hier nur verschluesselt - lesbar erst im Codegenerator.
 // Admin-Aktionen ('nutzer','nachricht','geraete_sperre_setzen') gehen ueber verwaltung() und sind mit
 // dem privaten Entwickler-Schluessel signiert (aktion|id|zeit). Die Geraete-Sperrliste selbst ist ein
 // zusaetzlich signierter Blob (vom Codegenerator) - hier nur gespeichert und ausgeliefert.
@@ -465,6 +512,10 @@ function antwort(objekt) {
 // Tabellen-Link kann Name/Kennung/Markierungen lesen - das geht erst im Codegenerator mit dem privaten Schluessel.
 var NUTZER_SPALTEN = ['Geheim', 'Erstellt'];
 var NACHRICHT_SPALTEN = ['Kennung','Text','Von','Erstellt','ID','Gelesen'];
+// Namen-Blatt: speichert NUR den HASH des Benutzernamens (nie den lesbaren Namen) + Geraete-ID. Dient
+// allein der globalen Eindeutigkeit. Den lesbaren Namen bekommt der Entwickler aus der verschluesselten
+// Telemetrie (Codegenerator), nicht von hier.
+var NAMEN_SPALTEN = ['Hash', 'Geraet', 'Erstellt'];
 
 function mappe() { return blatt().getParent(); }
 
@@ -476,6 +527,37 @@ function _namensblatt(name, spalten) {
 }
 function nutzerSheet()    { return _namensblatt('Nutzer', NUTZER_SPALTEN); }
 function nachrichtSheet() { return _namensblatt('Nachrichten', NACHRICHT_SPALTEN); }
+function namenSheet()     { return _namensblatt('Namen', NAMEN_SPALTEN); }
+
+function _namehash(p) { return String(p || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 64); }
+
+/** Ist dieser Benutzername (als Hash) noch frei? {ok, frei:true/false}. */
+function nameFrei(nh) {
+  nh = _namehash(nh);
+  if (nh.length !== 64) return {ok: false, fehler: 'ungueltig'};
+  var werte = namenSheet().getDataRange().getValues();
+  for (var i = 1; i < werte.length; i++) {
+    if (String(werte[i][0] || '') === nh) return {ok: true, frei: false};
+  }
+  return {ok: true, frei: true};
+}
+
+/** Verbindlich reservieren (im doPost-Lock, also kollisionssicher): {ok, frei}. frei=true = jetzt
+ *  diesem Geraet gesichert (oder schon diesem Geraet); frei=false = gehoert einem ANDEREN Geraet. */
+function nameReservieren(nh, geraet) {
+  nh = _namehash(nh);
+  if (nh.length !== 64) return {ok: false, fehler: 'ungueltig'};
+  geraet = String(geraet || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32);
+  var sheet = namenSheet();
+  var werte = sheet.getDataRange().getValues();
+  for (var i = 1; i < werte.length; i++) {
+    if (String(werte[i][0] || '') === nh) {
+      return {ok: true, frei: String(werte[i][1] || '') === geraet};   // schon vergeben: frei nur fuers eigene Geraet
+    }
+  }
+  sheet.appendRow([nh, geraet, new Date()]);
+  return {ok: true, frei: true};
+}
 
 function telemetrieSpeichern(d) {
   var g = String(d.geheim || '');

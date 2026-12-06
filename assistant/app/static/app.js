@@ -22,6 +22,45 @@
     return e;
   }
 
+  // =====================================================================
+  // Oberflaechen-Sprache (i18n). Der Server liefert in state.i18n einen fertig
+  // aufgeloesten Katalog {deutscher Quelltext -> Zielsprache}; hier wird nur noch
+  // nachgeschlagen (T) und ins DOM uebertragen (applyI18n). Standard ist Englisch;
+  // fuer Deutsch ist der Katalog leer -> der deutsche Quelltext bleibt einfach stehen.
+  // =====================================================================
+  const I18N = { code: 'de', rtl: false, texte: {} };
+  let i18nAngewandt = false;
+
+  /** Deutschen Quelltext in die eingestellte Sprache uebersetzen; {platzhalter} werden aus vars ersetzt. */
+  function T(key, vars) {
+    let s = (key != null) ? String(key) : '';
+    if (I18N.texte && own(I18N.texte, s) && typeof I18N.texte[s] === 'string' && I18N.texte[s]) s = I18N.texte[s];
+    if (vars) for (const k in vars) if (own(vars, k)) s = s.split('{' + k + '}').join(String(vars[k]));
+    return s;
+  }
+
+  /** state.i18n uebernehmen: Katalog merken, Sprache + Schreibrichtung am <html> setzen. */
+  function setI18n(block) {
+    if (!block || typeof block !== 'object') return;
+    I18N.code = String(block.code || 'de');
+    I18N.rtl = !!block.rtl;
+    I18N.texte = (block.texte && typeof block.texte === 'object') ? block.texte : {};
+    const root = document.documentElement;
+    root.setAttribute('lang', I18N.code);
+    root.setAttribute('dir', I18N.rtl ? 'rtl' : 'ltr');
+  }
+
+  /** Als uebersetzbar markierte Stellen ins DOM uebertragen. Der Attributwert ist der deutsche Quelltext
+      (= der Schluessel). data-i18n setzt den Textinhalt (nur bei reinen Textknoten verwenden, sonst werden
+      Kind-Elemente wie Icons geloescht!); die Attribut-Varianten sind immer gefahrlos. */
+  function applyI18n(root) {
+    const w = root || document;
+    w.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = T(el.getAttribute('data-i18n')); });
+    w.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.setAttribute('placeholder', T(el.getAttribute('data-i18n-ph'))); });
+    w.querySelectorAll('[data-i18n-title]').forEach((el) => { el.setAttribute('title', T(el.getAttribute('data-i18n-title'))); });
+    w.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', T(el.getAttribute('data-i18n-aria'))); });
+  }
+
   /** POST mit JSON und Schluessel; liefert immer ein Objekt mit ok. */
   async function post(path, body) {
     try {
@@ -1150,7 +1189,7 @@
   const micBtn = byId('mic-btn');
   const composer = byId('composer');
 
-  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', grok: 'Grok (xAI)', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
+  const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', grok: 'Grok (xAI)', nvidia: 'NVIDIA (Nemotron)', ionos: 'IONOS', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
   const fmtInt = (n) => (Number(n) || 0).toLocaleString('de-DE');
   function fmtEur(v) {
     v = Number(v) || 0;
@@ -1702,7 +1741,7 @@
             feld.addEventListener('change', () => setzen(e, feld.checked));
           } else if (e.typ === 'choice') {
             feld = h('select', 'einst-select');
-            for (const opt of (e.optionen || [])) { const o = document.createElement('option'); o.value = opt; o.textContent = opt; feld.appendChild(o); }
+            for (const opt of (e.optionen || [])) { const o = document.createElement('option'); if (opt && typeof opt === 'object') { o.value = opt.wert; o.textContent = opt.label; } else { o.value = opt; o.textContent = opt; } feld.appendChild(o); }
             feld.value = e.wert != null ? String(e.wert) : '';
             feld.addEventListener('change', () => setzen(e, feld.value));
           } else if (e.typ === 'int') {
@@ -2946,6 +2985,11 @@
   function applyState(s) {
     if (!s || typeof s !== 'object') return;
     state = s;
+    if (s.i18n) {   // Oberflaechen-Sprache: einmal beim Laden anwenden, danach nur bei Sprachwechsel
+      const vorher = I18N.code;
+      setI18n(s.i18n);
+      if (!i18nAngewandt || I18N.code !== vorher) { i18nAngewandt = true; applyI18n(); }
+    }
     updateStatus();   // Statuszeile (u.a. Kraftstufe-Skala) sofort aktualisieren
     const name = kiName();
     const letter = initial();
@@ -2964,7 +3008,7 @@
     byId('sb-meaning').title = meaning;
     for (const a of document.querySelectorAll('.ai-avatar:not([data-own-letter]) > .av-l')) a.textContent = letter;
     setFavicon(letter);
-    input.placeholder = 'Schreib ' + name + ' eine Nachricht …';
+    input.placeholder = T('Schreib {name} eine Nachricht …', { name });
     byId('sb-version').textContent = s.version ? 'Version ' + s.version : '';
     applyPremium(s.premium);
     deck.ausState(s);
@@ -3140,9 +3184,67 @@
     fact('Zugriff', s.full_access ? 'Ganzer PC' : 'Nur Arbeitsordner', s.full_access ? 'bad' : 'good', s.full_access ? 'monitor' : 'folder');
     fact('Rückfragen', val('auto_confirm') ? 'Aus – fragt nicht' : 'An – fragt vorher', val('auto_confirm') ? 'mid' : 'good',
       val('auto_confirm') ? 'zap' : 'checkCircle');
+    renderRechte();
     renderStimme();
     renderFreigaben(s);
     renderKontingent(s);
+  }
+
+  // ---- Rechte-Modus: klarer 3-Stufen-Regler (streng | mittel | alles) ----
+  const RECHTE_BADGE = { streng: 'Streng', mittel: 'Mittel', alles: 'Alles' };
+  function renderRechte() {
+    const card = byId('sec-rechte');
+    if (!card) return;
+    const seg = byId('sec-rechte-seg');
+    if (seg && !seg.dataset.wired) { seg.dataset.wired = '1'; seg.addEventListener('click', onRechteClick); }
+    const has = (typeof state.rechte_modus === 'string');
+    card.hidden = !has;                 // ältere KI ohne das Feld: Karte ausblenden
+    const m = has ? state.rechte_modus : '';
+    const known = m === 'streng' || m === 'mittel' || m === 'alles';
+    card.dataset.modus = known ? m : '';
+    for (const b of card.querySelectorAll('.segctl-btn'))
+      b.setAttribute('aria-checked', b.dataset.rechte === m ? 'true' : 'false');
+    const n = kiName();
+    byId('sec-rechte-badge').textContent = known ? RECHTE_BADGE[m] : 'Klassisch';
+    byId('sec-rechte-text').textContent = known
+      ? (m === 'streng' ? n + ' fragt vor jedem Schritt nach und bleibt im Arbeitsordner.'
+        : m === 'mittel' ? n + ' arbeitet durch, fragt aber vor dem Löschen und bei systemkritischen Befehlen.'
+          : 'Vollzugriff: ' + n + ' fragt nichts mehr. Du trägst das Risiko; keine Haftung für Schäden.')
+      : 'Noch nicht gewählt – es gelten die Einzelschalter unten. Wähle Streng, Mittel oder Alles.';
+  }
+
+  function rechteMittelWarning() {
+    const n = kiName();
+    const body = document.createDocumentFragment();
+    const p = h('p');
+    p.append(n + ' arbeitet dann ohne Rückfrage durch und fragt nur noch vor dem ', h('b', null, 'Löschen'),
+      ' und vor ', h('b', null, 'systemkritischen Befehlen'), ' (Windows/System).');
+    body.append(p);
+    return confirmDialog({
+      cls: 'risk-moderate', icon: 'shield', title: 'Rechte-Modus: Mittel?', risk: 'Weniger Rückfragen',
+      body, ok: 'Ja, Mittel', cancel: 'Abbrechen', kind: 'rechte-mittel',
+    });
+  }
+
+  async function onRechteClick(ev) {
+    const btn = ev.target.closest('.segctl-btn');
+    if (!btn || ended) return;
+    const stufe = btn.dataset.rechte;
+    const cur = (typeof state.rechte_modus === 'string') ? state.rechte_modus : '';
+    if (!stufe || stufe === cur || pendingToggle.rechte_modus) return;
+    pendingToggle.rechte_modus = true;
+    let ok = true;
+    if (stufe === 'alles') ok = await vollzugriffWarning();        // volle Warnung + Haftungshinweis
+    else if (stufe === 'mittel') ok = await rechteMittelWarning();
+    if (!ok || ended) { pendingToggle.rechte_modus = false; renderRechte(); return; }
+    const r = await post('/api/toggle', { name: 'rechte_modus', value: stufe });
+    pendingToggle.rechte_modus = false;
+    if (r.ok && r.state) applyState(r.state);
+    else { renderRechte(); if (!r.ok) toast(r.error || 'Die Einstellung konnte nicht geändert werden.', 'error'); return; }
+    toast(stufe === 'streng' ? 'Rechte-Modus: Streng – ich frage vor jedem Schritt nach.'
+      : stufe === 'mittel' ? 'Rechte-Modus: Mittel – ich frage nur vor Löschen und Systemeingriffen.'
+        : 'Rechte-Modus: Alles – ich frage nichts mehr. Du trägst das Risiko.',
+      stufe === 'alles' ? 'info' : 'ok', 4200);
   }
 
   // ---- Freigaben auf Zeit (P2.1) / Kosten-Warnung (P2.3) / Protokoll (P1.4) ----
@@ -8528,9 +8630,12 @@
       li.append(icon(ic), h('span', null, t));
       caps.append(li);
     }
+    const haftung = h('p', 'cd-note');
+    haftung.append(icon('shieldOff'), h('span', null, 'Du trägst das Risiko: für Schäden wird keine '
+      + 'Haftung übernommen. Löschen bleibt über Papierkorb/Journal wiederherstellbar.'));
     const note = h('p', 'cd-note');
     note.append(icon('shield'), h('span', null, 'Wenn du weg bist (AFK), bleibt ' + n + ' trotzdem vorsichtig.'));
-    body.append(p, caps, note);
+    body.append(p, caps, haftung, note);
     return confirmDialog({
       cls: 'risk-wheels', icon: 'shieldOff', title: 'Vollzugriff geben?', risk: 'Wirklich alles, ohne Netz',
       body, ok: 'Vollzugriff geben', cancel: 'Abbrechen', kind: 'vollzugriff-on',
@@ -9701,13 +9806,15 @@
     { id: 'nanogpt', name: 'NanoGPT', info: 'unzensiert, sieht Bilder – Zahlung per Google Pay oder Karte', url: 'https://nano-gpt.com/api' },
     { id: 'mammouth', name: 'Mammouth AI', info: 'ein Schlüssel, viele Modelle (Claude, GPT, Gemini, DeepSeek, Grok, Kimi, Mistral …)', url: 'https://mammouth.ai/app/account/settings/api' },
     { id: 'grok', name: 'Grok (xAI)', info: 'die Grok-Modelle von xAI (OpenAI-kompatibel); Schlüssel beginnt mit „xai-“', url: 'https://console.x.ai' },
+    { id: 'nvidia', name: 'NVIDIA (Nemotron)', info: 'NVIDIAs Nemotron-Modelle (OpenAI-kompatibel), gratis Stufe; Schlüssel beginnt mit „nvapi-“', url: 'https://build.nvidia.com' },
+    { id: 'ionos', name: 'IONOS', info: 'IONOS AI Model Hub: offene Modelle (gpt-oss, Llama, Mistral …), Zugang per Token', url: 'https://docs.ionos.com/cloud/ai/ai-model-hub' },
     { id: 'strata', name: 'Strata (kostenlos, auf deinem PC)', info: 'lokale KI-Engine – gratis, ohne Schlüssel; große Modelle mit wenig VRAM. Installieren, dann „strata launch“.',
       url: 'https://github.com/Niko1221/Strata', needsKey: false },
     { id: 'ollama', name: 'Ollama (kostenlos, auf deinem PC)', info: 'kostenlos, läuft auf deinem PC – ohne Schlüssel, ohne Internet',
       url: HL.OLLAMA_DOWNLOAD, needsKey: false },
   ];
-  const SU_TOPUP = { deepseek: 'https://platform.deepseek.com/top_up', claude: 'https://console.anthropic.com/settings/billing', gemini: 'https://aistudio.google.com/apikey', openai: 'https://platform.openai.com/settings/organization/billing', abliteration: 'https://abliteration.ai', venice: 'https://venice.ai/settings/billing', nanogpt: 'https://nano-gpt.com', grok: 'https://console.x.ai' };
-  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', mammouth: 'sparkles', grok: 'zap', strata: 'monitor', ollama: 'monitor' };
+  const SU_TOPUP = { deepseek: 'https://platform.deepseek.com/top_up', claude: 'https://console.anthropic.com/settings/billing', gemini: 'https://aistudio.google.com/apikey', openai: 'https://platform.openai.com/settings/organization/billing', abliteration: 'https://abliteration.ai', venice: 'https://venice.ai/settings/billing', nanogpt: 'https://nano-gpt.com', grok: 'https://console.x.ai', nvidia: 'https://build.nvidia.com', ionos: 'https://cloud.ionos.com' };
+  const SU_ICON = { deepseek: 'zap', claude: 'sparkles', gemini: 'star', openai: 'sparkles', abliteration: 'shieldOff', venice: 'shieldOff', nanogpt: 'shieldOff', openrouter: 'zap', groq: 'zap', mammouth: 'sparkles', grok: 'zap', nvidia: 'zap', ionos: 'zap', strata: 'monitor', ollama: 'monitor' };
   const su = {
     where: '',          // '' | 'modal' | 'pane'
     welcome: false, data: null, sel: '', loading: false, gen: 0, reqGen: 0, checking: false, result: null,
@@ -9773,7 +9880,7 @@
   /** Ohne Antwort vom Server: die beiden bekannten Gehirne (aus dem Zustand). */
   function fallbackSetup() {
     const low = String(state.provider || '').toLowerCase();
-    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' || low === 'mammouth' || low === 'grok' ? low : 'claude';
+    const cur = low === 'deepseek' || low === 'ollama' || low === 'strata' || low === 'gemini' || low === 'openai' || low === 'abliteration' || low === 'venice' || low === 'nanogpt' || low === 'openrouter' || low === 'groq' || low === 'mammouth' || low === 'grok' || low === 'nvidia' || low === 'ionos' ? low : 'claude';
     return {
       provider: cur,
       providers: SU_FALLBACK.map((p) => Object.assign({ needsKey: true }, p, {
@@ -10288,6 +10395,8 @@
     else if (p.id === 'openrouter') li('Erstelle unter ', b('openrouter.ai/keys'), ' einen Schlüssel (beginnt mit „sk-or-“). Gratis-Modelle sind nach ANFRAGEN pro Tag begrenzt (50, bzw. 1000 nach einmaligem 10-$-Kauf) – kein fester Token-Topf. Füge den Schlüssel hier ein, während OpenRouter ausgewählt ist.');
     else if (p.id === 'groq') li('Erstelle unter ', b('console.groq.com/keys'), ' einen Schlüssel (beginnt mit „gsk_“). Groq ist gratis, sehr schnell und nutzt Werkzeuge. Füge ihn hier ein, während Groq ausgewählt ist.');
     else if (p.id === 'grok') li('Erstelle unter ', b('console.x.ai'), ' einen Schlüssel (beginnt mit „xai-“) und lade bei xAI etwas Guthaben auf. Standard-Modell ist grok-4.7; günstiger geht grok-4.3. Füge den Schlüssel hier ein, während Grok ausgewählt ist.');
+    else if (p.id === 'nvidia') li('Erstelle unter ', b('build.nvidia.com'), ' einen Schlüssel (beginnt mit „nvapi-“). NVIDIAs Nemotron-Modelle sind gratis nutzbar (nach Anfragen begrenzt) und werkzeugfähig. Standard ist nemotron-super-49b. Füge den Schlüssel hier ein, während NVIDIA ausgewählt ist.');
+    else if (p.id === 'ionos') li('Erstelle im ', b('IONOS Token-Manager'), ' (Data Center Designer → Management) einen Token und füge ihn hier ein, während IONOS ausgewählt ist. Offene Modelle wie gpt-oss-120b oder Llama; der Token hat kein festes Präfix.');
     else if (p.id === 'nanogpt') li('Erstelle unter ', b('nano-gpt.com → API'), ' einen Schlüssel und lade Guthaben auf – das geht ', b('per Google Pay oder Karte (Stripe)'), ' oder Krypto, kein Krypto-Zwang (erste Kartenzahlung ab 1 $, danach ab 5 $). Der Schlüssel hat kein festes Präfix – füge ihn hier ein, während NanoGPT ausgewählt ist.');
     else if (p.id === 'claude') li('Guthaben (Credits) lädst du unter ', b('„Billing“'), ' auf.');
   }
@@ -10452,7 +10561,7 @@
   function suDetect() {
     const v = suInput.value.trim();
     if (v.length < 20 || !su.data) return;
-    const want = /^sk-ant-/.test(v) ? 'claude' : /^(AQ\.|AIza)/.test(v) ? 'gemini' : /^ak_/.test(v) ? 'abliteration' : /^sk-(proj|svcacct|admin)-/.test(v) ? 'openai' : /^sk-or-/.test(v) ? 'openrouter' : /^gsk_/.test(v) ? 'groq' : /^xai-/.test(v) ? 'grok' : /^sk-/.test(v) ? 'deepseek' : '';
+    const want = /^sk-ant-/.test(v) ? 'claude' : /^(AQ\.|AIza)/.test(v) ? 'gemini' : /^ak_/.test(v) ? 'abliteration' : /^sk-(proj|svcacct|admin)-/.test(v) ? 'openai' : /^sk-or-/.test(v) ? 'openrouter' : /^gsk_/.test(v) ? 'groq' : /^xai-/.test(v) ? 'grok' : /^nvapi-/.test(v) ? 'nvidia' : /^sk-/.test(v) ? 'deepseek' : '';
     const p = want && su.data.providers.find((x) => x.id === want);
     if (!p || want === su.sel) return;
     su.sel = want;
@@ -11672,22 +11781,16 @@
   // Sicherheitsnetz: der Startbildschirm verschwindet spaetestens nach 8 s, auch ohne Verbindung.
   setTimeout(hideSplash, 8000);
 
-  // --- Nova-Schmiede: Lichtteilchen fliegen zusammen und setzen sich zum Nova-Zeichen (Monogramm) ---
-  // Reine Frontend-Animation im Startbildschirm. Zielpunkte werden aus /static/nova-monogramm.png
-  // abgetastet; die Teilchen fliegen von aussen ein und bilden das fertige Zeichen ("Endprodukt").
+  // --- Nova-Intro: das echte Zeichen wird scharf und filmisch eingeblendet (kein Punkte-Schwarm mehr) ---
+  // Frueher flogen ~980 Lichtpunkte aus /static/nova-monogramm.png zusammen - als Punktwolke war das
+  // Zeichen kaum lesbar. Jetzt wird das Monogramm SCHARF gezeichnet (Markenverlauf, auf die Zeichenform
+  // geklippt) und wie ein Film-Intro eingeblendet: sanft heranwachsend, mit einem wandernden Licht-Glanz.
   (function novaForge() {
     const cv = document.querySelector('#splash .nv-forge');
     if (!cv) return;
     const ctx = cv.getContext && cv.getContext('2d');
     if (!ctx) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    function isDark() {
-      const t = document.documentElement.getAttribute('data-theme');
-      if (t === 'dark') return true;
-      if (t === 'light') return false;
-      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
 
     const CSS = 200;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -11697,46 +11800,12 @@
     cv.style.height = CSS + 'px';
     const W = cv.width, H = cv.height;
 
-    // Markenfarben links -> rechts (indigo -> violett -> magenta)
-    const COLS = [[139, 123, 255], [168, 85, 247], [197, 107, 255]];
-    function colAt(u) {
-      const a = u < 0.5 ? COLS[0] : COLS[1];
-      const b = u < 0.5 ? COLS[1] : COLS[2];
-      const v = u < 0.5 ? u / 0.5 : (u - 0.5) / 0.5;
-      return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v];
-    }
+    const ASSEMBLE = 1250;                     // ab hier gilt das Zeichen als fertig eingeblendet
+    let logo = null, t0 = null, running = true, schleife = true;
+
+    const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
     const easeOut = p => 1 - Math.pow(1 - p, 3);
-
-    // Glow-Sprites je Farb-Eimer vorrendern (schnell: drawImage statt Gradient je Teilchen)
-    const BUCKETS = 14, SP = Math.round(28 * dpr);
-    const glowSprites = [], discSprites = [];
-    for (let i = 0; i < BUCKETS; i++) {
-      const [r, g, b] = colAt(i / (BUCKETS - 1));
-      const gs = document.createElement('canvas'); gs.width = gs.height = SP;
-      const gc = gs.getContext('2d');
-      const grd = gc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
-      grd.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},1)`);
-      grd.addColorStop(0.5, `rgba(${r | 0},${g | 0},${b | 0},0.45)`);
-      grd.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},0)`);
-      gc.fillStyle = grd; gc.fillRect(0, 0, SP, SP);
-      glowSprites.push(gs);
-      const ds = document.createElement('canvas'); ds.width = ds.height = SP;
-      const dc = ds.getContext('2d');
-      const gr2 = dc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
-      gr2.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},1)`);
-      gr2.addColorStop(0.72, `rgba(${r | 0},${g | 0},${b | 0},1)`);
-      gr2.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},0)`);
-      dc.fillStyle = gr2; dc.fillRect(0, 0, SP, SP);
-      discSprites.push(ds);
-    }
-    const core = document.createElement('canvas'); core.width = core.height = SP;
-    const cc = core.getContext('2d');
-    const cgr = cc.createRadialGradient(SP / 2, SP / 2, 0, SP / 2, SP / 2, SP / 2);
-    cgr.addColorStop(0, 'rgba(255,255,255,1)'); cgr.addColorStop(1, 'rgba(255,255,255,0)');
-    cc.fillStyle = cgr; cc.fillRect(0, 0, SP, SP);
-
-    let parts = [], t0 = null, running = true;
-    const ASSEMBLE = 1700;
+    const easeBack = p => { const c = 1.70158, s = c + 1; return 1 + s * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
 
     function nowT() {
       if (typeof window.__splashT === 'number') return window.__splashT;
@@ -11744,86 +11813,88 @@
       return performance.now() - t0;
     }
 
-    function buildParticles(pts) {
-      const pad = W * 0.1, span = W - pad * 2;
-      const N = Math.min(pts.length, 980), step = pts.length / N;
-      parts = [];
-      for (let i = 0; i < N; i++) {
-        const s = pts[Math.floor(i * step)];
-        const ang = Math.random() * Math.PI * 2;
-        const rad = (0.55 + Math.random() * 0.8) * W * 0.6;
-        parts.push({
-          sx: W / 2 + Math.cos(ang) * rad, sy: H / 2 + Math.sin(ang) * rad,
-          tx: pad + s.x * span, ty: pad + s.y * span,
-          delay: Math.random() * 620, dur: 820 + Math.random() * 520,
-          bucket: Math.max(0, Math.min(BUCKETS - 1, Math.round(s.x * (BUCKETS - 1)))),
-          r: (0.85 + Math.random() * 1.15) * dpr,
-        });
-      }
+    // Das scharfe Zeichen EINMAL vorrendern: Monogramm als Maske, mit Markenverlauf (indigo->magenta) gefuellt.
+    function baueLogo(img) {
+      const lc = document.createElement('canvas'); lc.width = W; lc.height = H;
+      const g = lc.getContext('2d');
+      const size = Math.round(W * 0.84), ox = (W - size) / 2, oy = (H - size) / 2;
+      g.drawImage(img, ox, oy, size, size);          // weisse Zeichenform (Alpha = Maske)
+      g.globalCompositeOperation = 'source-in';      // Verlauf nur INNERHALB der Form
+      const grad = g.createLinearGradient(ox, oy, ox + size, oy + size);
+      grad.addColorStop(0, '#8b7bff'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#c56bff');
+      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'source-over';
+      return lc;
     }
 
-    function draw() {
+    // Ein wandernder Licht-Glanz ueber das Zeichen (center 0..1), sauber auf die Form geklippt (source-atop).
+    function glanz(center, staerke) {
+      const c = clamp(center, 0, 1), halb = 0.16;
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      const stops = [[0, 0], [c - halb, 0], [c, staerke], [c + halb, 0], [1, 0]];
+      let last = -1;
+      for (const st of stops) {
+        const p = clamp(st[0], 0, 1);
+        if (p <= last) continue;                     // Farbstopps muessen aufsteigen
+        last = p;
+        grad.addColorStop(p, 'rgba(255,255,255,' + st[1] + ')');
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';  // nur dort hell, wo schon das Zeichen liegt
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    function zeichne() {
       if (!running) return;
       if (!cv.isConnected) { running = false; return; }
-      const t = nowT(), dark = isDark();
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
-      const breathe = t > ASSEMBLE ? (1 + 0.012 * Math.sin((t - ASSEMBLE) / 560)) : 1;
-      const shimmer = t > ASSEMBLE ? ((t - ASSEMBLE) % 2600) / 2600 : -1;
+      if (logo) {
+        const t = nowT();
+        ctx.clearRect(0, 0, W, H);
 
-      for (let k = 0; k < parts.length; k++) {
-        const p = parts[k];
-        const local = (t - p.delay) / p.dur;
-        const e = easeOut(Math.max(0, Math.min(1, local)));
-        let x = p.sx + (p.tx - p.sx) * e, y = p.sy + (p.ty - p.sy) * e;
-        if (breathe !== 1) { x = W / 2 + (x - W / 2) * breathe; y = H / 2 + (y - H / 2) * breathe; }
-        const landed = e >= 0.999, fly = 1 - e;
-        const a = Math.min(1, Math.max(0, local * 2.2));
-        const r = p.r * (landed ? 1 : (1 + fly * 1.7));
-        let bright = dark ? (landed ? 0.8 : 1.0) : 1;
-        if (shimmer >= 0 && landed) {
-          const d = Math.abs((p.tx / W) - shimmer);
-          if (d < 0.12) bright += (dark ? 0.9 : 0.5) * (1 - d / 0.12);
+        // Aufzieh-Huelle: Deckkraft 0->1 und ein leichtes Heranwachsen mit kleinem Ueberschwinger.
+        const op = easeOut(clamp((t - 120) / 760, 0, 1));
+        const sc = 0.86 + easeBack(clamp((t - 120) / 980, 0, 1)) * 0.14;
+        const breathe = t > ASSEMBLE ? 1 + 0.015 * Math.sin((t - ASSEMBLE) / 620) : 1;
+        const scale = sc * breathe;
+
+        // weiches Bloom hinter dem scharfen Zeichen (nur wenn der Canvas Weichzeichnen kann)
+        if (ctx.filter !== undefined && op > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.3 * op;
+          ctx.filter = 'blur(' + (5 * dpr) + 'px)';
+          ctx.translate(W / 2, H / 2); ctx.scale(scale * 1.04, scale * 1.04); ctx.translate(-W / 2, -H / 2);
+          ctx.drawImage(logo, 0, 0);
+          ctx.restore();
         }
-        const gr = r * 3.0;
-        if (dark) {
-          ctx.globalAlpha = Math.min(1, 0.5 * a * bright);
-          ctx.drawImage(glowSprites[p.bucket], x - gr, y - gr, gr * 2, gr * 2);
-          ctx.globalAlpha = Math.min(1, a * (landed ? 0.5 : 0.95));
-          const cr = r * 0.95;
-          ctx.drawImage(core, x - cr, y - cr, cr * 2, cr * 2);
+
+        // das SCHARFE Zeichen
+        ctx.save();
+        ctx.globalAlpha = op;
+        ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
+        ctx.drawImage(logo, 0, 0);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+
+        // Glanz: beim Einblenden einmal kraeftig von links nach rechts, danach dezent wiederkehrend.
+        if (t < ASSEMBLE + 150) {
+          const u = (t - 260) / 1000;
+          if (u > 0 && u < 1) glanz(u, 0.85 * op);
         } else {
-          ctx.globalAlpha = Math.min(1, a);
-          const dr = r * 1.25;
-          ctx.drawImage(discSprites[p.bucket], x - dr, y - dr, dr * 2, dr * 2);
+          const period = 2800, local = (t - (ASSEMBLE + 150)) % period;
+          if (local < 900) glanz(local / 900, 0.5);
         }
       }
-      ctx.globalAlpha = 1;
-      requestAnimationFrame(draw);
-    }
-
-    function start(pts) {
-      buildParticles(pts);
-      if (reduce) { window.__splashT = ASSEMBLE + 1; draw(); return; }
-      t0 = performance.now();
-      requestAnimationFrame(draw);
+      if (schleife) requestAnimationFrame(zeichne);
     }
 
     const img = new Image();
     img.onload = function () {
-      try {
-        const S = 150;
-        const off = document.createElement('canvas'); off.width = off.height = S;
-        const octx = off.getContext('2d');
-        octx.drawImage(img, 0, 0, S, S);
-        const data = octx.getImageData(0, 0, S, S).data;
-        const pts = [];
-        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-          if (data[(y * S + x) * 4 + 3] > 70 && Math.random() < 0.72) pts.push({ x: x / (S - 1), y: y / (S - 1) });
-        }
-        for (let i = pts.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp; }
-        if (pts.length) start(pts);
-      } catch (_) { /* Abtasten fehlgeschlagen - Startbildschirm bleibt trotzdem nutzbar */ }
+      try { logo = baueLogo(img); } catch (_) { return; }   // Zeichnen fehlgeschlagen - Splash bleibt nutzbar
+      if (reduce) { schleife = false; window.__splashT = ASSEMBLE + 200; zeichne(); return; }
+      t0 = performance.now();
+      requestAnimationFrame(zeichne);
     };
     img.src = '/static/nova-monogramm.png';
   })();

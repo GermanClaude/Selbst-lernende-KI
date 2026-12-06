@@ -125,7 +125,14 @@ class Brain:
                 break
             text = CONTINUE_PROMPT
         self._maybe_compact()
-        return "\n".join(p for p in parts if p).strip()
+        antwort = "\n".join(p for p in parts if p).strip()
+        # Letzte, vom Modell unabhaengige Schutzschicht: zitiert die Antwort Novas internen
+        # System-Prompt (an den festen Abschnitts-Ueberschriften erkannt), wird sie nicht
+        # herausgegeben. Hochpraezise - normale Antworten (auch Code/Hashes) bleiben unberuehrt.
+        from .selbstschutz import pruefe_ausgabe
+
+        antwort, _geblockt = pruefe_ausgabe(antwort)
+        return antwort
 
     def wortmeldung(self, user_text: str, on_text: StreamFn | None = None, bilder: list[Bild] | None = None) -> str:
         """Wortmeldung von Live-Sehen: hoechstens ein Werkzeug-Schritt und danach immer eine Antwort

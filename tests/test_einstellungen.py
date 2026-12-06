@@ -55,8 +55,9 @@ def test_schema_integritaet(tmp_path):
             assert isinstance(wert, erwartet[typ]), f"{section}.{key}: {type(wert).__name__} statt {typ}"
         if typ == "choice":
             assert optionen, f"choice {section}.{key} ohne Optionen"
+            werte = [o["wert"] if isinstance(o, dict) else o for o in optionen]   # Picker: {wert,label} erlaubt
             if wert is not None:
-                assert wert in optionen, f"Standard {wert!r} nicht in Optionen von {section}.{key}"
+                assert wert in werte, f"Standard {wert!r} nicht in Optionen von {section}.{key}"
         else:
             assert optionen is None, f"{section}.{key} ({typ}) sollte keine Optionen haben"
 
@@ -66,3 +67,19 @@ def test_schreiben_unbekannter_abschnitt_wird_abgelehnt(tmp_path):
     # ein nicht im Schema stehendes Feld darf NIE geschrieben werden (auch wenn es die Config gaebe)
     assert not E.schreiben(tmp_path, cfg, "permissions", "safe_mode", False)["ok"]
     assert not E.schreiben(tmp_path, cfg, "voice", "gibtsnichtXY", "x")["ok"]
+
+
+def test_sprach_picker_zeigt_native_namen_speichert_code(tmp_path):
+    # Der Sprach-Picker bietet {wert: code, label: Anzeige} an - native Namen, Code wird gespeichert.
+    cfg = load_config(tmp_path)
+    eintrag = next(e for e in E.lesen(cfg) if (e["section"], e["key"]) == ("oberflaeche", "sprache"))
+    assert eintrag["typ"] == "choice"
+    opts = eintrag["optionen"]
+    assert all(isinstance(o, dict) and "wert" in o and "label" in o for o in opts)
+    labels = {o["wert"]: o["label"] for o in opts}
+    assert labels["en"] == "English" and labels["de"] == "Deutsch (German)"
+    assert eintrag["wert"] == "en"                     # Standard Englisch
+    # gueltigen Code setzen -> gespeichert; Unsinn -> abgelehnt
+    assert E.schreiben(tmp_path, cfg, "oberflaeche", "sprache", "es")["ok"]
+    assert cfg.oberflaeche.sprache == "es"
+    assert not E.schreiben(tmp_path, cfg, "oberflaeche", "sprache", "xx")["ok"]

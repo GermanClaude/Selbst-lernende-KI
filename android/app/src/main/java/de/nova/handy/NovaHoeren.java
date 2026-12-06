@@ -150,8 +150,7 @@ public class NovaHoeren extends Service {
     }
 
     static String normal(String s) {
-        return s == null ? "" : s.toLowerCase(Locale.GERMANY).replaceAll("[^\\p{L}\\p{N} ]", " ")
-                .replaceAll("\\s+", " ").trim();
+        return NovaLogik.normalWort(s);     // reine Logik in NovaLogik (ohne Geraet testbar)
     }
 
     private class Hoerer implements RecognitionListener {

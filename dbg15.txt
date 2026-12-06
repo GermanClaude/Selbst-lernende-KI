@@ -1,0 +1,46 @@
+355             def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
+356                 self.send_response(code)
+357                 self.send_header("Content-Type", ctype)
+358                 self.send_header("Content-Length", str(len(body)))
+359                 self.send_header("Cache-Control", "no-store")
+360                 self.send_header("X-Content-Type-Options", "nosniff")
+361                 self.send_header("Referrer-Policy", "no-referrer")
+362                 for key, value in (extra or {}).items():
+363                     self.send_header(key, value)
+364                 self.end_headers()
+365                 self.wfile.write(body)
+366 
+367             def _json(self, data: dict, code: int = 200) -> None:
+368                 self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+369 
+370             def _extern_bridge(self) -> None:
+371                 # Fremd-App-Zugang (Roadmap AC, Stufe 1). Eigene, strenge Auth - NICHT der UI-Token:
+372                 #  - nur lokal (127.0.0.1); - Webseiten raus (ein Origin-Header kommt nur vom Browser);
+373                 #  - eigener App-Schluessel im Header X-Nova-App-Key; - nur Scope 'fragen' (read-only).
+374                 if not self._host_ok():
+375                     return self._deny()
+376                 if (self.headers.get("Origin") or "").strip():
+377                     return self._json({"ok": False, "error": "Webseiten duerfen diese Schnittstelle nicht nutzen."}, 403)
+378                 key = (self.headers.get("X-Nova-App-Key") or "").strip()
+379                 try:
+380                     length = int(self.headers.get("Content-Length") or 0)
+381                     if not 0 <= length <= _MAX_BODY:
+382                         raise ValueError("Content-Length")
+383                     body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+384                 except (ValueError, json.JSONDecodeError):
+385                     self.close_connection = True
+386                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+387                 if not isinstance(body, dict):
+388                     return self._json({"ok": False, "error": "ungueltige Anfrage"}, 400)
+389                 akt = str(body.get("aktion") or "").strip().lower()
+390                 if akt in ("chat", "werkstatt"):       # in der KI-Werkstatt mitreden (Scope 'chat')
+391                     return self._json(server.controller.extern_chat(
+392                         key, str(body.get("text") or body.get("nachricht") or "")))
+393                 if akt == "lesen":                     # neue Werkstatt-Nachrichten abholen
+394                     return self._json(server.controller.extern_chat_lesen(key, body.get("seit")))
+395                 return self._json(server.controller.extern_fragen(key, str(body.get("aufgabe") or "")))
+396 
+397             def _deny(self, code: int = 403) -> None:
+398                 # Oeffnet ein BROWSER eine veraltete Adresse, eine verstaendliche Seite statt rohem JSON.
+399                 if "text/html" in (self.headers.get("Accept") or "").lower():
+400                     return self._send(code, _VERALTET_HTML, "text/html; charset=utf-8")

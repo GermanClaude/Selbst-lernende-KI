@@ -100,11 +100,11 @@ class WebFetchTool(Tool):
             return "Das Paket 'requests' fehlt. Installiere es mit: pip install requests"
         try:
             if away:
-                resp = _get_checked(requests, url)
-                if isinstance(resp, str):
-                    return resp
+                resp = _get_checked(requests, url)       # AFK: streng (nur https, nur bekannte Namen)
             else:
-                resp = requests.get(url, headers=_HEADERS, timeout=25)
+                resp = _get_checked(requests, url, pruef=_netz_problem)  # immer: nie ins interne Netz (SSRF)
+            if isinstance(resp, str):
+                return resp
             resp.raise_for_status()
         except Exception as exc:  # noqa: BLE001
             return f"Abruf fehlgeschlagen: {exc}"
@@ -172,6 +172,57 @@ def _host_problem(url: str) -> str | None:
     return None
 
 
+_INTERN = ("Diese Adresse liegt im internen/privaten Netz (z.B. localhost, 192.168.x, 169.254.169.254). "
+           "Zum Schutz vor Missbrauch (SSRF - untergeschobene Anweisungen koennten sonst interne Dienste "
+           "ausspaehen) rufe ich solche Adressen mit web_abrufen nicht ab.")
+
+
+def _netz_problem(url: str) -> str | None:
+    """IMMER aktiv (auch wenn jemand zusieht): blockt Abrufe ins eigene/interne Netz - Loopback, private
+    Bereiche (10/8, 172.16/12, 192.168/16), Link-Local inkl. Cloud-Metadaten (169.254.169.254), CGNAT und
+    reservierte/Sonder-Bereiche. Der klassische SSRF-Weg. Erlaubt http UND https zu OEFFENTLICHEN Zielen.
+    Namen werden aufgeloest und JEDE Adresse geprueft (auch ein oeffentlicher Name, der auf eine interne IP
+    zeigt). Laesst sich der Name nicht aufloesen, wird NICHT geblockt (der Abruf scheitert dann ohnehin;
+    anders als im AFK-Modus, wo im Zweifel gesperrt wird)."""
+    parts = urlsplit(url)
+    if "@" in parts.netloc:
+        return "Diese Adresse enthaelt Benutzerangaben vor dem @ - die rufe ich nicht ab."
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host:
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        return None if ip.is_global else _INTERN
+    if host == "localhost" or host.endswith(
+            (".local", ".lan", ".internal", ".localhost", ".home", ".box", ".intranet")):
+        return _INTERN
+    import socket
+
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        port = 443 if parts.scheme == "https" else 80
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError, ValueError):
+        return None   # nicht aufloesbar -> normaler Betrieb, der Abruf scheitert von selbst
+    for info in infos:
+        try:
+            aufg = ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])
+        except ValueError:
+            continue
+        if aufg.version == 6 and aufg.ipv4_mapped:
+            aufg = aufg.ipv4_mapped
+        if not aufg.is_global:
+            return _INTERN
+    return None
+
+
 def _away_url_problem(url: str, allowed: set) -> str | None:
     """Im AFK-Modus: nur https-Links, die die Websuche in dieser Abwesenheit geliefert hat -
     exakt so (keine angehaengten Leer-/Steuerzeichen, die beim Abruf mitgeschickt wuerden)."""
@@ -191,9 +242,10 @@ def _prepared(requests, url: str) -> str:
         return url
 
 
-def _get_checked(requests, url: str, hops: int = 5):
-    """Abruf im AFK-Modus: genau die gepruefte Adresse abrufen, Weiterleitungen selbst
-    verfolgen und jedes Ziel pruefen (nicht ins eigene Netz, nicht auf http)."""
+def _get_checked(requests, url: str, hops: int = 5, pruef=_host_problem):
+    """Abruf mit Netz-Pruefung: genau die gepruefte Adresse abrufen, Weiterleitungen selbst verfolgen und
+    JEDES Ziel pruefen (nicht ins eigene/interne Netz). pruef = die Prueffunktion: _host_problem (AFK -
+    nur https, nur bekannte Namen) oder _netz_problem (Normalbetrieb - http+https, aber nie intern)."""
     from urllib.parse import urljoin
 
     # Eine Sitzung wie beim normalen Abruf: Cookies zwischen den Schritten, Adressen so dekodiert
@@ -203,10 +255,10 @@ def _get_checked(requests, url: str, hops: int = 5):
     try:
         for hop in range(hops + 1):
             sent = _prepared(requests, url)
-            problem = _host_problem(sent)
+            problem = pruef(sent)
             if problem:
                 return problem if hop == 0 else (
-                    "Die Seite leitet weiter auf eine Adresse, die ich jetzt nicht abrufe. " + problem)
+                    "Die Seite leitet weiter auf eine Adresse, die ich nicht abrufe. " + problem)
             resp = get(sent, headers=_HEADERS, timeout=25, allow_redirects=False)
             if session is not None:
                 location = session.get_redirect_target(resp)

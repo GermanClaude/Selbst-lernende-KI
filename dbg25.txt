@@ -1,0 +1,15 @@
+930                     self.wfile.flush()
+931                     while not server.stopping.is_set():
+932                         try:
+933                             data = q.get(timeout=15)
+934                             self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
+935                         except queue.Empty:
+936                             self.wfile.write(b": ping\n\n")  # Verbindung lebt
+937                         self.wfile.flush()
+938                 except (BrokenPipeError, ConnectionResetError, OSError):
+939                     pass
+940                 finally:
+941                     server.hub.unsubscribe(q)
+942                     self.close_connection = True
+943 
+944         return Handler

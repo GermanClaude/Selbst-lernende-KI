@@ -248,6 +248,79 @@ def test_bericht_und_speichern(tmp_path):
     assert sicherheit.letzter_bericht(tmp_path) == text
 
 
+def test_neu_seit_letztem_check(tmp_path):
+    # Erster Scan: noch kein Vergleich moeglich -> der Bericht nennt KEINE "neu"-Zeile.
+    daten1 = {"hosts": ["203.0.113.5 x.example"],
+              "dateien": [{"pfad": "C:\\Users\\max\\Downloads\\Rechnung.pdf.exe", "groesse": 1,
+                           "erstellt": "2026-11-08T10:00:00"}]}
+    funde1 = bewerten(daten1, {}, ORTE)
+    assert sicherheit._letzte_schluessel(tmp_path) is None            # noch kein vorheriger Scan
+    erster = sicherheit.bericht(daten1, funde1, gruendlich=False, neu=None)
+    assert "Neu seit dem letzten Check" not in erster
+    sicherheit.speichern(erster, tmp_path, funde1)
+
+    # Zweiter Scan: der alte Fund bleibt, EIN neuer kommt dazu.
+    vorher = sicherheit._letzte_schluessel(tmp_path)
+    assert vorher is not None and len(vorher) == len(funde1)
+    daten2 = {"hosts": ["203.0.113.5 x.example"],
+              "dateien": [{"pfad": "C:\\Users\\max\\Downloads\\Rechnung.pdf.exe", "groesse": 1,
+                           "erstellt": "2026-11-08T10:00:00"},
+                          {"pfad": "C:\\Users\\max\\Downloads\\Foto.jpg.scr", "groesse": 1,
+                           "erstellt": "2026-11-08T10:00:00"}]}
+    funde2 = bewerten(daten2, {}, ORTE)
+    neu = {sicherheit._schluessel(f) for f in funde2 if sicherheit._schluessel(f) not in vorher}
+    neuer = next(f for f in funde2 if "Foto.jpg.scr" in f.pfad)
+    alter = next(f for f in funde2 if "Rechnung.pdf.exe" in f.pfad)
+    assert sicherheit._schluessel(neuer) in neu and sicherheit._schluessel(alter) not in neu
+    assert len(neu) == 1
+
+    text2 = sicherheit.bericht(daten2, funde2, gruendlich=False, neu=neu)
+    assert "Neu seit dem letzten Check: 1" in text2
+    markiert = [z for z in text2.splitlines() if z.startswith("[") and "(NEU seit dem letzten Check)" in z]
+    assert len(markiert) == 1 and "Foto.jpg.scr" in markiert[0]
+
+    # Leere Vorgaenger-Menge (vorheriger Scan ohne Funde) -> Zaehlzeile da, aber nichts markiert.
+    leer = sicherheit.bericht(daten2, funde2, gruendlich=False, neu=set())
+    assert "Neu seit dem letzten Check: 0" in leer
+    assert "(NEU seit dem letzten Check)" not in leer
+
+
+def test_browser_erweiterungen():
+    daten = {"erweiterungen": [
+        # breit + nativeMessaging -> niedrig (selbst installiert)
+        {"browser": "Chrome", "id": "aaaa", "name": "Mega Tab Tool", "version": "2.0",
+         "berechtigungen": ["nativeMessaging", "storage"], "host_rechte": ["<all_urls>"], "extern": False},
+        # breit + cookies -> niedrig
+        {"browser": "Edge", "id": "bbbb", "name": "Coupon Helper",
+         "berechtigungen": ["cookies", "tabs"], "host_rechte": ["*://*/*"], "extern": False},
+        # enge Hosts -> kein Fund, auch wenn maechtige API
+        {"browser": "Chrome", "id": "cccc", "name": "Docs Offline",
+         "berechtigungen": ["storage"], "host_rechte": ["https://docs.google.com/*"], "extern": False},
+        {"browser": "Chrome", "id": "dddd", "name": "Mini Notes",
+         "berechtigungen": ["cookies"], "host_rechte": ["https://notes.example.com/*"], "extern": False},
+        # extern (von einem Programm installiert), harmlose Rechte -> mittel
+        {"browser": "Edge", "id": "eeee", "name": "Unbekannt",
+         "berechtigungen": ["storage"], "host_rechte": [], "extern": True},
+        # extern + breit + webRequest -> mittel (extern schlaegt durch)
+        {"browser": "Chrome", "id": "ffff", "name": "Policy Push",
+         "berechtigungen": ["webRequest", "webRequestBlocking"], "host_rechte": ["https://*/*"], "extern": True},
+    ]}
+    funde = bewerten(daten, {}, ORTE)
+    st = {f.pfad: f for f in funde}
+    assert set(st) == {"aaaa", "bbbb", "eeee", "ffff"}          # cccc/dddd nicht breit -> kein Fund
+    assert st["aaaa"].stufe == "niedrig" and st["aaaa"].bereich == "Browser"
+    assert "Mega Tab Tool" in st["aaaa"].titel and "Chrome" in st["aaaa"].titel
+    assert any("nativeMessaging" in g for g in st["aaaa"].gruende)
+    assert any("ALLEN Webseiten" in g for g in st["aaaa"].gruende)
+    assert st["bbbb"].stufe == "niedrig" and any("Cookies" in g for g in st["bbbb"].gruende)
+    assert st["eeee"].stufe == "mittel" and any("Programm oder einer Richtlinie" in g for g in st["eeee"].gruende)
+    assert st["ffff"].stufe == "mittel"
+    text = sicherheit.bericht(daten, funde, gruendlich=False)
+    assert "6 Browser-Erweiterungen" in text
+    # ohne gesammelte Erweiterungen (alter Bericht / Nicht-Windows) steht die Zeile nicht da
+    assert "Browser-Erweiterungen" not in sicherheit.bericht({"hosts": []}, [], gruendlich=False)
+
+
 def test_werkzeug(tmp_path, monkeypatch):
     from assistant.config import load_config
     from assistant.permissions import PermissionManager
@@ -263,6 +336,9 @@ def test_werkzeug(tmp_path, monkeypatch):
     assert not err and out == f"OK True {tmp_path.name}"
     out, _ = registry.execute(ctx, "sicherheits_check", {"aktion": "datei_pruefen", "umfang": "schnell", "pfad": ""})
     assert "brauche ich einen pfad" in out
+    monkeypatch.setattr(sicherheit, "defender_schnellscan", lambda: "Schnellscan fertig: nichts.")
+    out, err = registry.execute(ctx, "sicherheits_check", {"aktion": "defender_scan", "umfang": "schnell", "pfad": ""})
+    assert not err and out == "Schnellscan fertig: nichts."
 
 
 def test_zufalls_namen():

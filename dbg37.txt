@@ -1,0 +1,21 @@
+400                     return self._send(code, _VERALTET_HTML, "text/html; charset=utf-8")
+401                 self._json({"ok": False, "error": "nicht erlaubt"}, code)
+402 
+403             def do_GET(self):  # noqa: N802
+404                 url = urlparse(self.path)
+405                 query = parse_qs(url.query)
+406                 if url.path == "/gesund":  # fuer den Cloud-Anbieter: laeuft Nova? (verraet sonst nichts)
+407                     return self._send(200, b"ok", "text/plain; charset=utf-8")
+408                 if url.path == "/lizenz/sperrliste":   # Lizenzserver (nur Cloud des Entwicklers, sonst 404)
+409                     return self._lizenz_sperrliste()
+410                 if url.path == "/lizenz/freischaltung":  # No-Code-Upgrade: vom Entwickler vergebene Stufen
+411                     return self._lizenz_freischaltung()
+412                 if not self._host_ok():
+413                     return self._deny()
+414                 if url.path in ("/", "/index.html"):
+415                     if not self._token_ok(query):
+416                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+417                     return self._static("index.html")
+418                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
+419                     if not self._token_ok(query):
+420                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")

@@ -1,0 +1,25 @@
+301                                                "(Speicher/Kosten). Schliesse zuerst eine."}
+302             return {"ok": True, "spur": spur, "spuren": self.lane_liste(),
+303                     "state": ctl.state() if hasattr(ctl, "state") else None}
+304         if aktion == "schliessen":
+305             spur = str((body or {}).get("spur") or "")
+306             if spur in ("", "haupt"):
+307                 return {"ok": False, "error": "Die Haupt-Spur bleibt bestehen."}
+308             self.lane_schliessen(spur)
+309             return {"ok": True, "spuren": self.lane_liste()}
+310         return {"ok": False, "error": "Unbekannte Aktion."}
+311 
+312     # -- Anfragen -----------------------------------------------------------------
+313     def _handler_class(self):
+314         server = self
+315 
+316         class Handler(BaseHTTPRequestHandler):
+317             protocol_version = "HTTP/1.1"
+318 
+319             def log_message(self, fmt, *args):  # nichts auf die (evtl. fehlende) Konsole
+320                 logger.debug("app: " + fmt, *args)
+321 
+322             # Schutz: nur unser Host, nur mit Schluessel
+323             def _host_ok(self) -> bool:
+324                 host = (self.headers.get("Host") or "").lower()
+325                 if host in (f"127.0.0.1:{server.port}", f"localhost:{server.port}"):

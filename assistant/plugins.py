@@ -100,6 +100,50 @@ def einfuegen(root, text: str) -> list[str]:
     return list(neu)
 
 
+# Starter, deren erstes Paket-Argument eine feste Version tragen sollte (sonst wird beim Start
+# immer die NEUESTE - evtl. unbemerkt kompromittierte - Fassung geladen; Lieferketten-Schutz).
+_PAKET_STARTER = {"npx", "uvx", "pipx", "bunx", "pnpx"}
+
+
+def ungepinnte_pakete(config: dict) -> list[str]:
+    """Paket-Argument eines Konnektors OHNE feste Version (npx/uvx ... paket statt paket@version).
+    Leere Liste = gepinnt, kein Paket-Starter, oder kein Registry-Paket (lokaler Pfad/URL/Git)."""
+    if not isinstance(config, dict):
+        return []
+    starter = str(config.get("command") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+    for suffix in (".cmd", ".exe", ".bat", ".ps1"):
+        if starter.endswith(suffix):
+            starter = starter[: -len(suffix)]
+    if starter not in _PAKET_STARTER:
+        return []
+    spec = next((str(a).strip() for a in (config.get("args") or [])
+                 if str(a).strip() and not str(a).strip().startswith("-")), "")
+    if not spec:
+        return []
+    # Kein Paket aus einer Registry (lokaler Pfad, URL, Git-Quelle) -> nichts zu pinnen.
+    if spec[:1] in "./~" or spec.startswith(("http://", "https://", "git+", "file:")) \
+            or re.match(r"^[A-Za-z]:[\\/]", spec):
+        return []
+    # Scoped npm-Paket beginnt mit '@'; die Versions-Trennung ist ein ZWEITES '@'. uvx nutzt
+    # paket@version oder paket==version. Nach Entfernen eines fuehrenden '@' muss '@'/'==' bleiben.
+    rest = spec[1:] if spec.startswith("@") else spec
+    if "@" in rest or "==" in rest:
+        return []
+    return [spec]
+
+
+def ungepinnt_warnung(configs) -> str:
+    """Warntext fuer ungepinnte Pakete in einem oder mehreren Konnektor-Configs (leer = alles ok).
+    configs: dict {name: config} oder eine Liste von (name, config)-Paaren."""
+    paare = configs.items() if isinstance(configs, dict) else configs
+    offen = [f"{name}: {spec}" for name, cfg in paare for spec in ungepinnte_pakete(cfg)]
+    if not offen:
+        return ""
+    return ("Hinweis (Lieferketten-Schutz): ohne feste Version wird beim Start immer die NEUESTE - "
+            "evtl. unbemerkt kompromittierte - Fassung geladen. Besser 'paket@version' angeben. "
+            "Ungepinnt: " + "; ".join(offen))
+
+
 # ---------------------------------------------------------------- Verbindungen (JSON-RPC)
 class _Verbindung:
     def __init__(self):

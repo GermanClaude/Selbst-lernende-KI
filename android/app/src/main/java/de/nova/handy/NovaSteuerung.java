@@ -157,15 +157,10 @@ public class NovaSteuerung extends AccessibilityService {
         }
     }
 
-    /** Aus der gespeicherten Adresse (https://host/?t=SCHLUESSEL): {Basis, Schluessel} - sonst null. */
+    /** Aus der gespeicherten Adresse (https://host/?t=SCHLUESSEL): {Basis, Schluessel} - sonst null.
+     *  Die reine Logik steht in NovaLogik (damit sie ohne Geraet testbar ist); NovaHoeren nutzt sie mit. */
     static String[] basisUndSchluessel(String url) {
-        if (url == null || url.isEmpty()) return null;
-        Uri u = Uri.parse(url);
-        String t = u.getQueryParameter("t");
-        if (u.getHost() == null || t == null || t.isEmpty()) return null;
-        if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) return null;
-        String basis = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
-        return new String[]{basis, t};
+        return NovaLogik.basisUndSchluessel(url);
     }
 
     private String holen(String basis, String schluessel) throws IOException {
@@ -245,14 +240,18 @@ public class NovaSteuerung extends AccessibilityService {
     private JSONObject bearbeiten(JSONObject a) throws Exception {
         JSONObject r = new JSONObject();
         try {
-            r.put("text", ausfuehren(a.optString("aktion"), a));
+            String text = ausfuehren(a.optString("aktion"), a);
+            r.put("text", text);
             r.put("ok", true);
+            NovaFenster.schritt(this, kuerzen(text, 100));          // live im Mitschau-Fenster zeigen
         } catch (Verweigert v) {
             r.put("ok", false);
             r.put("fehler", v.getMessage());
+            NovaFenster.schritt(this, "⚠ " + kuerzen(v.getMessage(), 100));
         } catch (Exception e) {
             r.put("ok", false);
             r.put("fehler", e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : ""));
+            NovaFenster.schritt(this, "⚠ Fehler bei der Aktion.");
         }
         return r;
     }

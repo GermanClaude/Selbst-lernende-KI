@@ -1,0 +1,81 @@
+620                 except Exception as exc:  # noqa: BLE001 - Antwort statt abgebrochener Verbindung
+621                     logger.exception("Fehler bei %s", url.path)
+622                     return self._json({"ok": False, "error": str(exc)}, 500)
+623 
+624             # -- Lizenzserver (assistant/lizenzserver.py): ohne NOVA_TOKEN, aber mit Bremse --------------
+625             def _lizenz_bremse(self) -> bool:
+626                 """True = dieser Absender hat zu oft Falsches geschickt -> erstmal Pause."""
+627                 return server.gesperrt("lizenz:" + self._absender())
+628 
+629             def _lizenz_sperrliste(self) -> None:
+630                 from .. import lizenzserver as L
+631 
+632                 if not L.aktiv():
+633                     return self._deny(404)
+634                 if self._lizenz_bremse():
+635                     return self._json({"ok": False, "meldung": "Zu viele Versuche - bitte spaeter."}, 429)
+636                 try:
+637                     return self._send(200, L.sperrliste_roh(), "application/json")
+638                 except L.LizenzFehler as exc:
+639                     return self._json({"ok": False, "grund": str(exc)}, 404 if str(exc) == "nicht_gefunden" else 503)
+640                 except Exception:  # noqa: BLE001
+641                     logger.warning("Lizenzserver: Sperrliste nicht lesbar")
+642                     return self._json({"ok": False, "grund": "repo_fehler"}, 503)
+643 
+644             def _lizenz_freischaltung(self) -> None:
+645                 from .. import lizenzserver as L
+646 
+647                 if not L.aktiv():
+648                     return self._deny(404)
+649                 if self._lizenz_bremse():
+650                     return self._json({"ok": False, "meldung": "Zu viele Versuche - bitte spaeter."}, 429)
+651                 try:
+652                     return self._send(200, L.freischaltliste_roh(), "application/json")
+653                 except L.LizenzFehler as exc:
+654                     return self._json({"ok": False, "grund": str(exc)}, 404 if str(exc) == "nicht_gefunden" else 503)
+655                 except Exception:  # noqa: BLE001
+656                     logger.warning("Lizenzserver: Freischaltliste nicht lesbar")
+657                     return self._json({"ok": False, "grund": "repo_fehler"}, 503)
+658 
+659             def _lizenz_paket(self) -> None:
+660                 from .. import lizenzserver as L
+661 
+662                 if not L.aktiv():
+663                     self.close_connection = True
+664                     return self._deny(404)
+665                 absender = "lizenz:" + self._absender()
+666                 if server.gesperrt(absender):
+667                     self.close_connection = True
+668                     return self._json({"ok": False, "meldung": "Zu viele Versuche - bitte spaeter nochmal."}, 429)
+669                 try:
+670                     length = int(self.headers.get("Content-Length") or 0)
+671                     if length <= 0 or length > 8192:          # ein Code ist klein - mehr ist kein Code
+672                         raise ValueError("Laenge")
+673                     body = json.loads(self.rfile.read(length))
+674                     code, kenn = str(body.get("code") or ""), str(body.get("kennung") or "")
+675                 except (ValueError, AttributeError, json.JSONDecodeError):
+676                     self.close_connection = True
+677                     server.fehlversuch(absender)
+678                     return self._json({"ok": False, "meldung": "Ungueltige Anfrage."}, 400)
+679                 try:
+680                     return self._json(L.paket_fuer_code(code, kenn))
+681                 except L.LizenzFehler as exc:
+682                     grund = str(exc)
+683                     if grund in ("ungueltig", "anderes_geraet", "keine_stufe"):
+684                         server.fehlversuch(absender)    # Raten/Durchprobieren bremsen
+685                     code_http = 503 if grund in ("repo_fehler", "nicht_gefunden", "paket_unsigniert") else 403
+686                     return self._json({"ok": False, "grund": grund, "meldung": L.MELDUNGEN.get(grund, grund)},
+687                                       code_http)
+688                 except Exception:  # noqa: BLE001 - nie Einzelheiten (oder gar den Token) nach aussen
+689                     logger.exception("Lizenzserver: Fehler")
+690                     return self._json({"ok": False, "meldung": "Fehler beim Lizenzserver."}, 500)
+691 
+692             def _kamera_bild(self) -> None:
+693                 """Webcam-Bild aus dem Fenster (rohe Bytes). Typ an den Bytes geprueft, nie gespeichert."""
+694                 from ..bilder import erkenne_typ
+695 
+696                 try:
+697                     length = int(self.headers.get("Content-Length") or 0)
+698                 except ValueError:
+699                     length = -1
+700                 if length <= 0:

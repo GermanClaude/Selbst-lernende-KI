@@ -6,7 +6,7 @@
 > kommerzielle Nutzung lass diese Erklärung von einer Anwältin/einem Anwalt prüfen und an deinen Fall
 > anpassen. Diese Vorlage orientiert sich an der DSGVO.
 
-Stand: **30.11.2026** (ab Version 1.10.0 – u. a. neuer Anbieter OpenRouter, zeitgesteuertes Herunterfahren; vollständige Funktionsübersicht in Abschnitt 3.8).
+Stand: **05.12.2026** (ab Version 1.105.0 – u. a. automatische, bereinigte Fehlerberichte, siehe 3.9a; verpflichtende, verschlüsselte Nutzerübersicht seit 1.101.0: pseudonymer Benutzername, Geräte-Kennung und grobe Hardware-Angaben, siehe 3.9a; vollständige Funktionsübersicht in Abschnitt 3.8).
 
 ---
 
@@ -46,8 +46,12 @@ Kontakt: [E-MAIL]   (alternativ über die Feedback-Funktion in der App)
 - Dein **Gedächtnis**, dein **Gesprächsverlauf**, deine **Einstellungen** und deine **Schlüssel**
   werden **lokal** gespeichert (u. a. in den Ordnern `data/`, `config/` und `~/.nova…`).
 - Du kannst dein Gedächtnis jederzeit **ansehen, ergänzen und löschen**.
-- Es gibt **kein** zentrales Nutzerkonto, **keine** Werbung, **kein** Tracking, **keine** Analyse
-  deines Nutzungsverhaltens und **keinen** Verkauf von Daten.
+- Es gibt **kein** zentrales Nutzerkonto, **keine** Werbung und **keinen** Verkauf von Daten, und
+  deine **Gesprächsinhalte** werden nicht analysiert.
+- **Ausnahme (Pflicht):** Ein **pseudonymer Benutzername**, eine **Geräte-Kennung** und einige
+  **technische Eckdaten** (Stufe, Nutzungszeit, Bewertungs-Status, Version/Betriebssystem und grobe
+  Hardware-Angaben) werden ab dem ersten Start **verschlüsselt** an den Herausgeber übermittelt –
+  automatisch und nicht abschaltbar. Einzelheiten und deine Rechte: Abschnitt **3.9a**.
 
 ---
 
@@ -165,6 +169,8 @@ Funktionen, die ausdrücklich einen Online-Dienst nutzen – und nur, wenn **du*
 | Feedback & Bewertung | Fremddienst | nur wenn **du** aktiv absendest (Abschnitt 3.3) |
 | Updates | GitHub | Versionsabfrage/Download (IP sichtbar, Abschnitt 3.4) |
 | Anrufe / Transkription | Telefonie-Anbieter | Verbindungs-/Audiodaten beim Anbieter (Abschnitt 3.7) |
+| **Nutzerübersicht (Pflicht, ab Erststart, nicht abschaltbar)** | automatisch | pseudonymer Benutzername + Geräte-Kennung, Stufe, Nutzungszeit, Bewertungs-Status, Version/OS und grobe Hardware (Grafikkarte, VRAM, RAM, Prozessor-Modell + -Kerne) an den Herausgeber – **verschlüsselt**, nur für ihn lesbar; **kein** Klarname, **keine** Seriennummern, **keine** Gesprächsinhalte (Abschnitt 3.9a) |
+| **Automatische Fehlerberichte** (Pflicht, ab Erststart, nicht abschaltbar) | bei einem Fehler | **bereinigter Fehlertext** + grobe Hardware, Betriebssystem, Nova-Version und Geräte-Kennung an den Herausgeber; Benutzer-Pfade entschärft, Schlüssel/Token maskiert, **IP-Adressen entfernt**, gekürzt; **keine** IP, **keine** sonstigen privaten Daten, **keine** Gesprächsinhalte; gedrosselt (Abschnitt 3.9a) |
 | **Nutzungsdaten teilen** (`/mitteilen`, **Standard AUS**) | opt-in | **nur nach deiner ausdrücklichen Zustimmung**: Geräte-Kennung, dein selbst gewählter Name, Stufe (gratis/premium), Nutzungszeit, Version/OS, ggf. Sicherheits-Markierungen – an den Herausgeber (über das Feedback-Skript). **Keine E-Mail**, außer du gibst sie selbst an. Jederzeit widerrufbar (`/mitteilen aus`) |
 | **Geräte-Sperre** (Missbrauchsschutz) | Online-Prüfung | Nova prüft beim Start eine **signierte Sperrliste**; dabei wird die Geräte-Kennung/eine stabile Geräte-ID mit der Liste abgeglichen. Dient nur dazu, gesperrte Geräte (auch Gratis) auszuschließen |
 
@@ -195,6 +201,37 @@ Gratis-Version). Dafür wird eine **stabile Geräte-Kennung** verwendet, die abs
 zurückzusetzen ist. Rechtsgrundlage: **berechtigtes Interesse** an der Missbrauchs-/Betrugsabwehr
 (Art. 6 Abs. 1 lit. f DSGVO). Die Entscheidung, ein Gerät zu sperren, trifft der Herausgeber **von Hand** –
 es gibt keine automatische Sperrung.
+
+---
+
+## 3.9a Pseudonymer Benutzername & technische Nutzerübersicht (Pflicht)
+
+Ab dem ersten Start übermittelt Nova einen von dir gewählten **pseudonymen Benutzernamen** und eine
+technische **Geräte-Kennung** an den Herausgeber – in **jeder** Version (auch der kostenlosen),
+automatisch und **ohne Abschaltmöglichkeit**. Zweck: Nutzer unterscheiden, Premium zuordnen und
+freischalten, Rückmeldungen zuordnen, den Nutzungsumfang verstehen und **Fehler gezielt der Technik des
+Nutzers zuordnen**. Mitübermittelt werden **Stufe, Nutzungszeit, Bewertungs-Status,
+Version/Betriebssystem** sowie **grobe Hardware-Angaben** (Grafikkarte, Grafikspeicher, Arbeitsspeicher,
+Prozessor-Modell und -Kerne) – **kein Klarname, keine E-Mail, keine Seriennummern, keine Gerätenummern und keine
+Gesprächsinhalte**. Zur Prüfung, ob der Benutzername noch frei ist, verlässt nur ein **Hash** des Namens
+dein Gerät, nie der lesbare Name. Alle Daten werden **auf deinem Gerät verschlüsselt** (öffentlicher
+Schlüssel des Herausgebers) und sind allein für den Herausgeber lesbar.
+
+**Automatische Fehlerberichte:** Tritt in der App ein Fehler auf – auch ein **unerwarteter Absturz**
+(eine unbehandelte Ausnahme im Hauptprogramm oder in einem Hintergrund-Thread) –, übermittelt Nova den
+**bereinigten Fehlertext** automatisch an den Herausgeber (über denselben Weg wie eine Fehler-Rückmeldung),
+zusammen mit den oben genannten technischen Eckdaten (grobe Hardware, Betriebssystem, Nova-Version und
+Geräte-Kennung). Vor dem Senden werden **Dateipfade mit deinem Benutzernamen entschärft, mögliche
+Schlüssel/Token maskiert und IP-Adressen entfernt**; der Text wird gekürzt. So gelangen **keine
+IP-Adressen, keine sonstigen personenbezogenen Daten und keine Gesprächsinhalte** nach außen. Die
+Übermittlung ist **gedrosselt** (dieselbe Meldung höchstens alle 24 Stunden, insgesamt nur wenige pro
+Tag) und dient allein dazu, Fehler zu finden und zu beheben.
+
+**Rechtsgrundlage:** berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO) an einer funktionierenden
+Nutzerverwaltung, an der Fehlersuche und an der Missbrauchsabwehr. Mit der Nutzung der App stimmst du
+dieser Übermittlung zu (siehe Nutzungsbedingungen, Abschnitt 10). Deine Rechte – **Auskunft** (Art. 15),
+**Widerspruch** (Art. 21) und **Löschung** (Art. 17) – bleiben bestehen (Abschnitt 8); wende dich dazu an
+den Verantwortlichen (Abschnitt 1).
 
 ---
 
@@ -281,4 +318,5 @@ gilt die zum Zeitpunkt der Nutzung veröffentlichte Fassung (siehe „Stand" obe
 ---
 
 *Siehe auch:* [Impressum](IMPRESSUM.md) · [Nutzungsbedingungen & Haftungsausschluss](NUTZUNGSBEDINGUNGEN.md) ·
-[Lizenzvertrag (EULA)](LIZENZVERTRAG.md)
+[Lizenzvertrag (EULA)](LIZENZVERTRAG.md) · [KI-Transparenzhinweis](KI-TRANSPARENZ.md) ·
+[Lizenzen Dritter](DRITTLIZENZEN.md)

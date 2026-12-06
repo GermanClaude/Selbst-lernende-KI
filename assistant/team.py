@@ -39,6 +39,8 @@ GEHIRN_LABELS = {
     "groq": "Groq",
     "mammouth": "Mammouth",
     "grok": "Grok",
+    "nvidia": "NVIDIA (Nemotron)",
+    "ionos": "IONOS",
 }
 
 # Welches config-Feld den Schluessel fuer welches Gehirn traegt (lokale Gehirne brauchen keinen).
@@ -54,6 +56,8 @@ _SCHLUESSEL_FELD = {
     "groq": "groq_api_key",
     "mammouth": "mammouth_api_key",
     "grok": "grok_api_key",
+    "nvidia": "nvidia_api_key",
+    "ionos": "ionos_api_key",
 }
 
 # Aufgaben-Arten und wofuer welches Gehirn tendenziell stark ist (grobe, pflegbare Heuristik).
@@ -65,6 +69,8 @@ STAERKEN = {
     "deepseek": ["code", "logik", "schnell"],
     "gemini": ["vision", "lang", "kreativ", "allgemein"],
     "grok": ["logik", "kreativ", "allgemein"],
+    "nvidia": ["code", "logik", "allgemein"],
+    "ionos": ["allgemein", "code"],
     "groq": ["schnell"],
     "mammouth": ["allgemein"],
     "openrouter": ["allgemein"],

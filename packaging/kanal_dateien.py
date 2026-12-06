@@ -34,6 +34,11 @@ def main(ziel: str) -> int:
             shutil.rmtree(ziel_p / name, ignore_errors=True)
             shutil.copytree(quelle / name, ziel_p / name)
     shutil.copy2(quelle / "packaging" / "KANAL_README.md", ziel_p / "README.md")
+    # Signatur fuer den Quellcode-Kanal: update.sig beschreibt den SHA-256 des Zips, das der Updater
+    # spaeter herunterlaedt. Den Wert kann hier nur ein Platzhalter sein (das Zip entsteht erst auf
+    # GitHub) - deshalb schreibt das Signier-Skript die Datei danach neu:
+    #     python packaging/update_signieren.py <Kanal-Ordner> --schluessel <privater.pem>
+    # Ohne gueltige update.sig installiert der Updater ab 1.96.0 NICHTS mehr (fail closed).
     version = re.search(r'__version__ = "([^"]+)"', (quelle / "assistant" / "__init__.py").read_text(encoding="utf-8"))
     (ziel_p / "version.json").write_text(json.dumps({"version": version.group(1) if version else "?"}) + "\n",
                                          encoding="utf-8")

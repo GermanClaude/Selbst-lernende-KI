@@ -34,6 +34,10 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+android/keystore.properties
 android/nova.keystore
 *.keystore
 *.jks
+# Base64-Export des Schluessels (vom Einrichtungs-Skript) - enthaelt den Schluessel:
+*.keystore.b64.txt
+android/nova.keystore.b64.txt
