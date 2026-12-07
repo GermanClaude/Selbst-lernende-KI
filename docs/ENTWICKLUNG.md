@@ -16,6 +16,21 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Rechnungen lesen (07.12.2026) - v1.122.0:**
+  - **Kontext:** Backlog "Rechnungs-/Termin-Assistenz ... Rechnungen lesen - jede Zahlung einzeln bestaetigt,
+    keine Auto-Zahlungen". `rechnungszettel.py` ist NUR die Kosten-Zusammenfassung nach Aufgaben (unverwandt),
+    es gab noch kein Rechnungslesen. Keine PDF-Textbibliothek im Projekt -> Modul arbeitet auf TEXT.
+  - **Modul (`assistant/rechnung_lesen.py`):** reine, seiteneffektfreie Textlogik. `lesen(text)->dict` zieht
+    betrag/waehrung (groesster bzw. per 'Gesamt'-Label beschrifteter Betrag), faellig_am, rechnungsdatum,
+    rechnungsnummer, iban, bic, verwendungszweck, glaeubiger_id. `iban_gueltig()` prueft Laenge + mod-97-
+    Pruefziffer. `zusammenfassung(daten)` gibt eine lesbare Kurzfassung MIT festem Hinweis, dass nichts
+    automatisch gezahlt wird. ASCII-Quelle: Waehrungszeichen via `chr(0x20ac)`/`chr(0xa3)`, Umlaut-Labels
+    ueber `\w` im Muster (z.B. `f\w*llig` faengt 'Faellig'/'Faellig').
+  - **Werkzeug (`tools/rechnung_tool.py`, 'rechnung_lesen'):** text (bevorzugt) oder datei (.txt). PDF/Bild
+    oeffnet es NICHT selbst -> bittet, den Text vorher per 'sehen' zu erkennen. NUR lesen, zahlt nie. In
+    `tools/__init__.py` registriert. Tests: `tests/test_rechnung_lesen.py` (14).
+  - **Grundsatz:** read-only - eine Ueberweisung bleibt die bestaetigte Handlung des Menschen (globale
+    Geld-Regel + Owner-Wunsch). OFFEN: Termine/Erinnerungen an Faelligkeiten koppeln.
 - **Selbstuebersetzung der Oberflaeche (06.12.2026) - v1.121.0:**
   - **Kontext:** `assistant/sprachen.py` hat einen 50-Sprachen-Katalog + `t()`/`katalog_fuer()` mit Rueckfallkette,
     aber nur 7 locales (de/en/es/fr/it/nl/pt) sind vollstaendig - der Rest faellt auf Englisch zurueck. Backlog-

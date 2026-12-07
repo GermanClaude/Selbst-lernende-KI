@@ -110,8 +110,17 @@ Legende:
 - ECC Developer-Mode: ~60-Agenten-Team-Modus (Premium Max) für jedes Gehirn.
   Repo-Link jetzt da: https://github.com/affaan-m/ECC  (prüfen; wenn passt, Punkt abhaken, sonst morgen).
 - Crowd-Bug-Sammlung: Bugs bei anderen Nutzern (opt-in) hochladen, bündeln, Fix an alle ausrollen.
-- Rechnungs-/Termin-Assistenz: Termine merken/erinnern, Rechnungen lesen - jede Zahlung einzeln
-  bestätigt, keine Auto-Zahlungen.
+- [TEILWEISE 2026-12-07 - v1.122.0] Rechnungs-/Termin-Assistenz: Termine merken/erinnern, Rechnungen
+  lesen - jede Zahlung einzeln bestätigt, keine Auto-Zahlungen.
+  GEMACHT (Rechnungen lesen): Modul assistant/rechnung_lesen.py (reine Textlogik, testbar) + Werkzeug
+  'rechnung_lesen' (tools/rechnung_tool.py). Zieht Betrag+Währung, fällig am, Rechnungsnummer/-datum,
+  IBAN (mit mod-97-Prüfziffer) / BIC, Verwendungszweck, Gläubiger-ID aus dem Rechnungstext; erkennt den
+  Gesamtbetrag. NUR lesen: zahlt nichts, Zusammenfassung trägt immer den Hinweis "Überweisung machst/
+  bestätigst du selbst". Text liefert die KI (PDF/Bild vorher per 'sehen' erkennen). Tests:
+  tests/test_rechnung_lesen.py.
+  OFFEN: Termine merken/erinnern (eigener Punkt - 'zeitplan'-Werkzeug existiert, Verzahnung mit Rechnungs-
+  Fälligkeiten noch offen); Rechnungen direkt aus PDF/Bild ohne vorherige 'sehen'-Erkennung (keine PDF-
+  Textbibliothek im Projekt); optional Fälligkeit automatisch als Erinnerung anlegen (nur auf Bestätigung).
 - Passwort-Manager: Browser-ähnliches "Passwort speichern?" + Auto-Ausfüllen aus lokalem Tresor;
   KEINE Bank-/Zahlungsdaten.
 - [TEILWEISE 2026-12-06 - v1.115.0] Datei-Reparatur-Werkzeug: Beschädigte Dateien (txt/exe/Bilder/Videos)

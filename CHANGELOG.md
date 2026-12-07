@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.122.0 – 2026-12-07
+
+- **Nova kann Rechnungen lesen und das Wichtigste auf einen Blick herausziehen.** Gib Nova den Text einer Rechnung (z. B. aus einem PDF oder per „sehen" aus einem Foto/Scan erkannt), und sie zieht die wichtigen Felder heraus: **Betrag + Währung**, **fällig am**, **Rechnungsnummer** und **-datum**, **IBAN/BIC**, **Verwendungszweck** und ggf. die **Gläubiger-ID**. Bei mehreren Beträgen erkennt sie den **Gesamtbetrag**; die **IBAN wird auf ihre Prüfziffer geprüft**, damit keine verlesene Kontonummer durchrutscht. Ganz wichtig: Das Werkzeug **liest nur** – es **zahlt nichts** und stößt **keine Überweisung** an. Jede Zusammenfassung trägt den klaren Hinweis, dass eine Überweisung **du selbst machst und bestätigst**. (PDF/Bild öffnet das Werkzeug nicht selbst – Nova erkennt den Text vorher mit ihren vorhandenen Lese-/Sehfähigkeiten und übergibt ihn.)
+
 ## 1.121.0 – 2026-12-06
 
 - **Nova kann ihre Oberfläche jetzt selbst in weitere Sprachen übersetzen.** Die Bedienoberfläche kennt 50 Sprachen, aber nur einige waren bisher vollständig übersetzt – der Rest fiel auf Englisch zurück. Jetzt kann Nova die noch fehlenden Oberflächen-Texte einer Sprache **selbst übersetzen** und speichern: Du sagst ihr z. B. „übersetze deine Oberfläche auf Türkisch", sie holt sich die offenen Texte, übersetzt sie und trägt sie ein – so lange, bis die Sprache vollständig ist. Platzhalter wie `{name}` bleiben dabei erhalten. Die selbst erstellten Übersetzungen liegen **lokal** (in `data/locales`) und **überstehen Updates** (dein `data`-Ordner wird nie angefasst). Es werden ausschließlich Oberflächen-Texte übersetzt – nichts Heikles, kein Datei- oder Netzzugriff. (Die bereits mitgelieferten Sprachen Deutsch/Englisch/Spanisch/Französisch/Italienisch/Niederländisch/Portugiesisch bleiben wie sie sind; ergänzt werden die übrigen.)
