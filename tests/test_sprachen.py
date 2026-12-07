@@ -9,11 +9,14 @@ from assistant import sprachen as S
 
 @pytest.fixture(autouse=True)
 def _caches_leeren():
-    # Modulweite Caches vor JEDEM Test verwerfen (sonst leckt eine tmp-Liste in den naechsten Test).
+    # Modulweite Caches/Zustand vor JEDEM Test verwerfen (sonst leckt eine tmp-Liste oder ein in einem
+    # anderen Testlauf per __main__.main() gesetzter Benutzerordner in den naechsten Test).
     S._sprachen_cache = None
+    S._benutzer_dir = None
     S.cache_leeren()
     yield
     S._sprachen_cache = None
+    S._benutzer_dir = None
     S.cache_leeren()
 
 
@@ -174,3 +177,74 @@ def test_system_prompt_setzt_antwortsprache(tmp_path):
         assert "=== SPRACHE ===" not in build_system_prompt(cfg, mem)
     finally:
         mem.close()
+
+
+# -- Selbstuebersetzung: fehlende UI-Texte durch Nova ergaenzen ----------------
+def _tmp_locales_gross(tmp_path, monkeypatch):
+    (tmp_path / "sprachen.json").write_text(json.dumps(
+        [{"code": "en", "nativ": "English", "de": "Englisch", "en": "English"},
+         {"code": "de", "nativ": "Deutsch", "de": "Deutsch", "en": "German"},
+         {"code": "tr", "nativ": "Turkce", "de": "Tuerkisch", "en": "Turkish"}]), encoding="utf-8")
+    (tmp_path / "en.json").write_text(json.dumps(
+        {"Hund": "Dog", "Katze": "Cat", "Vogel": "Bird", "__note__": "Doku"}), encoding="utf-8")
+    # tr.json fehlt ganz -> alles offen
+    monkeypatch.setattr(S, "_locales_dir", lambda: tmp_path)
+    S._sprachen_cache = None
+    S.cache_leeren()
+
+
+def test_fehlende_schluessel_ignoriert_doku_und_quelle(tmp_path, monkeypatch):
+    _tmp_locales_gross(tmp_path, monkeypatch)
+    assert S.fehlende_schluessel("tr") == ["Hund", "Katze", "Vogel"]   # __note__ nicht dabei
+    assert S.fehlende_schluessel("tr", grenze=2) == ["Hund", "Katze"]
+    assert S.fehlende_schluessel("de") == [] and S.fehlende_schluessel("en") == []
+    assert S.fehlende_schluessel("zz") == []                           # unbekannt
+
+
+def test_fortschritt(tmp_path, monkeypatch):
+    _tmp_locales_gross(tmp_path, monkeypatch)
+    f = S.fortschritt("tr")
+    assert f["gesamt"] == 3 and f["fehlen"] == 3 and f["uebersetzt"] == 0 and f["prozent"] == 0
+    assert S.fortschritt("de")["prozent"] == 100 and S.fortschritt("en")["prozent"] == 100
+
+
+def test_eintragen_speichert_nur_bekannte_schluessel(tmp_path, monkeypatch):
+    _tmp_locales_gross(tmp_path, monkeypatch)
+    r = S.eintragen("tr", {"Hund": "Kopek", "Erfundenes": "X", "Katze": ""})  # X unbekannt, Katze leer
+    assert r["ok"] and r["neu"] == 1 and r["offen"] == 2
+    assert S.t("Hund", code="tr") == "Kopek"
+    assert (tmp_path / "tr.json").exists()
+    # de/en und unbekannte Sprache werden abgelehnt
+    assert S.eintragen("de", {"Hund": "x"})["ok"] is False
+    assert S.eintragen("zz", {"Hund": "x"})["ok"] is False
+
+
+def test_benutzer_locales_ueberlagern_und_schreiben(tmp_path, monkeypatch):
+    _tmp_locales_gross(tmp_path, monkeypatch)
+    user = tmp_path / "user"
+    monkeypatch.setattr(S, "_benutzer_dir", user)
+    S.cache_leeren()
+    r = S.eintragen("tr", {"Hund": "Kopek", "Katze": "Kedi"})
+    assert r["ok"] and r["neu"] == 2 and r["offen"] == 1
+    # In den Benutzerordner geschrieben, NICHT in die mitgelieferten
+    assert (user / "tr.json").exists() and not (tmp_path / "tr.json").exists()
+    assert S.t("Hund", code="tr") == "Kopek"   # Benutzerordner ueberlagert
+
+
+def test_tool_oberflaeche_sprache_selbstuebersetzung(tmp_path, monkeypatch):
+    from assistant.tools.sprache_tool import OberflaecheSpracheTool
+
+    _tmp_locales_gross(tmp_path, monkeypatch)
+    werkzeug = OberflaecheSpracheTool()
+    ctx = types.SimpleNamespace()
+    assert "tr" in werkzeug.run(ctx, aktion="sprachen")
+    offen = werkzeug.run(ctx, aktion="fehlend", code="tr", anzahl=2)
+    assert "Hund" in offen and "Katze" in offen
+    fertig = werkzeug.run(ctx, aktion="eintragen", code="tr",
+                          schluessel=["Hund", "Katze", "Vogel"], uebersetzungen=["Kopek", "Kedi", "Kus"])
+    assert "gespeichert" in fertig and "vollstaendig" in fertig.lower()
+    assert S.t("Vogel", code="tr") == "Kus"
+    # Schutzregeln
+    assert "gleich lang" in werkzeug.run(ctx, aktion="eintragen", code="tr",
+                                         schluessel=["Hund"], uebersetzungen=[])
+    assert "Unbekannt" in werkzeug.run(ctx, aktion="fehlend", code="zz")

@@ -82,6 +82,15 @@ def main(argv: list[str] | None = None) -> int:
         print(exc)
         return 1
 
+    # Selbst erzeugte Oberflaechen-Uebersetzungen gehen in einen beschreibbaren Ordner (data/locales),
+    # nicht in die mitgelieferten (im .exe schreibgeschuetzt); data/ wird von Updates nie angefasst.
+    try:
+        from . import sprachen as _sprachen
+
+        _sprachen.benutzer_locales_setzen(config.project_root / "data" / "locales")
+    except Exception:  # noqa: BLE001 - darf den Start nie stoeren
+        pass
+
     # Globaler Absturz-Melder: unbehandelte Ausnahmen (Hauptthread + Worker-Threads) automatisch,
     # bereinigt und gedrosselt an den Entwickler melden (wie telemetrie.fehler_bericht). Darf den Start
     # nie stoeren, falls das schiefgeht.

@@ -16,6 +16,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Selbstuebersetzung der Oberflaeche (06.12.2026) - v1.121.0:**
+  - **Kontext:** `assistant/sprachen.py` hat einen 50-Sprachen-Katalog + `t()`/`katalog_fuer()` mit Rueckfallkette,
+    aber nur 7 locales (de/en/es/fr/it/nl/pt) sind vollstaendig - der Rest faellt auf Englisch zurueck. Backlog-
+    Punkt "Nova kann sich auch selbst uebersetzen". Rein in sprachen.py + neues Werkzeug, kein Hot-Path.
+  - **Engine (sprachen.py):** `_ui_schluessel()` (Stammliste = en.json ohne __-Doku), `fehlende_schluessel(code,
+    grenze)`, `fortschritt(code)` (gesamt/uebersetzt/fehlen/prozent), `eintragen(code, paare)` (nimmt NUR bekannte
+    UI-Schluessel, ergaenzt, schreibt atomar als sortiertes JSON). Deutsch (QUELLE) und Englisch (Stammliste)
+    sind ausgenommen.
+  - **Schreibort (wichtig fuer den .exe):** selbst erzeugte Uebersetzungen gehen nach `data/locales` (beschreibbar,
+    update-fest), NICHT in die mitgelieferten `assistant/locales/` (im .exe schreibgeschuetzt). Neuer Modul-
+    Zustand `_benutzer_dir` + `benutzer_locales_setzen()`, in `__main__.main()` nach load_config gesetzt. `_katalog`
+    ueberlagert jetzt mitgeliefert + Benutzerordner (wenn gesetzt); ohne gesetzten Ordner VERHALTEN WIE BISHER
+    (bestehende 14 Sprachen-Tests unveraendert gruen).
+  - **Werkzeug `oberflaeche_sprache` (assistant/tools/sprache_tool.py, in build_registry):** Nova uebersetzt sich
+    SELBST - aktion 'sprachen'/'fortschritt'/'fehlend'(liefert offene deutsche Texte)/'eintragen'(zwei gleich lange
+    String-Listen schluessel[]+uebersetzungen[], strict-schema-sicher, kein verschachteltes Objekt). Schleife
+    fehlend->eintragen bis offen 0. Nur Oberflaechen-Texte, kein Datei-/Netzzugriff.
+  - **Tests:** `tests/test_sprachen.py` (20 gruen) - fehlende_schluessel/fortschritt/eintragen (nur bekannte
+    Schluessel, de/en/unbekannt abgelehnt), Benutzerordner-Ueberlagerung, Werkzeug-Durchlauf.
+  - **OFFEN:** optional ein "Jetzt uebersetzen"-Knopf im Sprach-Picker (app.js), der Nova den Auftrag gibt -
+    die Werkzeug-/Engine-Seite steht bereit.
 - **Mail-Client Stufe 2: Entwerfen/Senden + Aufraeumen + Einschaetzung (06.12.2026) - v1.120.0:**
   - **Kontext:** `assistant/mailclient.py` war Stufe 1 (nur IMAP-LESEN, read-only). Backlog nannte den
     vollwertigen Mail-Client "die groesste Luecke". Stufe 2 schliesst Senden/Aufraeumen - rein in der

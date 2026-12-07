@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.121.0 – 2026-12-06
+
+- **Nova kann ihre Oberfläche jetzt selbst in weitere Sprachen übersetzen.** Die Bedienoberfläche kennt 50 Sprachen, aber nur einige waren bisher vollständig übersetzt – der Rest fiel auf Englisch zurück. Jetzt kann Nova die noch fehlenden Oberflächen-Texte einer Sprache **selbst übersetzen** und speichern: Du sagst ihr z. B. „übersetze deine Oberfläche auf Türkisch", sie holt sich die offenen Texte, übersetzt sie und trägt sie ein – so lange, bis die Sprache vollständig ist. Platzhalter wie `{name}` bleiben dabei erhalten. Die selbst erstellten Übersetzungen liegen **lokal** (in `data/locales`) und **überstehen Updates** (dein `data`-Ordner wird nie angefasst). Es werden ausschließlich Oberflächen-Texte übersetzt – nichts Heikles, kein Datei- oder Netzzugriff. (Die bereits mitgelieferten Sprachen Deutsch/Englisch/Spanisch/Französisch/Italienisch/Niederländisch/Portugiesisch bleiben wie sie sind; ergänzt werden die übrigen.)
+
 ## 1.120.0 – 2026-12-06
 
 - **Mail-Client Stufe 2: schreiben, senden und aufräumen.** Bisher konnte Nova deine echten Postfächer nur **lesen**. Jetzt kann sie auch:

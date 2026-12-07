@@ -311,8 +311,16 @@ Legende:
 == GROSSE VISIONEN (später einzeln) ==
 
 - [PRIORITÄT] Kopierschutz/DRM: Nova darf nicht kopiert werden können - wichtig.
-- Sprachen: Oberfläche in die ~50 meistgesprochenen Sprachen übersetzbar machen; Nova kann sich auch
-  selbst übersetzen.
+- [TEILWEISE 2026-12-06 - v1.121.0] Sprachen: Oberfläche in die ~50 meistgesprochenen Sprachen übersetzbar
+  machen; Nova kann sich auch selbst übersetzen.
+  GEMACHT: Das 50-Sprachen-Gerüst war schon da (assistant/sprachen.py: Katalog, t(), Rückfallkette, RTL; 7
+  locales vollständig). NEU: "Nova kann sich SELBST übersetzen" - Engine fehlende_schluessel/fortschritt/
+  eintragen + Werkzeug 'oberflaeche_sprache' (aktion fehlend/eintragen): Nova übersetzt die noch offenen
+  Oberflächen-Texte einer Sprache selbst und speichert sie lokal in data/locales (update-fest, im .exe
+  schreibbar - die mitgelieferten locales sind es nicht). Nur UI-Texte, kein Datei-/Netzzugriff. Test:
+  test_sprachen.py (20).
+  OFFEN: optionaler "Jetzt übersetzen"-Knopf im Sprach-Picker (app.js), der Nova den Auftrag erteilt -
+  Werkzeug/Engine stehen bereit. (Die ~50 Sprachen komplett vorzuübersetzen ist dann nur noch ein Durchlauf.)
 - 18/mehr Länder mit Steuersätzen: eher für die Website/den Verkauf wichtig.
 - 2 Nova-NUTZER verbinden: Zwei Nutzer (gezählt nach Hardware; z.B. 2 PCs + 1 Handy) koppeln ihre
   Nova-Modelle zu einer Art Agent-Swarm - gemeinsam an einem Projekt arbeiten (z.B. in einen Ordner des

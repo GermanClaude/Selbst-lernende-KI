@@ -33,6 +33,10 @@ _NOTFALL = [{"code": "en", "nativ": "English", "de": "Englisch", "en": "English"
 _sprachen_cache: list[dict] | None = None
 _katalog_cache: dict[str, dict] = {}
 _aufgeloest_cache: dict[str, dict] = {}   # fertig aufgeloeste UI-Kataloge je Sprachcode (fuer katalog_fuer)
+# Beschreibbarer Ort fuer SELBST erzeugte Uebersetzungen (data/locales). Im gebauten .exe sind die
+# mitgelieferten locales/ schreibgeschuetzt; hier Gespeichertes ueberlagert sie und ueberlebt Updates
+# (data/ wird nie angefasst). None = kein Benutzerordner gesetzt (Quellcode-Installationen/Tests).
+_benutzer_dir: Path | None = None
 
 
 def _locales_dir() -> Path:
@@ -115,17 +119,24 @@ def aktuelle_sprache(config) -> str:
 
 
 # -- Katalog + Uebersetzen ----------------------------------------------------------
+def _lade_katalog_datei(pfad: Path) -> dict:
+    """Eine <code>.json lesen und zu {str: str} verengen; fehlt/ungueltig -> leeres Dict (nie Absturz)."""
+    try:
+        roh = json.loads(pfad.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(roh, dict):
+        return {}
+    return {str(k): str(v) for k, v in roh.items() if isinstance(v, (str, int, float))}
+
+
 def _katalog(code: str) -> dict:
     code = (code or "").strip().lower()
     if code in _katalog_cache:
         return _katalog_cache[code]
-    daten: dict = {}
-    try:
-        roh = json.loads((_locales_dir() / f"{code}.json").read_text(encoding="utf-8"))
-        if isinstance(roh, dict):
-            daten = {str(k): str(v) for k, v in roh.items() if isinstance(v, (str, int, float))}
-    except (OSError, ValueError):
-        daten = {}
+    daten = _lade_katalog_datei(_locales_dir() / f"{code}.json")
+    if _benutzer_dir is not None and _benutzer_dir != _locales_dir():
+        daten.update(_lade_katalog_datei(_benutzer_dir / f"{code}.json"))   # selbst erzeugte ueberlagern
     _katalog_cache[code] = daten
     return daten
 
@@ -134,6 +145,14 @@ def cache_leeren() -> None:
     """Nach dem Umstellen der Sprache / beim Testen: Katalog-Cache verwerfen."""
     _katalog_cache.clear()
     _aufgeloest_cache.clear()
+
+
+def benutzer_locales_setzen(pfad) -> None:
+    """Beschreibbaren Ordner fuer selbst erzeugte Uebersetzungen setzen (App-Start, Ziel: <root>/data/locales).
+    Danach ueberlagern dort gespeicherte Sprachdateien die mitgelieferten. Leert den Cache."""
+    global _benutzer_dir
+    _benutzer_dir = Path(pfad) if pfad else None
+    cache_leeren()
 
 
 def katalog_fuer(code: str | None = None, config=None) -> dict:
@@ -179,6 +198,77 @@ def t(schluessel: str, code: str | None = None, config=None, **kwargs) -> str:
         except (KeyError, IndexError, ValueError):
             pass
     return text
+
+
+# -- Selbstuebersetzung: fehlende UI-Texte durch Nova ergaenzen lassen ---------------
+def _ui_schluessel() -> list[str]:
+    """Stammliste aller uebersetzbaren UI-Texte: alle Schluessel aus en.json ausser Doku-Schluesseln (__...)."""
+    return [k for k in _katalog("en").keys() if not k.startswith("__")]
+
+
+def fehlende_schluessel(code: str, grenze: int | None = None) -> list[str]:
+    """Deutsche UI-Quelltexte, fuer die es in der Zielsprache noch KEINE (nicht-leere) Uebersetzung gibt.
+    Fuer die Quelle (de) und die Stammliste (en) gibt es nichts zu uebersetzen."""
+    code = (code or "").strip().lower()
+    if code in (QUELLE, "en") or not ist_bekannt(code):
+        return []
+    vorhanden = _katalog(code)
+    fehlt = [k for k in _ui_schluessel() if not (vorhanden.get(k) or "").strip()]
+    return fehlt[: grenze] if grenze else fehlt
+
+
+def fortschritt(code: str) -> dict:
+    """{"code", "gesamt", "uebersetzt", "fehlen", "prozent"} fuer eine Zielsprache."""
+    code = (code or "").strip().lower()
+    gesamt = len(_ui_schluessel())
+    if code in (QUELLE, "en") or not ist_bekannt(code):
+        return {"code": code, "gesamt": gesamt, "uebersetzt": gesamt, "fehlen": 0, "prozent": 100}
+    fehlen = len(fehlende_schluessel(code))
+    fertig = max(0, gesamt - fehlen)
+    return {"code": code, "gesamt": gesamt, "uebersetzt": fertig, "fehlen": fehlen,
+            "prozent": int(round(100 * fertig / gesamt)) if gesamt else 100}
+
+
+def _schreib_dir() -> Path:
+    """Wohin selbst erzeugte Uebersetzungen geschrieben werden (Benutzerordner, sonst der locales-Ordner)."""
+    return _benutzer_dir or _locales_dir()
+
+
+def eintragen(code: str, paare: dict) -> dict:
+    """Selbst erzeugte Uebersetzungen {deutscher Quelltext -> Zieltext} fuer eine Sprache speichern.
+
+    Nimmt NUR bekannte UI-Schluessel an (kein Wildwuchs), ergaenzt die bestehende Datei und schreibt in den
+    beschreibbaren Ordner (data/locales), damit das Ergebnis den gebauten .exe und Updates uebersteht.
+    Gibt {ok, neu (Zahl gespeicherter), offen (noch fehlend)} zurueck."""
+    code = (code or "").strip().lower()
+    if not ist_bekannt(code):
+        return {"ok": False, "error": f"Unbekannte Sprache '{code}'.", "neu": 0}
+    if code in (QUELLE, "en"):
+        return {"ok": False, "error": "Deutsch (Quelle) und Englisch (Stammliste) brauchen keine Uebersetzung.",
+                "neu": 0}
+    if not isinstance(paare, dict):
+        return {"ok": False, "error": "Erwarte Paare {Quelltext: Uebersetzung}.", "neu": 0}
+    erlaubt = set(_ui_schluessel())
+    ziel = _schreib_dir() / f"{code}.json"
+    bestehend = _lade_katalog_datei(ziel)
+    neu = 0
+    for schluessel, wert in paare.items():
+        schluessel = str(schluessel)
+        wert = str(wert or "").strip()
+        if schluessel in erlaubt and wert and bestehend.get(schluessel) != wert:
+            bestehend[schluessel] = wert
+            neu += 1
+    if neu:
+        try:
+            _schreib_dir().mkdir(parents=True, exist_ok=True)
+            tmp = ziel.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(bestehend, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+            tmp.replace(ziel)
+        except OSError as exc:
+            return {"ok": False, "error": f"Konnte nicht speichern: {exc}", "neu": 0}
+        _katalog_cache.pop(code, None)
+        _aufgeloest_cache.pop(code, None)
+    return {"ok": True, "neu": neu, "offen": len(fehlende_schluessel(code))}
 
 
 # -- Fuer den System-Prompt (Nova soll in der eingestellten Sprache antworten) -------
