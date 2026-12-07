@@ -12,7 +12,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
                externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
-               canary_tool, livefenster_tool, plattform_tool)
+               canary_tool, livefenster_tool, plattform_tool, steuer_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -71,6 +71,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     canary_tool.register(registry)      # Koeder-Modus (Canarytoken): Datei auf Desktop, Alarm beim Oeffnen
     livefenster_tool.register(registry)  # Live-Fenster: live sichtbar zeigen, was Nova gerade schreibt/aendert
     plattform_tool.register(registry)   # Plattform/OS-Kompatibilitaet: laeuft Nova hier (oder auf OS X)?
+    steuer_tool.register(registry)      # MwSt/Umsatzsteuer vieler Laender ausrechnen (Richtwerte)
     return registry
 
 

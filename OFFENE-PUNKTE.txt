@@ -368,7 +368,10 @@ Legende:
   test_sprachen.py (20).
   OFFEN: optionaler "Jetzt übersetzen"-Knopf im Sprach-Picker (app.js), der Nova den Auftrag erteilt -
   Werkzeug/Engine stehen bereit. (Die ~50 Sprachen komplett vorzuübersetzen ist dann nur noch ein Durchlauf.)
-- 18/mehr Länder mit Steuersätzen: eher für die Website/den Verkauf wichtig.
+- [ERLEDIGT 2026-12-07 - v1.129.0] 18/mehr Länder mit Steuersätzen: assistant/steuer.py (rein/testbar,
+  ca. 25 Laender, Richtwerte) - satz_fuer/brutto/netto_aus_brutto/laender, Land per Code oder Name (dt./engl.);
+  USA 0 mit Hinweis (Sales Tax je Bundesstaat). Werkzeug 'steuer' (satz/brutto/netto/laender), rechnet nur.
+  Test: tests/test_steuer.py (13). OFFEN: die eigentliche Verkaufs-/Website-Kasse (SPAETER/GROSS).
 - 2 Nova-NUTZER verbinden: Zwei Nutzer (gezählt nach Hardware; z.B. 2 PCs + 1 Handy) koppeln ihre
   Nova-Modelle zu einer Art Agent-Swarm - gemeinsam an einem Projekt arbeiten (z.B. in einen Ordner des
   einen schreiben), sich ergänzen und miteinander kommunizieren.

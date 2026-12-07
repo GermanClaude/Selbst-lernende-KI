@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.129.0 – 2026-12-07
+
+- **Mehrwertsteuer für viele Länder ausrechnen.** Nova kann jetzt MwSt/Umsatzsteuer für rund 25 Länder (DE, AT, CH, die EU-Länder, UK, USA, Kanada, Australien, Japan …) rechnen: den **Satz eines Landes nennen**, aus **netto den Bruttopreis** (plus MwSt) machen oder aus einem **Bruttopreis den Nettopreis** herausrechnen – über Länder-Code (`DE`) oder Name (`Deutschland`, `Austria`). Praktisch für Angebote und Preise, auch für die geplante Verkaufs-/Website-Seite. Ehrlich: Die Sätze sind **Richtwerte** und können sich ändern – für eine echte Rechnung gilt der amtliche Satz; die **USA** haben keine bundesweite MwSt (Sales Tax je Bundesstaat), das sagt Nova dazu. Steuern per Werkzeug `steuer` (satz/brutto/netto/laender) – es wird nur gerechnet, nichts gezahlt.
+
 ## 1.128.0 – 2026-12-07
 
 - **Passwort-Tresor: Nova findet jetzt den richtigen Login zur Seite, auf der du bist.** Bisher musste sie den Login am genauen **Dienstnamen** erkennen. Neu sucht sie passend zur **Webadresse**: Bist du z. B. auf `login.github.com`, erkennt sie deinen GitHub-Eintrag – auch über **Unterdomains** (`mail.firma.de` → Eintrag für `firma.de`) und bei Adressen wie `co.uk`. Du kannst Nova fragen „**welchen Login hast du für diese Seite?**" (zeigt Dienst + Benutzername, **nie das Passwort**) oder sie einfach per **URL anmelden** lassen – dann tippt die App Benutzer und Passwort direkt ins Feld; **das Passwort erfährt die KI dabei nie**. Gibt es mehrere passende Logins, fragt Nova, welcher gemeint ist, statt zu raten. (Passwörter trägst du weiterhin selbst im Tresor ein, nie über den Chat.)

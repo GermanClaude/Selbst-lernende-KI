@@ -16,6 +16,12 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **MwSt/Umsatzsteuer vieler Laender (07.12.2026) - v1.129.0:**
+  - `assistant/steuer.py` (rein/testbar): `_SAETZE` (ca. 25 Laender, Standard + ggf. ermaessigt, Richtwerte
+    Stand 2026), `_ALIAS` (Code/Name dt.+engl.), `satz_fuer`, `brutto`, `netto_aus_brutto`, `laender`.
+    USA Standard 0 mit `hinweis` (Sales Tax je Bundesstaat), Kanada 5 (GST) mit Hinweis. Rundung auf 2 Stellen.
+  - Werkzeug `steuer` (tools/steuer_tool.py): satz/brutto/netto/laender - NUR rechnen, keine Zahlung, SAFE.
+  - Tests: tests/test_steuer.py (13). Ehrlich: Richtwerte, amtlicher Satz kann abweichen.
 - **Passwort-Tresor - passenden Login je Seite/URL finden (07.12.2026) - v1.128.0:**
   - `assistant/tresor.py`: `_host` (Schema/Pfad/Port/www weg), `_domain` (registrierbare Hauptdomain, kleine
     Mehrteilig-TLD-Liste fuer co.uk & Co.), `_passende_eintraege(daten, seite)` (rein; Rang 0 gleicher Host,
