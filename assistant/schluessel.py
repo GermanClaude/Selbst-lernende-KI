@@ -280,6 +280,13 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                            "etwas auf - dann geht es sofort weiter.")
     if provider == "gemini" and ("location is not supported" in text or "user location" in text):
         return "forbidden", "Gemini ist in deinem Land (oder ueber deine Verbindung) leider nicht verfuegbar."
+    if provider == "nvidia" and status == 410:
+        return "forbidden", (
+            "NVIDIA meldet 410 (Gone): Dein Konto darf die oeffentlichen API-Endpunkte gerade nicht "
+            "nutzen - oder dieses Modell wurde abgeschaltet. Hol dir auf build.nvidia.com einen frischen "
+            "API-Schluessel und schalte fuer deine Organisation die „Public API Endpoints“ frei; "
+            "sonst waehle ein anderes Modell (z.B. /modell nvidia nemotron120). Der Schluessel selbst "
+            "scheint zu stimmen.")
     if status == 403 or "permission" in kind_name:
         return "forbidden", f"{name} erlaubt diesem Schluessel das nicht (gesperrt oder nicht freigeschaltet)."
     if provider == "gemini" and (status == 429 or "resource_exhausted" in text or "quota" in text):
@@ -398,7 +405,10 @@ def test_key(config, provider: str, key: str) -> tuple[bool, str, str]:
 
             client = OpenAI(api_key=key, base_url=config.nvidia.base_url,
                             timeout=Timeout(25.0, connect=10.0), max_retries=0)
-            client.models.list()  # kostet nichts und haengt nicht an einer bestimmten Modell-ID
+            # Echte Chat-Anfrage (1 Token): nur so zeigt sich, ob das Konto die oeffentlichen
+            # API-Endpunkte nutzen darf - /models allein meldet den 410-Fehler nicht.
+            client.chat.completions.create(model=config.nvidia.model, max_tokens=1,
+                                           messages=[{"role": "user", "content": "Hi"}])
         elif provider == "ionos":
             from openai import OpenAI, Timeout
 

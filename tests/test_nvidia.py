@@ -60,6 +60,23 @@ def test_schluessel_erkennung():
     assert find_key("mein key nvapi-abcDEF1234567890xyzlang") == "nvapi-abcDEF1234567890xyzlang"
 
 
+def test_410_wird_verstaendlich_erklaert():
+    # NVIDIA gibt 410 (Gone) zurueck, wenn das Konto die oeffentlichen Endpunkte nicht nutzen darf
+    # (oder das Modell abgeschaltet wurde). Statt "Error code: 410" soll Nova sagen, was zu tun ist.
+    from assistant import schluessel
+
+    class Fehler(Exception):
+        def __init__(self, msg, status):
+            super().__init__(msg)
+            self.status_code = status
+
+    art, text = schluessel.classify(Fehler("Error code: 410", 410), "nvidia")
+    assert art == "forbidden"
+    assert "410" in text and "build.nvidia.com" in text
+    # und als Chat-Meldung sichtbar (nicht None = nicht der kryptische Rohtext)
+    assert schluessel.friendly_error(Fehler("Error code: 410", 410), "nvidia") is not None
+
+
 def test_schluessel_und_setup(tmp_path):
     import os
 

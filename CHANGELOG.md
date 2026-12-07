@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.137.0 – 2026-12-07
+
+- **NVIDIA-Fehler „410" wird jetzt verständlich erklärt – und beim Schlüssel-Eintragen sofort erkannt.** Wenn du **NVIDIA (Nemotron)** als Gehirn nutzt und bei jeder Nachricht nur `[NVIDIA (Nemotron)-Fehler: Error code: 410]` kam, lag das **nicht an Nova**: NVIDIA gibt den Fehler **410 (Gone)** zurück, wenn dein NVIDIA-Konto die **öffentlichen API-Endpunkte** (noch) nicht nutzen darf – oder das gewählte Modell abgeschaltet wurde. Zwei Verbesserungen: (1) Statt der kryptischen Nummer sagt Nova jetzt **in Klartext, was zu tun ist** – auf **build.nvidia.com** einen **frischen API-Schlüssel** holen und für deine Organisation die **„Public API Endpoints"** freischalten, oder ein anderes Modell wählen (z. B. `/modell nvidia nemotron120`). (2) Beim **Eintragen des NVIDIA-Schlüssels** prüft Nova nun mit einer **echten Mini-Anfrage** statt nur die Modell-Liste abzurufen – so fällt der 410-Fehler **sofort** auf, statt dass Nova fälschlich „Schlüssel funktioniert" meldet und erst beim Chatten alles scheitert.
+
 ## 1.136.0 – 2026-12-07
 
 - **Wächter: eine Aktion an einen Auslöser koppeln – als Vorschlag, nie von selbst.** Beim Anlegen eines Auslösers (CPU zu hoch, Akku niedrig, neue .exe, bestimmter Prozess …) kannst du jetzt optional eine **Aktion in eigenen Worten** hinterlegen, z. B. „schließ Chrome" oder „räum den Arbeitsspeicher auf". Löst der Wächter aus, **schlägt** Nova diese Aktion vor („Vorgeschlagene Aktion: … – sag mir, ob ich das tun soll") und führt sie **erst auf dein Wort** aus – bewusst **freigabepflichtig**, nichts läuft unbeaufsichtigt. Eingeben im Wächter-Reiter im neuen Feld „Vorschlag beim Auslösen". (Nur melden bleibt der Standard, wenn du kein Feld ausfüllst.)

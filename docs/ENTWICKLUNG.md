@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **NVIDIA (Nemotron) "Error code: 410" verstaendlich gemacht (Owner-Fehlerbild) - v1.137.0:** Bei NVIDIA als Gehirn
+  kam je Nachricht nur `[NVIDIA (Nemotron)-Fehler: Error code: 410]`. Ursache liegt NICHT in Nova: NVIDIA gibt 410
+  (Gone) auf `integrate.api.nvidia.com/v1/chat/completions`, wenn das Konto die oeffentlichen API-Endpunkte nicht
+  nutzen darf (Org-Rechte "Public API Endpoints") oder das Modell abgeschaltet ist - belegt durch NVIDIA-Entwickler-
+  forum (GET /models liefert dabei 200, POST /chat/completions 410). Zwei Fixes in `assistant/schluessel.py`:
+  (1) `classify` hat jetzt einen `provider=="nvidia" and status==410`-Zweig mit Klartext-Anleitung (frischer Key auf
+  build.nvidia.com + "Public API Endpoints" freischalten, sonst anderes Modell). (2) `test_key` fuer nvidia macht
+  jetzt eine echte 1-Token-Chatanfrage statt nur `models.list()` - so faellt der 410 schon beim Eintragen des
+  Schluessels auf (vorher meldete Nova faelschlich "Schluessel funktioniert"). Test: `tests/test_nvidia.py` (1 neu).
 - **Backlog angefangen (Owner "arbeite die offenen Punkte ab") - v1.136.0:** Vollen Backlog aus `OFFENE-PUNKTE.txt`
   triagiert; viele Punkte sind Owner-Schritt (Release/Signatur/Anwalt), reine GUI (hier nicht lauffaehig testbar),
   [RUECKFRAGE], [SPAETER/GROSS] oder ausdruecklich NICHT bauen. Zuerst ein sauber abgegrenzter, testbarer Punkt:
