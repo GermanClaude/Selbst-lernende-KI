@@ -3834,7 +3834,14 @@
       clearTimeout(upd.timer);
       clearTimeout(upd.late);
       if (us.error) toast('Prüfen hat nicht geklappt: ' + updErrorText(us.error), 'error', 6500);
-      else if (us.state === 'neu') toast('Update auf ' + vshow(us.latest || newVersion()) + ' verfügbar – „Installieren“ holt es.', 'ok', 5000);
+      else if (us.state === 'neu') {
+        // "Jetzt prüfen" hat eine neuere Version gefunden -> direkt zum Installieren weiterreichen
+        // (eine Aktion statt erst "Jetzt prüfen" und danach noch "Installieren"). Die Ja/Nein-Rückfrage
+        // von /update bleibt erhalten – es wird nichts ungefragt installiert.
+        toast('Update auf ' + vshow(us.latest || newVersion()) + ' gefunden.', 'ok', 3000);
+        closeSidebar();
+        send('/update');
+      }
       else toast('Du hast die neueste Version (' + vshow(us.current) + ').', 'ok');
     }
     renderUpdate();

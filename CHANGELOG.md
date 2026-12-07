@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.135.0 – 2026-12-07
+
+- **„Jetzt prüfen" holt ein gefundenes Update jetzt in einem Rutsch – mit Ja/Nein-Rückfrage.** Bisher war es zweistufig: erst **„Jetzt prüfen"** drücken, dann wurde nur ein Hinweis angezeigt, und man musste **noch einmal** auf **„Installieren"** klicken. Neu: Findet „Jetzt prüfen" eine neuere Version, geht Nova **direkt** zum Installieren über und fragt dich wie gewohnt **„Jetzt aktualisieren? [Ja/Nein]"** – ein Klick weniger, und es wird weiterhin **nichts ungefragt** installiert. Sagst du Ja, lädt Nova die neue Version (kryptografisch signaturgeprüft wie immer) und startet neu; sagst du Nein, bleibt alles wie es ist. (Automatische Updates und das Pflicht-Update sind unverändert.)
+
 ## 1.134.0 – 2026-12-07
 
 - **Owner-Diagnose: „Warum bleibt meine Alle-Nutzer-Liste leer?"** Es gab in Nova schon eine fertige Prüfung dafür, aber sie war an keinen Befehl angeschlossen – man kam gar nicht dran. Das ist jetzt behoben: Als **Owner/Entwickler** kannst du Nova fragen „**prüf mal, warum die Nutzer-Liste leer ist**" (Werkzeug `nutzerliste_diagnose`). Nova schickt daraufhin **sofort einmal** ihre Pflicht-Eckdaten ans Feedback-Skript und sagt dir, ob sie **angenommen** wurden. Das trennt die Fehlersuche sauber: Werden sie angenommen, liegt eine leere Liste **nicht an Nova und nicht am Skript**, sondern am **Code-Generator** – und Nova nennt dir die drei Stellen, die du dann prüfst (die genaue Form der Unterschrift des Abrufs, dass der private Schlüssel im Generator zum selben Schlüssel wie Skript und App passt, und die Entschlüsselung). Reine Diagnose: Es werden **nur** die Daten gesendet, die Nova ohnehin regelmäßig schickt, es wird **nichts geändert**, und nur Owner/Entwickler können es auslösen.

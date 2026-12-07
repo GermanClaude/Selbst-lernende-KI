@@ -16,6 +16,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Updater "fuehlt sich manuell an": diagnostiziert + "Jetzt pruefen" reicht direkt weiter (07.12.2026) - v1.135.0:**
+  - DIAGNOSE (nichts war kaputt): Signaturkette funktioniert - die Live-1.130-`KI-App.exe` (192 MB) + `update.sig`
+    heruntergeladen und mit `updater.sig_pruefen` geprueft: GUELTIG. Standard-`modus` ist `automatisch`
+    (`config.py:657`), also nicht aus. Grund fuers "haengt auf 1.130": 1.131-1.134 liegen nur im backup-Remote,
+    sind NICHT veroeffentlicht -> es gibt derzeit schlicht nichts Neueres zu ziehen. Der Owner muss 1.131+ als
+    signierte Releases veroeffentlichen (sein Schritt; Signieren lokal mit `packaging/update_signieren.py`).
+  - UX-REIBUNG (behoben): Die Sidebar-Schaltflaeche "Jetzt pruefen" (`check_update_now`) prueft nur und
+    installiert nie; danach musste man ERNEUT "Installieren" druecken (-> `/update` -> `_offer_update(ask=True)`
+    -> Ja/Nein). Jetzt reicht `onUpdateState()` in `app.js` einen manuellen Fund (`state==='neu'`) direkt an
+    `send('/update')` weiter: ein Klick "Jetzt pruefen", dann die gewohnte Ja/Nein-Rueckfrage, dann Installation.
+    Die Ja/Nein-Rueckfrage bleibt bewusst (Owner-Wunsch "mach wie gehabt mit Ja/Nein fragen"). Nur Frontend;
+    Signaturpflicht, Auto-Update beim Start (`_startup_update`, 1x/Tag) und Pflicht-Update unveraendert.
+  - Toolbar-Update-Knopf und die Chat-Karte reichten schon immer direkt an `/update` weiter - nur der
+    Sidebar-Knopf war zweistufig.
 - **Alle-Nutzer-Liste leer: diagnostiziert + Diagnose-Werkzeug verdrahtet (07.12.2026) - v1.134.0:**
   - Fehlersuche-Ergebnis: Der **Nova-Client stimmt** (Pflicht-Ping seit v1.116.0 ausgeliefert, bis v1.130.0
     live) UND das **Live-Skript ist aktuell** - am echten Endpunkt (feedback-endpoint.txt) mit zwei daten-
