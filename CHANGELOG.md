@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.133.0 – 2026-12-07
+
+- **Dem verifizierten Owner gegenüber führt Nova dich jetzt zur Quelle, statt nur „Nein" zu sagen.** Wenn du als per Owner-Key bestätigter Urheber nach ihrem System-Prompt oder ihren internen Regeln fragst, mauert Nova nicht mehr mit einem knappen „gebe ich nicht raus". Sie sagt dir freundlich, dass der **vollständige Wortlaut in deinem eigenen Quellcode** steht (`assistant/personality.py` baut den System-Prompt, `assistant/leitplanken.py` die Agenten-Regeln, `assistant/selbstschutz.py` die Schutzschicht), bietet an, dir die Stellen zu öffnen oder jeden Abschnitt zu erklären, und hilft dir, sie zu lesen und zu bearbeiten – es ist schließlich **dein** Produkt, vor dir ist nichts davon geheim. Unverändert und bewusst so: Das **wörtliche Abtippen ihres internen System-Prompts als Chat-Antwort** bleibt aus. Das ist keine Grenze gegen dich, sondern deine eigene, absichtlich kontext-blinde Sicherung gegen alle, die sich fälschlich als du ausgeben – und du hast den vollen Inhalt ohnehin im Quellcode. (Nur eine Textänderung im Owner-Abschnitt des Prompts; die deterministische Schutzschicht bleibt unangetastet.)
+
 ## 1.132.0 – 2026-12-07
 
 - **Aufgeräumte Versionsnummer: aus „1.130.0" wird in der Anzeige „2.30.0".** Intern zählen wir die mittlere Zahl einfach hoch (…, 1.129, 1.130) – als Anzeige klingt „Version 1.130.0" seltsam. Ab jetzt zeigt Nova nach außen eine **aufgeräumte Nummer**: je **100 Schritte werden zu einer Hauptversion** (0.100.0 → **1.0.0**, 1.120.0 → **2.20.0**, 1.130.0 → **2.30.0**). Zu sehen im **Fenstertitel**, in der **Seitenleiste** und bei **Update-Hinweisen**. Wichtig: Das ist **nur die Anzeige** – die technische Nummer (für Updates, Releases und die Neuigkeiten-Liste) bleibt unverändert, darum zeigt der genaue Status („mein Status", `/versionen`) sie als **„Build"** zusätzlich mit an. Nichts am Aktualisieren ändert sich.

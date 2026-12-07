@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Owner-Antwort fuehrt zur Quelle statt zu mauern (07.12.2026) - v1.133.0:**
+  - Nur TEXT-Aenderung im `_OWNER`-Block in `assistant/personality.py`: Fragt der per Owner-Key verifizierte
+    Urheber nach dem System-Prompt/den internen Regeln, verweist Nova freundlich auf den eigenen Quellcode
+    (personality.py/leitplanken.py/selbstschutz.py), bietet Oeffnen/Erklaeren an und hilft beim Lesen/Bearbeiten.
+  - BEWUSST unveraendert: `selbstschutz.py` (deterministische Ausgabe-Pruefung) - das woertliche Abtippen des
+    internen System-Prompts als Chat-Antwort bleibt fuer ALLE aus (modell-unabhaengige, kontext-blinde Sicherung;
+    ein Owner-/Kennwort-Tuerchen waere ein Self-Jailbreak -> siehe Memory hard-boundary-no-self-jailbreak).
+    Der Owner hat den vollen Inhalt ohnehin im Quellcode. KEIN In-App-Reveal, kein Codewort-Bypass gebaut.
+  - Test: `tests/test_selbstschutz.py` (neu: test_owner_wird_zur_quelle_gefuehrt... als Drift-Sicherung).
 - **Aufgeraeumte Versions-ANZEIGE (07.12.2026) - v1.132.0:**
   - `assistant/version_anzeige.py` (rein/testbar): `anzeige(intern)` rechnet die interne Nummer in eine
     huebschere um - je 100 Minor werden eine Hauptversion (gesamt=major*100+minor -> gesamt//100 . gesamt%100 . patch).
