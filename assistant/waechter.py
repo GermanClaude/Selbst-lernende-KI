@@ -86,7 +86,8 @@ def an_setzen(root, an: bool) -> dict:
     return zustand(root)
 
 
-def hinzufuegen(root, typ: str, schwelle=None, wert: str = "", cooldown_min: int = STANDARD_COOLDOWN_MIN) -> dict:
+def hinzufuegen(root, typ: str, schwelle=None, wert: str = "", cooldown_min: int = STANDARD_COOLDOWN_MIN,
+                aktion: str = "") -> dict:
     typ = (str(typ or "")).strip().lower()
     if typ not in TYPEN:
         return {}
@@ -101,8 +102,11 @@ def hinzufuegen(root, typ: str, schwelle=None, wert: str = "", cooldown_min: int
         cd = max(1, min(1440, int(cooldown_min)))
     except (TypeError, ValueError):
         cd = STANDARD_COOLDOWN_MIN
+    # 'aktion' (optional): ein in eigenen Worten beschriebener Auftrag, den Nova beim Ausloesen VORSCHLAEGT
+    # (nicht selbst ausfuehrt) - bewusst freigabepflichtig: nichts laeuft unbeaufsichtigt.
     regel = {"id": secrets.token_hex(4), "typ": typ, "schwelle": sch,
-             "wert": (str(wert or "")).strip()[:80], "aktiv": True, "cooldown_min": cd, "letzte": 0.0}
+             "wert": (str(wert or "")).strip()[:80], "aktiv": True, "cooldown_min": cd, "letzte": 0.0,
+             "aktion": (str(aktion or "")).strip()[:200]}
     d["regeln"] = list(d.get("regeln") or []) + [regel]
     _speichern(root, d)
     return regel
@@ -198,7 +202,8 @@ def pruefen(regeln: list, snapshot: dict, jetzt: float | None = None) -> list[di
         cd = max(1, int(r.get("cooldown_min") or STANDARD_COOLDOWN_MIN)) * 60
         if jetzt - float(r.get("letzte") or 0) < cd:
             continue
-        aus.append({"id": r.get("id"), "typ": r.get("typ"), "text": _regel_text(r, snapshot)})
+        aus.append({"id": r.get("id"), "typ": r.get("typ"), "text": _regel_text(r, snapshot),
+                    "aktion": (r.get("aktion") or "")})
     return aus
 
 

@@ -2239,9 +2239,12 @@
       const form = h('div', 'wch-form');
       const sel = h('select', 'input wch-typ');
       const feld = h('input', 'input wch-wert'); feld.type = 'number'; feld.min = '0'; feld.max = '100';
+      // Optional: eine beim Auslösen VORGESCHLAGENE Aktion (Nova führt sie nie von selbst aus).
+      const aufFeld = h('input', 'input wch-auftrag'); aufFeld.type = 'text';
+      aufFeld.placeholder = 'optional: Vorschlag beim Auslösen, z.B. „schließ Chrome“';
       const addBtn = h('button', 'btn secondary'); addBtn.type = 'button';
       addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode('Auslöser hinzufügen'));
-      form.appendChild(sel); form.appendChild(feld); form.appendChild(addBtn);
+      form.appendChild(sel); form.appendChild(feld); form.appendChild(aufFeld); form.appendChild(addBtn);
       regelBox.appendChild(form);
 
       const alarmBox = sektion(body, 'Zuletzt gemeldet');
@@ -2261,8 +2264,9 @@
         const payload = { aktion: 'hinzufuegen', typ: t };
         if (t === 'prozess') payload.wert = feld.value.trim();
         else if (t !== 'neue_exe') payload.schwelle = feld.value;
+        const auf = aufFeld.value.trim(); if (auf) payload.auftrag = auf;   // optionaler Vorschlag
         const r = await post('/api/waechter', payload);
-        if (r && r.ok) fuellen(r); else toast((r && r.error) || 'Ging nicht.', 'error');
+        if (r && r.ok) { aufFeld.value = ''; fuellen(r); } else toast((r && r.error) || 'Ging nicht.', 'error');
       });
 
       function fuellen(r) {
@@ -2284,6 +2288,7 @@
           t.appendChild(h('span', 'wch-r-name', info.name));
           const detail = g.typ === 'prozess' ? ('„' + (g.wert || '') + '“') : (g.typ === 'neue_exe' ? '' : (Math.round(g.schwelle) + ' ' + (info.einheit || '')));
           if (detail) t.appendChild(h('span', 'wch-r-wert', detail));
+          if (g.aktion) t.appendChild(h('span', 'wch-r-aktion', '→ Vorschlag: ' + g.aktion));
           z.appendChild(t);
           knopf(z, g.aktiv ? 'Pause' : 'An', 'secondary', g.aktiv ? 'pause' : 'play', async () => {
             const rr = await post('/api/waechter', { aktion: 'umschalten', id: g.id }); if (rr && rr.ok) fuellen(rr);

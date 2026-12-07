@@ -16,6 +16,19 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Backlog angefangen (Owner "arbeite die offenen Punkte ab") - v1.136.0:** Vollen Backlog aus `OFFENE-PUNKTE.txt`
+  triagiert; viele Punkte sind Owner-Schritt (Release/Signatur/Anwalt), reine GUI (hier nicht lauffaehig testbar),
+  [RUECKFRAGE], [SPAETER/GROSS] oder ausdruecklich NICHT bauen. Zuerst ein sauber abgegrenzter, testbarer Punkt:
+  - **Waechter Stufe 2 - Aktion an Auslöser koppeln (zweite Haelfte des Backlog-Punkts):** Eine Regel kann jetzt
+    eine optionale `aktion` tragen (`waechter.hinzufuegen(..., aktion=...)`, von `pruefen` mitgeliefert). Loest die
+    Regel aus, SCHLAEGT der Controller die Aktion nur vor (`_waechter_tick`: "Vorgeschlagene Aktion: ...") und
+    fuehrt sie NIE von selbst aus - bewusst freigabepflichtig (Test weist nach, dass `submit` nicht gerufen wird).
+    UI: neues Feld "Vorschlag beim Ausloesen" im Waechter-Reiter (`app.js`); API-Body-Schluessel ist `auftrag`
+    (NICHT `aktion` - das ist dort schon der Operationsname). Tests: `tests/test_waechter.py` (3 neu, 10 gruen).
+    OFFEN (bewusst): Ausfuehren per Ein-Klick/auf "Ja" (Auto-Executor) - sensibler, eigener Schritt.
+  - Voice "Modelle nicht runtergeladen" (OFFENE-PUNKTE OBERFLAeCHE): bewusst NICHT angefasst - F2 laeuft in der
+    .exe ohne Download (SpeechRecognition gebuendelt), die TTS-Download-Hinweise sind korrekt; Entschaerfen waere
+    irrefuehrend (sensibler Bereich, keine Regression).
 - **Updater "fuehlt sich manuell an": diagnostiziert + "Jetzt pruefen" reicht direkt weiter (07.12.2026) - v1.135.0:**
   - DIAGNOSE (nichts war kaputt): Signaturkette funktioniert - die Live-1.130-`KI-App.exe` (192 MB) + `update.sig`
     heruntergeladen und mit `updater.sig_pruefen` geprueft: GUELTIG. Standard-`modus` ist `automatisch`

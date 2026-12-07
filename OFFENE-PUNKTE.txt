@@ -99,8 +99,11 @@ Legende:
   GEMACHT: mehr Auslöser-Typen - "akku_voll" (Akku voll + noch am Netz -> Ladegerät ziehen) und
   "prozess_weg" (erwarteter Prozess läuft nicht mehr). waechter.py (TYPEN/feuert/_regel_text), nutzen den
   vorhandenen Controller-Snapshot. Test: test_waechter.py::test_neue_ausloeser_typen.
-  OFFEN: an Auslöser gekoppelte WIRKENDE Aktionen (nicht nur melden) - freigabe-/sicherheitspflichtig,
-  bewusst noch nicht gebaut.
+  [GEMACHT 2026-12-07 - v1.136.0] An Auslöser gekoppelte Aktion: eine Regel kann eine optionale 'aktion'
+  tragen (waechter.hinzufuegen(..., aktion=...), von pruefen mitgeliefert, UI-Feld "Vorschlag beim Auslösen").
+  Löst die Regel aus, SCHLÄGT Nova die Aktion nur vor ("Vorgeschlagene Aktion: ...") und führt sie NIE von
+  selbst aus - bewusst freigabepflichtig. Tests: test_waechter.py (3 neu). API-Body-Schlüssel: 'auftrag'.
+  OFFEN (bewusst, eigener sensibler Schritt): Ausführen per Ein-Klick / auf "Ja" (Auto-Executor nach Freigabe).
 
 == SELBSTBAU-WERKZEUGE / MARKTPLATZ ==
 
@@ -406,6 +409,9 @@ Legende:
   Nova-Frage-Box, Status, Erinnerungen). -> willst du das so?
 - "Update aus dem Programm heraus": ein Knopf IN Nova, um Updates zu suchen/installieren (statt nur
   Auto-Check), mit Anzeige der Neuerungen. -> so gemeint?
+  [WEITGEHEND ERLEDIGT 2026-12-07 - v1.135.0] Der Knopf gibt es (Toolbar "Update", Chat-Karte, Sidebar
+  "Jetzt prüfen"); "Jetzt prüfen" reicht einen Fund jetzt direkt zum Installieren weiter, mit Ja/Nein-Rückfrage
+  und Anzeige der Neuerungen. Falls "so gemeint", Punkt erledigt.
 - "2 Geräte koppeln + Umzug": zwei EIGENE Geräte verbinden und Novas Einstellungen/Daten von einem PC
   auf einen anderen umziehen. -> richtig?
 - "Teamfunktion": mehrere PERSONEN in einem gemeinsamen Arbeitsbereich mit Rollen/Freigaben

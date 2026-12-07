@@ -101,3 +101,39 @@ def test_controller_aktionen(tmp_path):
     rid = r["regeln"][0]["id"]
     assert ctl.waechter_aktion({"aktion": "entfernen", "id": rid})["regeln"] == []
     assert ctl.waechter_aktion({"aktion": "aus"})["an"] is False
+
+
+# -- Gekoppelte Aktion (freigabepflichtiger Vorschlag) ---------------------------
+def test_gekoppelte_aktion_wird_gespeichert_und_gemeldet(tmp_path):
+    r = W.hinzufuegen(tmp_path, "cpu", 90, aktion="schließ Chrome")
+    assert r["aktion"] == "schließ Chrome"
+    gef = W.pruefen([r], {"cpu": 95})
+    assert gef and gef[0]["aktion"] == "schließ Chrome"
+    # ohne Aktion bleibt das Feld leer (nicht None) - keine Ueberraschung in der UI
+    r2 = W.hinzufuegen(tmp_path, "ram", 90)
+    assert r2["aktion"] == ""
+
+
+def test_controller_hinzufuegen_mit_auftrag_nicht_mit_operation_verwechselt(tmp_path):
+    # 'aktion' ist die Operation ('hinzufuegen'); die gekoppelte Aktion kommt als 'auftrag' - darf
+    # NICHT mit 'hinzufuegen' befuellt werden.
+    ctl = _ctl(tmp_path)
+    r = ctl.waechter_aktion({"aktion": "hinzufuegen", "typ": "cpu", "schwelle": 80,
+                             "auftrag": "räum den Arbeitsspeicher auf"})
+    regel = next(g for g in r["regeln"] if g["typ"] == "cpu")
+    assert regel["aktion"] == "räum den Arbeitsspeicher auf"
+
+
+def test_tick_schlaegt_aktion_nur_vor_fuehrt_sie_nicht_aus(tmp_path, monkeypatch):
+    ctl = _ctl(tmp_path)
+    root = ctl.config.project_root
+    W.an_setzen(root, True)
+    W.hinzufuegen(root, "cpu", 90, aktion="schließ Chrome")
+    monkeypatch.setattr(ctl, "_waechter_snapshot", lambda: {"cpu": 97, "neue_exe": []})
+    # Sicherheitsnachweis: der Waechter-Tick darf NIE von selbst etwas ausfuehren (kein submit).
+    gestartet = []
+    monkeypatch.setattr(ctl, "submit", lambda *a, **k: gestartet.append(a))
+    ctl._waechter_tick()
+    letzter = W.zustand(root)["alarme"][-1]["text"]
+    assert "Vorgeschlagene Aktion" in letzter and "schließ Chrome" in letzter
+    assert gestartet == []     # nichts wurde unbeaufsichtigt ausgefuehrt

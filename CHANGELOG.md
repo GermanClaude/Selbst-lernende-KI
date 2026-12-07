@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.136.0 – 2026-12-07
+
+- **Wächter: eine Aktion an einen Auslöser koppeln – als Vorschlag, nie von selbst.** Beim Anlegen eines Auslösers (CPU zu hoch, Akku niedrig, neue .exe, bestimmter Prozess …) kannst du jetzt optional eine **Aktion in eigenen Worten** hinterlegen, z. B. „schließ Chrome" oder „räum den Arbeitsspeicher auf". Löst der Wächter aus, **schlägt** Nova diese Aktion vor („Vorgeschlagene Aktion: … – sag mir, ob ich das tun soll") und führt sie **erst auf dein Wort** aus – bewusst **freigabepflichtig**, nichts läuft unbeaufsichtigt. Eingeben im Wächter-Reiter im neuen Feld „Vorschlag beim Auslösen". (Nur melden bleibt der Standard, wenn du kein Feld ausfüllst.)
+
 ## 1.135.0 – 2026-12-07
 
 - **„Jetzt prüfen" holt ein gefundenes Update jetzt in einem Rutsch – mit Ja/Nein-Rückfrage.** Bisher war es zweistufig: erst **„Jetzt prüfen"** drücken, dann wurde nur ein Hinweis angezeigt, und man musste **noch einmal** auf **„Installieren"** klicken. Neu: Findet „Jetzt prüfen" eine neuere Version, geht Nova **direkt** zum Installieren über und fragt dich wie gewohnt **„Jetzt aktualisieren? [Ja/Nein]"** – ein Klick weniger, und es wird weiterhin **nichts ungefragt** installiert. Sagst du Ja, lädt Nova die neue Version (kryptografisch signaturgeprüft wie immer) und startet neu; sagst du Nein, bleibt alles wie es ist. (Automatische Updates und das Pflicht-Update sind unverändert.)

@@ -231,8 +231,11 @@ class ZusammenarbeitMixin:
                 self._waechter_tick()   # gleich einmal schauen (und EXE-Grundstand merken)
             return self.waechter_zustand()
         if akt == "hinzufuegen":
+            # 'auftrag' (nicht 'aktion'!) traegt die optional gekoppelte Aktion - 'aktion' ist hier schon
+            # der Name der Operation ('hinzufuegen'/'an'/...), darum ein eigener Schluessel.
             waechter.hinzufuegen(root, str((body or {}).get("typ") or ""),
-                                 (body or {}).get("schwelle"), str((body or {}).get("wert") or ""))
+                                 (body or {}).get("schwelle"), str((body or {}).get("wert") or ""),
+                                 aktion=str((body or {}).get("auftrag") or ""))
             return self.waechter_zustand()
         if akt == "entfernen":
             waechter.entfernen(root, str((body or {}).get("id") or ""))
@@ -317,9 +320,16 @@ class ZusammenarbeitMixin:
         gefeuert = waechter.pruefen(d["regeln"], snap)
         if not gefeuert:
             return
-        texte = [g["text"] for g in gefeuert]
+        texte = []
         for g in gefeuert:
-            self._notice("\U0001F514 Waechter – " + schoen(g["text"]), "warn")
+            text = schoen(g["text"])
+            aktion = (g.get("aktion") or "").strip()
+            if aktion:
+                # Gekoppelte Aktion: NUR vorschlagen, nie von selbst ausfuehren (freigabepflichtig).
+                text += (f" Vorgeschlagene Aktion: »{schoen(aktion)}« – sag mir, ob ich das "
+                         "tun soll; ich mache es erst auf dein Wort.")
+            texte.append(text)
+            self._notice("\U0001F514 Waechter – " + text, "warn")
         self._event({"type": "waechter"})
-        waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=[schoen(t) for t in texte])
+        waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=texte)
 
