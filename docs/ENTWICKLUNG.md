@@ -16,6 +16,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Alle-Nutzer-Liste leer: diagnostiziert + Diagnose-Werkzeug verdrahtet (07.12.2026) - v1.134.0:**
+  - Fehlersuche-Ergebnis: Der **Nova-Client stimmt** (Pflicht-Ping seit v1.116.0 ausgeliefert, bis v1.130.0
+    live) UND das **Live-Skript ist aktuell** - am echten Endpunkt (feedback-endpoint.txt) mit zwei daten-
+    freien Test-Anfragen geprueft: `aktion=telemetrie` mit leerem `geheim` -> `{ok:false,fehler:"ungueltig"}`
+    (= aktueller `telemetrieSpeichern`-Zweig da, nimmt Pings an); `aktion=nutzer` ohne Signatur ->
+    `{ok:false,fehler:"nicht_erlaubt"}` (= aktueller `verwaltung`-Signaturzweig da). Also ist "Apps-Script neu
+    veroeffentlichen" KEIN offener Punkt mehr. Die leere Liste entsteht im **Code-Generator** (ausserhalb Repo):
+    Signatur des `nutzer`-Abrufs (exakt `nutzer||<zeit>`, ms, <10 min), Schluesselpaar (privater Generator-
+    Schluessel = Gegenstueck zu `OEFFENTLICH_N`/`PUB_N`, Modul `c43005df...a3e0d`) oder Entschluesselung.
+  - `telemetrie.selbsttest` existierte, war aber an KEIN Werkzeug/Kommando angeschlossen -> jetzt erreichbar als
+    Werkzeug `nutzerliste_diagnose` (`assistant/tools/nutzer_diagnose.py`, nur Stufe owner/dev): schickt sofort
+    einen Pflicht-Ping und deutet die Skript-Antwort (angenommen -> Generator pruefen; limit/ungueltig/kein-ok
+    -> erklaert). Nur-Diagnose, sendet nur die ohnehin regelmaessig gesendeten Daten, aendert nichts.
+  - Tests: `tests/test_nutzer_diagnose.py` (5, gruen; `telemetrie.selbsttest` gemockt = kein Netz im Test).
 - **Owner-Antwort fuehrt zur Quelle statt zu mauern (07.12.2026) - v1.133.0:**
   - Nur TEXT-Aenderung im `_OWNER`-Block in `assistant/personality.py`: Fragt der per Owner-Key verifizierte
     Urheber nach dem System-Prompt/den internen Regeln, verweist Nova freundlich auf den eigenen Quellcode

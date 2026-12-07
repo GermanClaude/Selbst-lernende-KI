@@ -12,7 +12,8 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
                externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
-               canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool)
+               canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
+               nutzer_diagnose)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -73,6 +74,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     plattform_tool.register(registry)   # Plattform/OS-Kompatibilitaet: laeuft Nova hier (oder auf OS X)?
     steuer_tool.register(registry)      # MwSt/Umsatzsteuer vieler Laender ausrechnen (Richtwerte)
     gesundheit_tool.register(registry)  # PC-Gesundheit/Auslastung beurteilen + Tipps (nur melden)
+    nutzer_diagnose.register(registry)  # Owner-Diagnose: warum bleibt die Alle-Nutzer-Liste leer?
     return registry
 
 
