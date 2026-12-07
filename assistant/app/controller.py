@@ -3311,9 +3311,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception as exc:  # noqa: BLE001 - Netz/IMAP
             return {"ok": False, "error": mailclient._fehlertext(exc)}
         for m in liste:   # Einmalcode schon aus dem Betreff anbieten (wie bei der Wegwerf-Mail)
-            code = otp.code_finden(m.get("betreff", ""), "")
-            if code:
-                m["otp"] = code.get("code")
+            t = otp.pruefe(m.get("betreff", ""), "")
+            if t and t["heikel"]:
+                m["otp_gesperrt"] = True       # Passwort/Konto/Zahlung: Code bewusst nicht anbieten
+            elif t:
+                m["otp"] = t["code"]
         return {"ok": True, "ordner": ordner or "INBOX", "nachrichten": liste}
 
     def mail_nachricht(self, konto_id, uid, ordner="INBOX") -> dict:
@@ -3326,9 +3328,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             m = mailclient.nachricht(konto, str(uid or ""), ordner or "INBOX")
         except Exception as exc:  # noqa: BLE001 - Netz/IMAP
             return {"ok": False, "error": mailclient._fehlertext(exc)}
-        code = otp.code_finden(m.get("betreff", ""), m.get("text", ""))
-        if code:
-            m["otp"] = code.get("code")   # NUR anbieten - nie selbst eintragen (Sicherheitsgrenze AU)
+        t = otp.pruefe(m.get("betreff", ""), m.get("text", ""))
+        if t and t["heikel"]:
+            m["otp_gesperrt"] = True      # Passwort/Konto/Zahlung: Code NICHT automatisch anbieten
+            m["otp_grund"] = t["grund"]
+        elif t:
+            m["otp"] = t["code"]          # NUR anbieten - nie selbst eintragen (Sicherheitsgrenze AU)
         m["ok"] = True
         return m
 

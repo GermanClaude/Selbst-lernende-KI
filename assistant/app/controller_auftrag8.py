@@ -170,9 +170,11 @@ class Auftrag8Mixin:
                     **self._wegwerf_limit_info()}
         from .. import otp
         for m in msgs:                       # Einmalcodes erkennen und ANBIETEN (nie automatisch eintragen)
-            treffer = otp.code_finden(m.get("betreff", ""), m.get("intro", ""))
-            if treffer:
-                m["otp"] = treffer["code"]
+            t = otp.pruefe(m.get("betreff", ""), m.get("intro", ""))
+            if t and t["heikel"]:
+                m["otp_gesperrt"] = True     # Passwort/Konto/Zahlung: bewusst nicht anbieten
+            elif t:
+                m["otp"] = t["code"]
         return {"ok": True, "frei": True, "adresse": pf["adresse"], "nachrichten": msgs, **self._wegwerf_limit_info()}
 
     def _wegwerf_limit_info(self) -> dict:
@@ -218,8 +220,11 @@ class Auftrag8Mixin:
         except wegwerfmail.WegwerfFehler as exc:
             return {"ok": False, "error": str(exc)}
         from .. import otp
-        treffer = otp.code_finden(m.get("betreff", ""), m.get("text", ""))
-        if treffer:
-            m["otp"] = treffer["code"]        # erkannter Einmalcode - nur zum Anbieten/Kopieren
+        t = otp.pruefe(m.get("betreff", ""), m.get("text", ""))
+        if t and t["heikel"]:
+            m["otp_gesperrt"] = True          # Passwort/Konto/Zahlung: bewusst nicht anbieten
+            m["otp_grund"] = t["grund"]
+        elif t:
+            m["otp"] = t["code"]              # erkannter Einmalcode - nur zum Anbieten/Kopieren
         return {"ok": True, "nachricht": m}
 

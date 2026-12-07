@@ -83,3 +83,47 @@ def code_finden(betreff: str = "", text: str = "") -> dict | None:
     pos = beste[0]
     stelle = " ".join(ganz[max(0, pos - 40):pos + 40].split())
     return {"code": beste[1], "stelle": stelle}
+
+
+# -- Stufe 2: heikle Zusammenhaenge, in denen ein Einmalcode NICHT automatisch angeboten wird -------
+# Ein Einmalcode ist der zweite Faktor. Gerade beim Passwort-Zuruecksetzen, bei Konto-Aenderungen und
+# bei Zahlungs-/Transaktionsfreigaben ist er am gefaehrlichsten, wenn ihn jemand (oder eine manipulierte
+# Nova) abgreift. Darum bietet Nova den Code in solchen Mails NICHT von selbst an - das macht der Mensch.
+_UML = {0xe4: "ae", 0xf6: "oe", 0xfc: "ue", 0xdf: "ss", 0xc4: "ae", 0xd6: "oe", 0xdc: "ue"}
+
+
+def _norm(s: str) -> str:
+    return (s or "").translate(_UML).lower()
+
+
+def ist_heikel(betreff: str = "", text: str = "") -> bool:
+    """True, wenn die Mail nach Passwort-Reset, Konto-Aenderung oder Zahlungs-/Transaktionsfreigabe
+    aussieht - dann wird der Einmalcode bewusst NICHT automatisch angeboten (Sicherheitsgrenze)."""
+    s = _norm(betreff) + " \n " + _norm(text)
+    if (("passwor" in s) or ("kennwort" in s) or ("password" in s)) and any(
+            w in s for w in ("zuruecksetz", "zurueck setz", "reset", "aender", "change", "chang",
+                             "wiederherstell", "recover", "vergess", "neu vergeb", "neues passwor")):
+        return True
+    if (("konto" in s) or ("account" in s)) and any(
+            w in s for w in ("loesch", "schliess", "deaktivier", "aender", "chang", "wiederherstell",
+                             "recovery", "closure", "deletion", "takeover", "uebernahm", "entsperr")):
+        return True
+    geld = ("zahlung", "ueberweisung", "transaktion", "auszahlung", "lastschrift", "bestellung",
+            "payment", "transaction", "transfer", "wire", "withdrawal", "purchase")
+    freigabe = ("bestaetig", "autorisier", "freigab", "freigeb", "genehmig", "verifizier", "approve",
+                "authori", "confirm")
+    if any(g in s for g in geld) and any(a in s for a in freigabe):
+        return True
+    return False
+
+
+def pruefe(betreff: str = "", text: str = "") -> dict | None:
+    """Wie code_finden, aber mit Sicherheits-Urteil: {code, stelle, heikel, grund} oder None.
+    Bei heikel=True soll die Oberflaeche den Code NICHT zum Ein-Klick-Einsetzen anbieten."""
+    t = code_finden(betreff, text)
+    if not t:
+        return None
+    heikel = ist_heikel(betreff, text)
+    grund = ("Sensibler Zusammenhang (Passwort/Konto/Zahlung) - den Einmalcode gebe ich NICHT automatisch "
+             "heraus; das machst du bitte selbst." if heikel else "")
+    return {"code": t["code"], "stelle": t["stelle"], "heikel": heikel, "grund": grund}

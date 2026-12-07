@@ -65,8 +65,11 @@ Legende:
   OFFEN: die Oberfläche dazu (Verfassen-Fenster, "Werbung in den Papierkorb"-Knopf im Mail-Panel/app.js) -
   bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit. Ordner-VERWALTUNG
   (anlegen/umbenennen) noch offen - Lesen/Verschieben geht.
-- OTP Stufe 2: Echte IMAP-Postfächer anbinden und Einmalcodes eng begrenzt automatisch einsetzen
-  (nie bei Geld/Konto/Passwort-Reset); bisher nur aus der Wegwerf-Mail.
+- [ERLEDIGT 2026-12-07 - v1.125.0] OTP Stufe 2: Einmalcodes aus echten IMAP-Postfächern werden bereits
+  erkannt und ANGEBOTEN (nie selbst eingetragen - bewusste Sicherheitsgrenze AU). Neu die Guardrail
+  "nie bei Geld/Konto/Passwort-Reset": otp.ist_heikel/otp.pruefe sperren den Code bei Passwort-Reset,
+  Konto-Änderung/-Löschung und Zahlungs-/Transaktionsfreigabe (statt Code -> otp_gesperrt/otp_grund).
+  Abgesichert an allen 4 Anzeige-Stellen (controller.mail_nachrichten/mail_nachricht + Wegwerf-Mail).
 - Anrufe Rechner <-> Handy: Zweiweg-Anrufe per WebRTC + Push; bisher nur ausgehende Telefonanrufe.
 - [ERLEDIGT 2026-12-05] Neue KI-Anbieter: IONOS als Gehirn aufgenommen (Grok war schon da); der "weitere
   Anbieter" aus der Rückfrage ist jetzt NVIDIA (Nemotron) - beide in 1.104.0 gebaut (OpenAI-kompatibel,

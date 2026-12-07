@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **OTP Stufe 2 - Guardrail fuer heikle Einmalcodes (07.12.2026) - v1.125.0:**
+  - `assistant/otp.py` erweitert: `ist_heikel(betreff, text)` erkennt Passwort-Reset, Konto-Aenderung/-Loeschung
+    und Zahlungs-/Transaktionsfreigabe (ASCII-Transliteration via `_UML`/`_norm`, Schluesselwort-Kombis dt.+engl.);
+    `pruefe(...)` = `code_finden` + Urteil -> `{code, stelle, heikel, grund}`. `code_finden` bleibt unveraendert.
+  - Alle 4 Anzeige-Stellen nutzen jetzt `otp.pruefe`: bei `heikel` wird KEIN `otp` gesetzt, sondern
+    `otp_gesperrt=True` (+ `otp_grund`); normale Login-Codes werden wie bisher angeboten. Stellen:
+    `controller.py` (`mail_nachrichten` Betreff-Vorschau, `mail_nachricht` Volltext) und
+    `controller_auftrag8.py` (Wegwerf-Mail Liste + Volltext).
+  - Philosophie unveraendert: Nova TRAEGT Codes nie selbst ein (nur anbieten) - das Modell bekommt keinen
+    direkten Postfach-/Code-Zugriff (Prompt-Injection-Schutz). Neu nur die Verschaerfung fuer Geld/Konto/Passwort.
+  - Tests: `tests/test_otp.py` (19, davon 10 neu: ist_heikel/pruefe + Wegwerf-Controller sperrt heiklen Code).
 - **Plattform-/OS-Kompatibilitaet (07.12.2026) - v1.124.0, Owner-Wunsch "mit moeglichst jedem OS kompatibel":**
   - **Modul `assistant/plattform.py`** (rein, testbar, stuerzt nie ab): `erkennen()` bestimmt das aktuelle OS
     (Windows/macOS/Linux+Distro/Android-Termux/BSD/Haiku/Solaris/Cygwin/WSL/Container/unbekannt) mit
