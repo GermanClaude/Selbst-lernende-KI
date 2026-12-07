@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Aufgeraeumte Versions-ANZEIGE (07.12.2026) - v1.132.0:**
+  - `assistant/version_anzeige.py` (rein/testbar): `anzeige(intern)` rechnet die interne Nummer in eine
+    huebschere um - je 100 Minor werden eine Hauptversion (gesamt=major*100+minor -> gesamt//100 . gesamt%100 . patch).
+    0.100.0->1.0.0, 1.120.0->2.20.0, 1.130.0->2.30.0. `mit_v()` mit fuehrendem 'v'. Unlesbares unveraendert zurueck.
+  - NUR Anzeige: `__version__`, Updater, Releases (v<intern>) und CHANGELOG rechnen WEITER mit der internen Nummer.
+  - Verdrahtet an den SICHTBAREN Stellen: Fenstertitel (`launcher.py`), Seitenleiste + Update-Hinweise
+    (`app/static/app.js`: JS-Helfer `vshow()` mit gleicher Rechnung), Selbst-Uebersicht (`tools/vorstellung.py`),
+    `tools/mein_status.py` und `ui/cli.py` zeigen zusaetzlich die technische Nummer als "(Build <intern>)".
+    Bewusst NICHT angefasst: `diagnose.py`/`telemetrie.py`/`feedback.py`/`bildgenerator.py` (technische/Netz-Kennungen),
+    `updater.changelog_summary` (Schluessel = interne Nummer). Tests: `tests/test_version_anzeige.py` (10).
+- **Design/Stil/Hell-Dunkel ueberleben Neustart (07.12.2026) - v1.131.0:**
+  - Ursache war: das App-Fenster bekam bei jedem Start einen ZUFAELLIGEN Port (AppServer mit port=0), die
+    Fenster-Adresse (http://127.0.0.1:<port>) aenderte sich jedes Mal, und WebView2 merkt sich localStorage
+    (ki-theme=hell/dunkel, ki-stil, Design-Vorlagen-Vorschau) PRO HERKUNFT -> neue Adresse, alles weg.
+  - `assistant/app/fensterport.py` (rein/testbar bis auf server_mit_festem_port): `gemerkter_port`/`port_merken`
+    (data/app-port, 1024..65535), `port_belegt(port)` (Verbindungsversuch statt Bind - unter Windows laesst
+    SO_REUSEADDR ein zweites Bind sonst faelschlich zu), `server_mit_festem_port(fabrik, root)` baut AppServer
+    moeglichst auf dem zuletzt genutzten Port, sonst Port 0 (freier). `launcher.run_app` nutzt es + merkt den
+    tatsaechlichen Port. Tests: `tests/test_fensterport.py` (8). server.py blieb unangetastet.
 - **PC-Gesundheit / Ueberlastung erkennen (07.12.2026) - v1.130.0:**
   - `assistant/geraetegesundheit.py` (rein/testbar): `urteil(messung)` -> {stufe gut/achtung/kritisch,
     warnungen, tipps, text} aus cpu/ram/akku/am_netz/laufzeit_h (Werte von `systemstatus.messen()`).

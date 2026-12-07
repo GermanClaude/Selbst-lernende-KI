@@ -116,6 +116,7 @@ import time
 from pathlib import Path
 
 from .. import __version__
+from ..version_anzeige import anzeige as version_anzeige
 from ..brain import Brain
 from ..config import Config, save_setting, toml_string
 from ..logging_setup import get_logger
@@ -4415,7 +4416,7 @@ class CLI:
             if self.updater.last_error:
                 print(_c(f"Konnte nicht nachschauen: {self.updater.last_error}", YELLOW))
             else:
-                print(_c(f"Du hast die neueste Version ({__version__}).", CYAN))
+                print(_c(f"Du hast die neueste Version ({version_anzeige(__version__)}).", CYAN))
             return False
         return self._offer_update(info, ask=True)
 
@@ -4656,7 +4657,7 @@ class CLI:
         from ..updater import changelog_summary
 
         text = self._changelog_text()
-        print(_c(f"\nAktuelle Version: {__version__}", BOLD))
+        print(_c(f"\nAktuelle Version: {version_anzeige(__version__)} (Build {__version__})", BOLD))
         jetzt = changelog_summary(text, __version__)
         if jetzt:
             print(_c(f"  Neu in dieser Version: {jetzt}", GREY))

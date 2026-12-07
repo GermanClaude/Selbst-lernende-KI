@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.132.0 – 2026-12-07
+
+- **Aufgeräumte Versionsnummer: aus „1.130.0" wird in der Anzeige „2.30.0".** Intern zählen wir die mittlere Zahl einfach hoch (…, 1.129, 1.130) – als Anzeige klingt „Version 1.130.0" seltsam. Ab jetzt zeigt Nova nach außen eine **aufgeräumte Nummer**: je **100 Schritte werden zu einer Hauptversion** (0.100.0 → **1.0.0**, 1.120.0 → **2.20.0**, 1.130.0 → **2.30.0**). Zu sehen im **Fenstertitel**, in der **Seitenleiste** und bei **Update-Hinweisen**. Wichtig: Das ist **nur die Anzeige** – die technische Nummer (für Updates, Releases und die Neuigkeiten-Liste) bleibt unverändert, darum zeigt der genaue Status („mein Status", `/versionen`) sie als **„Build"** zusätzlich mit an. Nichts am Aktualisieren ändert sich.
+
+## 1.131.0 – 2026-12-07
+
+- **Design, App-Stil und Hell/Dunkel bleiben jetzt nach einem Neustart erhalten.** Bisher konnte es passieren, dass dein gewähltes Aussehen (z. B. **dunkles Design**, der **Retro-Stil** oder die Hell/Dunkel-Einstellung) nach dem Schließen und erneuten Öffnen der App wieder zurückgesetzt war. Grund: Das App-Fenster bekam bei jedem Start eine **andere interne Adresse** (Port), und der Browser-Unterbau merkt sich solche Einstellungen **pro Adresse** – neue Adresse, alles weg. Jetzt verwendet die App **möglichst immer denselben Port wie beim letzten Mal**, und dein Aussehen überlebt den Neustart. (Ist der Port ausnahmsweise belegt, weil ein zweites Fenster läuft, wird einmalig ein freier genommen; danach ist es wieder stabil.)
+
 ## 1.130.0 – 2026-12-07
 
 - **PC-Gesundheits-Check: Nova warnt vor Überlastung – und greift dabei nie selbst ein.** Du kannst Nova fragen „**wie geht's meinem PC?**". Sie schaut sich **CPU-Auslastung, Arbeitsspeicher, Akku und Laufzeit** an und gibt ein Klartext-Urteil (**gut / Achtung / kritisch**) mit Tipps: z. B. „Arbeitsspeicher fast voll – schließ ein paar Programme", „Akku niedrig und nicht am Netz – Ladegerät anstecken", „Akku voll und noch am Netz – Ladegerät ziehen schont den Akku" oder „läuft seit über einer Woche – ein Neustart tut ihm gut". Wichtig: Nova **meldet nur** und ändert von sich aus nichts – was getan wird, entscheidest du. Steuern per Werkzeug `pc_gesundheit`. (Erster Teil des „Gerätemanager"-Charakters.)

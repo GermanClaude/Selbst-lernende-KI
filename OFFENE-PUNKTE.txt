@@ -199,6 +199,22 @@ Legende:
 
 == OBERFLÄCHE / DESIGN ==
 
+- [ERLEDIGT 2026-12-07 - v1.131.0] Design/App-Stil/Hell-Dunkel bleiben nach Neustart erhalten: Ursache war
+  ein ZUFÄLLIGER Fenster-Port bei jedem Start -> andere Adresse -> WebView2 verwirft localStorage (ki-theme,
+  ki-stil, Design-Vorschau) pro Herkunft. Fix: stabiler Port (assistant/app/fensterport.py, in launcher.run_app
+  verdrahtet). Test: tests/test_fensterport.py. server.py blieb unangetastet.
+- [ERLEDIGT 2026-12-07 - v1.132.0] Versionsnummer aufgeräumt ANGEZEIGT (1.130.0 -> 2.30.0, je 100 Minor eine
+  Hauptversion). Nur Anzeige (assistant/version_anzeige.py + JS vshow); intern/Updater/Release unverändert.
+  Fenstertitel, Seitenleiste, Update-Hinweise, Selbstvorstellung; "mein Status"/`/versionen` zeigen zusätzlich
+  die technische "Build"-Nummer. Test: tests/test_version_anzeige.py.
+- [GEPRÜFT 2026-12-07] Spracheingabe "verschiedene Modelle nicht runtergeladen": KEINE Regression - der
+  Spracheingabe-Code (voice.py/stimme_lokal.py) ist seit v1.74.0 unverändert (per git geprüft). In der .exe ist
+  SpeechRecognition (Google, ohne Download) gebündelt -> F2-Eingabe läuft ohne Modell-Download. Die "Modelle"
+  sind OPTIONALE Extras, die erst bei Bedarf laden (mit Internet): Whisper-Modell für Offline-Transkription
+  und die realistischen lokalen Stimmen Kokoro/Piper/Chatterbox (TTS). Fällt immer sauber auf die freie
+  Erkennung/Computerstimme zurück - nichts ist kaputt. Mögliche Owner-Verbesserungen (nicht gebaut, da keine
+  Regression und sensibler Bereich): Wortlaut der "braucht Download"-Hinweise entschärfen; Whisper-Modell im
+  Build vorab mitliefern. Siehe .github/workflows/release-exe.yml (Zeilen 67/105-111).
 - Auftrag 14 - eigene Vollseiten: KI-Werkstatt, Geteilte Werkzeuge, Wächter, Proben-Modus, Musik,
   Aufnahme/Transkription (Play/Stop + speichern), Einstellungen, Aktivität als echte Seiten statt
   Seitenreiter. (Ausnahme "blank Ei Düsseldorf" - siehe unten, NICHT bauen.)

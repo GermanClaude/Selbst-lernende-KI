@@ -20,11 +20,13 @@ class MeinStatusTool(Tool):
 
     def run(self, ctx: ToolContext) -> str:
         from .. import __version__, premium
+        from ..version_anzeige import anzeige as _va
 
+        version = f"{_va(__version__)} (Build {__version__})"   # Anzeige-Nummer + technische Nummer
         config = ctx.extra.get("config")
         root = getattr(config, "project_root", None)
         if root is None:
-            return f"Version: {__version__}. (Geraete-Kennung/Premium hier gerade nicht abrufbar.)"
+            return f"Version: {version}. (Geraete-Kennung/Premium hier gerade nicht abrufbar.)"
         try:
             kennung = premium.kennung(root)
         except Exception:  # noqa: BLE001
@@ -35,7 +37,7 @@ class MeinStatusTool(Tool):
             status = "unbekannt"
         return (f"Geraete-Kennung: {kennung}\n"
                 f"Stufe/Premium: {status}\n"
-                f"Version: {__version__}\n"
+                f"Version: {version}\n"
                 "(Freischalten/aendern nur ueber /novaaiupdate durch deinen Menschen.)")
 
 

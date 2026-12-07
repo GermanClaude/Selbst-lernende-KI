@@ -472,9 +472,16 @@ def run_app(config, started_by: str | None = None, browser: bool = False) -> int
 
     browser=True: gleich im Browser-Fenster (z.B. nachdem das Programmfenster abgestuerzt ist)."""
     root = Path(config.project_root)
-    server = AppServer(lambda broadcast: AppController(config, broadcast, started_by=started_by))
+    # Moeglichst denselben Port wie beim letzten Mal: so bleibt die Fenster-Adresse
+    # gleich und gemerkte Einstellungen (Design-Vorlage, App-Stil, Hell/Dunkel) ueberleben
+    # einen Neustart (localStorage ist pro Adresse). Siehe fensterport.py.
+    from .fensterport import port_merken, server_mit_festem_port
+
+    server = server_mit_festem_port(
+        lambda broadcast: AppController(config, broadcast, started_by=started_by), root)
     server.start()
     server.root = root
+    port_merken(root, server.port)
     ctl = server.controller
     quit_now = threading.Event()
     result = {"code": 0}
@@ -509,10 +516,12 @@ def run_app(config, started_by: str | None = None, browser: bool = False) -> int
         logger.info("app.json nicht schreibbar: %s", exc)
 
     from .. import __version__
+    from ..version_anzeige import anzeige as version_anzeige
 
     meaning = config.ki.bedeutung.strip()
     title = f"{config.ki.name} - {meaning}" if meaning else f"{config.ki.name} - Selbst-lernende KI"
-    title += f"  \u00b7  Version {__version__}"  # Versionsnummer gleich im Fenstertitel
+    # Aufgeraeumte Anzeige-Nummer (z.B. 2.30.0 statt intern 1.130.0); intern bleibt unveraendert.
+    title += f"  \u00b7  Version {version_anzeige(__version__)}"  # Versionsnummer gleich im Fenstertitel
     try:
         if browser:
             logger.info("App: im Browser-Fenster (gewuenscht)")

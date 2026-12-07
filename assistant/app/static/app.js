@@ -22,6 +22,16 @@
     return e;
   }
 
+  /** Versions-Anzeige: interne Nummer aufgeraeumt zeigen (je 100 Minor -> eine Hauptversion).
+   *  1.130.0 -> 2.30.0, 0.100.0 -> 1.0.0. NUR Anzeige – intern bleibt die Nummer gleich.
+   *  (Gleiche Rechnung wie assistant/version_anzeige.py.) Unlesbares kommt unveraendert zurueck. */
+  function vshow(v) {
+    const m = /^\s*v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v == null ? '' : v));
+    if (!m) return String(v == null ? '' : v).trim();
+    const gesamt = (+m[1]) * 100 + (+m[2]);
+    return Math.floor(gesamt / 100) + '.' + (gesamt % 100) + '.' + (+(m[3] || 0));
+  }
+
   // =====================================================================
   // Oberflaechen-Sprache (i18n). Der Server liefert in state.i18n einen fertig
   // aufgeloesten Katalog {deutscher Quelltext -> Zielsprache}; hier wird nur noch
@@ -3009,7 +3019,7 @@
     for (const a of document.querySelectorAll('.ai-avatar:not([data-own-letter]) > .av-l')) a.textContent = letter;
     setFavicon(letter);
     input.placeholder = T('Schreib {name} eine Nachricht …', { name });
-    byId('sb-version').textContent = s.version ? 'Version ' + s.version : '';
+    byId('sb-version').textContent = s.version ? 'Version ' + vshow(s.version) : '';
     applyPremium(s.premium);
     deck.ausState(s);
     { const pb = byId('sb-premium');
@@ -3077,8 +3087,8 @@
     onUpdateState();
     const newV = newVersion();
     byId('tb-update').hidden = !newV;
-    byId('tb-update-text').textContent = newV ? 'Update ' + newV : '';
-    byId('tb-update').title = newV ? 'Update auf ' + newV + ' installieren (/update)' : '';
+    byId('tb-update-text').textContent = newV ? 'Update ' + vshow(newV) : '';
+    byId('tb-update').title = newV ? 'Update auf ' + vshow(newV) + ' installieren (/update)' : '';
 
     renderAlerts();
     commands = Array.isArray(s.commands) ? s.commands.filter((c) => c && typeof c.cmd === 'string') : [];
@@ -3466,7 +3476,7 @@
     };
     // aeltere KI ohne Update-Anzeige: Hinweis als Karte (sonst steht es oben bei der Version)
     if (s.update && s.update.new && !updStatus()) {
-      add('update', 'download', 'Update verfügbar', 'Version ' + s.update.new + ' ist bereit.', 'Jetzt aktualisieren', '/update');
+      add('update', 'download', 'Update verfügbar', 'Version ' + vshow(s.update.new) + ' ist bereit.', 'Jetzt aktualisieren', '/update');
     }
     if (s.api_key_missing) {
       add('danger', 'key', 'API-Schlüssel fehlt', 'Ohne Schlüssel kann ich nicht denken. Er ist in einer Minute eingerichtet.',
@@ -3745,22 +3755,24 @@
     const whenFull = when ? 'Zuletzt geprüft ' + relTime(when) + ' (' +
       when.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ').' : '';
     const failed = !!us.error && st !== 'pruefe' && st !== 'neu';
+    const cur = vshow(us.current);   // aufgeraeumte Anzeige-Nummer (intern bleibt us.current)
     let ic = 'refresh';
     let title = 'Noch nicht geprüft';
-    let sub = 'Version ' + us.current;
-    let tip = 'Du hast Version ' + us.current + '.';
+    let sub = 'Version ' + cur;
+    let tip = 'Du hast Version ' + cur + '.';
     let btn = 'check';
     if (st === 'aktuell') {
       ic = 'checkCircle';
       title = 'Auf dem neuesten Stand';
       sub = whenText || sub;
-      tip = 'Version ' + us.current + ' ist die neueste.' + (whenFull ? '\n' + whenFull : '');
+      tip = 'Version ' + cur + ' ist die neueste.' + (whenFull ? '\n' + whenFull : '');
     } else if (st === 'neu') {
       const v = us.latest || newVersion();
+      const vz = vshow(v);
       ic = 'download';
-      title = v && v !== '?' ? 'Update auf ' + v + ' verfügbar' : 'Update verfügbar';
-      sub = 'du hast ' + us.current;
-      tip = 'Neue Version ' + v + ' – du hast ' + us.current + '.' + (whenFull ? '\n' + whenFull : '');
+      title = v && v !== '?' ? 'Update auf ' + vz + ' verfügbar' : 'Update verfügbar';
+      sub = 'du hast ' + cur;
+      tip = 'Neue Version ' + vz + ' – du hast ' + cur + '.' + (whenFull ? '\n' + whenFull : '');
       btn = 'install';
     } else if (st === 'pruefe') {
       ic = '';
@@ -3777,7 +3789,7 @@
     if (failed) {
       ic = 'alertCircle';
       title = 'Prüfen hat nicht geklappt';
-      sub = 'Version ' + us.current;
+      sub = 'Version ' + cur;
       const plain = updErrorText(us.error);
       tip = 'Prüfen hat nicht geklappt: ' + plain + (plain !== us.error ? '\nDetails: ' + us.error : '') + (whenFull ? '\n' + whenFull : '');
     }
@@ -3822,8 +3834,8 @@
       clearTimeout(upd.timer);
       clearTimeout(upd.late);
       if (us.error) toast('Prüfen hat nicht geklappt: ' + updErrorText(us.error), 'error', 6500);
-      else if (us.state === 'neu') toast('Update auf ' + (us.latest || newVersion()) + ' verfügbar – „Installieren“ holt es.', 'ok', 5000);
-      else toast('Du hast die neueste Version (' + us.current + ').', 'ok');
+      else if (us.state === 'neu') toast('Update auf ' + vshow(us.latest || newVersion()) + ' verfügbar – „Installieren“ holt es.', 'ok', 5000);
+      else toast('Du hast die neueste Version (' + vshow(us.current) + ').', 'ok');
     }
     renderUpdate();
   }

@@ -65,7 +65,8 @@ def uebersicht(registry, version: str = "", root: Path | None = None, mit_neu: b
     zeilen: list[str] = []
     kopf = f"Nova kann gerade **{len(namen)} Werkzeuge** benutzen"
     if version:
-        kopf += f" (Version {version})"
+        from ..version_anzeige import anzeige as _va
+        kopf += f" (Version {_va(version)})"
     zeilen.append(kopf + ".")
     if mit_neu:
         neu = neuigkeiten(root)
