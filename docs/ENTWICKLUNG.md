@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Koeder-Modus (Canarytoken) + Live-Fenster auf Zuruf (07.12.2026) - v1.123.0:**
+  - **Koeder-Modus (neu, Owner-Wunsch):** `assistant/canary.py`. Legt eine verlockend benannte `.html`-Koeder-
+    Datei auf den Desktop (via `deinstallieren.desktop()`), die beim Oeffnen im Browser einen unsichtbaren
+    1x1-Pixel von Novas eigenem kleinen Horchdienst (`http.server`, Port 8787, bind 0.0.0.0) laedt. Der Treffer
+    wird protokolliert (Datum/Uhrzeit/IP/User-Agent in `data/canary.json`, letzte 50) und - falls `email` +
+    `konto_id` gesetzt - per `mailclient.senden` als Alarm-Mail verschickt. Kernfunktion `verarbeite_treffer()`
+    ist rein/testbar (Mail-Versand injizierbar), `aktivieren(ziel_ordner=..., mit_listener=False)` fuer Tests
+    ohne echten Desktop/Socket. Autostart-Hook in `__main__.main()` (`starten_wenn_aktiv`). Werkzeug 'koeder'
+    (tools/canary_tool.py, an/aus/status; Aktivierung fragt um Erlaubnis, Risk.MODERATE). NUR melden - schadet
+    nie, zahlt/loescht nichts ausser der Koeder-Datei. Grenze (ehrlich dokumentiert): IP nur sinnvoll bei
+    Netz-Callback; gleicher PC -> 127.0.0.1. Tests: tests/test_canary.py.
+  - **Live-Fenster auf Zuruf:** Das Live-Coding-Fenster (`assistant/live_coding.py`, Tkinter, von den Datei-
+    Werkzeugen via `live_coding.zeige()` gespeist) gab es schon - nur ueber `/livecode` (Premium) erreichbar.
+    Neu: Werkzeug 'live_fenster' (tools/livefenster_tool.py, an/aus/status), damit Nova es auf natuerliche
+    Ansage oeffnet/schliesst ("mach ein Live-Fenster", "zeig mir live, was du codest"). Gleiche Premium-Pruefung
+    wie /livecode (`premium.stufe` + Feature 'live_coding'). Tests: tests/test_livefenster.py.
 - **Rechnungen lesen (07.12.2026) - v1.122.0:**
   - **Kontext:** Backlog "Rechnungs-/Termin-Assistenz ... Rechnungen lesen - jede Zahlung einzeln bestaetigt,
     keine Auto-Zahlungen". `rechnungszettel.py` ist NUR die Kosten-Zusammenfassung nach Aufgaben (unverwandt),

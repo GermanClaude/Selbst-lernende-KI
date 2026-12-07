@@ -91,6 +91,15 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:  # noqa: BLE001 - darf den Start nie stoeren
         pass
 
+    # Koeder-Modus (Canarytoken): war er aktiv, laeuft der kleine Horchdienst wieder, damit ein
+    # Oeffnen der Koeder-Datei weiter gemeldet wird. Darf den Start nie stoeren.
+    try:
+        from . import canary as _canary
+
+        _canary.starten_wenn_aktiv(config.project_root)
+    except Exception:  # noqa: BLE001
+        pass
+
     # Globaler Absturz-Melder: unbehandelte Ausnahmen (Hauptthread + Worker-Threads) automatisch,
     # bereinigt und gedrosselt an den Entwickler melden (wie telemetrie.fehler_bericht). Darf den Start
     # nie stoeren, falls das schiefgeht.

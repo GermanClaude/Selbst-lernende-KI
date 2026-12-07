@@ -121,6 +121,20 @@ Legende:
   OFFEN: Termine merken/erinnern (eigener Punkt - 'zeitplan'-Werkzeug existiert, Verzahnung mit Rechnungs-
   Fälligkeiten noch offen); Rechnungen direkt aus PDF/Bild ohne vorherige 'sehen'-Erkennung (keine PDF-
   Textbibliothek im Projekt); optional Fälligkeit automatisch als Erinnerung anlegen (nur auf Bestätigung).
+- [GEMACHT 2026-12-07 - v1.123.0] Köder-Modus (Canarytoken, Einbruchsmelder für Dateien) - Owner-Wunsch:
+  Köder-Datei auf dem Desktop, die beim Öffnen automatisch Alarm schlägt (Datum, Uhrzeit, IP des öffnenden
+  Geräts, Browser-Kennung) und, falls eingerichtet, eine Alarm-Mail an den Nutzer schickt.
+  GEMACHT: assistant/canary.py (Köder anlegen/abschalten, lokaler Horchdienst Port 8787, Treffer-Protokoll in
+  data/canary.json, Alarm-Mail über mailclient) + Werkzeug 'koeder' (an/aus/status) + Autostart-Hook in
+  __main__. NUR melden, schadet nie, zahlt/löscht nichts außer der Köder-Datei. Tests: tests/test_canary.py.
+  OFFEN/EHRLICH: zuverlässiger Alarm nur bei .html (Browser lädt den Pixel); gleicher PC -> IP 127.0.0.1;
+  anderes Gerät nur im selben Netz / bei erreichbarem Horchdienst. Mögliche Erweiterung: Ordner-Köder
+  (desktop.ini) für Alarm schon beim bloßen Ansehen; Office/PDF-Köder.
+- [GEMACHT 2026-12-07 - v1.123.0] Live-Fenster auf Zuruf - Owner-Wunsch: Nova soll auf Ansage ein Fenster
+  öffnen, das live zeigt, was sie gerade codet/schreibt.
+  GEMACHT: Werkzeug 'live_fenster' (an/aus/status) öffnet/schließt das bereits vorhandene Live-Coding-Fenster
+  (assistant/live_coding.py, bisher nur /livecode). Gleiche Premium-Prüfung wie /livecode. Tests:
+  tests/test_livefenster.py.
 - Passwort-Manager: Browser-ähnliches "Passwort speichern?" + Auto-Ausfüllen aus lokalem Tresor;
   KEINE Bank-/Zahlungsdaten.
 - [TEILWEISE 2026-12-06 - v1.115.0] Datei-Reparatur-Werkzeug: Beschädigte Dateien (txt/exe/Bilder/Videos)
