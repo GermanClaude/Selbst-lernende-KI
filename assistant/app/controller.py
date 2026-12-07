@@ -442,8 +442,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         return str(getattr(self.brain.provider, "name", "") or self.config.active_provider or "")
 
     def _gespraeche_init(self) -> None:
-        """Einmalig: den aktiven Faden bestimmen. Beim allerersten Mal wird der laufende Verlauf
-        zu Faden Nr. 1 (nichts geht verloren)."""
+        """Einmalig: den aktiven Faden bestimmen - und beim Programmstart seinen gespeicherten Stand
+        (Anzeige UND Modell-Verlauf) zurueckholen, damit das Gespraech nach Schliessen/Neustart erhalten
+        bleibt. Beim allerersten Mal wird der laufende Verlauf zu Faden Nr. 1 (nichts geht verloren)."""
         from .. import gespraeche
 
         root = self.config.project_root
@@ -455,6 +456,24 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             gespraeche.aktiv_setzen(root, self._gespraech_aktiv)
         else:
             self._gespraech_aktiv = gespraeche.neu(root, self._provider_name())
+            return
+        self._gespraech_beim_start_wiederherstellen(root)
+
+    def _gespraech_beim_start_wiederherstellen(self, root) -> None:
+        """Den gespeicherten Stand des aktiven Fadens in die lebende Sitzung laden (Anzeige + Modell-
+        Verlauf), damit nach einem Neustart genau da weitergeht, wo wir waren. Nur in eine frische,
+        ruhende Haupt-Spur - so wird nie etwas Laufendes oder eine parallele Spur ueberschrieben; ein
+        kaputter Faden darf den Start nie blockieren."""
+        if not self.primary or self.busy or self.history:
+            return
+        try:
+            from .. import gespraeche
+
+            ziel = gespraeche.laden(root, self._gespraech_aktiv)
+            if ziel and (ziel.get("anzeige") or ziel.get("messages")):
+                self._verlauf_einsetzen(ziel)
+        except Exception:  # noqa: BLE001
+            logger.info("Aktiven Faden beim Start nicht wiederhergestellt", exc_info=True)
 
     def _gespraech_id(self) -> str:
         if self._gespraech_aktiv is None:

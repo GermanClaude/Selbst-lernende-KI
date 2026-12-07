@@ -400,6 +400,11 @@ Legende:
   einen schreiben), sich ergänzen und miteinander kommunizieren.
 - Auto-Fortsetzen nach Update: Unterbricht ein Update eine Aufgabe, soll Nova danach selbstständig im
   Chat weitermachen statt neu anzufangen.
+  [GRUNDLAGE DA 2026-12-07 - v1.138.0] Das Chat-Gedächtnis überlebt den Neustart jetzt: der aktive Faden
+  (Anzeige + Modell-Verlauf) wird beim Start automatisch wiederhergestellt (controller._gespraech_beim_start_
+  wiederherstellen). Damit ist nach einem Update-Neustart das Gespräch samt Kontext wieder da. OFFEN (eigener,
+  sensibler Schritt, bewusst "nie von selbst"): erkennen "ein Update hat mich MITTEN in einer Aufgabe neu
+  gestartet" und die unterbrochene Aufgabe aktiv ANBIETEN weiterzuführen (Freigabe-Rückfrage, kein Auto-Run).
 - VR-Option; volle Handy-/VR-Parität; Datentresor; Preisvergleichs-Crawler (quasi der "Einkäufer");
   abgesicherter OSINT-Crawler nur für Owner; Bildschirm-Hilfe mit Pfeilführung; Perchance.org einbetten.
 

@@ -16,6 +16,18 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Chat-Gedaechtnis ueberlebt App-Neustart (Owner-Wunsch "Gedaechtnis bleibt nach Schliessen/Start erhalten") - v1.138.0:**
+  Befund: Faeden werden nach JEDER Antwort gesichert (controller.py:1666 _gespraech_sichern_locked, atomar in
+  gespraeche.py), ABER beim Neustart wurde der aktive Faden nicht zurueckgeladen - _gespraeche_init setzte nur die
+  aktive id; /api/history gibt die (leere) In-Memory-history. Folge: leeres Fenster + Nova ohne Gespraechs-Kontext,
+  obwohl die Datei heil auf der Platte liegt. Fix: _gespraeche_init ruft jetzt _gespraech_beim_start_wiederherstellen
+  -> laedt den aktiven Faden (Anzeige + Modell-Verlauf) via _verlauf_einsetzen, aber NUR in eine frische, ruhende
+  Haupt-Spur (Guard: self.primary and not self.busy and not self.history) und faellt bei kaputtem Faden still zurueck.
+  Greift automatisch, weil die SSE-"hello"-Nachricht ctl.state() baut (server.py:921) -> loest _gespraech_id()/init
+  aus, bevor das Fenster /api/history holt. Kein Mehraufwand pro Nachricht (nur ein Laden beim Start). Test:
+  tests/test_gespraeche.py::test_aktiver_faden_wird_nach_neustart_wiederhergestellt. Geprueft: Langzeit-Gedaechtnis
+  (memory.py context_block: kritische Fakten immer, Rest als Stichwortindex + 'erinnern'-Werkzeug; episodische
+  Zusammenfassung via brain.end_session_summary) ist bereits speed-schonend (gecachter stabiler System-Prompt).
 - **NVIDIA (Nemotron) "Error code: 410" verstaendlich gemacht (Owner-Fehlerbild) - v1.137.0:** Bei NVIDIA als Gehirn
   kam je Nachricht nur `[NVIDIA (Nemotron)-Fehler: Error code: 410]`. Ursache liegt NICHT in Nova: NVIDIA gibt 410
   (Gone) auf `integrate.api.nvidia.com/v1/chat/completions`, wenn das Konto die oeffentlichen API-Endpunkte nicht

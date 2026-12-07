@@ -110,6 +110,31 @@ def test_wechseln_stellt_verlauf_wieder_her(tmp_path):
         ctl.shutdown()
 
 
+def test_aktiver_faden_wird_nach_neustart_wiederhergestellt(tmp_path):
+    # App schliessen + neu starten = ein frischer Controller auf demselben Ordner. Der aktive Faden
+    # (Anzeige UND Modell-Verlauf) muss dann von selbst wieder da sein - sonst "vergisst" Nova nach
+    # einem Neustart das laufende Gespraech, obwohl es auf der Platte liegt.
+    nachricht = {"role": "user", "text": "Merk dir: mein Hund heisst Rex"}
+    modell_nachricht = {"role": "user", "content": "Merk dir: mein Hund heisst Rex"}
+    ctl1 = _ctl(tmp_path)
+    try:
+        ctl1.state()                                     # legt Faden Nr. 1 an + macht ihn aktiv
+        ctl1.history.append(dict(nachricht))
+        ctl1.brain.provider.messages.append(dict(modell_nachricht))
+        ctl1._gespraech_sichern_locked()                 # wie das Sofort-Speichern nach jeder Antwort
+    finally:
+        ctl1.shutdown()
+
+    ctl2 = _ctl(tmp_path)                                # "Neustart"
+    try:
+        g = ctl2.state()["gespraeche"]                   # der erste Zustand stellt den aktiven Faden her
+        assert ctl2.history == [nachricht]               # Anzeige ist wieder da
+        assert modell_nachricht in ctl2.brain.provider.messages   # und der Modell-Verlauf (Kontext)
+        assert g["aktiv"] and len(g["liste"]) == 1       # kein zweiter, leerer Faden angelegt
+    finally:
+        ctl2.shutdown()
+
+
 def test_loeschen_des_aktiven_wechselt_weiter(tmp_path):
     ctl = _ctl(tmp_path)
     try:
