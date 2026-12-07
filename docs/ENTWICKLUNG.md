@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Passwort-Tresor - passenden Login je Seite/URL finden (07.12.2026) - v1.128.0:**
+  - `assistant/tresor.py`: `_host` (Schema/Pfad/Port/www weg), `_domain` (registrierbare Hauptdomain, kleine
+    Mehrteilig-TLD-Liste fuer co.uk & Co.), `_passende_eintraege(daten, seite)` (rein; Rang 0 gleicher Host,
+    1 gleiche Domain, 2 ueber Dienstnamen). `passend_fuer(root, seite)` -> Treffer OHNE Passwort (zum Anbieten);
+    `geheimnis_fuer_seite(root, seite)` -> Ausfuell-Schicht, nur Eintraege MIT Passwort, bei mehreren gleich
+    guten TresorFehler (Mensch waehlt). `geheimnis_fuer_login`/`_finde` (per Name) bleiben unveraendert.
+  - `assistant/tools/tresor_tool.py`: neue Aktion `passend` (url -> Treffer, nie Passwort); `einloggen` nimmt
+    jetzt auch `url` (ohne Dienstnamen) und loest ueber `geheimnis_fuer_seite` auf. Sicherheit unveraendert:
+    Passwort nie im Chat, Eintippen ueber den `tresor_filler` (DANGEROUS-Rueckfrage + codewort.frei).
+  - Tests: `tests/test_tresor.py` (16, davon 8 neu: _host/_domain, Rang, passend_fuer ohne Passwort,
+    geheimnis_fuer_seite eindeutig/mehrdeutig/nichts, Werkzeug passend + einloggen per url).
 - **Rechnung -> Erinnerung (Verzahnung mit dem Zeitplan) (07.12.2026) - v1.127.0:**
   - `assistant/rechnung_lesen.py`: `erinnerung_vorschlag(daten, *, tage_vorher=0, uhrzeit="09:00")` (rein) baut
     aus dem erkannten `faellig_am` einen `{wann, auftrag, faellig_am}`-Vorschlag; `wann` ist ein ISO-String

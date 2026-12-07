@@ -188,6 +188,97 @@ def geheimnis_fuer_login(root, dienst: str) -> dict:
     return {"dienst": name, "benutzer": e.get("benutzer", ""), "passwort": e["passwort"], "url": e.get("url", "")}
 
 
+# -- Passenden Login zu einer Seite/URL finden (browser-aehnliches Ausfuellen) ----------------------
+# Mehrteilige oeffentliche Suffixe, damit "login.example.co.uk" und "example.co.uk" dieselbe
+# Hauptdomain ergeben (sonst waere "co.uk" die Domain). Kleine, pragmatische Liste - kein voller
+# Public-Suffix-Datensatz noetig.
+_MEHRTEILIGE_TLD = {
+    "co.uk", "org.uk", "me.uk", "ltd.uk", "plc.uk", "net.uk", "sch.uk", "ac.uk", "gov.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au", "id.au",
+    "co.nz", "net.nz", "org.nz", "govt.nz",
+    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp",
+    "com.br", "com.cn", "com.mx", "com.tr", "com.sg", "com.hk", "com.tw", "com.ar", "com.co",
+    "co.in", "co.za", "co.kr", "co.il", "com.ua", "com.pl",
+}
+
+
+def _host(s: str) -> str:
+    """Aus einer URL oder einem blanken Host den reinen Hostnamen ziehen (klein, ohne Schema/Pfad/
+    Port/Benutzerteil, ohne fuehrendes 'www.')."""
+    s = (s or "").strip().lower()
+    if "://" in s:
+        s = s.split("://", 1)[1]
+    s = s.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if "@" in s:
+        s = s.split("@", 1)[1]
+    s = s.split(":", 1)[0]
+    if s.startswith("www."):
+        s = s[4:]
+    return s
+
+
+def _domain(host: str) -> str:
+    """Die registrierbare Hauptdomain eines Hosts (z.B. 'login.example.co.uk' -> 'example.co.uk')."""
+    teile = [t for t in (host or "").split(".") if t]
+    if len(teile) <= 2:
+        return ".".join(teile)
+    if ".".join(teile[-2:]) in _MEHRTEILIGE_TLD:
+        return ".".join(teile[-3:])
+    return ".".join(teile[-2:])
+
+
+def _passende_eintraege(daten: dict, seite: str) -> list[tuple[int, str, dict]]:
+    """Alle zu einer Seite/URL passenden Eintraege als (rang, name, eintrag), bester Treffer zuerst.
+    Rein - arbeitet nur auf dem schon entschluesselten 'daten'-Woerterbuch. Rang: 0 = gleicher Host,
+    1 = gleiche Hauptdomain, 2 = Treffer ueber den Dienstnamen."""
+    ziel_host = _host(seite)
+    ziel_dom = _domain(ziel_host)
+    ziel_label = ziel_dom.split(".")[0] if ziel_dom else ""
+    treffer: list[tuple[int, str, dict]] = []
+    for name, e in (daten.get("dienste") or {}).items():
+        e_host = _host(e.get("url", "")) if e.get("url") else ""
+        e_dom = _domain(e_host) if e_host else ""
+        name_norm = " ".join((name or "").split()).lower()
+        rang = None
+        if ziel_host and e_host and ziel_host == e_host:
+            rang = 0
+        elif ziel_dom and e_dom and ziel_dom == e_dom:
+            rang = 1
+        elif ziel_label and len(ziel_label) >= 3 and ziel_label in name_norm:
+            rang = 2
+        elif name_norm and ((name_norm == ziel_host) or (ziel_dom and name_norm == ziel_dom)):
+            rang = 2
+        if rang is not None:
+            treffer.append((rang, name, e))
+    treffer.sort(key=lambda t: (t[0], t[1].lower()))
+    return treffer
+
+
+def passend_fuer(root, seite: str) -> list[dict]:
+    """Welche gespeicherten Logins passen zu dieser Seite/URL? NUR Dienst/Benutzer/URL - NIE das Passwort.
+    Zum ANBIETEN gedacht ('ich habe hier einen Login - soll ich ihn einsetzen?')."""
+    _haupt, daten = _fordere_offen(root)
+    return [{"dienst": name, "benutzer": e.get("benutzer", ""), "url": e.get("url", ""),
+             "hat_passwort": bool(e.get("passwort"))} for _r, name, e in _passende_eintraege(daten, seite)]
+
+
+def geheimnis_fuer_seite(root, seite: str) -> dict:
+    """Wie geheimnis_fuer_login, aber ueber die Seite/URL statt den Dienstnamen - fuer die Ausfuell-Schicht.
+    Es zaehlen nur Eintraege MIT Passwort; gibt es mehrere gleich gute, entscheidet der Mensch (TresorFehler
+    nennt die Namen). Das Ergebnis darf NICHT zurueck an die KI - der Aufrufer tippt es und meldet nur Erfolg."""
+    _haupt, daten = _fordere_offen(root)
+    treffer = [(r, name, e) for r, name, e in _passende_eintraege(daten, seite) if e.get("passwort")]
+    if not treffer:
+        raise TresorFehler(f"Fuer '{seite}' habe ich keinen passenden Login mit Passwort im Tresor.")
+    beste = treffer[0][0]
+    top = [(name, e) for r, name, e in treffer if r == beste]
+    if len(top) > 1:
+        namen = ", ".join(n for n, _ in top)
+        raise TresorFehler(f"Mehrere passende Logins ({namen}). Welchen? Nenne den Dienstnamen beim Einloggen.")
+    name, e = top[0]
+    return {"dienst": name, "benutzer": e.get("benutzer", ""), "passwort": e["passwort"], "url": e.get("url", "")}
+
+
 def hat(root, dienst: str) -> bool:
     a = _aktiv(root)
     if a is None:

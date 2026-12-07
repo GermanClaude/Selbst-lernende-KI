@@ -17,15 +17,18 @@ class ZugangTool(Tool):
         "Verwaltet die gespeicherten Logins deines Menschen (verschluesselter Tresor, nur auf diesem Geraet). "
         "aktion: 'status' (ist der Tresor da/offen?), 'liste' (Dienste + Benutzernamen - NIE Passwoerter), "
         "'merken' (dienst, benutzer, url, notiz anlegen/aendern - ein PASSWORT kannst du hier NICHT setzen, das "
-        "macht dein Mensch mit /zugang bzw. in der App), 'entfernen' (dienst), 'einloggen' (dienst - meldet "
-        "dich beim Dienst an, indem die App Benutzer und Passwort direkt ins Loginfeld tippt; du erfaehrst das "
-        "Passwort dabei nicht). Nutze 'einloggen' erst, wenn die Login-Seite offen und das Feld sichtbar ist. "
-        "Du gibst Passwoerter niemals heraus und fragst auch nie danach - der Tresor ist dafuer da."
+        "macht dein Mensch mit /zugang bzw. in der App), 'entfernen' (dienst), 'passend' (url - welche "
+        "gespeicherten Logins passen zu dieser Seite? nur Dienst/Benutzer, nie Passwoerter), 'einloggen' "
+        "(dienst ODER url - meldet dich an, indem die App Benutzer und Passwort direkt ins Loginfeld tippt; du "
+        "erfaehrst das Passwort dabei nicht; bei url sucht sie den passenden Login selbst). Nutze 'einloggen' "
+        "erst, wenn die Login-Seite offen und das Feld sichtbar ist. Du gibst Passwoerter niemals heraus und "
+        "fragst auch nie danach - der Tresor ist dafuer da."
     )
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "enum": ["status", "liste", "merken", "entfernen", "einloggen"]},
+            "aktion": {"type": "string",
+                       "enum": ["status", "liste", "merken", "entfernen", "passend", "einloggen"]},
             "dienst": {"type": "string"},
             "benutzer": {"type": "string"},
             "url": {"type": "string"},
@@ -61,9 +64,18 @@ class ZugangTool(Tool):
                         f"/zugang passwort {dienst}  - so laeuft es nie durch den Chat.")
             if aktion == "entfernen":
                 return f"'{dienst}' entfernt." if T.entfernen(root, dienst) else f"'{dienst}' war nicht im Tresor."
+            if aktion == "passend":
+                seite = url or dienst
+                if not seite:
+                    return "Zu welcher Seite? Gib die 'url' (oder den Dienstnamen) an."
+                treffer = T.passend_fuer(root, seite)
+                if not treffer:
+                    return (f"Kein gespeicherter Login passt zu '{seite}'. 'liste' zeigt alle; mit 'merken' legst "
+                            "du einen neuen an (Passwort traegt dein Mensch ueber /zugang ein).")
+                return "Passende Logins:\n" + "\n".join(
+                    f"- {t['dienst']}" + (f" (Benutzer: {t['benutzer']})" if t['benutzer'] else "")
+                    + ("" if t['hat_passwort'] else " [kein Passwort hinterlegt]") for t in treffer)
             if aktion == "einloggen":
-                if not T.hat(root, dienst):
-                    return f"Fuer '{dienst}' ist nichts im Tresor. Erst mit /zugang anlegen."
                 from .. import codewort
                 if not codewort.frei(root):
                     return codewort.SPERR_HINWEIS
@@ -71,12 +83,18 @@ class ZugangTool(Tool):
                 if not callable(filler):
                     return ("Automatisches Einloggen geht in dieser Ansicht nicht. Oeffne die Login-Seite; dein "
                             "Mensch kann das Passwort aus dem Tresor einsetzen (/zugang).")
-                ctx.permissions.require(Risk.DANGEROUS,
-                                        f"Bei '{dienst}' anmelden (Benutzer und Passwort ins Loginfeld tippen)")
+                # Zugangsdaten holen: per Dienstname, sonst per Seite/URL (bleibt in dieser Schicht).
                 try:
-                    daten = T.geheimnis_fuer_login(root, dienst)   # bleibt in dieser Schicht
+                    if dienst and T.hat(root, dienst):
+                        daten = T.geheimnis_fuer_login(root, dienst)
+                    elif url or dienst:
+                        daten = T.geheimnis_fuer_seite(root, url or dienst)
+                    else:
+                        return "Wobei soll ich dich anmelden? Gib 'dienst' oder 'url' an."
                 except T.TresorFehler as exc:
                     return str(exc)
+                ctx.permissions.require(Risk.DANGEROUS,
+                                        f"Bei '{daten['dienst']}' anmelden (Benutzer und Passwort ins Loginfeld tippen)")
                 ok = filler(daten)        # tippt Benutzer+Passwort; gibt NIE das Passwort zurueck
                 return (f"Benutzer und Passwort fuer '{daten['dienst']}' ins Loginfeld getippt. Pruefe, ob die "
                         "Anmeldung durchgeht." if ok else

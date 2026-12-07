@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.128.0 – 2026-12-07
+
+- **Passwort-Tresor: Nova findet jetzt den richtigen Login zur Seite, auf der du bist.** Bisher musste sie den Login am genauen **Dienstnamen** erkennen. Neu sucht sie passend zur **Webadresse**: Bist du z. B. auf `login.github.com`, erkennt sie deinen GitHub-Eintrag – auch über **Unterdomains** (`mail.firma.de` → Eintrag für `firma.de`) und bei Adressen wie `co.uk`. Du kannst Nova fragen „**welchen Login hast du für diese Seite?**" (zeigt Dienst + Benutzername, **nie das Passwort**) oder sie einfach per **URL anmelden** lassen – dann tippt die App Benutzer und Passwort direkt ins Feld; **das Passwort erfährt die KI dabei nie**. Gibt es mehrere passende Logins, fragt Nova, welcher gemeint ist, statt zu raten. (Passwörter trägst du weiterhin selbst im Tresor ein, nie über den Chat.)
+
 ## 1.127.0 – 2026-12-07
 
 - **Rechnungen: Nova kann dich jetzt an die Fälligkeit erinnern.** Wenn Nova eine Rechnung liest und ein **Fälligkeitsdatum** erkennt, kannst du sagen „**erinnere mich daran**" (optional „**3 Tage vorher**" und zu einer bestimmten **Uhrzeit**) – Nova legt dann eine **Erinnerung im Zeitplan** an und meldet sich rechtzeitig. Ganz wichtig und unverändert: Das ist **nur eine Erinnerung** – es wird **nichts automatisch gezahlt**, keine Überweisung ausgelöst; die Zahlung machst und bestätigst du immer selbst. Bevor Nova die Erinnerung anlegt, **fragt sie kurz nach** (wie beim normalen Planen, damit nicht aus Versehen etwas Unbeaufsichtigtes eingetragen wird). Liegt die Fälligkeit schon in der Vergangenheit, sagt sie das ehrlich, statt stumm nichts zu tun.

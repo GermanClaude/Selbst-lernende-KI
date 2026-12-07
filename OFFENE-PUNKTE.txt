@@ -145,8 +145,15 @@ Legende:
   GEMACHT: Werkzeug 'live_fenster' (an/aus/status) öffnet/schließt das bereits vorhandene Live-Coding-Fenster
   (assistant/live_coding.py, bisher nur /livecode). Gleiche Premium-Prüfung wie /livecode. Tests:
   tests/test_livefenster.py.
-- Passwort-Manager: Browser-ähnliches "Passwort speichern?" + Auto-Ausfüllen aus lokalem Tresor;
-  KEINE Bank-/Zahlungsdaten.
+- [TEILWEISE 2026-12-07 - v1.128.0] Passwort-Manager: Browser-ähnliches "Passwort speichern?" +
+  Auto-Ausfüllen aus lokalem Tresor; KEINE Bank-/Zahlungsdaten.
+  GEMACHT: Auto-Ausfüllen per SEITE/URL - tresor._host/_domain/_passende_eintraege (rein, inkl. Subdomain +
+  mehrteilige TLDs wie co.uk) + tresor.passend_fuer (anbieten, NIE Passwort) + tresor.geheimnis_fuer_seite
+  (Ausfüll-Schicht, bei mehreren -> Rückfrage). Werkzeug 'zugang': Aktion 'passend' (url) und 'einloggen'
+  jetzt auch per 'url' (die App tippt Benutzer+Passwort, KI sieht das Passwort nie). Test: test_tresor.py (8 neu).
+  (Tresor + Eintippen via tippe_login/windows_steuerung gab es schon.)
+  OFFEN: aktives "Passwort speichern?"-Angebot beim Login (Browser-Mitschnitt - GUI/Browser-Integration);
+  Bank-/Zahlungsdaten bewusst weiterhin NICHT im Tresor.
 - [TEILWEISE 2026-12-06 - v1.115.0] Datei-Reparatur-Werkzeug: Beschädigte Dateien (txt/exe/Bilder/Videos)
   best-effort reparieren.
   GEMACHT: Werkzeug 'datei_reparieren' (assistant/dateireparatur.py + tools/dateireparatur_tool.py), schreibt

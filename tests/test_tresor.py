@@ -85,3 +85,79 @@ def test_auto_zu_nach_ablauf(root, monkeypatch):
     T.einrichten(root, HAUPT)
     monkeypatch.setattr(_t, "time", lambda: echt + T.AUTO_ZU + 60)   # 31 Min. spaeter
     assert not T.ist_offen(root)
+
+
+# -- v1.128.0: passenden Login zu einer Seite/URL finden (browser-aehnliches Ausfuellen) ----------
+def test_host_und_domain():
+    assert T._host("https://www.Example.com/login?x=1") == "example.com"
+    assert T._host("login.example.co.uk:443") == "login.example.co.uk"
+    assert T._host("user@mail.example.com") == "mail.example.com"
+    assert T._domain("login.example.com") == "example.com"
+    assert T._domain("login.example.co.uk") == "example.co.uk"
+    assert T._domain("example.com") == "example.com"
+
+
+def test_passende_eintraege_rang():
+    daten = {"dienste": {
+        "GitHub": {"url": "https://github.com", "passwort": "p1"},
+        "GitLab": {"url": "https://gitlab.com", "passwort": "p2"},
+        "Firmen-Wiki": {"url": "https://wiki.github.com", "passwort": "p3"},
+    }}
+    tr = T._passende_eintraege(daten, "https://github.com/login")
+    assert tr and tr[0][1] == "GitHub" and tr[0][0] == 0        # exakter Host gewinnt
+    namen = [name for _r, name, _e in T._passende_eintraege(daten, "https://api.github.com")]
+    assert "GitHub" in namen and "Firmen-Wiki" in namen and "GitLab" not in namen   # gleiche Hauptdomain
+
+
+def test_passend_fuer_zeigt_kein_passwort(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Shop", benutzer="kunde", passwort="geheim", url="https://shop.example.com")
+    treffer = T.passend_fuer(root, "https://example.com")
+    assert treffer and treffer[0]["dienst"] == "Shop" and treffer[0]["hat_passwort"] is True
+    assert "geheim" not in str(treffer)        # nur hat_passwort (bool), nie das Passwort selbst
+    assert all("passwort" not in t for t in treffer)   # kein Klartext-Passwort-Feld
+
+
+def test_geheimnis_fuer_seite_eindeutig(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Mail", benutzer="ich", passwort="pw-mail", url="https://mail.example.com")
+    g = T.geheimnis_fuer_seite(root, "https://mail.example.com/inbox")
+    assert g["dienst"] == "Mail" and g["passwort"] == "pw-mail"
+
+
+def test_geheimnis_fuer_seite_mehrdeutig(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Konto A", benutzer="a", passwort="pa", url="https://example.com")
+    T.eintrag(root, "Konto B", benutzer="b", passwort="pb", url="https://example.com")
+    with pytest.raises(T.TresorFehler, match="Mehrere"):
+        T.geheimnis_fuer_seite(root, "https://example.com")
+
+
+def test_geheimnis_fuer_seite_nichts(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Mail", benutzer="ich", passwort="pw", url="https://example.com")
+    with pytest.raises(T.TresorFehler, match="keinen passenden"):
+        T.geheimnis_fuer_seite(root, "https://ganzwoanders.test")
+
+
+def test_werkzeug_passend_zeigt_kein_passwort(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Insta", benutzer="nova", passwort="streng_geheim", url="https://instagram.com")
+    pm = PermissionManager(PermissionSettings(safe_mode=False, auto_confirm=True), root / "ws", app_root=root,
+                           confirm_fn=lambda m, r: True)
+    ctx = ToolContext(permissions=pm, extra={"app_root": str(root)})
+    out = ZugangTool().run(ctx, "passend", url="https://instagram.com/accounts/login")
+    assert "Insta" in out and "streng_geheim" not in out
+
+
+def test_werkzeug_einloggen_per_url(root):
+    T.einrichten(root, HAUPT)
+    T.eintrag(root, "Insta", benutzer="nova", passwort="streng_geheim", url="https://instagram.com")
+    pm = PermissionManager(PermissionSettings(safe_mode=False, auto_confirm=True), root / "ws", app_root=root,
+                           confirm_fn=lambda m, r: True)
+    getippt = {}
+    ctx = ToolContext(permissions=pm, extra={"app_root": str(root),
+                                             "tresor_filler": lambda d: getippt.update(d) or True})
+    out = ZugangTool().run(ctx, "einloggen", url="https://www.instagram.com/accounts/login/")
+    assert "streng_geheim" not in out
+    assert getippt.get("passwort") == "streng_geheim" and getippt.get("dienst") == "Insta"
