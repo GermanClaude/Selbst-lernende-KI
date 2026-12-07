@@ -63,8 +63,11 @@ Legende:
   gehen schon (Stufe 1). Controller: mail_entwurf/mail_senden/mail_aufraeumen. Test: test_mailclient.py (21).
   "Zusammenfassen" = das Modell fasst den gelieferten Volltext zusammen (liest mailclient.nachricht).
   OFFEN: die Oberfläche dazu (Verfassen-Fenster, "Werbung in den Papierkorb"-Knopf im Mail-Panel/app.js) -
-  bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit. Ordner-VERWALTUNG
-  (anlegen/umbenennen) noch offen - Lesen/Verschieben geht.
+  bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit.
+  [ERLEDIGT 2026-12-07 - v1.126.0] Ordner-VERWALTUNG: mailclient.ordner_anlegen/ordner_umbenennen/
+  ordner_loeschen (IMAP CREATE/RENAME/DELETE, verbinden-injizierbar) + Controller mail_ordner_anlegen/
+  _umbenennen/_loeschen. Schutz: INBOX und Papierkorb unantastbar, Anlegen idempotent, Loeschen zerstoerend
+  -> nur nach Bestaetigung. Test: tests/test_mailclient.py (11 neu). GUI-Knoepfe folgen mit dem Mail-Panel.
 - [ERLEDIGT 2026-12-07 - v1.125.0] OTP Stufe 2: Einmalcodes aus echten IMAP-Postfächern werden bereits
   erkannt und ANGEBOTEN (nie selbst eingetragen - bewusste Sicherheitsgrenze AU). Neu die Guardrail
   "nie bei Geld/Konto/Passwort-Reset": otp.ist_heikel/otp.pruefe sperren den Code bei Passwort-Reset,

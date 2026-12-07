@@ -540,3 +540,90 @@ def in_papierkorb(konto: dict, uids, *, quelle: str = "INBOX", verbinden=None) -
             conn.logout()
         except Exception:  # noqa: BLE001
             pass
+
+
+# -------------------------------------------------- Stufe 2: Ordner anlegen / umbenennen / loeschen --
+# IMAP-Mailboxen (Ordner) verwalten. Logische Fehler (leerer Name, INBOX schuetzen, schon da / nicht da)
+# geben ein klares {ok: False, error: ...} zurueck; echte Netz-/Login-Fehler lassen wir hochblubbern,
+# damit sie eine Ebene hoeher (Controller) ueber _fehlertext verstaendlich werden. Loeschen ist
+# zerstoerend und wird - wie Verschieben/Senden - nur nach ausdruecklicher Bestaetigung aufgerufen.
+def _ordner_name_ok(name: str) -> str | None:
+    """Ordnernamen saeubern; None, wenn er unbrauchbar ist (leer oder mit Zeilenumbruch/Anfuehrungszeichen)."""
+    name = (name or "").strip()
+    if not name or any(c in name for c in '"\r\n'):
+        return None
+    return name
+
+
+def _imap_ok(ergebnis) -> bool:
+    """IMAP-Antwort (typ, data) -> True bei 'OK' (robust, falls ein Fake nur den Typ liefert)."""
+    typ = ergebnis[0] if isinstance(ergebnis, (list, tuple)) else ergebnis
+    return str(typ).upper() == "OK"
+
+
+def ordner_anlegen(konto: dict, name: str, verbinden=None) -> dict:
+    """Einen neuen Postfach-Ordner anlegen. Gibt es ihn schon, passiert nichts (ok, schon_da=True)."""
+    name = _ordner_name_ok(name)
+    if not name:
+        return {"ok": False, "error": "Bitte einen Ordnernamen ohne Zeilenumbruch/Anfuehrungszeichen angeben."}
+    conn = (verbinden or _verbinden)(konto)
+    try:
+        if name in _ordner_namen(conn):
+            return {"ok": True, "schon_da": True, "ordner": name}
+        if not _imap_ok(conn.create(name)):
+            return {"ok": False, "error": "Der Server hat das Anlegen des Ordners abgelehnt."}
+        return {"ok": True, "schon_da": False, "ordner": name}
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def ordner_umbenennen(konto: dict, alt: str, neu: str, verbinden=None) -> dict:
+    """Einen Ordner umbenennen. Der Posteingang (INBOX) bleibt unangetastet."""
+    alt = _ordner_name_ok(alt)
+    neu = _ordner_name_ok(neu)
+    if not alt or not neu:
+        return {"ok": False, "error": "Bitte alten UND neuen Ordnernamen (ohne Sonderzeichen) angeben."}
+    if alt.upper() == "INBOX":
+        return {"ok": False, "error": "Den Posteingang (INBOX) kann man nicht umbenennen."}
+    conn = (verbinden or _verbinden)(konto)
+    try:
+        vorhanden = _ordner_namen(conn)
+        if alt not in vorhanden:
+            return {"ok": False, "error": "Diesen Ordner gibt es nicht: " + alt}
+        if neu in vorhanden:
+            return {"ok": False, "error": "Es gibt schon einen Ordner mit dem Namen: " + neu}
+        if not _imap_ok(conn.rename(alt, neu)):
+            return {"ok": False, "error": "Der Server hat das Umbenennen abgelehnt."}
+        return {"ok": True, "alt": alt, "neu": neu}
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def ordner_loeschen(konto: dict, name: str, verbinden=None) -> dict:
+    """Einen Ordner loeschen (zerstoerend - nur nach Bestaetigung). Posteingang und Papierkorb bleiben."""
+    name = _ordner_name_ok(name)
+    if not name:
+        return {"ok": False, "error": "Bitte einen Ordnernamen angeben."}
+    if name.upper() == "INBOX":
+        return {"ok": False, "error": "Den Posteingang (INBOX) kann man nicht loeschen."}
+    conn = (verbinden or _verbinden)(konto)
+    try:
+        vorhanden = _ordner_namen(conn)
+        if name not in vorhanden:
+            return {"ok": False, "error": "Diesen Ordner gibt es nicht: " + name}
+        if name == papierkorb_name(vorhanden):
+            return {"ok": False, "error": "Den Papierkorb loesche ich nicht - da liegen geloeschte Mails."}
+        if not _imap_ok(conn.delete(name)):
+            return {"ok": False, "error": "Der Server hat das Loeschen abgelehnt."}
+        return {"ok": True, "ordner": name}
+    finally:
+        try:
+            conn.logout()
+        except Exception:  # noqa: BLE001
+            pass

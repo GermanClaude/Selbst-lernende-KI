@@ -3374,6 +3374,43 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception as exc:  # noqa: BLE001 - Netz/IMAP
             return {"ok": False, "error": mailclient._fehlertext(exc)}
 
+    def mail_ordner_anlegen(self, konto_id, name="") -> dict:
+        """Einen Postfach-Ordner anlegen. Harmlos (legt nur an); doppelt schadet nicht."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            return mailclient.ordner_anlegen(konto, str(name or ""))
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+
+    def mail_ordner_umbenennen(self, konto_id, alt="", neu="") -> dict:
+        """Einen Postfach-Ordner umbenennen (INBOX bleibt geschuetzt)."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            return mailclient.ordner_umbenennen(konto, str(alt or ""), str(neu or ""))
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+
+    def mail_ordner_loeschen(self, konto_id, name="") -> dict:
+        """Einen Postfach-Ordner loeschen. Zerstoerend - wird NUR nach ausdruecklicher Bestaetigung
+        aufgerufen; Posteingang und Papierkorb sind geschuetzt."""
+        from .. import mailclient
+
+        konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
+        if not konto:
+            return {"ok": False, "error": "Konto nicht gefunden."}
+        try:
+            return mailclient.ordner_loeschen(konto, str(name or ""))
+        except Exception as exc:  # noqa: BLE001 - Netz/IMAP
+            return {"ok": False, "error": mailclient._fehlertext(exc)}
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""

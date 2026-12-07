@@ -303,3 +303,126 @@ def test_controller_mail_entwurf_senden_aufraeumen(tmp_path, monkeypatch):
         assert ctl.mail_senden("gibtsnicht", an="a@b.de")["ok"] is False
     finally:
         ctl.shutdown()
+
+
+# ------------------------------------------------------------------ Stufe 2: Ordnerverwaltung
+class FakeIMAPOrdner:
+    """Fake-IMAP, das seinen Ordnerbestand mitfuehrt; ergebnis='NO' simuliert eine Server-Ablehnung."""
+    def __init__(self, namen=None, ergebnis="OK"):
+        self.namen = list(namen if namen is not None else ["INBOX", "Trash"])
+        self.ergebnis = ergebnis
+        self.calls = []
+
+    def list(self):
+        return ("OK", [f'(\\HasNoChildren) "/" "{n}"'.encode() for n in self.namen])
+
+    def create(self, name):
+        self.calls.append(("CREATE", name))
+        if self.ergebnis == "OK":
+            self.namen.append(name)
+        return (self.ergebnis, [b""])
+
+    def rename(self, alt, neu):
+        self.calls.append(("RENAME", alt, neu))
+        if self.ergebnis == "OK":
+            self.namen = [neu if n == alt else n for n in self.namen]
+        return (self.ergebnis, [b""])
+
+    def delete(self, name):
+        self.calls.append(("DELETE", name))
+        if self.ergebnis == "OK":
+            self.namen = [n for n in self.namen if n != name]
+        return (self.ergebnis, [b""])
+
+    def logout(self):
+        return ("BYE", [b""])
+
+
+def test_ordner_anlegen_neu():
+    fake = FakeIMAPOrdner(["INBOX"])
+    r = mailclient.ordner_anlegen({"host": "x"}, "Archiv", verbinden=lambda k: fake)
+    assert r == {"ok": True, "schon_da": False, "ordner": "Archiv"}
+    assert fake.calls == [("CREATE", "Archiv")] and "Archiv" in fake.namen
+
+
+def test_ordner_anlegen_schon_da_legt_nicht_doppelt_an():
+    fake = FakeIMAPOrdner(["INBOX", "Archiv"])
+    r = mailclient.ordner_anlegen({"host": "x"}, "Archiv", verbinden=lambda k: fake)
+    assert r["ok"] and r["schon_da"] is True
+    assert fake.calls == []                      # kein CREATE, wenn es ihn schon gibt
+
+
+def test_ordner_anlegen_leerer_name():
+    r = mailclient.ordner_anlegen({"host": "x"}, "  ", verbinden=lambda k: FakeIMAPOrdner())
+    assert r["ok"] is False and "Ordnernamen" in r["error"]
+
+
+def test_ordner_anlegen_server_lehnt_ab():
+    fake = FakeIMAPOrdner(["INBOX"], ergebnis="NO")
+    r = mailclient.ordner_anlegen({"host": "x"}, "Archiv", verbinden=lambda k: fake)
+    assert r["ok"] is False and "abgelehnt" in r["error"]
+
+
+def test_ordner_umbenennen():
+    fake = FakeIMAPOrdner(["INBOX", "Alt"])
+    r = mailclient.ordner_umbenennen({"host": "x"}, "Alt", "Neu", verbinden=lambda k: fake)
+    assert r == {"ok": True, "alt": "Alt", "neu": "Neu"}
+    assert fake.calls == [("RENAME", "Alt", "Neu")] and "Neu" in fake.namen and "Alt" not in fake.namen
+
+
+def test_ordner_umbenennen_inbox_geschuetzt():
+    fake = FakeIMAPOrdner(["INBOX"])
+    r = mailclient.ordner_umbenennen({"host": "x"}, "INBOX", "Posteingang", verbinden=lambda k: fake)
+    assert r["ok"] is False and "INBOX" in r["error"] and fake.calls == []
+
+
+def test_ordner_umbenennen_quelle_fehlt_oder_ziel_belegt():
+    fake = FakeIMAPOrdner(["INBOX", "Alt", "Belegt"])
+    assert mailclient.ordner_umbenennen({"host": "x"}, "GibtsNicht", "Neu",
+                                        verbinden=lambda k: fake)["ok"] is False
+    assert mailclient.ordner_umbenennen({"host": "x"}, "Alt", "Belegt",
+                                        verbinden=lambda k: fake)["ok"] is False
+    assert fake.calls == []                      # keine Aenderung, wenn etwas nicht stimmt
+
+
+def test_ordner_loeschen():
+    fake = FakeIMAPOrdner(["INBOX", "Trash", "Weg"])
+    r = mailclient.ordner_loeschen({"host": "x"}, "Weg", verbinden=lambda k: fake)
+    assert r == {"ok": True, "ordner": "Weg"}
+    assert fake.calls == [("DELETE", "Weg")] and "Weg" not in fake.namen
+
+
+def test_ordner_loeschen_schuetzt_inbox_und_papierkorb():
+    fake = FakeIMAPOrdner(["INBOX", "Trash"])
+    assert mailclient.ordner_loeschen({"host": "x"}, "INBOX", verbinden=lambda k: fake)["ok"] is False
+    assert mailclient.ordner_loeschen({"host": "x"}, "Trash", verbinden=lambda k: fake)["ok"] is False
+    assert fake.calls == []                      # beide geschuetzt -> kein DELETE
+
+
+def test_ordner_loeschen_unbekannt():
+    fake = FakeIMAPOrdner(["INBOX", "Trash"])
+    r = mailclient.ordner_loeschen({"host": "x"}, "GibtsNicht", verbinden=lambda k: fake)
+    assert r["ok"] is False and "gibt es nicht" in r["error"] and fake.calls == []
+
+
+def test_controller_mail_ordnerverwaltung(tmp_path, monkeypatch):
+    from assistant.app.controller import AppController
+
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    ctl = AppController(cfg, lambda *_: None)
+    try:
+        monkeypatch.setattr(mailclient, "test_verbindung", lambda k, verbinden=None: {"ok": True})
+        kid = ctl.mail_konto_hinzufuegen(adresse="max@gmx.de", passwort="pw", name="GMX")["konten"][0]["id"]
+        fake = FakeIMAPOrdner(["INBOX", "Trash"])
+        monkeypatch.setattr(mailclient, "_verbinden", lambda konto: fake)
+        assert ctl.mail_ordner_anlegen(kid, "Projekte")["ok"] is True
+        assert "Projekte" in fake.namen
+        assert ctl.mail_ordner_umbenennen(kid, "Projekte", "Arbeit")["ok"] is True
+        assert "Arbeit" in fake.namen and "Projekte" not in fake.namen
+        assert ctl.mail_ordner_loeschen(kid, "Arbeit")["ok"] is True
+        assert "Arbeit" not in fake.namen
+        # unbekanntes Konto -> sauberer Fehler
+        assert ctl.mail_ordner_anlegen("gibtsnicht", "X")["ok"] is False
+    finally:
+        ctl.shutdown()

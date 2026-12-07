@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail-Client - Ordnerverwaltung (07.12.2026) - v1.126.0:**
+  - `assistant/mailclient.py`: `ordner_anlegen` / `ordner_umbenennen` / `ordner_loeschen` (IMAP CREATE/RENAME/
+    DELETE ueber die vorhandene `verbinden`-Injektion). Helfer `_ordner_name_ok` (leer/Sonderzeichen) und
+    `_imap_ok` (OK-Antwort). Logische Fehler -> `{ok: False, error}`; echte Netz-/Login-Fehler blubbern hoch
+    und werden im Controller ueber `_fehlertext` verstaendlich.
+  - Schutz: INBOX laesst sich nicht umbenennen/loeschen, der Papierkorb (via `papierkorb_name`) nicht loeschen;
+    Anlegen ist idempotent (schon da -> nichts); Loeschen ist zerstoerend und wird - wie Senden/Verschieben -
+    nur nach ausdruecklicher Bestaetigung aufgerufen.
+  - Controller: `mail_ordner_anlegen` / `mail_ordner_umbenennen` / `mail_ordner_loeschen` (gleiches Muster wie
+    `mail_aufraeumen`). Kein Modell-Werkzeug - das Modell mutiert Postfaecher nie direkt (nur Controller/UI).
+  - Tests: `tests/test_mailclient.py` (32, davon 11 neu: anlegen/umbenennen/loeschen inkl. Schutz + Controller).
 - **OTP Stufe 2 - Guardrail fuer heikle Einmalcodes (07.12.2026) - v1.125.0:**
   - `assistant/otp.py` erweitert: `ist_heikel(betreff, text)` erkennt Passwort-Reset, Konto-Aenderung/-Loeschung
     und Zahlungs-/Transaktionsfreigabe (ASCII-Transliteration via `_UML`/`_norm`, Schluesselwort-Kombis dt.+engl.);

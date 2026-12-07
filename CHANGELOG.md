@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.126.0 – 2026-12-07
+
+- **Mail-Client: Ordner anlegen, umbenennen und löschen.** Bisher konnte Nova deine Postfach-Ordner nur auflisten und Mails hineinschieben. Jetzt kann sie auch **neue Ordner anlegen** (z. B. „Projekte", „Rechnungen"), **umbenennen** und **löschen** – damit ist der vollwertige Mail-Client auch bei der Ordnerverwaltung komplett. Mit Schutz: Den **Posteingang (INBOX)** und den **Papierkorb** rührt sie nicht an, und ein Ordner wird nur dann angelegt, wenn es ihn noch nicht gibt. **Löschen ist endgültig** und passiert – wie Senden und Verschieben – **nur nach deiner ausdrücklichen Bestätigung**, nie von selbst. (Wie beim restlichen Mail-Client Stufe 2 steht die Funktion bereit; die Knöpfe im Mail-Fenster folgen.)
+
 ## 1.125.0 – 2026-12-07
 
 - **Einmalcodes (2FA): Nova bietet sie bei heiklen Mails bewusst NICHT mehr automatisch an.** Nova erkennt in eingehenden Mails weiterhin Bestätigungscodes und bietet sie dir mit einem Klick zum Kopieren an (eingetragen hat sie einen Code nie selbst). Neu ist die Sicherheitsgrenze dahinter: Geht es in der Mail um ein **Passwort-Zurücksetzen**, eine **Konto-Änderung/-Löschung** oder eine **Zahlungs-/Transaktionsfreigabe**, gibt Nova den Code **nicht** von selbst heraus – genau dort ist ein Einmalcode am gefährlichsten, wenn ihn jemand (oder eine manipulierte Nova) abgreift. Du siehst dann einen klaren Hinweis statt des Codes und tippst ihn in diesen Fällen selbst ein. Normale Login-/Anmeldecodes werden wie bisher angeboten. (Gilt überall, wo Nova Codes anzeigt: echtes Postfach und Wegwerf-Mail.)
