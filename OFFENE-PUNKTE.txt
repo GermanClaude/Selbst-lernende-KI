@@ -147,6 +147,13 @@ Legende:
 - Discord Backup-Viewer + Auto-Check: Das von Nova erzeugte Tool hält eine lokale Kopie aller
   Discord-Chats/Nachrichten, auf die Nova zugreifen kann; der Auto-Updater soll selbstständig nach
   neuen Discord-Nachrichten/Updates schauen.
+- [TEILWEISE 2026-12-07 - v1.124.0] OS-Kompatibilitaet (Owner-Wunsch "mit moeglichst jedem OS kompatibel"):
+  GEMACHT: assistant/plattform.py (erkennen/urteil_fuer/faehigkeiten/bericht) + Werkzeug 'plattform'. Nova
+  erkennt das aktuelle OS (auch exotische) und gibt fuer JEDES genannte OS ein ehrliches Urteil (voll ...
+  nur_fern); schaltet PC-Extras sauber ab statt abzustuerzen. Tests: tests/test_plattform.py (16).
+  OFFEN (= der Build-Punkt unten): echte Pakete/Builds fuer macOS/Linux und iOS/iPad - das ist Packaging,
+  nicht Erkennung. Optional: faehigkeiten() flaechendeckend in allen Modulen statt verstreuter sys.platform-
+  Abfragen nutzen.
 - macOS/Linux-Build + iOS/iPad- UND Android-App: Nova läuft bisher nur unter Windows (App nur Android).
   Ziel: die Handy-App mit dem PC koppeln wie eine Remote-Sitzung - BEIDSEITIG ohne Grenzen: vom PC
   die Handy-Nova steuern (Apps öffnen, Befehle) und umgekehrt; Nova soll auch auf dem Handy voll

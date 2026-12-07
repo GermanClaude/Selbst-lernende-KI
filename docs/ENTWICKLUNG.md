@@ -16,6 +16,19 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Plattform-/OS-Kompatibilitaet (07.12.2026) - v1.124.0, Owner-Wunsch "mit moeglichst jedem OS kompatibel":**
+  - **Modul `assistant/plattform.py`** (rein, testbar, stuerzt nie ab): `erkennen()` bestimmt das aktuelle OS
+    (Windows/macOS/Linux+Distro/Android-Termux/BSD/Haiku/Solaris/Cygwin/WSL/Container/unbekannt) mit
+    Faehigkeits-Flags; Werte fuer Tests injizierbar (system/release/env/...). `urteil_fuer(name)` gibt ein
+    EHRLICHES Urteil fuer ein BELIEBIG benanntes OS (Grade VOLL/GUT/TEILWEISE/EXPERIMENTELL/NUR_FERN) -
+    inkl. Appliance/Embedded/iOS -> NUR_FERN mit Rat "woanders laufen lassen, per Netz/Handy/SSH bedienen".
+    `faehigkeiten()` (pc_steuern nur Windows, cloud_gehirn ueberall ...) als zentrale Stelle fuers saubere
+    Ab-/Anschalten. `bericht()` = Klartext fuers Werkzeug.
+  - **Werkzeug `plattform`** (tools/plattform_tool.py): ohne Angabe Bericht zum aktuellen System, mit 'system'
+    Urteil fuer das genannte OS. Tests: tests/test_plattform.py (16).
+  - **Ehrlich:** Nova verspricht NICHT, auf wirklich jedem OS zu laufen (ThinOS/Embedded/iOS koennen kein
+    freies Python) - sie erkennt das und nennt den besten Weg. OFFEN bleibt davon getrennt der Wunsch nach
+    echten BUILDS/Paketen fuer macOS/Linux und iOS/iPad (eigener Punkt, Packaging).
 - **Koeder-Modus (Canarytoken) + Live-Fenster auf Zuruf (07.12.2026) - v1.123.0:**
   - **Koeder-Modus (neu, Owner-Wunsch):** `assistant/canary.py`. Legt eine verlockend benannte `.html`-Koeder-
     Datei auf den Desktop (via `deinstallieren.desktop()`), die beim Oeffnen im Browser einen unsichtbaren
