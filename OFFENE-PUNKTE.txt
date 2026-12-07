@@ -124,9 +124,13 @@ Legende:
   Gesamtbetrag. NUR lesen: zahlt nichts, Zusammenfassung trägt immer den Hinweis "Überweisung machst/
   bestätigst du selbst". Text liefert die KI (PDF/Bild vorher per 'sehen' erkennen). Tests:
   tests/test_rechnung_lesen.py.
-  OFFEN: Termine merken/erinnern (eigener Punkt - 'zeitplan'-Werkzeug existiert, Verzahnung mit Rechnungs-
-  Fälligkeiten noch offen); Rechnungen direkt aus PDF/Bild ohne vorherige 'sehen'-Erkennung (keine PDF-
-  Textbibliothek im Projekt); optional Fälligkeit automatisch als Erinnerung anlegen (nur auf Bestätigung).
+  [ERLEDIGT 2026-12-07 - v1.127.0] Verzahnung mit Rechnungs-Faelligkeiten: rechnung_lesen.erinnerung_vorschlag
+  (rein/testbar: Faelligkeitsdatum ISO/deutsch -> zeitplan-tauglicher 'wann'-String + Auftragstext, optional
+  'tage_vorher'/'uhrzeit') + Werkzeug 'rechnung_lesen' erinnern=true: legt eine Zeitplan-Notiz an (mit
+  MODERATE-Rueckfrage wie das zeitplan-Werkzeug), zahlt weiterhin NICHTS. Vergangenheit -> ehrlicher Hinweis.
+  Test: tests/test_rechnung_lesen.py (9 neu).
+  OFFEN: Rechnungen direkt aus PDF/Bild ohne vorherige 'sehen'-Erkennung (keine PDF-Textbibliothek im Projekt);
+  reines Termine-merken ist ueber das 'zeitplan'-Werkzeug ohnehin schon da.
 - [GEMACHT 2026-12-07 - v1.123.0] Köder-Modus (Canarytoken, Einbruchsmelder für Dateien) - Owner-Wunsch:
   Köder-Datei auf dem Desktop, die beim Öffnen automatisch Alarm schlägt (Datum, Uhrzeit, IP des öffnenden
   Geräts, Browser-Kennung) und, falls eingerichtet, eine Alarm-Mail an den Nutzer schickt.

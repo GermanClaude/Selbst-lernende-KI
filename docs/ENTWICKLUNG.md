@@ -16,6 +16,18 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Rechnung -> Erinnerung (Verzahnung mit dem Zeitplan) (07.12.2026) - v1.127.0:**
+  - `assistant/rechnung_lesen.py`: `erinnerung_vorschlag(daten, *, tage_vorher=0, uhrzeit="09:00")` (rein) baut
+    aus dem erkannten `faellig_am` einen `{wann, auftrag, faellig_am}`-Vorschlag; `wann` ist ein ISO-String
+    'YYYY-MM-DD HH:MM', den `zeitplan.zeit_verstehen` versteht. Helfer `_datum_teile` (ISO + deutsch, prueft
+    echte Gueltigkeit, 31.02. -> None) und `_uhrzeit_teile`. Legt nichts an, zahlt nichts.
+  - `assistant/tools/rechnung_tool.py`: neue Eingaben `erinnern` (bool), `tage_vorher` (int), `uhrzeit` (str).
+    Bei `erinnern=true` wird die Faelligkeit als Zeitplan-Notiz angelegt (ueber `zeitplan.planen`), mit
+    `ctx.permissions.require(Risk.MODERATE, ...)` wie beim `zeitplan`-Werkzeug (keine unbeaufsichtigte
+    Planung durch eine Webseite). Vergangenheit/kein Datenordner/kein Datum -> ehrliche Hinweise. Der Lese-Teil
+    bleibt unveraendert (zahlt NICHTS); ohne `erinnern` nur ein Tipp, dass eine Erinnerung moeglich ist.
+  - Tests: `tests/test_rechnung_lesen.py` (23, davon 9 neu: Vorschlag ISO/deutsch/tage_vorher/ungueltig +
+    Werkzeug plant/kein-Ordner/kein-Datum/Vergangenheit/Tipp).
 - **Mail-Client - Ordnerverwaltung (07.12.2026) - v1.126.0:**
   - `assistant/mailclient.py`: `ordner_anlegen` / `ordner_umbenennen` / `ordner_loeschen` (IMAP CREATE/RENAME/
     DELETE ueber die vorhandene `verbinden`-Injektion). Helfer `_ordner_name_ok` (leer/Sonderzeichen) und

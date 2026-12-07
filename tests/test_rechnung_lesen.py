@@ -131,3 +131,78 @@ def test_werkzeug_ohne_eingabe():
 def test_werkzeug_ist_registriert():
     reg = build_registry(include_computer=False, include_agents=False)
     assert "rechnung_lesen" in reg.names()
+
+
+# -- Bruecke zum Zeitplan: an die Faelligkeit erinnern (nur Notiz - zahlt nichts) ----------------
+class _JaPermissions:
+    """Fake, das jede Rueckfrage bejaht und zaehlt, wie oft gefragt wurde."""
+    def __init__(self):
+        self.gefragt = 0
+
+    def require(self, *args, **kwargs):
+        self.gefragt += 1
+        return True
+
+
+def test_erinnerung_vorschlag_iso_und_deutsch():
+    assert R.erinnerung_vorschlag({"faellig_am": "2026-12-20"})["wann"] == "2026-12-20 09:00"
+    assert R.erinnerung_vorschlag({"faellig_am": "20.12.2026"})["wann"] == "2026-12-20 09:00"
+    assert R.erinnerung_vorschlag({"faellig_am": "20/12/26"})["wann"] == "2026-12-20 09:00"
+
+
+def test_erinnerung_vorschlag_tage_vorher_und_uhrzeit():
+    v = R.erinnerung_vorschlag({"faellig_am": "2026-12-20"}, tage_vorher=3, uhrzeit="8:30")
+    assert v["wann"] == "2026-12-17 08:30"
+
+
+def test_erinnerung_vorschlag_auftrag_text():
+    v = R.erinnerung_vorschlag({"faellig_am": "17.12.2027", "betrag": 1234.56, "waehrung": "EUR",
+                                "rechnungsnummer": "2027-000042"})
+    assert "17.12.2027" in v["auftrag"]
+    assert "1234.56 EUR" in v["auftrag"]
+    assert "NICHTS automatisch" in v["auftrag"]
+    assert v["faellig_am"] == "17.12.2027"
+
+
+def test_erinnerung_vorschlag_ohne_oder_unmoegliches_datum_none():
+    assert R.erinnerung_vorschlag({"faellig_am": None}) is None
+    assert R.erinnerung_vorschlag({}) is None
+    assert R.erinnerung_vorschlag({"faellig_am": "31.02.2027"}) is None   # 31. Februar gibt es nicht
+
+
+def test_werkzeug_erinnern_plant(tmp_path):
+    from assistant import zeitplan as Z
+
+    perms = _JaPermissions()
+    ctx = ToolContext(permissions=perms, extra={"app_root": tmp_path})
+    out = RechnungLesenTool().run(ctx, text=RECHNUNG, erinnern=True, tage_vorher=2)
+    assert "Erinnerung geplant" in out
+    assert "NICHTS automatisch" in out        # der Lese-Teil ist weiter dabei
+    assert perms.gefragt >= 1                  # es wurde nachgefragt (MODERATE)
+    eintraege = Z.laden(tmp_path)
+    assert len(eintraege) == 1 and "faellig" in eintraege[0]["auftrag"]
+    assert eintraege[0]["wann"].startswith("2027-12-15")   # 17.12.2027 minus 2 Tage
+
+
+def test_werkzeug_erinnern_ohne_datenordner():
+    ctx = ToolContext(permissions=_JaPermissions(), extra={})
+    out = RechnungLesenTool().run(ctx, text=RECHNUNG, erinnern=True)
+    assert "kein Datenordner" in out
+
+
+def test_werkzeug_erinnern_ohne_faelligkeit(tmp_path):
+    ctx = ToolContext(permissions=_JaPermissions(), extra={"app_root": tmp_path})
+    out = RechnungLesenTool().run(ctx, text="Nur Text, 10,00 EUR, ohne Datum.", erinnern=True)
+    assert "kein Faelligkeitsdatum" in out
+
+
+def test_werkzeug_erinnern_vergangenheit(tmp_path):
+    # Laengst faellig -> zeit_verstehen lehnt die Vergangenheit ab; sauberer Hinweis, kein Absturz.
+    ctx = ToolContext(permissions=_JaPermissions(), extra={"app_root": tmp_path})
+    out = RechnungLesenTool().run(ctx, text="Faellig am 01.01.2020\nBetrag: 10,00 EUR", erinnern=True)
+    assert "Erinnern ging nicht" in out
+
+
+def test_werkzeug_lesen_weist_auf_erinnern_hin():
+    out = RechnungLesenTool().run(_ctx(), text=RECHNUNG)   # erinnern standardmaessig aus
+    assert "erinnern" in out.lower()

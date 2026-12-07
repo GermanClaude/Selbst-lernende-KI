@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.127.0 – 2026-12-07
+
+- **Rechnungen: Nova kann dich jetzt an die Fälligkeit erinnern.** Wenn Nova eine Rechnung liest und ein **Fälligkeitsdatum** erkennt, kannst du sagen „**erinnere mich daran**" (optional „**3 Tage vorher**" und zu einer bestimmten **Uhrzeit**) – Nova legt dann eine **Erinnerung im Zeitplan** an und meldet sich rechtzeitig. Ganz wichtig und unverändert: Das ist **nur eine Erinnerung** – es wird **nichts automatisch gezahlt**, keine Überweisung ausgelöst; die Zahlung machst und bestätigst du immer selbst. Bevor Nova die Erinnerung anlegt, **fragt sie kurz nach** (wie beim normalen Planen, damit nicht aus Versehen etwas Unbeaufsichtigtes eingetragen wird). Liegt die Fälligkeit schon in der Vergangenheit, sagt sie das ehrlich, statt stumm nichts zu tun.
+
 ## 1.126.0 – 2026-12-07
 
 - **Mail-Client: Ordner anlegen, umbenennen und löschen.** Bisher konnte Nova deine Postfach-Ordner nur auflisten und Mails hineinschieben. Jetzt kann sie auch **neue Ordner anlegen** (z. B. „Projekte", „Rechnungen"), **umbenennen** und **löschen** – damit ist der vollwertige Mail-Client auch bei der Ordnerverwaltung komplett. Mit Schutz: Den **Posteingang (INBOX)** und den **Papierkorb** rührt sie nicht an, und ein Ordner wird nur dann angelegt, wenn es ihn noch nicht gibt. **Löschen ist endgültig** und passiert – wie Senden und Verschieben – **nur nach deiner ausdrücklichen Bestätigung**, nie von selbst. (Wie beim restlichen Mail-Client Stufe 2 steht die Funktion bereit; die Knöpfe im Mail-Fenster folgen.)

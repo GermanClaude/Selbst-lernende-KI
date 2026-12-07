@@ -150,3 +150,69 @@ def zusammenfassung(daten: dict) -> str:
     z.append("Hinweis: nur gelesen - ich zahle NICHTS automatisch. Eine Ueberweisung machst und "
              "bestaetigst du selbst.")
     return "\n".join(z)
+
+
+# -- Bruecke zum Zeitplan: an die Faelligkeit erinnern (nur Vorschlag - zahlt nichts) ---------------
+def _datum_teile(s: str) -> tuple[int, int, int] | None:
+    """Ein erkanntes Datum ('2026-12-20' oder '20.12.2026' / '20/12/26') -> (jahr, monat, tag) oder
+    None, wenn es keins oder ein unmoegliches ist (z.B. 31.02.)."""
+    from datetime import date
+
+    s = (s or "").strip()
+    m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})$", s)
+    if m:
+        jahr, monat, tag = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    else:
+        m = re.match(r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$", s)
+        if not m:
+            return None
+        tag, monat, jahr = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if jahr < 100:
+            jahr += 2000
+    try:
+        date(jahr, monat, tag)   # echte Gueltigkeit pruefen
+    except ValueError:
+        return None
+    return (jahr, monat, tag)
+
+
+def _uhrzeit_teile(uhrzeit: str) -> tuple[int, int]:
+    """'09:00' / '9' / '8.30' -> (stunde, minute); unbrauchbar -> 09:00."""
+    m = re.match(r"\s*(\d{1,2})(?:[:.](\d{2}))?\s*$", uhrzeit or "")
+    if not m:
+        return (9, 0)
+    return (min(23, int(m.group(1))), min(59, int(m.group(2) or 0)))
+
+
+def erinnerung_vorschlag(daten: dict, *, tage_vorher: int = 0, uhrzeit: str = "09:00") -> dict | None:
+    """Aus gelesenen Rechnungs-Daten einen Erinnerungs-Vorschlag bauen: {wann, auftrag, faellig_am}
+    oder None, wenn kein (gueltiges) Faelligkeitsdatum erkannt wurde.
+
+    'wann' ist ein ISO-String 'YYYY-MM-DD HH:MM', den zeitplan.zeit_verstehen versteht; 'tage_vorher'
+    (>=0) erinnert ein paar Tage VOR der Faelligkeit. Baut NUR den Vorschlag - legt nichts an und
+    zahlt nichts (das Anlegen bestaetigt der Mensch, die Ueberweisung macht er ohnehin selbst)."""
+    from datetime import date, timedelta
+
+    teile = _datum_teile((daten or {}).get("faellig_am") or "")
+    if not teile:
+        return None
+    try:
+        tage_vorher = max(0, int(tage_vorher))
+    except (TypeError, ValueError):
+        tage_vorher = 0
+    hh, mm = _uhrzeit_teile(uhrzeit)
+    tag = date(teile[0], teile[1], teile[2]) - timedelta(days=tage_vorher)
+    wann = f"{tag.isoformat()} {hh:02d}:{mm:02d}"
+
+    stuecke: list[str] = []
+    if (daten or {}).get("betrag") is not None:
+        stuecke.append(f"{daten['betrag']:.2f} {daten.get('waehrung') or ''}".strip())
+    if (daten or {}).get("rechnungsnummer"):
+        stuecke.append("Rechnung " + str(daten["rechnungsnummer"]))
+    if (daten or {}).get("verwendungszweck"):
+        stuecke.append("Verwendungszweck: " + str(daten["verwendungszweck"])[:60])
+    kern = "; ".join(stuecke) or "eine Rechnung"
+    faellig_am = f"{teile[2]:02d}.{teile[1]:02d}.{teile[0]}"
+    auftrag = (f"Erinnere deinen Menschen: {kern} ist am {faellig_am} faellig. Die Ueberweisung macht "
+               "und bestaetigt er selbst - zahle NICHTS automatisch.")
+    return {"wann": wann, "auftrag": auftrag, "faellig_am": daten.get("faellig_am")}
