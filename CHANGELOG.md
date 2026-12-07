@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.130.0 – 2026-12-07
+
+- **PC-Gesundheits-Check: Nova warnt vor Überlastung – und greift dabei nie selbst ein.** Du kannst Nova fragen „**wie geht's meinem PC?**". Sie schaut sich **CPU-Auslastung, Arbeitsspeicher, Akku und Laufzeit** an und gibt ein Klartext-Urteil (**gut / Achtung / kritisch**) mit Tipps: z. B. „Arbeitsspeicher fast voll – schließ ein paar Programme", „Akku niedrig und nicht am Netz – Ladegerät anstecken", „Akku voll und noch am Netz – Ladegerät ziehen schont den Akku" oder „läuft seit über einer Woche – ein Neustart tut ihm gut". Wichtig: Nova **meldet nur** und ändert von sich aus nichts – was getan wird, entscheidest du. Steuern per Werkzeug `pc_gesundheit`. (Erster Teil des „Gerätemanager"-Charakters.)
+
 ## 1.129.0 – 2026-12-07
 
 - **Mehrwertsteuer für viele Länder ausrechnen.** Nova kann jetzt MwSt/Umsatzsteuer für rund 25 Länder (DE, AT, CH, die EU-Länder, UK, USA, Kanada, Australien, Japan …) rechnen: den **Satz eines Landes nennen**, aus **netto den Bruttopreis** (plus MwSt) machen oder aus einem **Bruttopreis den Nettopreis** herausrechnen – über Länder-Code (`DE`) oder Name (`Deutschland`, `Austria`). Praktisch für Angebote und Preise, auch für die geplante Verkaufs-/Website-Seite. Ehrlich: Die Sätze sind **Richtwerte** und können sich ändern – für eine echte Rechnung gilt der amtliche Satz; die **USA** haben keine bundesweite MwSt (Sales Tax je Bundesstaat), das sagt Nova dazu. Steuern per Werkzeug `steuer` (satz/brutto/netto/laender) – es wird nur gerechnet, nichts gezahlt.

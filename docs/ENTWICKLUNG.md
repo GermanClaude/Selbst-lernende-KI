@@ -16,6 +16,12 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **PC-Gesundheit / Ueberlastung erkennen (07.12.2026) - v1.130.0:**
+  - `assistant/geraetegesundheit.py` (rein/testbar): `urteil(messung)` -> {stufe gut/achtung/kritisch,
+    warnungen, tipps, text} aus cpu/ram/akku/am_netz/laufzeit_h (Werte von `systemstatus.messen()`).
+    Schwellen als Konstanten. NUR melden - kein Eingriff (keine automatischen Optimierungen).
+  - Werkzeug `pc_gesundheit` (tools/gesundheit_tool.py): nimmt die aktuelle Messung, gibt Kopfzeile +
+    Urteil. Erster Teil des "Geraetemanager"-Charakters. Tests: tests/test_geraetegesundheit.py (11).
 - **MwSt/Umsatzsteuer vieler Laender (07.12.2026) - v1.129.0:**
   - `assistant/steuer.py` (rein/testbar): `_SAETZE` (ca. 25 Laender, Standard + ggf. ermaessigt, Richtwerte
     Stand 2026), `_ALIAS` (Code/Name dt.+engl.), `satz_fuer`, `brutto`, `netto_aus_brutto`, `laender`.

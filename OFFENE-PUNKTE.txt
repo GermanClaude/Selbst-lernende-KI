@@ -186,6 +186,10 @@ Legende:
     * Bot-Ersteller: erstellt Bots/Dinge.
     * Gerätemanager: prüft das ganze System, hält die Hardware gesund (keine Überlastung), codet
       Optimierungen.
+      [TEILWEISE 2026-12-07 - v1.130.0] "keine Überlastung" erkennen: assistant/geraetegesundheit.urteil
+      (rein/testbar: CPU/RAM/Akku/Laufzeit -> gut/achtung/kritisch + Tipps) + Werkzeug 'pc_gesundheit'
+      (nutzt systemstatus.messen). NUR melden. Test: test_geraetegesundheit.py (11). OFFEN: automatisch
+      Optimierungen "coden"/anwenden (Eingriff - bewusst nicht ohne Freigabe) und der eigene Charakter.
     * Einkäufer: eigene externe Seite - Produkt/Produktcode/Bezeichnung eingeben, Nova sucht im GESAMTEN
       Web (auch mit Webcrawlern) nach den billigsten Preisen seriöser Seiten (keine Scam-Seiten).
       Keine Haftung bei Betrug (KI kann Fehler machen).
