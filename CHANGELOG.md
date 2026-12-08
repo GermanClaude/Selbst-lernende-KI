@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.146.0 – 2026-12-08
+
+- **Nova kann deine Mails jetzt auch im Chat lesen – mit Phishing-Warnung – und direkt darauf antworten.** Das Mail-Werkzeug aus 1.145.0 bekommt zwei Lese-Aktionen: **`liste`** zeigt die neuesten Mails eines Ordners (Absender, Betreff, Datum) und markiert dabei auffällige gleich mit **„WARNUNG Phishing"** / **„verdächtig"** sowie „wichtig"/„Werbung"/„neu"; **`lesen`** öffnet eine Mail per Nummer (uid) im **Volltext** und stellt – wenn nötig – oben eine **Betrugs-Warnung** mit Gründen, Tipps und auffälligen Links voran. Damit geht jetzt der ganze Ablauf im Chat: „**Lies die Mail von der Bank**" → Nova liest sie vor und warnt dich, „**antworte kurz, dass ich morgen Zeit habe**" → Nova schreibt und sendet (wie immer erst auf dein „Ja"). **Lesen ändert nichts** am Postfach; gesendet/aufgeräumt wird weiterhin nur nach Bestätigung.
+
 ## 1.145.0 – 2026-12-08
 
 - **Nova kann jetzt im Chat E-Mails schreiben/senden und die Werbung aufräumen – immer erst auf dein „Ja".** Neues Werkzeug **`mail`**: Sag Nova z. B. „schreib an anna@… – ich komme morgen später" oder „räum die Werbung in meinem Posteingang auf", und sie erledigt es über dein eingerichtetes Postfach. Drei Aktionen: **Postfächer anzeigen**, **senden** (Empfänger, Betreff, Text, optional CC) und **aufräumen** (als Werbung erkannte Mails in den **Papierkorb** – nur verschoben, nichts endgültig gelöscht, bleibt wiederherstellbar). **Nichts passiert von selbst:** Senden und Aufräumen laufen **nur nach ausdrücklicher Bestätigung** (Senden ist als weitreichend eingestuft, es wird also wie bei anderen heiklen Aktionen vorher gefragt). Dein **Passwort sieht die KI nie**, und **keine Bank-/Zahlungsdaten** per Mail. (Das Lesen mit der Phishing-Warnung läuft weiter über den Mail-Client-Seitenreiter.)

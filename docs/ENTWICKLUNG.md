@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail im Chat lesen (liste/lesen) + Phishing-Warnung (Owner-Wunsch "Lesen dazu") - v1.146.0:**
+  mail_tool um 'liste' und 'lesen' erweitert (read-only, keine Rueckfrage). 'liste': nachrichten(ordner,anzahl
+  <=100) -> je Zeile [uid ..] datum · von · betreff + Tags (scam_warnung.pruefe(betreff+von): WARNUNG Phishing/
+  verdaechtig; dazu wichtig/Werbung/neu). 'lesen': nachricht(uid,ordner) -> Kopf + (bei scam!=ok) Warnblock
+  (rat/Warum/Tipps/auffaellige Links via scam_warnung.pruefe(betreff+text)) + Volltext (auf 8000 Zeichen
+  gekuerzt). Damit vollstaendiger Chat-Flow read->reply. Schema jetzt 8 optionale Felder (konto/ordner/anzahl/
+  uid/an/betreff/text/cc) - grenzen_einhalten nimmt notfalls strict (ok). Tests: test_mail_tool.py (4 neu, 12
+  gesamt, netzfrei). OTP bewusst NICHT im Tool (Guardrail otp.ist_heikel bleibt im Panel/Controller).
 - **Mail per Chat senden + Werbung aufraeumen (Owner-Wahl "Chat-Werkzeug statt server.py") - v1.145.0:**
   Werkzeug 'mail' (assistant/tools/mail_tool.py). HINTERGRUND: controller.mail_senden/_entwurf/_aufraeumen
   sind fertig, aber NICHT ueber /api/mail erreichbar (nur hinzufuegen/entfernen/test/ordner/nachrichten/

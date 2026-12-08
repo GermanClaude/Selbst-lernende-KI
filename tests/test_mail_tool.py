@@ -119,3 +119,51 @@ def test_aufraeumen_ohne_werbung(monkeypatch):
         {"uid": "2", "von": "Anna", "betreff": "Hi", "werbung": False}])
     out = MailTool().run(_ctx(_JaPermissions()), "aufraeumen")
     assert "Keine als Werbung erkannten" in out
+
+
+# ------------------------------------------------------------------ Lesen (liste / lesen)
+def test_liste_markiert_auffaellige_mails(monkeypatch):
+    monkeypatch.setattr(mailclient, "konten_laden", lambda root: [_KONTO])
+    monkeypatch.setattr(mailclient, "nachrichten", lambda konto, ordner="INBOX", anzahl=20: [
+        {"uid": "41", "von": "PayPal <x@paypal-login.top>",
+         "betreff": "Ihr Konto wurde gesperrt, bestaetigen Sie Ihr Passwort",
+         "datum": "08:52", "gelesen": False, "werbung": False, "wichtig": False},
+        {"uid": "42", "von": "Anna <anna@firma.de>", "betreff": "Mittagessen morgen?",
+         "datum": "09:14", "gelesen": True, "werbung": False, "wichtig": False},
+    ])
+    out = MailTool().run(_ctx(), "liste")
+    z41 = next(z for z in out.splitlines() if "uid 41" in z)
+    z42 = next(z for z in out.splitlines() if "uid 42" in z)
+    assert ("Phishing" in z41) or ("verdaechtig" in z41)       # auffaellige Mail bekommt eine Warnung
+    assert "Phishing" not in z42 and "verdaechtig" not in z42   # die harmlose nicht
+
+
+def test_lesen_zeigt_volltext_und_phishing_warnung(monkeypatch):
+    monkeypatch.setattr(mailclient, "konten_laden", lambda root: [_KONTO])
+
+    def fake_nachricht(konto, uid, ordner="INBOX"):
+        return {"uid": uid, "von": "PayPal <x@paypal-login.top>", "an": "max@gmx.de",
+                "betreff": "Ihr Konto wurde gesperrt",
+                "text": "Bestaetigen Sie Ihr Passwort unter http://paypal-login.top, "
+                        "sonst wird Ihr Konto geschlossen."}
+    monkeypatch.setattr(mailclient, "nachricht", fake_nachricht)
+
+    out = MailTool().run(_ctx(), "lesen", uid="41")
+    assert "Betreff: Ihr Konto wurde gesperrt" in out
+    assert "WARNUNG" in out and "paypal-login.top" in out
+    assert "--- Nachricht ---" in out and "Bestaetigen Sie Ihr Passwort" in out
+
+
+def test_lesen_ohne_uid(monkeypatch):
+    monkeypatch.setattr(mailclient, "konten_laden", lambda root: [_KONTO])
+    assert "uid" in MailTool().run(_ctx(), "lesen")
+
+
+def test_lesen_harmlose_mail_ohne_warnung(monkeypatch):
+    monkeypatch.setattr(mailclient, "konten_laden", lambda root: [_KONTO])
+    monkeypatch.setattr(mailclient, "nachricht", lambda konto, uid, ordner="INBOX": {
+        "uid": uid, "von": "Anna <anna@firma.de>", "an": "max@gmx.de", "betreff": "Mittagessen",
+        "text": "Treffen wir uns um 12 beim Italiener? LG Anna"})
+    out = MailTool().run(_ctx(), "lesen", uid="42")
+    assert "WARNUNG" not in out and "Vorsicht" not in out
+    assert "Treffen wir uns um 12" in out

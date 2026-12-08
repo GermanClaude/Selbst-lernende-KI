@@ -62,8 +62,9 @@ Legende:
   nach Bestätigung); wichtige Mails hervorheben (ist_wichtig: direkt an mich + Signalwort). Mehrere Konten
   gehen schon (Stufe 1). Controller: mail_entwurf/mail_senden/mail_aufraeumen. Test: test_mailclient.py (21).
   "Zusammenfassen" = das Modell fasst den gelieferten Volltext zusammen (liest mailclient.nachricht).
-  [PER CHAT DA 2026-12-08 - v1.145.0] Senden + Werbung-Aufräumen gibt es jetzt als Chat-Werkzeug 'mail'
-  (tools/mail_tool.py: konten/senden/aufraeumen), nutzt mailclient direkt, nur nach Bestätigung
+  [PER CHAT DA 2026-12-08 - v1.145.0 / v1.146.0] Lesen + Senden + Werbung-Aufräumen gibt es jetzt als
+  Chat-Werkzeug 'mail' (tools/mail_tool.py: konten/liste/lesen/senden/aufraeumen; liste+lesen read-only mit
+  Phishing-Warnung - v1.146.0), nutzt mailclient direkt, Senden/Aufräumen nur nach Bestätigung
   (senden=DANGEROUS, aufräumen=MODERATE+zerstörend -> Papierkorb, umkehrbar). Test: test_mail_tool.py (8).
   BEWUSST KEIN Panel-Knopf: der bräuchte neue Routen in server.py (entwurf/senden/aufraeumen sind dort NICHT
   geroutet), und server.py ist nur lesbar -> Owner hat sich für das Chat-Werkzeug statt server.py entschieden.
