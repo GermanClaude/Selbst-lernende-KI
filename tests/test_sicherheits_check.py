@@ -101,7 +101,11 @@ def _status(server, pfad, xff=None):
 TOKEN = "richtiger-schluessel-abcdefghijklmnop"
 
 
-def test_raten_wird_gebremst():
+def test_raten_wird_gebremst(monkeypatch):
+    # Hinter einem konfigurierten Proxy (NOVA_TRUSTED_PROXIES) zaehlt X-Forwarded-For -> die Sperre trifft
+    # den echten Client per XFF, nicht alle. OHNE Proxy keyt die Sperre jetzt sicher auf die TCP-Adresse
+    # (siehe test_proxy_absender) - ein lokaler Client kann sie dann nicht mehr per XFF faelschen.
+    monkeypatch.setenv("NOVA_TRUSTED_PROXIES", "127.0.0.1")
     s = AppServer(lambda b: type("C", (), {"state": lambda self: {}})(), port=0, token=TOKEN, hosts="*")
     s.start()
     try:

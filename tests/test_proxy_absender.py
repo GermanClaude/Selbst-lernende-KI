@@ -44,7 +44,7 @@ def test_absender_wird_im_handler_benutzt(cloud):
     from assistant.app.server import AppServer as _S
 
     quelle = inspect.getsource(_S._handler_class)
-    assert "_absender_aus_kopf" in quelle
+    assert "_absender_fuer_sperre" in quelle   # Handler nutzt die gemeinsame Sperr-Regel, keine eigene Kopie
 
 
 # -- Absender-Bestimmung --------------------------------------------------------------
