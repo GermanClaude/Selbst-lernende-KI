@@ -1385,6 +1385,7 @@ body.show-an { scroll-padding-top: 120px; }
 .mc-ft { font-size: calc(12px * var(--font-scale)); color: var(--text-2); min-width: 92px; }
 .mc-zeile .input { flex: 1; min-width: 150px; }
 .mc-fstatus { font-size: calc(12px * var(--font-scale)); color: var(--text-2); }
+.mc-vtextarea { width: 100%; min-height: 150px; resize: vertical; font: inherit; line-height: 1.45; }
 /* Mail: Abzeichen (Betrug/Phishing, wichtig, Werbung) + Warn-Banner beim Öffnen */
 .mc-badge-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .mc-scam, .mc-flag { border-radius: 6px; padding: 1px 6px; font-size: calc(11px * var(--font-scale)); font-weight: 700; white-space: nowrap; }

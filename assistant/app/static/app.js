@@ -2423,6 +2423,7 @@
         c.appendChild(kopf);
         const akt = h('div', 'mc-kakt');
         knopf(akt, 'Postfach öffnen', 'primary', 'mail', () => postfach(c, k));
+        knopf(akt, 'Verfassen', 'secondary', 'mail', () => verfassen(c, k));
         knopf(akt, 'Test', 'secondary', 'check', async () => {
           const st = h('span', 'mc-test'); st.textContent = ' …'; akt.appendChild(st);
           const t = await post('/api/mail', { aktion: 'test', id: k.id });
@@ -2441,6 +2442,11 @@
         ziel.replaceChildren();
         if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
         const ms = r.nachrichten || [];
+        const werbung = ms.filter(m => m.werbung && m.uid);
+        const kopfleiste = h('div', 'mc-kakt');
+        knopf(kopfleiste, 'Verfassen', 'secondary', 'mail', () => verfassen(c, k));
+        if (werbung.length) knopf(kopfleiste, 'Werbung aufräumen (' + werbung.length + ')', 'secondary', 'trash', () => aufraeumen(c, k, werbung));
+        ziel.appendChild(kopfleiste);
         if (!ms.length) { absatz(ziel, 'Keine Nachrichten im Posteingang.'); return; }
         for (const m of ms) {
           let cls = 'mc-mail' + (m.gelesen ? '' : ' neu');
@@ -2464,6 +2470,72 @@
           row.addEventListener('click', () => lesen(c, k, m));
           ziel.appendChild(row);
         }
+      }
+      // Verfassen: Formular -> Entwurf prüfen -> ausdrücklich bestätigen -> senden. Nie von selbst.
+      function verfassen(c, k) {
+        const ziel = c.querySelector('.mc-liste');
+        ziel.replaceChildren();
+        knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+        ziel.appendChild(h('div', 'mc-flabel', 'Neue E-Mail über ' + (k.email || '')));
+        const an = mcInput('Empfänger-Adresse', 'email');
+        const betreff = mcInput('Betreff');
+        const text = h('textarea', 'input mc-vtextarea'); text.rows = 8; text.placeholder = 'Dein Text …';
+        ziel.appendChild(mcZeile('An', an));
+        ziel.appendChild(mcZeile('Betreff', betreff));
+        ziel.appendChild(text);
+        const status = h('div', 'mc-fstatus');
+        knopf(ziel, 'Weiter – Entwurf prüfen', 'primary', 'mail', async () => {
+          if (!an.value.trim()) { status.textContent = 'Bitte einen Empfänger angeben.'; return; }
+          status.textContent = 'Bereite vor …';
+          const d = await post('/api/mail', { aktion: 'entwurf', id: k.id, an: an.value, betreff: betreff.value, text: text.value });
+          if (!d.ok) { status.textContent = d.error || 'Konnte den Entwurf nicht bauen.'; return; }
+          // Bestätigungs-Schritt: Entwurf zeigen, erst dann wirklich senden.
+          ziel.replaceChildren();
+          knopf(ziel, 'Zurück zum Bearbeiten', 'secondary', 'chevronLeft', () => verfassen(c, k));
+          const box = h('div', 'mc-vkopf');
+          box.appendChild(h('div', 'mc-vbetr', d.betreff || '(kein Betreff)'));
+          box.appendChild(h('div', 'mc-vmeta', 'Von: ' + (d.von || k.email || '')));
+          box.appendChild(h('div', 'mc-vmeta', 'An: ' + ((d.an || []).join(', ') || an.value)));
+          ziel.appendChild(box);
+          const vt = h('div', 'mc-vtext'); vt.textContent = d.text || '(kein Text)'; ziel.appendChild(vt);
+          const st2 = h('div', 'mc-fstatus');
+          knopf(ziel, 'Jetzt senden', 'primary', 'mail', async (ev) => {
+            const b = ev && ev.currentTarget; if (b) b.disabled = true;
+            st2.textContent = 'Sende …';
+            const r = await post('/api/mail', { aktion: 'senden', id: k.id, an: an.value, betreff: betreff.value, text: text.value });
+            if (!r.ok) { st2.textContent = r.error || 'Senden fehlgeschlagen.'; if (b) b.disabled = false; return; }
+            ziel.replaceChildren();
+            const okm = h('div', 'mc-test ok'); okm.textContent = '✓ Gesendet an ' + ((r.an || []).join(', ') || an.value) + '.';
+            ziel.appendChild(okm);
+            knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+          });
+          ziel.appendChild(st2);
+          notiz(ziel, 'Es wird nichts automatisch gesendet – erst auf „Jetzt senden".');
+        });
+        ziel.appendChild(status);
+      }
+      // Werbung aufräumen: als Werbung erkannte Mails in den Papierkorb - erst nach Bestätigung.
+      async function aufraeumen(c, k, werbung) {
+        const ziel = c.querySelector('.mc-liste');
+        ziel.replaceChildren();
+        knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+        ziel.appendChild(h('div', 'mc-flabel', werbung.length + ' als Werbung erkannte Mail(s) → Papierkorb?'));
+        for (const m of werbung) {
+          const row = h('div', 'mc-mail'); const l = h('div', 'mc-mleft');
+          l.appendChild(h('div', 'mc-mvon', m.von || '?')); l.appendChild(h('div', 'mc-mbetr', m.betreff || ''));
+          row.appendChild(l); ziel.appendChild(row);
+        }
+        const status = h('div', 'mc-fstatus');
+        knopf(ziel, 'In den Papierkorb verschieben', 'primary', 'trash', async (ev) => {
+          const b = ev && ev.currentTarget; if (b) b.disabled = true;
+          status.textContent = 'Räume auf …';
+          const r = await post('/api/mail', { aktion: 'aufraeumen', id: k.id, ordner: 'INBOX', uids: werbung.map(m => m.uid) });
+          if (!r.ok) { status.textContent = r.error || 'Ging nicht.'; if (b) b.disabled = false; return; }
+          status.textContent = '✓ ' + (r.verschoben || 0) + ' Mail(s) in den Papierkorb verschoben.';
+          setTimeout(() => postfach(c, k), 900);
+        });
+        ziel.appendChild(status);
+        notiz(ziel, 'Nur verschoben (Papierkorb), nicht endgültig gelöscht.');
       }
       async function lesen(c, k, m) {
         const ziel = c.querySelector('.mc-liste');

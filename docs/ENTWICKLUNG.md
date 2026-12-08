@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail-Client Stufe 2 fertig: Verfassen (Entwurf -> Bestaetigung -> Senden) und "Werbung aufraeumen" - v1.153.0:**
+  Die Oberflaeche (app.js: verfassen/aufraeumen) rief /api/mail mit entwurf/senden/aufraeumen auf, die
+  Gegenstelle fehlte in 1.152.0 (Klick -> "Unbekannte Aktion"). Jetzt in assistant/app/server.py nachgezogen
+  (drei Aktionen, je ein Aufruf in controller.mail_entwurf / mail_senden / mail_aufraeumen). Sicherheit:
+  mail_senden und mail_aufraeumen sind NUR ueber das Fenster erreichbar (kein Chat-Werkzeug), Senden erst
+  nach Klick auf "Jetzt senden", Aufraeumen nur in den Papierkorb, mit Vorschau-Liste. Tests:
+  tests/test_app_mail.py (Wege, unbekanntes Konto, unbekannte Aktion, kein Senden aus anderen Modulen -
+  Ausnahme canary.py, das seine Alarm-Mail schickt).
 - **Web-Crawler: Tor/.onion-Abruf fuer ausdrueckliche Dark-Web-Ziele (Owner-Wunsch "legales Dark-Web") - v1.152.0:**
   Tiefensuche (modus=tief) gab es schon. NEU: Werkzeug web_crawler Parameter tor (bool). SICHERHEITSGRENZE:
   (1) webcrawler.ist_onion() + links_finden ueberspringt .onion-Links -> der Crawler FOLGT nie von selbst einem

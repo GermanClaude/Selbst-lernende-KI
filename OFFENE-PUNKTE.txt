@@ -68,7 +68,10 @@ Legende:
   (senden=DANGEROUS, aufräumen=MODERATE+zerstörend -> Papierkorb, umkehrbar). Test: test_mail_tool.py (8).
   BEWUSST KEIN Panel-Knopf: der bräuchte neue Routen in server.py (entwurf/senden/aufraeumen sind dort NICHT
   geroutet), und server.py ist nur lesbar -> Owner hat sich für das Chat-Werkzeug statt server.py entschieden.
-  OFFEN (nur falls Owner server.py doch freigibt): die 3 /api/mail-Routen + Verfassen-/Aufräumen-Knöpfe im Panel.
+  [ERLEDIGT 2026-12-08 - v1.153.0] Owner hat server.py freigegeben: die 3 /api/mail-Routen (entwurf/
+  senden/aufraeumen) sind jetzt in assistant/app/server.py geroutet, die Panel-Knöpfe (Verfassen ->
+  Entwurf gegenlesen -> "Jetzt senden"; "Werbung aufräumen (n)" -> Liste -> Papierkorb) funktionieren.
+  Test: tests/test_app_mail.py (5, inkl. "kein anderes Modul darf Mails senden" - Ausnahme canary.py).
   [ERLEDIGT 2026-12-07 - v1.126.0] Ordner-VERWALTUNG: mailclient.ordner_anlegen/ordner_umbenennen/
   ordner_loeschen (IMAP CREATE/RENAME/DELETE, verbinden-injizierbar) + Controller mail_ordner_anlegen/
   _umbenennen/_loeschen. Schutz: INBOX und Papierkorb unantastbar, Anlegen idempotent, Loeschen zerstoerend
@@ -207,8 +210,10 @@ Legende:
       test_mailclient.py::test_controller_mail_scam_vorwarnung.
       [GUI DA 2026-12-08 - v1.144.0] Im Mail-Panel sichtbar: Liste -> Abzeichen "⚠ Phishing"(rot)/
       "⚠ Verdächtig"(gelb) + Rand, dazu Wichtig/Werbung; Lesen -> Warn-Banner (Gruende/Tipps/Links) oben.
-      Reiner Frontend-Ausbau (app.js/app.css), im Browser-Harness geprueft. OFFEN (Mail-GUI Rest): Verfassen-
-      Fenster + "Werbung aufraeumen"-Knopf (Stufe-2-Aktionen; controller.mail_entwurf/_senden/_aufraeumen da).
+      Reiner Frontend-Ausbau (app.js/app.css), im Browser-Harness geprueft.
+      [ERLEDIGT 2026-12-08 - v1.153.0] Mail-GUI Rest: Verfassen-Fenster (Entwurf -> Bestaetigung ->
+      "Jetzt senden") + "Werbung aufraeumen"-Knopf sind da UND die Gegenstelle in server.py geroutet;
+      vorher kam beim Klick nur "Unbekannte Aktion". Tests: tests/test_app_mail.py.
       OFFEN: der eigene kombinierbare Charakter + aktives Chat-Auslesen/Mitwarnen + Schutzprogramme schreiben.
     * Modifizierer: kann ausnahmslos jede App modifizieren.
     * Berater: Kauf-/Entscheidungsberatung; Stil-/Kleidungsberatung per hochgeladenem Foto, kann Bilder

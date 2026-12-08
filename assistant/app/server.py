@@ -805,6 +805,15 @@ class AppServer:
                         return self._json(ctl.mail_nachrichten(b.get("id"), b.get("ordner", "INBOX"), b.get("anzahl", 25)))
                     if akt == "nachricht":
                         return self._json(ctl.mail_nachricht(b.get("id"), b.get("uid"), b.get("ordner", "INBOX")))
+                    if akt == "entwurf":   # Entwurf zum Ansehen bauen (nichts gesendet)
+                        return self._json(ctl.mail_entwurf(b.get("id"), b.get("an", ""), b.get("betreff", ""),
+                                                           b.get("text", ""), b.get("cc", "")))
+                    if akt == "senden":    # NUR nach Bestaetigung im Fenster
+                        return self._json(ctl.mail_senden(b.get("id"), b.get("an", ""), b.get("betreff", ""),
+                                                          b.get("text", ""), b.get("cc", "")))
+                    if akt == "aufraeumen":   # als Werbung erkannte Mails in den Papierkorb (nach Bestaetigung)
+                        return self._json(ctl.mail_aufraeumen(b.get("id"), b.get("uids") or [],
+                                                              b.get("ordner", "INBOX"), b.get("ziel")))
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/show":            # Show-Modus: starten / beenden / echte Demo-Aktion
                     akt = str((body or {}).get("action") or "")
