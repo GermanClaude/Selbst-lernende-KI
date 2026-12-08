@@ -3320,7 +3320,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return {"ok": False, "error": mailclient._fehlertext(exc)}
 
     def mail_nachrichten(self, konto_id, ordner="INBOX", anzahl=25) -> dict:
-        from .. import mailclient, otp
+        from .. import mailclient, otp, scam_warnung
 
         konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
         if not konto:
@@ -3335,10 +3335,15 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 m["otp_gesperrt"] = True       # Passwort/Konto/Zahlung: Code bewusst nicht anbieten
             elif t:
                 m["otp"] = t["code"]
+            # Betrugs-/Phishing-Vorwarnung schon in der Liste (nur Betreff + Absender da - der Volltext
+            # wird erst beim Oeffnen geprueft). Nur melden, nie etwas loeschen/verschieben.
+            s = scam_warnung.pruefe(f"{m.get('betreff', '')} {m.get('von', '')}")
+            if s["stufe"] != "ok":
+                m["scam"] = s["stufe"]
         return {"ok": True, "ordner": ordner or "INBOX", "nachrichten": liste}
 
     def mail_nachricht(self, konto_id, uid, ordner="INBOX") -> dict:
-        from .. import mailclient, otp
+        from .. import mailclient, otp, scam_warnung
 
         konto = mailclient.konto_finden(self.config.project_root, str(konto_id or ""))
         if not konto:
@@ -3353,6 +3358,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             m["otp_grund"] = t["grund"]
         elif t:
             m["otp"] = t["code"]          # NUR anbieten - nie selbst eintragen (Sicherheitsgrenze AU)
+        # Betrug/Phishing im Volltext pruefen (Betreff + Text). NUR warnen - nichts wird geklickt,
+        # geoeffnet oder verschoben; scam_details liefert Gruende/Tipps/Links fuers konkrete Warnen.
+        s = scam_warnung.pruefe(f"{m.get('betreff', '')}\n\n{m.get('text', '')}")
+        if s["stufe"] != "ok":
+            m["scam"] = s["stufe"]
+            m["scam_details"] = s
         m["ok"] = True
         return m
 

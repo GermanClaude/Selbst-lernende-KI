@@ -126,6 +126,49 @@ def test_controller_mail(tmp_path, monkeypatch):
         ctl.shutdown()
 
 
+def test_controller_mail_scam_vorwarnung(tmp_path, monkeypatch):
+    """Eingehende Mails werden automatisch auf Betrug/Phishing vorgewarnt - in der Liste (Betreff/Absender)
+    und beim Oeffnen (Volltext, mit Gruenden). Nur melden: nichts wird geloescht/verschoben."""
+    from assistant.app.controller import AppController
+
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    ctl = AppController(cfg, lambda *_: None)
+    try:
+        monkeypatch.setattr(mailclient, "test_verbindung", lambda k, verbinden=None: {"ok": True})
+        z = ctl.mail_konto_hinzufuegen(adresse="max@gmx.de", passwort="pw", name="GMX")
+        kid = z["konten"][0]["id"]
+
+        # Liste: auffaelliger Betreff wird vorgewarnt, harmloser nicht.
+        monkeypatch.setattr(mailclient, "nachrichten", lambda konto, ordner="INBOX", anzahl=25: [
+            {"uid": "1", "betreff": "Herzlichen Glueckwunsch, Sie haben gewonnen!", "von": "lotto@win.top",
+             "datum": "", "gelesen": False},
+            {"uid": "2", "betreff": "Mittagessen morgen?", "von": "Anna <anna@firma.de>",
+             "datum": "", "gelesen": False},
+        ])
+        liste = ctl.mail_nachrichten(kid)["nachrichten"]
+        assert liste[0].get("scam") in ("verdaechtig", "warnung")
+        assert "scam" not in liste[1]
+
+        # Volltext: klares Phishing -> warnung + Details; harmlose Mail -> keine Warnung.
+        def fake_nachricht(konto, uid, ordner="INBOX"):
+            if uid == "9":
+                return {"uid": uid, "von": "PayPal <x@paypal-login.top>", "an": "max@gmx.de",
+                        "betreff": "Ihr Konto wurde gesperrt",
+                        "text": "Bestaetigen Sie Ihr Passwort unter http://paypal-login.top, "
+                                "sonst wird Ihr Konto geschlossen."}
+            return {"uid": uid, "von": "Anna <anna@firma.de>", "an": "max@gmx.de",
+                    "betreff": "Mittagessen morgen?", "text": "Treffen wir uns um 12 beim Italiener? LG Anna"}
+        monkeypatch.setattr(mailclient, "nachricht", fake_nachricht)
+
+        phish = ctl.mail_nachricht(kid, "9")
+        assert phish["scam"] == "warnung" and phish["scam_details"]["signale"]
+        harmlos = ctl.mail_nachricht(kid, "5")
+        assert "scam" not in harmlos and "scam_details" not in harmlos
+    finally:
+        ctl.shutdown()
+
+
 # ================================================================== Stufe 2: Senden / Aufraeumen
 def _msg(roh: str):
     from email import message_from_string

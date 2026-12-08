@@ -16,6 +16,13 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Scam-Vorwarnung automatisch im Mail-Fluss (Owner-Wahl "Auto-Check auf Mails") - v1.143.0:**
+  controller.mail_nachrichten + mail_nachricht rufen jetzt scam_warnung.pruefe auf (parallel zur schon
+  vorhandenen otp-Anreicherung). Liste: pruefe(betreff + " " + von) -> m["scam"] = stufe, nur wenn != ok
+  (nur Kopfzeilen da). Volltext: pruefe(betreff + text) -> m["scam"] + m["scam_details"] (ganzes dict:
+  signale/tipps/links/rat). NUR melden - loescht/verschiebt/klickt nichts. mailclient bleibt unberuehrt
+  (Anreicherung sitzt im Controller, wie otp). Test: test_mailclient.py::test_controller_mail_scam_vorwarnung.
+  OFFEN: Badge im Mail-Panel (GUI, app.js) - die Controller-Daten (m["scam"]/["scam_details"]) stehen bereit.
 - **Betrugs-/Phishing-Warner (Baustein "Sicherheitsbeauftragter: bei Scams warnen") - v1.142.0:**
   assistant/scam_warnung.py (rein/testbar, netzfrei) + Werkzeug 'scam_pruefen' (tools/scam_tool.py).
   pruefe(text) -> {stufe ok/verdaechtig/warnung, punkte, signale[], links[], tipps[], rat}. Heuristik ueber

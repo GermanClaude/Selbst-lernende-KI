@@ -187,6 +187,10 @@ Legende:
       Maschen (Zeitdruck, Passwort/Code/Zahlungsdaten abfragen, Gutschein/Krypto, Gewinn/Erbe, gefälschte
       Absender, auffällige Links inkl. Kurz-URL/IP) -> ok/verdächtig/WARNUNG + Gründe + Tipps. Deutsch+Englisch,
       NUR warnen, keine Garantie. Links via preisvergleich.shop_vertrauen. Test: test_scam_warnung.py (13).
+      [AUTO-CHECK MAILS 2026-12-08 - v1.143.0] Owner-Wahl: der Scam-Check laeuft jetzt automatisch im
+      Mail-Fluss (controller.mail_nachrichten/mail_nachricht) - Liste zeigt m["scam"]=stufe (Betreff/Absender),
+      Volltext m["scam"]+m["scam_details"]. NUR melden, nichts geloescht/verschoben. Test:
+      test_mailclient.py::test_controller_mail_scam_vorwarnung. OFFEN: Badge im Mail-Panel (GUI).
       OFFEN: der eigene kombinierbare Charakter + aktives Chat-Auslesen/Mitwarnen + Schutzprogramme schreiben.
     * Modifizierer: kann ausnahmslos jede App modifizieren.
     * Berater: Kauf-/Entscheidungsberatung; Stil-/Kleidungsberatung per hochgeladenem Foto, kann Bilder
