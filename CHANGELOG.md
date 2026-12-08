@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.155.0 – 2026-12-08
+
+- **Das Live-Fenster ist neu – ein eigenes Fenster mit zwei Modi, das du auf einen zweiten Bildschirm ziehen kannst.** Bisher zeigte „live mitschauen" nur den zuletzt geschriebenen Datei-Stand und wirkte oft eingefroren, während Nova längst weiterarbeitete. Jetzt öffnet sich ein eigenes, modernes Fenster (`/livecode` oder „mach ein Live-Fenster"), das **wirklich live** zeigt, was Nova gerade tut – und oben zwischen zwei Modi umschaltbar ist:
+  - **Ruhe** – ein ruhiges, **immer aktuelles** Fenster, das nie einfriert: aktuelle Datei, gerade geänderte Stelle hervorgehoben, dazu ein Verlauf der letzten Schritte und eine kurze Zeile „woran Nova gerade denkt". Gedacht zum Nebenher-Mitschauen (z. B. auf dem zweiten Monitor), ohne zu stören.
+  - **Kino** – die Schau-Variante: der Code erscheint **wie von Hand getippt** (Ghostwriting), die geänderte Stelle wird **eingerahmt und kurz herangezoomt** (wie eine Markierung im Agentenfilm), dazu läuft Novas **echter Gedanken- und Werkzeug-Strom** als Analyse-Protokoll mit – was sie denkt, welches Werkzeug sie nimmt, welche Datei sie schreibt.
+- Beide Modi zeigen **echte** Vorgänge (keine Deko): Datei-Inhalte, Werkzeug-Einsätze, Teilagenten und Novas gestreamte Gedanken. Das Fenster ist **nur Anzeige** – es verändert nichts an der Arbeit. Läuft keine App-Oberfläche (z. B. im Terminal), gibt es wie bisher das schlichte Tkinter-Fenster als Rückfall. (Premium-Funktion; neue Tests decken Melder, Route, Öffnen und das Live-Ereignis ab.)
+
 ## 1.154.0 – 2026-12-08
 
 - **Themen-Modi sind jetzt echte Facharbeitsplätze – vier Modi rechnen selbst, merken sich etwas und liefern fertige Ausgaben.** Bisher war ein Modus wie „Fristenbuch" oder „Kassenbuch" nur ein anderer Ton: ein paar Sätze im Prompt, sonst nichts. Neu gibt es einen eigenen Rechenkern in Python, einen **eigenen Speicher je Modus** (`data/modi/<name>.json`) und einen **geführten Ablauf** in Stufen – Rolle, Arbeitsreihenfolge, Rechenregeln, Werkzeuge und Grenzen landen als Betriebshandbuch im System-Prompt.

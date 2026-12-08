@@ -250,6 +250,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["autostart_status"] = self._autostart_an
         self.tool_ctx.extra["agenten_api"] = self._agenten_api()   # dirigierte Agent-Fenster (Premium Max)
         self.tool_ctx.extra["system_neu"] = self.brain.werkzeuge_geaendert   # System-Prompt neu (z.B. Rolle)
+        self.tool_ctx.extra["live_fenster_oeffnen"] = self.live_fenster_oeffnen  # Werkzeug 'live_fenster'
         self._cloudflare_http = None  # fuer Tests austauschbar (None = echtes Netz)
         self._ollama_caps: dict[tuple[str, str], list] = {}  # (Adresse, Modell) -> Faehigkeiten
         # Live-Sehen: wartende Wortmeldung (nur die neueste) und ob gerade eine laeuft
@@ -3837,6 +3838,62 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception:  # noqa: BLE001 - aeltere pywebview ohne Ereignisse
             pass
         return {"ok": True, "fenster": "nativ"}
+
+    def _livecode_ereignis(self, pfad: str, inhalt: str, aktion: str) -> None:
+        """Melder fuers Live-Fenster: ein Datei-Schreibvorgang wird als Ereignis in den Web-Kanal
+        gespiegelt, damit das Live-Fenster den Inhalt live (Ghostwriting) zeigen kann. Der Inhalt
+        wird gekappt - das Fenster braucht keine Megabytes."""
+        try:
+            text = inhalt if isinstance(inhalt, str) else str(inhalt)
+            self._event({"type": "livecode", "pfad": str(pfad), "aktion": str(aktion),
+                         "inhalt": text[:40000], "gekappt": len(text) > 40000})
+        except Exception:  # noqa: BLE001 - die Anzeige darf einen Schreibvorgang nie stoeren
+            pass
+
+    def live_fenster_oeffnen(self, modus: str = "") -> dict:
+        """Das Live-Fenster als EIGENES Programmfenster oeffnen - zwei Modi: 'ruhe' (immer aktueller,
+        ruhiger Stand, auf den zweiten Bildschirm ziehbar) und 'kino' (Ghostwriting + Analyse, cooler).
+
+        Gleiches Muster wie blank_fenster_oeffnen: zweites pywebview-Fenster ueber `_neues_fenster`
+        + `_live_url`. Setzt beim Oeffnen den Datei-Melder, damit der Datei-Inhalt live ankommt.
+        Geht kein echtes Fenster (Browser-Modus), bekommt die Oberflaeche 'browser'."""
+        from .. import live_coding
+
+        live_coding.melder_setzen(self._livecode_ereignis)   # ab jetzt kommen Datei-Inhalte live an
+        neu = getattr(self, "_neues_fenster", None)
+        url = getattr(self, "_live_url", "")
+        modus = (modus or "").strip().lower()
+        if modus not in ("ruhe", "kino"):
+            modus = ""
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser", "modus": modus}
+        ziel = url + ("&modus=" + modus if modus else "")
+        vorhanden = self.__dict__.get("_live_window")
+        if vorhanden is not None:
+            try:
+                vorhanden.show()               # schon offen -> nach vorne holen, kein zweites Fenster
+                return {"ok": True, "fenster": "nativ", "modus": modus}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                self._live_window = None
+        try:
+            win = neu("Nova – live", ziel)
+        except Exception as exc:  # noqa: BLE001 - WebView2/pywebview mag gerade nicht
+            logger.info("Live-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser", "modus": modus}
+        self._live_window = win
+
+        def _zu(*_a) -> None:
+            self.__dict__["_live_window"] = None
+            try:
+                live_coding.melder_setzen(None)   # niemand schaut mehr zu -> nicht weiter spiegeln
+            except Exception:  # noqa: BLE001
+                pass
+
+        try:
+            win.events.closed += _zu
+        except Exception:  # noqa: BLE001 - aeltere pywebview ohne Ereignisse
+            pass
+        return {"ok": True, "fenster": "nativ", "modus": modus}
 
     def blank_senden(self, text, images=None) -> dict:
         b = getattr(self, "_blank", None)

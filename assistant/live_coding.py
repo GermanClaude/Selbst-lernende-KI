@@ -19,6 +19,26 @@ logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _fenster = None  # _Fenster-Instanz oder None
+_melder = None   # EIN zusaetzlicher Beobachter (das Web-Live-Fenster-Relais) oder None
+
+
+def melder_setzen(fn) -> None:
+    """Einen einzelnen zusaetzlichen Beobachter setzen (z.B. das Web-Live-Fenster): er bekommt bei
+    jedem zeige() den Dateinamen + Inhalt + Aktion - AUCH ohne offenes Tkinter-Fenster. Es gibt nur
+    einen Steckplatz (es existiert nur ein Live-Strom); ein neuer Aufruf ersetzt den alten, None loescht.
+    Bewusst entkoppelt vom Tkinter-Fenster, damit das Web-Fenster allein funktioniert."""
+    global _melder
+    _melder = fn
+
+
+def _melden(pfad: str, inhalt: str, aktion: str) -> None:
+    fn = _melder
+    if fn is None:
+        return
+    try:
+        fn(str(pfad), inhalt if isinstance(inhalt, str) else str(inhalt), str(aktion))
+    except Exception:  # noqa: BLE001 - ein Beobachter darf den Schreibvorgang nie stoeren
+        logger.debug("Live-Coding: Melder fehlgeschlagen", exc_info=True)
 
 
 def aktiv() -> bool:
@@ -57,7 +77,8 @@ def stoppen() -> None:
 
 def zeige(pfad, inhalt: str, aktion: str = "schreibt") -> None:
     """Von den Datei-Werkzeugen aufgerufen, nachdem eine Datei geschrieben/geaendert wurde.
-    Still, wenn kein Fenster offen ist."""
+    Speist das Web-Live-Fenster (Melder) immer und das Tkinter-Fenster, falls offen."""
+    _melden(pfad, inhalt, aktion)   # Web-Fenster / andere Beobachter zuerst (auch ohne Tkinter)
     with _lock:
         f = _fenster
     if f is None or not f.lebt():

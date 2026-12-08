@@ -415,6 +415,10 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("blank.html")
+                if url.path == "/live":            # Live-Fenster (Premium): eigenes Fenster, 2 Modi
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("live.html")
                 if url.path.startswith("/static/"):
                     return self._static(url.path[len("/static/"):])
                 if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat
