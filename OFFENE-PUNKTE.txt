@@ -204,6 +204,10 @@ Legende:
     * Modifizierer: kann ausnahmslos jede App modifizieren.
     * Berater: Kauf-/Entscheidungsberatung; Stil-/Kleidungsberatung per hochgeladenem Foto, kann Bilder
       bearbeiten/generieren ("so mit dem Kleid sieht es besser aus").
+      [KERN DA 2026-12-08 - v1.147.0] "Entscheidungsberatung": Werkzeug 'entscheidung' (assistant/berater.py,
+      rein/testbar). Gewichtete Nutzwertanalyse: Optionen anhand gewichteter Kriterien vergleichen (Preis =
+      niedrig_besser), Punkte 0-100 + Begruendung, bestes vorgeschlagen. NUR rechnen, keine Garantie. Test:
+      test_berater.py (10). OFFEN: Stil-/Kleidungsberatung per Foto (braucht Vision/Bildbearbeitung) + Charakter.
     * Lehrer: Lernstoff per Handy-App/Webcam einscannen und daraus Tests/interaktive Lernspiele machen.
     * Bot-Ersteller: erstellt Bots/Dinge.
     * Gerätemanager: prüft das ganze System, hält die Hardware gesund (keine Überlastung), codet

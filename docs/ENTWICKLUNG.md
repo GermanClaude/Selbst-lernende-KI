@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Berater/Entscheidungshilfe (Baustein "Berater: Kauf-/Entscheidungsberatung") - v1.147.0:**
+  assistant/berater.py (rein/testbar) + Werkzeug 'entscheidung' (tools/berater_tool.py). entscheiden(optionen,
+  kriterien) = gewichtete Nutzwertanalyse: je Kriterium Min-Max-Normierung (gleich -> 0.5 neutral),
+  niedrig_besser kehrt um (Preis), * Gewicht, Summe / Gesamtgewicht * 100 -> Punkte 0-100, bestes 'empfehlung'.
+  Fehlende Werte -> 0.5 neutral (wird in der Begruendung erwaehnt). Ohne Kriterien aus den Werten abgeleitet
+  (gleich, hoch=besser). _werte akzeptiert werte als dict ODER Liste [{kriterium,wert}] (strict-Schema-
+  freundlich; das Tool-Schema nutzt die Listenform, kein free-form object). Begruendung nennt die Top-Kriterien
+  des Siegers bzw. knappen Gleichstand. NUR rechnen - kein Netz, kein Kauf. Tests: tests/test_berater.py (10).
 - **Mail im Chat lesen (liste/lesen) + Phishing-Warnung (Owner-Wunsch "Lesen dazu") - v1.146.0:**
   mail_tool um 'liste' und 'lesen' erweitert (read-only, keine Rueckfrage). 'liste': nachrichten(ordner,anzahl
   <=100) -> je Zeile [uid ..] datum · von · betreff + Tags (scam_warnung.pruefe(betreff+von): WARNUNG Phishing/

@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.147.0 – 2026-12-08
+
+- **Neue Entscheidungshilfe: Nova wägt mehrere Optionen für dich ab und schlägt die beste vor.** Erster Baustein des „Berater"-Charakters: das Werkzeug **`entscheidung`**. Du nennst Nova deine Optionen und worauf es dir ankommt (die Kriterien, gern mit **Gewichtung**), und sie rechnet eine faire **Punktzahl 0–100** aus und sagt dir, welche vorn liegt – und **warum**. Beispiel: „Ich schwanke zwischen Laptop A (1200 €, 8 h Akku) und B (900 €, 6 h) – Preis ist mir am wichtigsten." → Nova vergleicht und empfiehlt. Jedes Kriterium wird fair umgerechnet (bei **Preis** zählt *weniger* als besser, beim **Akku** *mehr*), und du bestimmst, was wie schwer wiegt. Bewusst **nur eine Rechenhilfe**: die Kriterien und Gewichte gibst du vor, die Entscheidung triffst du selbst – es wird nichts gekauft und nichts im Netz abgefragt.
+
 ## 1.146.0 – 2026-12-08
 
 - **Nova kann deine Mails jetzt auch im Chat lesen – mit Phishing-Warnung – und direkt darauf antworten.** Das Mail-Werkzeug aus 1.145.0 bekommt zwei Lese-Aktionen: **`liste`** zeigt die neuesten Mails eines Ordners (Absender, Betreff, Datum) und markiert dabei auffällige gleich mit **„WARNUNG Phishing"** / **„verdächtig"** sowie „wichtig"/„Werbung"/„neu"; **`lesen`** öffnet eine Mail per Nummer (uid) im **Volltext** und stellt – wenn nötig – oben eine **Betrugs-Warnung** mit Gründen, Tipps und auffälligen Links voran. Damit geht jetzt der ganze Ablauf im Chat: „**Lies die Mail von der Bank**" → Nova liest sie vor und warnt dich, „**antworte kurz, dass ich morgen Zeit habe**" → Nova schreibt und sendet (wie immer erst auf dein „Ja"). **Lesen ändert nichts** am Postfach; gesendet/aufgeräumt wird weiterhin nur nach Bestätigung.
