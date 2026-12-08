@@ -2078,6 +2078,45 @@
           });
           box.appendChild(btns);
         }
+        // Der aktive Fachmodus zeigt seinen ECHTEN Stand (z. B. „4 offene Fristen, nächste in 2 Tagen")
+        // und aufklappbar, was ihn tief macht: Rechenkern, Werkzeuge, Ablauf, fertige Ausgaben.
+        const st = r.aktiv_stand || {};
+        if (r.aktiv && st.lage) {
+          const standBox = h('div', 'modi-stand');
+          standBox.appendChild(h('div', 'modi-lage', st.lage));
+          if (Array.isArray(st.kennzahlen) && st.kennzahlen.length) {
+            const kz = h('div', 'modi-kz');
+            for (const k of st.kennzahlen.slice(0, 5)) {
+              const zelle = h('div', 'modi-kzelle');
+              zelle.appendChild(h('span', 'modi-kzwert', String(k.wert == null ? '' : k.wert)));
+              zelle.appendChild(h('span', 'modi-kztext', k.text || ''));
+              kz.appendChild(zelle);
+            }
+            standBox.appendChild(kz);
+          }
+          box.appendChild(standBox);
+        }
+        const fach = r.aktiv_fach || {};
+        if (r.aktiv && fach.rechenkern && fach.rechenkern.length) {
+          const det = document.createElement('details');
+          det.className = 'modi-fach';
+          const sum = document.createElement('summary');
+          sum.textContent = 'Was diesen Modus tief macht (' + (fach.beruf || 'Fachmodus') + ')';
+          det.appendChild(sum);
+          const block = (titel, liste) => {
+            if (!liste || !liste.length) return;
+            det.appendChild(h('div', 'modi-fachkopf', titel));
+            const ul = h('ul', 'modi-fachliste');
+            for (const e of liste) ul.appendChild(h('li', '', e));
+            det.appendChild(ul);
+          };
+          block('Rechenkern (Python rechnet, nicht das Modell)', fach.rechenkern);
+          block('Werkzeuge, die er wirklich benutzt', fach.werkzeuge);
+          block('Ablauf', fach.ablauf);
+          block('Fertige Ausgaben', fach.ausgaben);
+          if (fach.grenzen) absatz(det, 'Grenzen: ' + fach.grenzen);
+          box.appendChild(det);
+        }
         if (!r.frei) {
           notiz(box, 'Themen-Modi sind eine Premium-Funktion. Mit „/novaaiupdate <Schlüssel>" freischalten, '
             + 'dann lassen sie sich hier direkt umschalten. Die Liste siehst du vorab.');
@@ -2088,6 +2127,11 @@
           const karte = h('div', 'modi-karte' + (m.schluessel === r.aktiv ? ' modi-an' : ''));
           const kopf = h('div', 'modi-kopf');
           kopf.appendChild(h('span', 'modi-name', m.name));
+          if (m.tiefe) {
+            const b = h('span', 'modi-badge modi-tiefe', 'Fachmodus');
+            b.title = 'Mit eigenem Rechenkern, eigenem Speicher und fertigen Ausgaben.';
+            kopf.appendChild(b);
+          }
           if (m.schluessel === r.aktiv) kopf.appendChild(h('span', 'modi-badge', 'aktiv'));
           karte.appendChild(kopf);
           if (m.beschreibung) karte.appendChild(h('div', 'modi-besch', m.beschreibung));

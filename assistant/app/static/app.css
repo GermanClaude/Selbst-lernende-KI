@@ -1439,6 +1439,37 @@ body.show-an { scroll-padding-top: 120px; }
 .modi-besch { font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); overflow-wrap: anywhere; }
 .modi-punkte { margin: 2px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .modi-punkte li { font-size: calc(12px * var(--font-scale)); color: var(--text-2); }
+/* Fachmodus: eigener Rechenkern + Speicher - Badge, echter Stand, aufklappbare Tiefe */
+.modi-badge.modi-tiefe { color: var(--ok, #22c55e); border-color: var(--ok, #22c55e); }
+.modi-stand {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; border-radius: calc(var(--radius) * 0.75);
+  border: 1px solid var(--accent); background: var(--accent-soft, var(--surface-2));
+}
+.modi-lage { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.modi-kz { display: flex; flex-wrap: wrap; gap: 8px; }
+.modi-kzelle {
+  display: flex; flex-direction: column; align-items: center; min-width: 74px;
+  padding: 6px 10px; border-radius: calc(var(--radius) * 0.6);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.modi-kzwert { font-size: calc(15px * var(--font-scale)); font-weight: 700; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.modi-kztext { font-size: calc(11px * var(--font-scale)); color: var(--text-3); text-align: center; }
+.modi-fach { border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.75); background: var(--surface-2); }
+.modi-fach > summary {
+  padding: 9px 12px; cursor: pointer; font-size: calc(12.5px * var(--font-scale));
+  font-weight: 600; color: var(--text-2); list-style: none;
+}
+.modi-fach > summary::before { content: "▸ "; color: var(--accent); }
+.modi-fach[open] > summary::before { content: "▾ "; }
+.modi-fach > summary:hover { color: var(--text); }
+.modi-fachkopf {
+  padding: 4px 12px 2px; font-size: calc(11.5px * var(--font-scale)); font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--text-3);
+}
+.modi-fachliste { margin: 0 0 8px; padding-left: 30px; display: flex; flex-direction: column; gap: 2px; }
+.modi-fachliste li { font-size: calc(12px * var(--font-scale)); color: var(--text-2); overflow-wrap: anywhere; }
+.modi-fach p { padding: 0 12px; font-size: calc(12px * var(--font-scale)); color: var(--text-3); }
 .q-going {
   flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 4px;
   color: var(--accent-text); font-size: calc(12.5px * var(--font-scale)); font-weight: 600; white-space: nowrap;

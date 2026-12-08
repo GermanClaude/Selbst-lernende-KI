@@ -285,14 +285,35 @@ class OberflaecheMixin:
 
         root = self.config.project_root
         aktiv = R.aktive(root)
+        from .. import modi as MODI
+
         rollen = [{"schluessel": k,
                    "name": schoen(e.get("name") or k),
                    "beschreibung": schoen(e.get("beschreibung") or ""),
-                   "zusatzpunkte": [schoen(p) for p in (e.get("zusatzpunkte") or [])]}
+                   "zusatzpunkte": [schoen(p) for p in (e.get("zusatzpunkte") or [])],
+                   # tiefe = eigener Rechenkern + Speicher + Werkzeuge (assistant/modi/<schluessel>.py)
+                   "tiefe": MODI.hat_tiefe(k)}
                   for k, e in R.KATALOG.items()]
         akt = R.KATALOG.get(aktiv) if aktiv else None
+        # Der aktive Modus zeigt seinen ECHTEN Stand (Fristen, Budget, Tageslage) plus Fachdetails.
+        stand = R.faehigkeiten(root, aktiv) if aktiv else {}
+        roh_stand = stand.get("stand") or {} if stand else {}
+        # Kurzstand kommt aus dem Rechenkern (ASCII) - fuer die Anzeige echte Umlaute.
+        stand_fuer_app = ({"titel": schoen(roh_stand.get("titel") or ""),
+                           "lage": schoen(roh_stand.get("lage") or ""),
+                           "kennzahlen": [{"wert": schoen(str(k.get("wert") if k.get("wert") is not None else "")),
+                                           "text": schoen(k.get("text") or "")}
+                                          for k in (roh_stand.get("kennzahlen") or [])]}
+                         if roh_stand else {})
         return {"ok": True, "frei": self._rollen_frei(),
                 "aktiv": aktiv, "aktiv_name": (schoen(akt["name"]) if akt else ""),
+                "aktiv_stand": stand_fuer_app,
+                "aktiv_fach": ({"beruf": schoen(stand.get("beruf") or ""),
+                                "rechenkern": [schoen(x) for x in stand.get("rechenkern") or []],
+                                "werkzeuge": [schoen(x) for x in stand.get("werkzeuge") or []],
+                                "ablauf": [schoen(x) for x in stand.get("ablauf") or []],
+                                "ausgaben": [schoen(x) for x in stand.get("ausgaben") or []],
+                                "grenzen": schoen(stand.get("grenzen") or "")} if stand else {}),
                 "rollen": rollen}
 
     def rollen_setzen(self, schluessel: str) -> dict:

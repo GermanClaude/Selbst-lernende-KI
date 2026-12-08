@@ -177,6 +177,11 @@ a = Analysis(
     hiddenimports=["anthropic", "openai", "requests", "bs4", "webview", "PIL", "PIL.Image", "PIL.ImageOps",
                    "PIL.ImageGrab", "PIL.ImageDraw",
                    "assistant.spiel.profile.manor_lords",
+                   # Themen-Modi mit eigenem Rechenkern: werden erst im Rollen-Prompt zur Laufzeit
+                   # importiert (assistant/modi/__init__.py) - darum hier ausdruecklich, sonst fehlen
+                   # sie in der .exe ("No module named assistant.modi").
+                   "assistant.modi", "assistant.modi.basis", "assistant.modi.fristenbuch",
+                   "assistant.modi.kassenbuch", "assistant.modi.rechnungsbuch", "assistant.modi.tagesanker",
                    "assistant.premium", "assistant.diagnose", "assistant.deinstallieren", "assistant.wachwort",
                    "assistant.zeitplan", "assistant.anruf_gespraech", "assistant.handy_app",
                    # Freie Computerstimme (pyttsx3): der SAPI5-Treiber wird zur Laufzeit per Name geladen,

@@ -594,8 +594,41 @@ def prompt_block(root) -> str:
     if not r:
         return ""
     e = KATALOG[r]
+    # Hat dieser Modus einen eigenen Rechenkern (assistant/modi/), ersetzt sein Betriebshandbuch den
+    # duennen Prompt: Rolle, Arbeitsreihenfolge, Rechenregeln, Werkzeuge, gespeicherter Stand, Ausgaben.
+    try:
+        from . import modi as MODI
+
+        tief = MODI.prompt_block(root, r)
+    except Exception:  # noqa: BLE001 - ein defekter Modus darf das Gespraech nicht kippen
+        tief = ""
+    if tief:
+        return tief
     punkte = e.get("zusatzpunkte") or []
     bonus = ("Zusatzpunkte, die du dabei mit abdeckst:\n" + "\n".join(f"- {p}" for p in punkte) + "\n") if punkte else ""
     return (f"=== DEINE AKTUELLE ROLLE: {e['name']} ===\n{e['prompt']}\n{bonus}"
             "(Diese Rolle aendert nur, WIE du hilfst - deine Werte, Grenzen und Sicherheitsregeln bleiben "
             "unveraendert. Dein Mensch kann die Rolle jederzeit wechseln oder abschalten.)\n\n")
+
+
+def kurzstand(root) -> str:
+    """Der echte Stand des aktiven Modus (z. B. '4 offene Fristen, naechste in 2 Tagen')."""
+    r = aktive(root)
+    if not r:
+        return ""
+    try:
+        from . import modi as MODI
+
+        return MODI.kurzstand(root, r)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def faehigkeiten(root, schluessel: str = "") -> dict:
+    """Rechenkern, Werkzeuge, Ablauf und Ausgaben eines Modus (leer, wenn er nur ein Prompt ist)."""
+    try:
+        from . import modi as MODI
+
+        return MODI.faehigkeiten(root, schluessel or aktive(root))
+    except Exception:  # noqa: BLE001
+        return {}
