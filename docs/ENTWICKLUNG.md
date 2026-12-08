@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Betrugs-/Phishing-Warner (Baustein "Sicherheitsbeauftragter: bei Scams warnen") - v1.142.0:**
+  assistant/scam_warnung.py (rein/testbar, netzfrei) + Werkzeug 'scam_pruefen' (tools/scam_tool.py).
+  pruefe(text) -> {stufe ok/verdaechtig/warnung, punkte, signale[], links[], tipps[], rat}. Heuristik ueber
+  Signal-Muster (Zeitdruck, Zugangsdaten/Verifizieren, Einmalcode/TAN weitergeben, Gutschein/Krypto/Western
+  Union, Gewinn/Erbe/Vorschuss, Marken-/Behoerden-Imitation, Notlage/Romance, Link-/Anhang-Draengen,
+  unpersoenliche Anrede). links_finden() zieht Links und bewertet sie mit preisvergleich.shop_vertrauen
+  (REUSE, keine Dublette) + Kurz-URL-Liste + IP-Link. Starke Signale +2, schwache +1; Schwelle >=4 warnung,
+  >=2 verdaechtig. WICHTIG: Muster stehen ASCII (ae/oe/ue), Eingabe wird per _normalisieren (Umlaut-Faltung,
+  ä->ae etc.) gefaltet -> "Bestätigen" UND "bestaetigen" treffen. Deutsch+Englisch. NUR warnen, keine
+  Garantie. Tests: tests/test_scam_warnung.py (13). OFFEN (eigener Charakter): der "Sicherheitsbeauftragte"
+  als kombinierbarer Charakter, Chat-Auslesen + aktive Scam-Warnung, Schutzprogramme schreiben.
 - **Vorlesen/Sprachmodus: "kein Ton" -> jetzt ehrliche Ursache statt stumm (Owner-Testbefund) - v1.140.0:**
   Befund: Vorlesefunktion UND Sprachmodus gaben bei manchen Setups gar keinen Ton, ohne Hinweis. Wurzel: pyttsx3
   `Speaker.available` war bei der Pruefung durch `VoiceOutput` noch True (nur `_importable("pyttsx3")`), die echte

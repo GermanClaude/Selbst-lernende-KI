@@ -13,7 +13,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
-               nutzer_diagnose, preisvergleich_tool)
+               nutzer_diagnose, preisvergleich_tool, scam_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -76,6 +76,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     gesundheit_tool.register(registry)  # PC-Gesundheit/Auslastung beurteilen + Tipps (nur melden)
     nutzer_diagnose.register(registry)  # Owner-Diagnose: warum bleibt die Alle-Nutzer-Liste leer?
     preisvergleich_tool.register(registry)  # Einkaeufer-Kern: Preise aus Text ziehen, Shop pruefen, vergleichen
+    scam_tool.register(registry)        # Sicherheitsbeauftragter: Nachricht auf Betrug/Phishing pruefen (nur warnen)
     return registry
 
 

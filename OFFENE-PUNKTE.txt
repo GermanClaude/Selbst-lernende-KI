@@ -182,6 +182,12 @@ Legende:
     * Sicherheitsbeauftragter: kümmert sich um PC/Hardware, scannt den PC, schreibt Schutzprogramme
       gegen Malware/Angriffe/Social Engineering, kann (wenn erlaubt) Chats auslesen und bei bekannten
       Scams warnen.
+      [KERN DA 2026-12-08 - v1.142.0] "bei bekannten Scams warnen": Werkzeug 'scam_pruefen'
+      (assistant/scam_warnung.py, rein/testbar). Prüft eine Nachricht (Mail/SMS/DM) auf Betrugs-/Phishing-
+      Maschen (Zeitdruck, Passwort/Code/Zahlungsdaten abfragen, Gutschein/Krypto, Gewinn/Erbe, gefälschte
+      Absender, auffällige Links inkl. Kurz-URL/IP) -> ok/verdächtig/WARNUNG + Gründe + Tipps. Deutsch+Englisch,
+      NUR warnen, keine Garantie. Links via preisvergleich.shop_vertrauen. Test: test_scam_warnung.py (13).
+      OFFEN: der eigene kombinierbare Charakter + aktives Chat-Auslesen/Mitwarnen + Schutzprogramme schreiben.
     * Modifizierer: kann ausnahmslos jede App modifizieren.
     * Berater: Kauf-/Entscheidungsberatung; Stil-/Kleidungsberatung per hochgeladenem Foto, kann Bilder
       bearbeiten/generieren ("so mit dem Kleid sieht es besser aus").
