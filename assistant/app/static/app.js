@@ -3665,6 +3665,17 @@
   for (const b of document.querySelectorAll('[data-switch]')) {
     b.addEventListener('click', () => toggleSetting(b.dataset.switch));
   }
+  // Seitenleisten-Gruppen merken sich auf/zu (je Gruppe), damit die Leiste aufgeraeumt bleibt.
+  for (const grp of document.querySelectorAll('.sb-group[id]')) {
+    try {
+      const gespeichert = localStorage.getItem('ki-grp-' + grp.id);
+      if (gespeichert === 'auf') grp.open = true;
+      else if (gespeichert === 'zu') grp.open = false;
+    } catch (e) { /* kein localStorage -> die Standard-Vorgabe bleibt */ }
+    grp.addEventListener('toggle', () => {
+      try { localStorage.setItem('ki-grp-' + grp.id, grp.open ? 'auf' : 'zu'); } catch (e) { /* egal */ }
+    });
+  }
 
   // Freigaben auf Zeit (P2.1), Kosten-Warnung (P2.3), Protokoll laden (P1.4)
   {

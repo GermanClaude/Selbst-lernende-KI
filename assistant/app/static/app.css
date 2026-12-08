@@ -382,6 +382,8 @@ button:disabled { cursor: default; }
   opacity: .55; transition: transform .15s ease;
 }
 .sb-group[open] > summary.sb-heading::after { transform: rotate(90deg); }
+/* kleines Icon vor der Gruppen-Ueberschrift - macht die Leiste schneller scannbar */
+.sb-group > summary.sb-heading .ic { width: 14px; height: 14px; margin-right: 7px; color: var(--text-3); opacity: .9; flex: none; }
 
 /* Schalter */
 .switch-row {

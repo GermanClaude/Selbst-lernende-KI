@@ -62,7 +62,7 @@
 
     <!-- Mehrere Gespraeche nebeneinander: Faeden, zwischen denen man umschaltet (gespraeche.py) -->
     <details class="sb-section sb-group sb-gespr" id="grp-gespr" open>
-      <summary class="sb-heading" data-i18n="Gespräche">Gespräche</summary>
+      <summary class="sb-heading"><span data-icon="chat"></span><span data-i18n="Gespräche">Gespräche</span></summary>
       <div class="gespr-liste" id="gespr-liste" role="list" aria-label="Deine Gespräche" data-i18n-aria="Deine Gespräche"></div>
     </details>
 
@@ -131,7 +131,7 @@
 
     <!-- Werkzeuge & Modi: eigenstaendige Betriebsarten (einklappbar, damit die Leiste kurz bleibt) -->
     <details class="sb-section sb-group" id="grp-modi" open>
-      <summary class="sb-heading">Werkzeuge &amp; Modi</summary>
+      <summary class="sb-heading"><span data-icon="sparkles"></span><span data-i18n="Modi">Modi</span></summary>
       <!-- AFK-Modus: "Ich bin weg" (laeuft er, heisst der Knopf "Ich bin zurueck") -->
       <button class="sb-afk" id="sb-afk" type="button" aria-haspopup="dialog">
         <span class="sba-ic" data-icon="moon"></span>
@@ -144,30 +144,50 @@
         <span class="sba-text"><span class="sba-title" id="sb-spiel-title" data-i18n="Spielmodus">Spielmodus</span><span class="sba-sub" id="sb-spiel-sub" data-i18n="Nova spielt selbst, z. B. Manor Lords">Nova spielt selbst, z. B. Manor Lords</span></span>
         <span class="sba-chev" data-icon="chevronRight"></span>
       </button>
-      <button class="sb-btn" type="button" data-werkzeug="modi" title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium" data-i18n-title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium"><span data-icon="sparkles"></span><span data-i18n="Themen-Modi">Themen-Modi</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="tagesbrief" title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos" data-i18n-title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos"><span data-icon="sun"></span><span data-i18n="Tagesbrief">Tagesbrief</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="mail" title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen" data-i18n-title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen"><span data-icon="mail"></span><span data-i18n="Mail-Client">Mail-Client</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="werkstatt" title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst" data-i18n-title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst"><span data-icon="users"></span><span data-i18n="KI-Werkstatt">KI-Werkstatt</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="zugaenge" title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben" data-i18n-title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben"><span data-icon="shield"></span><span data-i18n="Geteilte Werkzeuge">Geteilte Werkzeuge</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="waechter" title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft" data-i18n-title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft"><span data-icon="bell"></span><span data-i18n="Wächter">Wächter</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="strata" title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)" data-i18n-title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)"><span data-icon="cpu"></span><span data-i18n="Strata-Dienst">Strata-Dienst</span></button>
-      <button class="sb-btn" type="button" id="sb-blank" title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis" data-i18n-title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis"><span data-icon="cpu"></span><span data-i18n="Blanke KI">Blanke KI</span></button>
       <button class="sb-btn" type="button" data-cmd="/automaton" data-werkzeug="automaton"><span data-icon="cpu"></span><span data-i18n="Automaton-Modus">Automaton-Modus</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="modi" title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium" data-i18n-title="Themen-Modi: Nova schlüpft in eine Fach-Rolle (Tagesplaner, Training, Post/Fristen …) – Premium"><span data-icon="sparkles"></span><span data-i18n="Themen-Modi">Themen-Modi</span></button>
       <button class="sb-btn" type="button" data-cmd="/proben" data-werkzeug="proben" title="Schwierige Gespräche üben – Nova spielt das Gegenüber und gibt Feedback" data-i18n-title="Schwierige Gespräche üben – Nova spielt das Gegenüber und gibt Feedback"><span data-icon="users"></span><span data-i18n="Proben-Modus">Proben-Modus</span></button>
       <button class="sb-btn" type="button" data-cmd="/rat" data-werkzeug="kirat" title="KI-Rat: bei Entscheidungen mehrere Perspektiven abwägen" data-i18n-title="KI-Rat: bei Entscheidungen mehrere Perspektiven abwägen"><span data-icon="scale"></span><span data-i18n="KI-Rat">KI-Rat</span></button>
+      <button class="sb-btn" type="button" id="sb-blank" title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis" data-i18n-title="Blanke KI: öffnet ein eigenes Fenster mit eigenem Modell/Schlüssel, ohne Novas Gedächtnis"><span data-icon="cpu"></span><span data-i18n="Blanke KI">Blanke KI</span></button>
+    </details>
+
+    <!-- Kommunikation: Post & Fernzugriff -->
+    <details class="sb-section sb-group" id="grp-komm">
+      <summary class="sb-heading"><span data-icon="mail"></span><span data-i18n="Kommunikation">Kommunikation</span></summary>
+      <button class="sb-btn" type="button" data-werkzeug="mail" title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen" data-i18n-title="Mail-Client: echte Postfächer lesen (mehrere Konten, per App-Passwort) – nur Lesen"><span data-icon="mail"></span><span data-i18n="Mail-Client">Mail-Client</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="wegwerfmail" title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)" data-i18n-title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)"><span data-icon="mail"></span><span data-i18n="Wegwerf-Mail">Wegwerf-Mail</span></button>
+      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span><span data-i18n="Fernzugriff (Handy)">Fernzugriff (Handy)</span></button>
+    </details>
+
+    <!-- Sicherheit & Netz -->
+    <details class="sb-section sb-group" id="grp-sicher">
+      <summary class="sb-heading"><span data-icon="shield"></span><span data-i18n="Sicherheit &amp; Netz">Sicherheit &amp; Netz</span></summary>
+      <button class="sb-btn" type="button" data-werkzeug="waechter" title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft" data-i18n-title="Wächter: Nova meldet sich von selbst, wenn ein von dir gesetzter Auslöser zutrifft"><span data-icon="bell"></span><span data-i18n="Wächter">Wächter</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="zugaenge" title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben" data-i18n-title="Geteilte Werkzeuge: welche externen Apps über Nova Zugriff haben"><span data-icon="shield"></span><span data-i18n="Geteilte Werkzeuge">Geteilte Werkzeuge</span></button>
+      <button class="sb-btn" type="button" data-cmd="/shodan" title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)" data-i18n-title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)"><span data-icon="search"></span><span data-i18n="Shodan-Suche">Shodan-Suche</span></button>
+    </details>
+
+    <!-- Kreativ: Musik, Aufnahme, Werkstatt -->
+    <details class="sb-section sb-group" id="grp-kreativ">
+      <summary class="sb-heading"><span data-icon="music"></span><span data-i18n="Kreativ">Kreativ</span></summary>
       <button class="sb-btn" type="button" data-cmd="/musik" data-werkzeug="musik" title="Musik-Werkzeug: Songtext, Aufbau und Akkorde mit Nova schreiben" data-i18n-title="Musik-Werkzeug: Songtext, Aufbau und Akkorde mit Nova schreiben"><span data-icon="music"></span><span data-i18n="Musik-Werkzeug">Musik-Werkzeug</span></button>
       <button class="sb-btn" type="button" data-cmd="/transkript" data-werkzeug="mitschnitt"><span data-icon="mic"></span><span data-i18n="Mitschnitt / Transkription">Mitschnitt / Transkription</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="werkstatt" title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst" data-i18n-title="KI-Werkstatt: Nova und eine externe KI-App reden gemeinsam – du moderierst"><span data-icon="users"></span><span data-i18n="KI-Werkstatt">KI-Werkstatt</span></button>
+    </details>
+
+    <!-- System & Ansicht: Tagesbrief, Leistung, Aktivität, Aussehen, Einstellungen -->
+    <details class="sb-section sb-group" id="grp-system">
+      <summary class="sb-heading"><span data-icon="sliders"></span><span data-i18n="System &amp; Ansicht">System &amp; Ansicht</span></summary>
+      <button class="sb-btn" type="button" data-werkzeug="tagesbrief" title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos" data-i18n-title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos"><span data-icon="sun"></span><span data-i18n="Tagesbrief">Tagesbrief</span></button>
+      <button class="sb-btn" type="button" data-werkzeug="strata" title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)" data-i18n-title="Strata-Dienst: lokale KI-Engine mit Leistungs-Profil (schont den PC oder volle Leistung)"><span data-icon="cpu"></span><span data-i18n="Strata-Dienst">Strata-Dienst</span></button>
       <button class="sb-btn" type="button" data-werkzeug="einstellungen" title="Die wichtigsten Einstellungen direkt umstellen" data-i18n-title="Die wichtigsten Einstellungen direkt umstellen"><span data-icon="sliders"></span><span data-i18n="Einstellungen">Einstellungen</span></button>
       <button class="sb-btn" type="button" data-werkzeug="aktivitaet" title="Verlauf dessen, was Nova tut – lokal auf deinem PC" data-i18n-title="Verlauf dessen, was Nova tut – lokal auf deinem PC"><span data-icon="activity"></span><span data-i18n="Aktivität">Aktivität</span></button>
       <button class="sb-btn" type="button" data-werkzeug="farben" title="Blasenfarben und Chat-Hintergrund direkt einstellen" data-i18n-title="Blasenfarben und Chat-Hintergrund direkt einstellen"><span data-icon="palette"></span><span data-i18n="Nachrichten-Farben">Nachrichten-Farben</span></button>
-      <button class="sb-btn" type="button" data-werkzeug="wegwerfmail" title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)" data-i18n-title="Temporäre Wegwerf-E-Mail-Adresse für Anmeldungen (Premium)"><span data-icon="mail"></span><span data-i18n="Wegwerf-Mail">Wegwerf-Mail</span></button>
-      <button class="sb-btn" type="button" data-cmd="/shodan" title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)" data-i18n-title="Shodan.io durchsuchen: ins Internet gestellte Geräte/Dienste (Sicherheit/OSINT)"><span data-icon="search"></span><span data-i18n="Shodan-Suche">Shodan-Suche</span></button>
-      <button class="sb-btn" type="button" data-cmd="/handy"><span data-icon="smartphone"></span><span data-i18n="Fernzugriff (Handy)">Fernzugriff (Handy)</span></button>
     </details>
 
     <!-- Wissen: was Nova kann und sich merkt (einklappbar) -->
     <details class="sb-section sb-group" id="grp-wissen" open>
-      <summary class="sb-heading" data-i18n="Wissen">Wissen</summary>
+      <summary class="sb-heading"><span data-icon="book"></span><span data-i18n="Wissen">Wissen</span></summary>
       <button class="sb-btn" type="button" data-cmd="/gedaechtnis"><span data-icon="book"></span><span data-i18n="Gedächtnis">Gedächtnis</span></button>
       <button class="sb-btn" type="button" data-cmd="/zeitkapsel" title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag" data-i18n-title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag"><span data-icon="history"></span><span data-i18n="Zeitkapsel">Zeitkapsel</span></button>
       <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span><span data-i18n="Skills">Skills</span></button>

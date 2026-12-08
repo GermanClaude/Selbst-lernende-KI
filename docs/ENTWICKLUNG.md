@@ -16,6 +16,16 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Oberflaeche aufgeraeumt: Seitenleiste in Gruppen (Owner-Wunsch "strukturierter, nicht ewig scrollen") - v1.151.0:**
+  Reiner Frontend-Umbau (index.html, app.css, app.js), kein Python/server.py. Die ueberfuellte Gruppe
+  "Werkzeuge & Modi" (~21 Knoepfe) in 5 <details class="sb-group">-Gruppen aufgeteilt: grp-modi (offen),
+  grp-komm / grp-sicher / grp-kreativ / grp-system (zu). Jede summary.sb-heading bekam ein data-icon
+  (sparkles/mail/shield/music/sliders; dazu book fuer grp-wissen, chat fuer grp-gespr). CSS:
+  .sb-group > summary.sb-heading .ic (14px, text-3). app.js: Gruppen merken auf/zu in localStorage
+  (Key 'ki-grp-'+id -> auf/zu; Allowlist-Test test_oberflaeche angepasst). Knoepfe unveraendert (data-werkzeug/
+  data-cmd), Funktion bleibt; Themes bleiben (alles ueber CSS-Variablen/Klassen). VISUELL GEPRUEFT: echtes
+  index.html+app.css im Browser (Dark + Retro2000), Gruppen/Icons/Zuklappen sauber. Tests: test_oberflaeche/
+  test_panels gruen. Kein JS-Dep auf die Gruppen-IDs (vorher geprueft).
 - **Einkaeufer-Ausbau: Angebote aus Websuche-Text ziehen + ordnen - v1.150.0:**
   preisvergleich.angebote_aus_text(text): Links (_LINK) und Preise (_PREIS) im Text finden, jeden Preis mit
   dem zuletzt DAVOR genannten Shop paaren (Listen: Shop vor Preis; Fallback erster danach), dedup (domain,
