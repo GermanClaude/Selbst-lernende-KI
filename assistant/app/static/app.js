@@ -9212,12 +9212,16 @@
     if (!jv.open) return;
     clearTimeout(jv.subsTimer);
     subsEl.classList.remove('fading');
-    for (const l of [...subsEl.children]) {
-      if (l.classList.contains('out')) continue;
-      if (l.classList.contains('prev')) {
-        l.classList.add('out');
-        setTimeout(() => l.remove(), 420);
-      } else l.classList.add('prev');
+    // Ohne Stimme (kein Ton) mehrere Saetze lesbar stehen lassen, damit man mitlesen kann -
+    // sonst sieht man immer nur den juengsten Satz. Mit Stimme bleibt es beim bisherigen 1 Satz.
+    const behalten = tts.noVoice ? 2 : 1;        // so viele aeltere (prev) Zeilen bleiben zusaetzlich
+    subsEl.classList.toggle('reading', !!tts.noVoice);
+    const cur = subsEl.querySelector('.jv-line:not(.prev):not(.out)');
+    if (cur) cur.classList.add('prev');
+    const prevs = [...subsEl.querySelectorAll('.jv-line.prev:not(.out)')];
+    for (const l of prevs.slice(0, Math.max(0, prevs.length - behalten))) {
+      l.classList.add('out');
+      setTimeout(() => l.remove(), 420);
     }
     subsEl.append(h('p', 'jv-line', text));
     jvEl.classList.add('has-subs');

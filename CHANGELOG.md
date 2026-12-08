@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.141.0 – 2026-12-08
+
+- **Sprachmodus ohne Ton: jetzt mehrere Sätze gleichzeitig mitlesen, nicht nur einen.** Wenn im Sprachmodus **keine Stimme** verfügbar ist (dann zeigt Nova den Text als Untertitel), war bisher immer nur **ein** Satz groß zu sehen – der vorige wurde winzig und grau, alles davor weg. Das war das „**zeigt viel zu wenig Text an**". Jetzt bleiben im ton-losen Fall die **letzten drei Sätze gut lesbar stehen** (der neueste am größten, die älteren etwas kleiner darüber) – wie eine kleine mitlaufende Mitschrift. Zusammen mit der ruhigeren Geschwindigkeit aus 1.140.0 kann man jetzt in Ruhe mitlesen, statt jedem Satz hinterherzuhetzen. Sobald die Stimme wieder läuft, bleibt es beim gewohnten Satz-im-Sprechtakt. (Am Browser in verschiedenen Fenstergrößen geprüft, damit nichts überläuft.)
+
 ## 1.140.0 – 2026-12-08
 
 - **Vorlesen & Sprachmodus: wenn kein Ton kommt, sagt Nova jetzt WARUM – statt einfach stumm zu bleiben.** Bisher konnte es passieren, dass die **Vorlesefunktion** und der **Sprachmodus** gar nichts zu hören gaben, ohne jeden Hinweis. Ursache war ein stiller Fehler: Die kostenlose Computerstimme (pyttsx3/SAPI) meldete „bin bereit", **bevor** sie im Hintergrund wirklich gestartet war – scheiterte der Start dann (z. B. weil Windows keine Sprachstimme installiert hat), bekam man nur **Stille, keine Meldung**. Jetzt wartet Nova kurz, bis die Stimme **wirklich** läuft, und wenn nicht, sagt sie **in Klartext, woran es liegt** und was zu tun ist (in Windows unter *Einstellungen › Zeit und Sprache › Sprache* eine Stimme installieren und die Lautstärke/Audioausgabe prüfen – oder eine realistische Stimme einrichten). Das gilt für den **Vorlesen-Schalter**, den Befehl **`/stimme test`** (sagt jetzt ehrlich „hörst du mich?" bzw. nennt den Grund) und den Sprachmodus.

@@ -33,8 +33,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Ohne Stimme zeigt der Sprachmodus den Text als Untertitel (app.js `ttsPump`, Modi 'show'/'follow'). 'follow' war
   `clamp(len*65, 900, 8000)` ms, 'show' gar nicht gedrosselt (blitzte durch). Fix: beide Modi lassen jetzt Lesezeit
   `clamp(len*80, 2200, 10000)` ms (eigene/lokale Zwischentexte bleiben sofort sichtbar). Greift NUR im Ton-losen Fall;
-  bei funktionierender Stimme ('speak') steuert weiter das echte Sprechtempo. OFFEN/RUECKFRAGE: ob der Owner "zu wenig
-  Text" im Sprachmodus-Overlay ODER im normalen Chat meint - Fix zielt auf das Overlay.
+  bei funktionierender Stimme ('speak') steuert weiter das echte Sprechtempo.
+- **Sprachmodus-Untertitel: mehrere Saetze mitlesen (Owner bestaetigt "zu wenig Text" = Sprachmodus-Overlay) - v1.141.0:**
+  Der Owner hat bestaetigt: die Beschwerde betrifft das Sprachmodus-Overlay, nicht den normalen Chat. Bisher zeigte
+  `showSub` (app.js) nur den juengsten Satz gross + einen winzigen grauen prev; alles davor wurde `.out`. Fix: bei
+  `tts.noVoice` behaelt showSub jetzt die letzten 3 Saetze (behalten=2 prev + current), sonst wie bisher 1. Dazu CSS
+  `.jv-subs.reading .jv-line.prev` (app.css): prev-Zeilen groesser/heller/lesbar (clamp(17..24px), text-2, 3 Zeilen).
+  Gatet an `tts.noVoice` -> bei funktionierender Stimme unveraendert. VISUELL GEPRUEFT: Harness (scratchpad) ueber
+  lokalen http-Server im eingebauten Browser, Desktop 1000px + Mobil 390px, mit Orb+Footer+has-subs -> passt ohne
+  Ueberlauf (3 Saetze, neuester am groessten). Keine Python-Tests (reine Browser-UI).
 - **Einkaeufer-Kern (Backlog "Einkaeufer"/Preisvergleichs-Crawler) - v1.139.0:** assistant/preisvergleich.py
   (rein/testbar) + Werkzeug 'preisvergleich' (tools/preisvergleich_tool.py). preise_finden (Betrag+Waehrung
   aus Text, dt./engl. Zahlformate, guenstigster zuerst), shop_vertrauen (Heuristik: heikle TLD, Punycode,

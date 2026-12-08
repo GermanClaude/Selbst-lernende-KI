@@ -230,10 +230,12 @@ Legende:
   `VoiceOutput` wartet darauf und nennt den Grund; Vorlesen-Schalter + `/stimme test` melden ihn mit
   Windows-Hinweis (voice.py, controller.py, cli.py). (2) Untertitel-Lesezeit erhöht (app.js ttsPump, 'show'+
   'follow': clamp(len*80,2200,10000) ms, nur im ton-losen Fall). Tests: test_voice.py (3 neu).
-  OFFEN/RÜCKFRAGE AN OWNER: (a) Kommt bei DIR auch per `/stimme test` kein Ton? Dann nennt Nova jetzt den Grund -
+  NACHTRAG v1.141.0 (2026-12-08): Owner bestätigt "zu wenig Text" = SPRACHMODUS-Overlay (nicht normaler Chat).
+  Zusatz-Fix: showSub zeigt ohne Stimme jetzt die letzten DREI Sätze lesbar (vorher nur 1 groß + 1 winzig);
+  CSS `.jv-subs.reading`. Visuell im eingebauten Browser geprüft (Desktop+Mobil, passt ohne Überlauf).
+  OFFEN/RÜCKFRAGE AN OWNER (Audio): Kommt bei DIR auch per `/stimme test` kein Ton? Dann nennt Nova jetzt den Grund -
   bitte den Text melden (Windows-Stimme installiert? Lautstärke/Audiogerät?). Ein Fehlen des Audiogeräts kann
-  pyttsx3 NICHT melden - bleibt dann stumm trotz "bereit". (b) "Zu wenig Text" - meinst du das Sprachmodus-Overlay
-  (dort gefixt) ODER das normale Chatfenster? Fix zielt aufs Overlay. Erreicht dich erst per signiertem Release.
+  pyttsx3 NICHT melden - bleibt dann stumm trotz "bereit". Erreicht dich erst per signiertem Release.
 - Auftrag 14 - eigene Vollseiten: KI-Werkstatt, Geteilte Werkzeuge, Wächter, Proben-Modus, Musik,
   Aufnahme/Transkription (Play/Stop + speichern), Einstellungen, Aktivität als echte Seiten statt
   Seitenreiter. (Ausnahme "blank Ei Düsseldorf" - siehe unten, NICHT bauen.)

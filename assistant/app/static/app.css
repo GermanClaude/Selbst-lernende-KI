@@ -2483,6 +2483,14 @@ body.show-an { scroll-padding-top: 120px; }
 .jv-line.cut { color: var(--jv-text-3); }
 .jv-line.cut::after { content: " …"; }
 .jv-subs.fading .jv-line { opacity: 0; transition-duration: .35s; }
+/* Lesemodus: kommt kein Ton, bleiben mehrere Saetze lesbar stehen (statt nur der juengste winzig/grau),
+   damit man mitlesen kann. Der neueste Satz bleibt am groessten, die aelteren gut lesbar darueber. */
+.jv-subs.reading { gap: 10px; }
+.jv-subs.reading .jv-line.prev {
+  font-size: calc(clamp(17px, min(2vw, 3vh), 24px) * var(--font-scale));
+  font-weight: 550; color: var(--jv-text-2); -webkit-line-clamp: 3; opacity: 1;
+  animation: none;
+}
 
 .jv-foot {
   position: relative; z-index: 2; flex: none;
