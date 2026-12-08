@@ -13,7 +13,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
-               nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool)
+               nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -79,6 +79,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     scam_tool.register(registry)        # Sicherheitsbeauftragter: Nachricht auf Betrug/Phishing pruefen (nur warnen)
     mail_tool.register(registry)        # Mail schreiben/senden + Werbung aufraeumen (per Chat, nur nach Bestaetigung)
     berater_tool.register(registry)     # Berater: Optionen gewichtet vergleichen (Entscheidungshilfe, rechnet nur)
+    passwort_tool.register(registry)    # Passwort-Staerke pruefen + starke Passwoerter erzeugen (sicherer Zufall)
     return registry
 
 

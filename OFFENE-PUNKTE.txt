@@ -160,6 +160,9 @@ Legende:
   (Ausfüll-Schicht, bei mehreren -> Rückfrage). Werkzeug 'zugang': Aktion 'passend' (url) und 'einloggen'
   jetzt auch per 'url' (die App tippt Benutzer+Passwort, KI sieht das Passwort nie). Test: test_tresor.py (8 neu).
   (Tresor + Eintippen via tippe_login/windows_steuerung gab es schon.)
+  [ERGÄNZT 2026-12-08 - v1.148.0] Neues Werkzeug 'passwort' (assistant/passwort.py): Passwort-Stärke prüfen
+  (schwach..sehr_stark, Gründe/Tipps) und starke Passwörter mit sicherem Zufall (secrets) erzeugen. Trägt
+  nichts ein/loggt nichts an - zeigt nur; speichern -> Tresor. Test: test_passwort.py (11).
   OFFEN: aktives "Passwort speichern?"-Angebot beim Login (Browser-Mitschnitt - GUI/Browser-Integration);
   Bank-/Zahlungsdaten bewusst weiterhin NICHT im Tresor.
 - [TEILWEISE 2026-12-06 - v1.115.0] Datei-Reparatur-Werkzeug: Beschädigte Dateien (txt/exe/Bilder/Videos)

@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Passwort-Werkzeug: Staerke pruefen + sicher erzeugen - v1.148.0:**
+  assistant/passwort.py (rein/testbar) + Werkzeug 'passwort' (tools/passwort_tool.py). staerke(pw):
+  Entropie ~ laenge*log2(pool je Zeichenklassen) -> Bits; Strafen fuer haeufige/geleakte (kleine Liste
+  _HAEUFIG), Teiltreffer, Kurz (<8/<12), 1 Klasse, Wiederholung (.)\1\1, Folge (_hat_folge: Alphabet/
+  Ziffern/Tastaturreihen vor+rueck), Jahreszahl; score 0-100 -> schwach/mittel/stark/sehr_stark + Gruende/
+  Tipps. erzeugen(laenge8-128, sonderzeichen/zahlen/grossbuchstaben, anzahl1-10): secrets (nicht random),
+  je gewaehlte Klasse >=1 garantiert, Fisher-Yates-Mischen via secrets.randbelow. SICHERHEIT: traegt nichts
+  ein, loggt sich nirgends an - zeigt nur. Passwort gehoert danach in den Tresor ('zugang'). Tests:
+  tests/test_passwort.py (11). Ergaenzt den vorhandenen Tresor (Baustein Sicherheitsbeauftragter/Berater).
 - **Berater/Entscheidungshilfe (Baustein "Berater: Kauf-/Entscheidungsberatung") - v1.147.0:**
   assistant/berater.py (rein/testbar) + Werkzeug 'entscheidung' (tools/berater_tool.py). entscheiden(optionen,
   kriterien) = gewichtete Nutzwertanalyse: je Kriterium Min-Max-Normierung (gleich -> 0.5 neutral),

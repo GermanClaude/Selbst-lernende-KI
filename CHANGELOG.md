@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.148.0 – 2026-12-08
+
+- **Neues Passwort-Werkzeug: Nova prüft, wie sicher ein Passwort ist – und erzeugt dir auf Wunsch ein richtig starkes.** Sag z. B. „wie sicher ist *Sommer2024*?" → Nova sagt dir die **Stärke** (schwach/mittel/stark/sehr stark, mit Punktzahl und geschätzter Entropie) und **woran es hakt** („steht auf Listen häufiger Passwörter", „enthält eine Jahreszahl/Tastaturfolge", „zu kurz"…) plus Tipps. Oder „**erzeuge mir ein starkes Passwort**" → Nova würfelt eins mit **kryptografisch sicherem Zufall** (Länge und Zeichenarten einstellbar, auch mehrere auf einmal). **Wichtig und bewusst:** Das Werkzeug **trägt nirgends etwas ein und loggt sich nirgends an** – es zeigt dir nur die Einschätzung bzw. das neue Passwort; **speichern** tust du es selbst (am besten im **Tresor**, `/zugang`), und benutze es nur für ein Konto. Die Stärke-Einschätzung ist eine Hilfe, keine Garantie.
+
 ## 1.147.0 – 2026-12-08
 
 - **Neue Entscheidungshilfe: Nova wägt mehrere Optionen für dich ab und schlägt die beste vor.** Erster Baustein des „Berater"-Charakters: das Werkzeug **`entscheidung`**. Du nennst Nova deine Optionen und worauf es dir ankommt (die Kriterien, gern mit **Gewichtung**), und sie rechnet eine faire **Punktzahl 0–100** aus und sagt dir, welche vorn liegt – und **warum**. Beispiel: „Ich schwanke zwischen Laptop A (1200 €, 8 h Akku) und B (900 €, 6 h) – Preis ist mir am wichtigsten." → Nova vergleicht und empfiehlt. Jedes Kriterium wird fair umgerechnet (bei **Preis** zählt *weniger* als besser, beim **Akku** *mehr*), und du bestimmst, was wie schwer wiegt. Bewusst **nur eine Rechenhilfe**: die Kriterien und Gewichte gibst du vor, die Entscheidung triffst du selbst – es wird nichts gekauft und nichts im Netz abgefragt.
