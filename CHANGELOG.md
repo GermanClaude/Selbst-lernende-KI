@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.144.0 – 2026-12-08
+
+- **Im Mail-Client siehst du die Betrugs-Warnung jetzt direkt – mit farbigem Abzeichen und Warn-Banner.** Die automatische Phishing-Prüfung aus 1.143.0 wird jetzt im **Mail-Panel sichtbar**: In der **Nachrichtenliste** bekommt eine verdächtige Mail ein farbiges Abzeichen – **rot „⚠ Phishing"** (klare Warnung) oder **gelb „⚠ Verdächtig"** – samt passender farbiger Markierung am Rand. Zusätzlich werden **„Wichtig"** und **„Werbung"** als Abzeichen angezeigt (die Einschätzung gab es schon, jetzt sieht man sie). **Öffnest** du eine verdächtige Mail, steht ganz oben ein deutliches **Warn-Banner** mit der Einstufung, den **konkreten Gründen** („fragt nach deinem Passwort", „Zeitdruck/Drohung" …), **Tipps** und den **auffälligen Links** – erst darunter die eigentliche Nachricht. Alles bleibt **nur ein Hinweis**: es wird nichts geklickt, geöffnet, verschoben oder gelöscht, keine Garantie.
+
 ## 1.143.0 – 2026-12-08
 
 - **Deine Mails werden jetzt automatisch vor Betrug/Phishing gewarnt – ohne dass du extra fragen musst.** Der neue Betrugs-Warner aus 1.142.0 läuft ab sofort **von selbst** über deine E-Mails: Schon in der **Nachrichtenliste** bekommt eine verdächtige Mail eine Vorwarnung (anhand von Betreff und Absender), und beim **Öffnen** prüft Nova den **ganzen Text** und nennt dir die konkreten Gründe und Tipps (z. B. „fragt nach deinem Passwort", „Link führt auf eine auffällige Adresse", „Zahlung per Gutscheinkarte – fast immer Betrug"). So siehst du die Warnung genau dann, wenn du die Mail liest. Bewusst **nur eine Warnung**: es wird **nichts** angeklickt, geöffnet, verschoben oder gelöscht, und es ist **keine Garantie** – die Entscheidung bleibt bei dir. (Ergänzt die schon vorhandene Einmalcode-Schutzgrenze bei Mails.)

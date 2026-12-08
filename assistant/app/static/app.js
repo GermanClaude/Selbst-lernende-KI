@@ -2370,11 +2370,36 @@
     function renderMail(body) {
       const s = sektion(body, 'Mail-Client');
       absatz(s, 'Lies deine echten Postfächer direkt in Nova – mehrere Konten, per App-Passwort. In dieser '
-        + 'Stufe wird nur gelesen: nichts wird gelöscht, verschoben, als gelesen markiert oder gesendet.');
+        + 'Stufe wird nur gelesen: nichts wird gelöscht, verschoben, als gelesen markiert oder gesendet. '
+        + 'Nova warnt dich automatisch, wenn eine Mail nach Betrug oder Phishing aussieht – nur ein Hinweis, '
+        + 'keine Garantie.');
       const box = h('div', 'mc-box'); box.textContent = 'Lade …'; s.appendChild(box);
       function mcInput(ph, typ) { const i = h('input', 'input'); i.type = typ || 'text'; i.placeholder = ph || ''; return i; }
       function mcZeile(label, el) {
         const z = h('div', 'mc-zeile'); z.appendChild(h('span', 'mc-ft', label)); z.appendChild(el); return z;
+      }
+      function badge(text, cls) { const b = h('span', cls); b.textContent = text; return b; }
+      function scamBanner(parent, r) {
+        const warn = r.scam === 'warnung';
+        const b = h('div', 'mc-scamban ' + (warn ? 'warnung' : 'verdacht'));
+        const t = h('div', 'mc-sbtitle'); t.appendChild(icon('shield'));
+        t.appendChild(document.createTextNode(warn ? ' Vorsicht – sieht nach Betrug/Phishing aus'
+          : ' Sieht verdächtig aus'));
+        b.appendChild(t);
+        const d = r.scam_details || {};
+        if (d.rat) b.appendChild(h('div', 'mc-sbrat', d.rat));
+        const liste = (kopf, eintraege) => {
+          if (!eintraege || !eintraege.length) return;
+          b.appendChild(h('div', 'mc-sbhead', kopf));
+          const ul = h('div', 'mc-sblist');
+          for (const e of eintraege) ul.appendChild(h('div', 'mc-sbitem', '• ' + e));
+          b.appendChild(ul);
+        };
+        liste('Warum:', (d.signale || []).map(x => x.erklaerung).filter(Boolean));
+        liste('Tipps:', d.tipps || []);
+        const heikle = (d.links || []).filter(l => l.stufe === 'vorsicht').map(l => l.domain);
+        liste('Auffällige Links:', heikle);
+        parent.appendChild(b);
       }
       async function laden(z) {
         const r = z || await getJson('/api/mail');
@@ -2418,14 +2443,23 @@
         const ms = r.nachrichten || [];
         if (!ms.length) { absatz(ziel, 'Keine Nachrichten im Posteingang.'); return; }
         for (const m of ms) {
-          const row = h('div', 'mc-mail' + (m.gelesen ? '' : ' neu'));
+          let cls = 'mc-mail' + (m.gelesen ? '' : ' neu');
+          if (m.scam === 'warnung') cls += ' scam-warnung';
+          else if (m.scam === 'verdaechtig') cls += ' scam-verdacht';
+          const row = h('div', cls);
           const l = h('div', 'mc-mleft');
           l.appendChild(h('div', 'mc-mvon', m.von || '?'));
           l.appendChild(h('div', 'mc-mbetr', m.betreff || ''));
           row.appendChild(l);
           const rr = h('div', 'mc-mright');
           rr.appendChild(h('div', 'mc-mdat', m.datum || ''));
-          if (m.otp) { const chip = h('span', 'mc-otp'); chip.textContent = 'Code ' + m.otp; rr.appendChild(chip); }
+          const chips = h('div', 'mc-badge-row');
+          if (m.scam === 'warnung') chips.appendChild(badge('⚠ Phishing', 'mc-scam warnung'));
+          else if (m.scam === 'verdaechtig') chips.appendChild(badge('⚠ Verdächtig', 'mc-scam verdacht'));
+          if (m.wichtig) chips.appendChild(badge('Wichtig', 'mc-flag wichtig'));
+          if (m.werbung) chips.appendChild(badge('Werbung', 'mc-flag werbung'));
+          if (m.otp) { const chip = h('span', 'mc-otp'); chip.textContent = 'Code ' + m.otp; chips.appendChild(chip); }
+          if (chips.childElementCount) rr.appendChild(chips);
           row.appendChild(rr);
           row.addEventListener('click', () => lesen(c, k, m));
           ziel.appendChild(row);
@@ -2438,6 +2472,7 @@
         ziel.replaceChildren();
         knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
         if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
+        if (r.scam) scamBanner(ziel, r);
         const kopf = h('div', 'mc-vkopf');
         kopf.appendChild(h('div', 'mc-vbetr', r.betreff || ''));
         kopf.appendChild(h('div', 'mc-vmeta', 'Von: ' + (r.von || '?')));

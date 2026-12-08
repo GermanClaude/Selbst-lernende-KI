@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail-Panel zeigt die Scam-Warnung (Owner-Wahl "Mail-Panel bauen") - v1.144.0:**
+  Reiner Frontend-Ausbau (app.js renderMail + app.css), kein Python. Das vorhandene Mail-Panel (Liste/Lesen)
+  zeigt jetzt die Flags: Liste -> farbiges Abzeichen "⚠ Phishing" (rot, m.scam=='warnung') / "⚠ Verdächtig"
+  (gelb, 'verdaechtig') + Rand-Markierung (.mc-mail.scam-warnung/.scam-verdacht), dazu "Wichtig"/"Werbung"
+  (m.wichtig/m.werbung, Daten waren schon da). Lesen -> Warn-Banner (.mc-scamban) ganz oben mit rat + Gruende
+  (scam_details.signale) + Tipps + auffaellige Links, davor der bestehende OTP-Chip. CSS mit color-mix (im
+  Projekt schon genutzt). Datenweg: /api/mail -> self._json(ctl.mail_*) reicht scam/scam_details 1:1 durch.
+  VISUELL GEPRUEFT: Harness im eingebauten Browser (Panelbreite ~400px), Abzeichen+Banner sauber, kein Ueberlauf.
+  app.js-Syntax ok (laedt fehlerfrei bis zum DOM-Zugriff), Statik-Tests gruen (test_panels/test_oberflaeche u.a.,
+  220). OFFEN (eigener Schritt): Verfassen-Fenster + "Werbung aufraeumen"-Knopf (Stufe-2-Aktionen senden/loeschen,
+  controller.mail_entwurf/mail_senden/mail_aufraeumen stehen bereit).
 - **Scam-Vorwarnung automatisch im Mail-Fluss (Owner-Wahl "Auto-Check auf Mails") - v1.143.0:**
   controller.mail_nachrichten + mail_nachricht rufen jetzt scam_warnung.pruefe auf (parallel zur schon
   vorhandenen otp-Anreicherung). Liste: pruefe(betreff + " " + von) -> m["scam"] = stufe, nur wenn != ok
