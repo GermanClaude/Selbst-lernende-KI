@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.150.0 – 2026-12-08
+
+- **Einkäufer macht jetzt aus deiner Websuche direkt eine fertige, geprüfte Empfehlung.** Bisher konnte Nova Preise und Shop-Warnsignale einzeln prüfen; neu zieht sie aus den **Treffern einer Websuche** in einem Schritt die **Angebote** heraus (welcher Shop, welcher Preis) und **ordnet sie gleich**: seriöser wirkende Shops und günstigerer Preis zuerst, auffällige Adressen (verdächtige Endungen, Lock-Namen, nachgemachte Marken) nach hinten. Du sagst z. B. „such das günstigste Angebot für *XY*", Nova sucht mit ihrer Websuche und lässt die Treffer durch den neuen Schritt **`finden`** laufen – heraus kommt eine Liste „am günstigsten bei …, aber Vorsicht bei …". Weiterhin bewusst **nur eine Einschätzung**: Nova kauft nichts, und es gibt **keine Garantie/keine Haftung bei Betrug** – prüfen (Impressum/Bewertungen) und kaufen tust du selbst. (Der große eigene Einkäufer mit automatischem Durchsuchen des ganzen Netzes bleibt ein späterer Schritt.)
+
 ## 1.149.0 – 2026-12-08
 
 - **Neuer Lern-Modus: Nova fragt dich mit Karteikarten ab und wiederholt klug (Lehrer).** Du gibst Nova Lernstoff als Frage/Antwort (z. B. Vokabeln, Prüfungsfragen – auch aus eingescanntem Material), und sie legt dir einen **Lernstapel** an und **fragt dich ab**. Dabei merkt sie sich, was sitzt: Mit dem bewährten **Leitner-System** kommen Karten, die du **richtig** hast, in immer **größeren Abständen** wieder (1 → 3 → 7 → 16 → 35 Tage), und Karten, die du **falsch** hast, gleich wieder – so übst du gezielt das, was noch wackelt. Befehle im Chat: Stapel anlegen, abfragen, Fortschritt ansehen, mehrere Stapel verwalten. Alles bleibt **lokal auf deinem PC**, kein Netz; einen Stapel löscht Nova nur nach Rückfrage.

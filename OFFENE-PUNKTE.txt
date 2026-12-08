@@ -229,8 +229,11 @@ Legende:
       [KERN DA 2026-12-08 - v1.139.0] Werkzeug 'preisvergleich' (assistant/preisvergleich.py): Preise aus
       Text ziehen (dt./engl. Zahlformate), Shop-Adresse auf Warnsignale prüfen (Heuristik, keine Garantie),
       Angebote ordnen (seriöser + günstiger zuerst). NUR auswerten - kein Netz, kein Kauf, keine Haftung;
-      die Websuche macht Nova mit web_suche. Test: test_preisvergleich.py. OFFEN (groß, SPÄTER): die eigene
-      Einkäufer-Seite + Web-weite Suche/Crawler über das ganze Netz, echter Scam-Seiten-Abgleich.
+      die Websuche macht Nova mit web_suche. Test: test_preisvergleich.py.
+      [AUSBAU 2026-12-08 - v1.150.0] aktion 'finden' + angebote_aus_text: aus Websuche-Treffer-Text die
+      Angebote (Shop+Preis) ziehen und gleich ordnen (seriöser+günstiger zuerst). Die KI sucht mit web_suche
+      und gibt die Treffer als Text. Test: test_preisvergleich.py (4 neu). OFFEN (groß, SPÄTER): die eigene
+      Einkäufer-Seite (GUI, braucht server.py) + automatisches Web-weites Crawlen + echte Scam-Seiten-DB.
 - Externe Projekte einbauen: REA (Reverse Engineering), Shannon (Pentester), Open Outreach.
   [OWNER-ZUERST] Erst nur für dich bauen und testen; über öffentlich entscheiden wir danach (Sorge,
   dass Shannon/REA öffentlich das Reverse-Engineering von Nova erleichtern).

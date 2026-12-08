@@ -147,6 +147,57 @@ def shop_vertrauen(url: str) -> dict:
     return {"domain": domain, "stufe": stufe, "gruende": gruende}
 
 
+# ------------------------------------------------------------------ Angebote aus einem Text ziehen
+# Link im Text (mit Schema/www oder nackte domain.tld) - fuer die Paarung Preis <-> Shop.
+_LINK = re.compile(
+    r"(?:https?://|www\.)[^\s<>\"')\]]+"
+    r"|(?<![\w@./-])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s<>\"')\]]*)?",
+    re.IGNORECASE,
+)
+
+
+def angebote_aus_text(text: str, limit: int = 20) -> list[dict]:
+    """Aus einem Text (z.B. Websuche-Treffer) Angebote ziehen: jeden Preis mit dem im Text am naechsten
+    stehenden Shop (Domain/URL) paaren. Rueckgabe: [{url, domain, preis, waehrung, roh}], guenstigster
+    zuerst. Heuristik - die eigentliche Suche macht die KI (web_suche); hier wird nur ausgewertet."""
+    roh = str(text or "")
+    links = []  # (position, domain, roh_url)
+    gesehen_pos: set[int] = set()
+    for m in _LINK.finditer(roh):
+        url = m.group(0).rstrip(".,!?;:)")
+        dom = _domain(url)
+        if dom and "." in dom and m.start() not in gesehen_pos:
+            links.append((m.start(), dom, url))
+            gesehen_pos.add(m.start())
+
+    angebote: list[dict] = []
+    gesehen: set[tuple] = set()
+    for m in _PREIS.finditer(roh):
+        if not (m.group("v") or m.group("n")):
+            continue
+        wert = _zahl(m.group("zahl"))
+        if wert is None:
+            continue
+        waehrung = _waehrung(m)
+        if links:
+            # Der Shop steht in Treffer-Listen VOR seinem Preis -> das zuletzt davor genannte Shop nehmen;
+            # steht keiner davor, das erste danach.
+            davor = [l for l in links if l[0] <= m.start()]
+            _, dom, url = (max(davor, key=lambda l: l[0]) if davor else min(links, key=lambda l: l[0]))
+        else:
+            dom, url = "", ""
+        schluessel = (dom, round(wert, 2), waehrung)
+        if schluessel in gesehen:
+            continue
+        gesehen.add(schluessel)
+        angebote.append({"url": url, "domain": dom, "preis": round(wert, 2),
+                         "waehrung": waehrung, "roh": m.group(0).strip()})
+        if len(angebote) >= limit:
+            break
+    angebote.sort(key=lambda e: e["preis"])
+    return angebote
+
+
 # ------------------------------------------------------------------ Angebote vergleichen
 _RANG = {"gut": 0, "unklar": 1, "vorsicht": 2}
 

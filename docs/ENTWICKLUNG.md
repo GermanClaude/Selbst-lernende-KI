@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Einkaeufer-Ausbau: Angebote aus Websuche-Text ziehen + ordnen - v1.150.0:**
+  preisvergleich.angebote_aus_text(text): Links (_LINK) und Preise (_PREIS) im Text finden, jeden Preis mit
+  dem zuletzt DAVOR genannten Shop paaren (Listen: Shop vor Preis; Fallback erster danach), dedup (domain,
+  preis, waehrung), guenstigster zuerst. Werkzeug 'preisvergleich' neue aktion 'finden': angebote_aus_text ->
+  vergleichen (Trust via shop_vertrauen) -> Rangliste. BUGFIX beim Bauen: erst "naechster Link absolut" -> der
+  Preis landete beim NAECHSTEN Shop statt beim eigenen; jetzt "letzter Shop davor". Tests: test_preisvergleich.py
+  (4 neu, 15 gesamt). OFFEN (gross): echtes web-weites Crawlen/Scam-Seiten-DB - die Suche macht die KI mit
+  web_suche und gibt die Treffer als 'text'.
 - **Lehrer: Lernkarten/Quiz mit Wiederholung - v1.149.0:**
   assistant/lernkarten.py (rein + Persistenz, testbar) + Werkzeug 'lernkarten' (tools/lernkarten_tool.py).
   Die KI liefert Frage/Antwort-Paare; das Modul verwaltet Stapel (data/lernkarten/<slug>.json), fragt

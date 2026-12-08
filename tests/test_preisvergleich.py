@@ -95,3 +95,34 @@ def test_werkzeug_leere_eingaben():
     assert "Keine Preise" in t.run(_ctx(), "preise", text="ohne alles")
     assert "Shop-Adresse" in t.run(_ctx(), "pruefen", url="")
     assert "Keine Angebote" in t.run(_ctx(), "vergleichen", angebote=[])
+
+
+# ------------------------------------------------------------------ Einkaeufer-Ausbau: Angebote aus Text
+def test_angebote_aus_text_paart_shop_und_preis():
+    text = ("Media Markt (mediamarkt.de): iPhone 15 - 849,00 €. "
+            "Amazon (amazon.de): iPhone 15 - 799,00 €. "
+            "cheap-deals.top: iPhone 15 nur 699 €.")
+    ang = P.angebote_aus_text(text)
+    nach_dom = {a["domain"]: a for a in ang}
+    assert nach_dom["mediamarkt.de"]["preis"] == 849.0
+    assert nach_dom["amazon.de"]["preis"] == 799.0
+    assert nach_dom["cheap-deals.top"]["preis"] == 699.0
+    assert [a["preis"] for a in ang] == [699.0, 799.0, 849.0]     # guenstigster zuerst
+
+
+def test_angebote_dann_vergleichen_setzt_serioeses_vorn():
+    text = "guenstig.de: 500 €. cheap-deals.top: 400 €. shop.de: 520 €."
+    rang = P.vergleichen(P.angebote_aus_text(text))
+    empf = next(e for e in rang if e["empfehlung"])
+    assert empf["vertrauen"] == "gut"                              # nicht das billige, aber heikle
+    assert rang[-1]["vertrauen"] == "vorsicht"
+
+
+def test_werkzeug_finden():
+    aus = PreisvergleichTool().run(_ctx(), "finden",
+                                   text="amazon.de: 799,00 €. cheap-deals.top: 699 €.")
+    assert "Vorschlag" in aus and "amazon.de" in aus and "VORSICHT" in aus
+
+
+def test_werkzeug_finden_leer():
+    assert "Keine Angebote" in PreisvergleichTool().run(_ctx(), "finden", text="nur blabla ohne alles")
