@@ -8965,14 +8965,18 @@
       const mode = speakMode(it);
       if (mode === 'wait') return;
       const now = performance.now();
-      const wait = mode === 'speak' ? tts.cooldown - now : mode === 'follow' ? tts.followAt - now : 0;
+      const wait = mode === 'speak' ? tts.cooldown - now
+        : (mode === 'follow' || mode === 'show') ? tts.followAt - now : 0;
       if (wait > 0) { tts.pumpTimer = setTimeout(ttsPump, wait + 5); return; }
       tts.queue.shift();
       if (mode === 'show' || mode === 'follow') {
-        if (mode === 'follow') tts.followAt = now + clamp(it.text.length * 65, 900, 8000);
         showSub(it.text);
         orb.kick(0.8);
         if (!it.local) reportSeq(it);
+        // Lesezeit lassen: ohne Stimme (show) genauso wie beim Mitlesen (follow) jeden Satz lange
+        // genug stehen lassen - sonst blitzt der Text in Sekunden-Abschnitten vorbei, bevor man
+        // ihn gelesen hat. Eigene (lokale) Zwischentexte bleiben sofort sichtbar.
+        if (!it.local) tts.followAt = now + clamp(it.text.length * 80, 2200, 10000);
         continue;
       }
       ttsSpeak(it);

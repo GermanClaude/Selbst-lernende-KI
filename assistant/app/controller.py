@@ -4014,7 +4014,13 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             if value and not self.voice_out.enabled:
                 self.voice_out = VoiceOutput(True, self.config.voice, self.config.stimme_keys)
                 if not self.voice_out.enabled:
-                    self._notice("Vorlesen ist noch nicht eingerichtet - schreib `/sprache einrichten vorlesen`.", "warn")
+                    grund = getattr(self.voice_out, "grund", "") or ""
+                    hinweis = f" ({grund})" if grund else ""
+                    self._notice(
+                        f"Vorlesen konnte nicht starten{hinweis}. Pruefe in Windows unter "
+                        "Einstellungen > Zeit und Sprache > Sprache eine installierte Stimme und die "
+                        "Lautstaerke - oder richte eine realistische Stimme ein: `/sprache einrichten vorlesen`.",
+                        "warn")
             elif not value:
                 self.voice_out.enabled = False
         self._state_changed()

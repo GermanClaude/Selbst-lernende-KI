@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Vorlesen/Sprachmodus: "kein Ton" -> jetzt ehrliche Ursache statt stumm (Owner-Testbefund) - v1.140.0:**
+  Befund: Vorlesefunktion UND Sprachmodus gaben bei manchen Setups gar keinen Ton, ohne Hinweis. Wurzel: pyttsx3
+  `Speaker.available` war bei der Pruefung durch `VoiceOutput` noch True (nur `_importable("pyttsx3")`), die echte
+  `pyttsx3.init()` laeuft aber ASYNC im Hintergrund-Thread (`Speaker._run`); scheitert sie dort (COM/SAPI, keine
+  Windows-Stimme), flippt `available` erst spaeter still auf False -> die Meldung "nicht eingerichtet" feuerte nie,
+  und `speak()`-Fehler wurden nur geloggt. Fix (assistant/voice.py): `Speaker` hat jetzt ein `_startup`-Event +
+  `warte_bereit(timeout)` (wartet bis Start-Versuch durch, gibt ehrliches `available` zurueck) und ein Feld `fehler`
+  (Grund). `VoiceOutput.__init__` wartet darauf (2,5 s) bevor es `enabled` entscheidet und traegt `grund` ein.
+  Folgen: controller.py 'vorlesen'-Schalter meldet jetzt den Grund + Windows-Hinweis; cli.py `/stimme test` sagt
+  ehrlich "hoerst du mich?" bzw. nennt den Grund. Rest-Risiko: wenn init OK, aber kein Audiogeraet/zu leise, bleibt
+  es stumm (das kann pyttsx3 nicht melden) - deshalb der Lautstaerke-Hinweis. Tests: tests/test_voice.py
+  (voiceoutput_meldet_grund..., bleibt_an_wenn_bereit, speaker_ohne_pyttsx3_nennt_grund). Reicht Nutzer nur per
+  signiertem Release.
+- **Sprachmodus-Untertitel: Lesezeit statt Sekunden-Takt (Owner-Testbefund "zu wenig Text, abschnittsweise") - v1.140.0:**
+  Ohne Stimme zeigt der Sprachmodus den Text als Untertitel (app.js `ttsPump`, Modi 'show'/'follow'). 'follow' war
+  `clamp(len*65, 900, 8000)` ms, 'show' gar nicht gedrosselt (blitzte durch). Fix: beide Modi lassen jetzt Lesezeit
+  `clamp(len*80, 2200, 10000)` ms (eigene/lokale Zwischentexte bleiben sofort sichtbar). Greift NUR im Ton-losen Fall;
+  bei funktionierender Stimme ('speak') steuert weiter das echte Sprechtempo. OFFEN/RUECKFRAGE: ob der Owner "zu wenig
+  Text" im Sprachmodus-Overlay ODER im normalen Chat meint - Fix zielt auf das Overlay.
 - **Einkaeufer-Kern (Backlog "Einkaeufer"/Preisvergleichs-Crawler) - v1.139.0:** assistant/preisvergleich.py
   (rein/testbar) + Werkzeug 'preisvergleich' (tools/preisvergleich_tool.py). preise_finden (Betrag+Waehrung
   aus Text, dt./engl. Zahlformate, guenstigster zuerst), shop_vertrauen (Heuristik: heikle TLD, Punycode,

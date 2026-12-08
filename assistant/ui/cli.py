@@ -3953,9 +3953,16 @@ class CLI:
                 print(_c("ElevenLabs-Schluessel gespeichert. Stimme umstellen mit: /stimme elevenlabs", GREEN))
             return
         if sub in ("test", "probe"):
-            VoiceOutput(True, self.config.voice, self.config.stimme_keys).speak(
-                "Hallo, so klinge ich mit dieser Stimme.")
-            print(_c("Test gesprochen (wenn die Stimme eingerichtet ist).", GREY))
+            vo = VoiceOutput(True, self.config.voice, self.config.stimme_keys)
+            if not vo.enabled:
+                grund = getattr(vo, "grund", "") or "keine Sprachstimme gefunden"
+                print(_c(f"Die Stimme spricht nicht: {grund}. Pruefe in Windows unter "
+                         "Einstellungen > Zeit und Sprache > Sprache eine installierte Stimme und die "
+                         "Audioausgabe/Lautstaerke.", YELLOW))
+                return
+            vo.speak("Hallo, so klinge ich mit dieser Stimme.")
+            print(_c("Test gesprochen - hoerst du mich? Wenn nicht, pruefe Lautstaerke und "
+                     "Audioausgabe von Windows.", GREY))
             return
         if sub in ("kokoro", "koko", "piper", "lokal") and args[1:2] and args[1].lower() in ("installieren", "einrichten", "laden"):
             groesse = {"kokoro": "~330 MB", "koko": "~330 MB", "piper": "~60 MB"}.get(sub, "~1,0 GB")

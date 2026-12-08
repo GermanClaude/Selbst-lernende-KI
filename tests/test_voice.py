@@ -145,3 +145,52 @@ def test_google_offline_gives_clear_error(monkeypatch):
 def test_setup_installs_what_is_configured():
     assert voice.VoiceCapture(VoiceSettings()).packages() == ["sounddevice", "SpeechRecognition"]
     assert voice.VoiceCapture(VoiceSettings(erkennung="whisper")).packages() == ["sounddevice", "faster-whisper"]
+
+
+# ---- Vorlesen: ehrlich melden, WARUM kein Ton kommt (statt stumm nichts) ---------------------
+def test_voiceoutput_meldet_grund_wenn_stimme_nicht_startet(monkeypatch):
+    """Die freie Computerstimme meldet 'available' erst, nachdem ihr Hintergrund-Thread pyttsx3
+    gestartet hat. VoiceOutput muss darauf warten und, wenn sie nicht spricht, einen Grund nennen -
+    sonst hoert der Nutzer stumm nichts, ohne jeden Hinweis (genau der gemeldete Fehler)."""
+
+    class _Stumm:
+        available = False
+        fehler = "Computerstimme (SAPI) startet nicht: boom"
+
+        def warte_bereit(self, timeout=2.0):
+            return self.available
+
+    monkeypatch.setattr(voice, "build_speaker", lambda *a, **k: _Stumm())
+    vo = voice.VoiceOutput(True, VoiceSettings(), {})
+    assert vo.enabled is False
+    assert "SAPI" in vo.grund
+
+
+def test_voiceoutput_bleibt_an_wenn_stimme_bereit(monkeypatch):
+    class _Spricht:
+        available = True
+        fehler = ""
+
+        def __init__(self):
+            self.gesprochen = []
+
+        def warte_bereit(self, timeout=2.0):
+            return True
+
+        def speak(self, text):
+            self.gesprochen.append(text)
+
+    spk = _Spricht()
+    monkeypatch.setattr(voice, "build_speaker", lambda *a, **k: spk)
+    vo = voice.VoiceOutput(True, VoiceSettings(), {})
+    assert vo.enabled is True and vo.grund == ""
+    vo.speak("hallo")
+    assert spk.gesprochen == ["hallo"]
+
+
+def test_speaker_ohne_pyttsx3_nennt_grund(monkeypatch):
+    monkeypatch.setattr(voice, "_importable", lambda name: False)
+    spk = voice.Speaker("de")
+    assert spk.available is False
+    assert spk.warte_bereit(0.1) is False     # blockiert nicht und sagt ehrlich: nein
+    assert "pyttsx3" in spk.fehler

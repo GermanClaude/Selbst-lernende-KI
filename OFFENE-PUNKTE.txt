@@ -223,6 +223,17 @@ Legende:
   Erkennung/Computerstimme zurück - nichts ist kaputt. Mögliche Owner-Verbesserungen (nicht gebaut, da keine
   Regression und sensibler Bereich): Wortlaut der "braucht Download"-Hinweise entschärfen; Whisper-Modell im
   Build vorab mitliefern. Siehe .github/workflows/release-exe.yml (Zeilen 67/105-111).
+- [TEILWEISE ERLEDIGT 2026-12-08 - v1.140.0] Owner-Testbefund: Vorlesefunktion UND Sprachmodus gaben gar keinen
+  Ton, ohne Hinweis; außerdem Untertitel im Sprachmodus "zu wenig Text, abschnittsweise" (~3-Sekunden-Takt).
+  GEFIXT: (1) Stiller Fehler behoben - pyttsx3 `Speaker.available` war True, bevor die Engine im Hintergrund
+  wirklich startete; scheiterte sie, blieb es stumm OHNE Meldung. Jetzt `Speaker.warte_bereit()`+`fehler`,
+  `VoiceOutput` wartet darauf und nennt den Grund; Vorlesen-Schalter + `/stimme test` melden ihn mit
+  Windows-Hinweis (voice.py, controller.py, cli.py). (2) Untertitel-Lesezeit erhöht (app.js ttsPump, 'show'+
+  'follow': clamp(len*80,2200,10000) ms, nur im ton-losen Fall). Tests: test_voice.py (3 neu).
+  OFFEN/RÜCKFRAGE AN OWNER: (a) Kommt bei DIR auch per `/stimme test` kein Ton? Dann nennt Nova jetzt den Grund -
+  bitte den Text melden (Windows-Stimme installiert? Lautstärke/Audiogerät?). Ein Fehlen des Audiogeräts kann
+  pyttsx3 NICHT melden - bleibt dann stumm trotz "bereit". (b) "Zu wenig Text" - meinst du das Sprachmodus-Overlay
+  (dort gefixt) ODER das normale Chatfenster? Fix zielt aufs Overlay. Erreicht dich erst per signiertem Release.
 - Auftrag 14 - eigene Vollseiten: KI-Werkstatt, Geteilte Werkzeuge, Wächter, Proben-Modus, Musik,
   Aufnahme/Transkription (Play/Stop + speichern), Einstellungen, Aktivität als echte Seiten statt
   Seitenreiter. (Ausnahme "blank Ei Düsseldorf" - siehe unten, NICHT bauen.)
@@ -346,6 +357,12 @@ Legende:
   [NOTIZ 2026-12-06] Der X-Forwarded-For-Teil hat derzeit FEHLSCHLAGENDE Tests (tests/test_proxy_absender.py:
   die Sperre greift nicht ueber den echten Absender). Liegt in assistant/app/server.py - in dieser
   Arbeitsumgebung nur lesbar, daher nicht geaendert; bitte vom Owner angehen.
+  [NACHTRAG 2026-12-08] Weiterhin rot (per git stash gegen Baseline bestaetigt, NICHT von den Stimm-Fixes
+  verursacht). Vermutung: die 2 roten Tests nehmen an, dass ein Loopback-Client KEIN vertrauenswuerdiger Proxy
+  ist - andere, GRUENE Tests (test_loopback_ist_standardmaessig_vertrauenswuerdig, test_proxy_kette_...) sagen
+  aber, Loopback wird standardmaessig vertraut und X-Forwarded-For dann gelesen. D.h. die 2 Tests widersprechen
+  dem jetzigen Design -> Owner muss entscheiden: ist "Loopback vertraut X-Forwarded-For" so gewollt (dann sind
+  die 2 Tests veraltet) oder ist der Default ein echtes Leck (dann server.py fixen).
   [NOTIZ 2026-12-06 - bekannte rote Tests] Ebenfalls unabhaengig von den heutigen Aenderungen rot (per git
   stash geprueft): tests/test_austausch.py (7 Tests, Update-Neustart/Backup, assistant/updater.py - laufende
   Arbeit, bewusst nicht angefasst).

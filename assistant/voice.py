@@ -31,14 +31,27 @@ class VoiceOutput:
 
     def __init__(self, enabled: bool = False, settings=None, keys: dict | None = None):
         self.enabled = enabled
+        self.grund = ""           # falls die Ausgabe aus bleibt: warum (fuer eine klare Meldung)
         self._speaker = None
         if enabled:
             try:
                 self._speaker = build_speaker(settings or _FreieStimme(), keys)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Sprachausgabe nicht verfuegbar: %s", exc)
+                self.grund = str(exc)
+            # Die freie Computerstimme meldet 'available' erst zuverlaessig, nachdem ihr
+            # Hintergrund-Thread pyttsx3 gestartet hat - kurz darauf warten, sonst gilt sie
+            # faelschlich als bereit und der Nutzer hoert stumm nichts (ohne Hinweis).
+            warte = getattr(self._speaker, "warte_bereit", None)
+            if callable(warte):
+                try:
+                    warte(2.5)
+                except Exception:  # noqa: BLE001
+                    pass
             if not self._speaker or not getattr(self._speaker, "available", False):
                 self.enabled = False
+                if not self.grund:
+                    self.grund = getattr(self._speaker, "fehler", "") or "keine Sprachstimme gefunden"
 
     def stop(self) -> None:
         try:
@@ -504,7 +517,12 @@ class Speaker:
         self._generation = 0    # stop() beginnt eine neue Zaehlung
         self._pending = 0       # eingereiht, noch nicht fertig
         self._lock = threading.Lock()
+        self.fehler = ""                     # warum die Stimme nicht startet (fuer eine klare Meldung)
+        self._startup = threading.Event()    # gesetzt, sobald der Start-Versuch (pyttsx3.init) durch ist
         self.available = _importable("pyttsx3")
+        if not self.available:
+            self.fehler = "pyttsx3 ist nicht installiert"
+            self._startup.set()
         self._thread = threading.Thread(target=self._run, name="vorlesen", daemon=True) if self.available else None
         if self._thread:
             self._thread.start()
@@ -528,7 +546,10 @@ class Speaker:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Vorlesen nicht verfuegbar: %s", exc)
             self.available = False
+            self.fehler = f"Computerstimme (SAPI) startet nicht: {exc}"
+            self._startup.set()
             return
+        self._startup.set()   # Engine laeuft - ab jetzt ist available verlaesslich
         while True:
             item = self._queue.get()
             if item is None:
@@ -567,6 +588,13 @@ class Speaker:
 
     def wait(self, timeout: float | None = None) -> bool:
         return self._idle.wait(timeout)
+
+    def warte_bereit(self, timeout: float = 2.0) -> bool:
+        """Wartet kurz, bis der Start-Versuch der Engine durch ist, und sagt dann ehrlich,
+        ob die Stimme wirklich spricht. Ohne das meldet 'available' faelschlich True, bevor
+        pyttsx3.init() im Hintergrund-Thread fehlschlaegt (haeufige Ursache fuer 'kein Ton')."""
+        self._startup.wait(timeout)
+        return self.available
 
     def stop(self) -> None:
         with self._lock:
