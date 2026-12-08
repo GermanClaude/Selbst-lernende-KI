@@ -94,3 +94,47 @@ def test_tiefer_modus_folgt_fremden_links():
     # tief (breit): ALLE Links werden gefolgt -> fremde Domain wird besucht
     tief = WC.crawle(["https://start.example/"], "Katze", _fetch, max_seiten=10, max_tiefe=2, breit=True)
     assert "https://extern.example/hunde" in tief["besucht"] and tief["breit"] is True
+
+
+# ------------------------------------------------------------------ Dark-Web-Grenze (.onion)
+def test_ist_onion():
+    assert WC.ist_onion("http://abc123def.onion/pfad")
+    assert WC.ist_onion("abc.onion")
+    assert WC.ist_onion("https://sub.shop.onion/")
+    assert not WC.ist_onion("https://example.com/onion")
+    assert not WC.ist_onion("https://notonion.com")
+
+
+def test_links_finden_folgt_keinen_onion_links():
+    html = ('<a href="http://good.example/a">a</a>'
+            '<a href="http://evil.onion/x">dark</a>'
+            '<a href="https://sub.evil.onion/y">dark2</a>')
+    links = WC.links_finden(html, "http://good.example/", [], breit=True)
+    assert "http://good.example/a" in links
+    assert not any(".onion" in u for u in links)   # Dark-Web-Links werden NIE verfolgt
+
+
+def test_crawl_landet_nie_auf_onion():
+    seiten = {
+        "https://start.example/": {"titel": "Start", "text": "Infos",
+                                   "html": '<a href="http://geheim.onion/x">onion</a> <a href="/mehr">mehr</a>'},
+        "https://start.example/mehr": {"titel": "Mehr", "text": "noch mehr Infos", "html": ""},
+    }
+    d = WC.crawle(["https://start.example/"], "Infos", lambda u: seiten.get(u),
+                  max_seiten=10, max_tiefe=2, breit=True)
+    assert not any(".onion" in u for u in d["besucht"])        # Crawler folgt keinem .onion-Link
+    assert "https://start.example/mehr" in d["besucht"]        # normaler Link schon
+
+
+def test_werkzeug_onion_nur_mit_tor():
+    from assistant.tools.base import ToolContext
+    from assistant.tools.webcrawler_tool import WebCrawlerTool
+
+    class _Ja:
+        workspace_root = None
+
+        def require(self, *a, **k):
+            pass
+
+    out = WebCrawlerTool().run(ToolContext(permissions=_Ja()), ziele="http://abcd1234.onion/", tor=False)
+    assert "tor=true" in out      # .onion-Ziel ohne tor -> uebergangen, mit Hinweis auf tor=true + Tor

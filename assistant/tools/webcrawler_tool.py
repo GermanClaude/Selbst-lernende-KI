@@ -31,9 +31,12 @@ class WebCrawlerTool(Tool):
         "Durchsucht ein ODER mehrere Ziele (vollstaendige URLs oder Suchbegriffe) zu einem Fokus, folgt "
         "Links (mit mehreren parallelen Crawlern) und filtert die relevanten Infos zu einem DOSSIER (im "
         "Arbeitsordner). modus='normal' bleibt beim Thema/Startseiten; modus='tief' folgt auch verwandten/"
-        "fremden Links viel tiefer - fuer oeffentlich erreichbare, aber tief verschachtelte Seiten, die "
-        "man nur ueber viele Klicks findet (NICHT Login-geschuetzt, NICHT Dark-Web). anzahl = wie viele "
-        "Crawler parallel (Standard: normal 3 / tief 8). ziele/fokus durch Komma oder Zeilen getrennt."
+        "fremden Links viel tiefer - fuer oeffentlich erreichbare, aber tief verschachtelte Seiten (NICHT "
+        "Login-geschuetzt). anzahl = wie viele Crawler parallel (Standard: normal 3 / tief 8). "
+        "tor=true erlaubt zusaetzlich das Abrufen AUSDRUECKLICH angegebener .onion-Adressen ueber Tor "
+        "(fuer legale Dark-Web-Quellen; braucht laufendes Tor am PC). WICHTIG/SICHER: Nova ruft dabei NUR die "
+        ".onion-Adressen ab, die du selbst angibst, und folgt .onion-Links NIE von selbst - so landet sie nicht "
+        "unkontrolliert auf illegalen Seiten. ziele/fokus durch Komma oder Zeilen getrennt."
     )
     input_schema = {
         "type": "object",
@@ -43,12 +46,15 @@ class WebCrawlerTool(Tool):
             "modus": {"type": "string", "description": "normal | tief (tief = verwandte Links, viel tiefer)"},
             "anzahl": {"type": "integer", "description": "Wie viele Crawler parallel (1-30)"},
             "max_seiten": {"type": "integer", "description": "Hoechstzahl besuchter Seiten"},
+            "tor": {"type": "boolean",
+                    "description": "Nur fuer ausdruecklich angegebene .onion-Ziele (legale Dark-Web-Quellen) "
+                                   "ueber Tor. Braucht laufendes Tor. Nova folgt .onion-Links NIE von selbst."},
         },
         "required": ["ziele"],
     }
 
     def run(self, ctx: ToolContext, ziele: str = "", fokus: str = "", modus: str = "normal",
-            anzahl: int = 0, max_seiten: int = 0) -> str:
+            anzahl: int = 0, max_seiten: int = 0, tor: bool = False) -> str:
         from .. import webcrawler
 
         ctx.permissions.require(Risk.SAFE, f"Web-Crawler: {(fokus or ziele)[:80]}")
@@ -74,24 +80,41 @@ class WebCrawlerTool(Tool):
             else:
                 seeds += _suche_urls(requests, BeautifulSoup, z)
         seeds = list(dict.fromkeys(seeds))[:12]
+        # .onion-Ziele (Dark-Web) nur, wenn ausdruecklich erlaubt (tor=true) - sonst uebergehen.
+        onion = [s for s in seeds if webcrawler.ist_onion(s)]
+        hinweis_onion = ""
+        if onion and not tor:
+            seeds = [s for s in seeds if not webcrawler.ist_onion(s)]
+            hinweis_onion = (f"\n\nHinweis: {len(onion)} .onion-Ziel(e) uebergangen - fuer (legale) "
+                             "Dark-Web-Quellen setze tor=true UND starte Tor auf dem PC.")
         if not seeds:
-            return "Keine Startseiten gefunden (Suche leer?). Gib eine vollstaendige URL an."
+            return "Keine Startseiten gefunden (Suche leer?). Gib eine vollstaendige URL an." + hinweis_onion
+
+        from .web import _HEADERS
+        _TOR = {"http": "socks5h://127.0.0.1:9050", "https": "socks5h://127.0.0.1:9050"}
+
+        def _aufbereiten(resp, url):
+            resp.raise_for_status()
+            if "html" not in (resp.headers.get("Content-Type", "").lower()):
+                return None
+            soup = BeautifulSoup(resp.text, "html.parser")
+            for tag in soup(["script", "style", "nav", "footer", "header"]):
+                tag.decompose()
+            text = " ".join(soup.get_text(separator=" ").split())
+            titel = soup.title.get_text(strip=True) if soup.title else url
+            return {"html": resp.text, "titel": titel, "text": text}
 
         def fetch(url):
             try:
-                resp = _get_checked(requests, url)
-                if isinstance(resp, str):   # Sicherheits-/SSRF-Ablehnung
+                if webcrawler.ist_onion(url):
+                    if not tor:
+                        return None   # Dark-Web nur mit ausdruecklicher Freigabe
+                    return _aufbereiten(requests.get(url, headers=_HEADERS, timeout=35, proxies=_TOR), url)
+                resp = _get_checked(requests, url)   # Clearnet: SSRF-/Sicherheitspruefung
+                if isinstance(resp, str):            # Sicherheits-/SSRF-Ablehnung
                     return None
-                resp.raise_for_status()
-                if "html" not in (resp.headers.get("Content-Type", "").lower()):
-                    return None
-                soup = BeautifulSoup(resp.text, "html.parser")
-                for tag in soup(["script", "style", "nav", "footer", "header"]):
-                    tag.decompose()
-                text = " ".join(soup.get_text(separator=" ").split())
-                titel = soup.title.get_text(strip=True) if soup.title else url
-                return {"html": resp.text, "titel": titel, "text": text}
-            except Exception:  # noqa: BLE001
+                return _aufbereiten(resp, url)
+            except Exception:  # noqa: BLE001 - Netz / Tor nicht da / pysocks fehlt
                 return None
 
         tief = str(modus or "").strip().lower() in ("tief", "deep", "deepweb", "beide")
@@ -110,10 +133,15 @@ class WebCrawlerTool(Tool):
                 pfad = p.name
         except OSError:
             pass
-        kopf = (f"Dossier ({'tief' if tief else 'normal'}, {arbeiter} parallele Crawler): "
+        art = ('tief' if tief else 'normal') + (' + Tor/.onion' if (tor and onion) else '')
+        kopf = (f"Dossier ({art}, {arbeiter} parallele Crawler): "
                 f"{dossier['anzahl']} Fund(e) aus {len(dossier['besucht'])} besuchten Seiten."
                 + (f" Gespeichert als {pfad} im Arbeitsordner." if pfad else ""))
-        return kopf + "\n\n" + md[:3500]
+        if tor and onion:
+            kopf += ("\n(Dark-Web: nur die angegebenen .onion-Adressen abgerufen, .onion-Links werden nie "
+                     "verfolgt. Keine Funde? Pruefe: laeuft Tor auf Port 9050, und ist 'requests[socks]'/"
+                     "pysocks installiert?)")
+        return kopf + hinweis_onion + "\n\n" + md[:3500]
 
 
 def register(registry) -> None:

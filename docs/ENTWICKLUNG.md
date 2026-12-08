@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Web-Crawler: Tor/.onion-Abruf fuer ausdrueckliche Dark-Web-Ziele (Owner-Wunsch "legales Dark-Web") - v1.152.0:**
+  Tiefensuche (modus=tief) gab es schon. NEU: Werkzeug web_crawler Parameter tor (bool). SICHERHEITSGRENZE:
+  (1) webcrawler.ist_onion() + links_finden ueberspringt .onion-Links -> der Crawler FOLGT nie von selbst einem
+  .onion-Link (kein unkontrolliertes Abtauchen). (2) Nur ausdruecklich als Ziel angegebene .onion werden
+  besucht, und nur mit tor=true; ohne tor -> uebergangen + Hinweis. (3) Onion-Fetch via requests proxies
+  socks5h://127.0.0.1:9050 (braucht Tor + pysocks; fehlt es, faellt es still auf "kein Fund" + Hinweis im Kopf).
+  Clearnet weiter ueber web._get_checked (SSRF-Schutz). GETESTET: ist_onion, links_finden-Onion-Ausschluss,
+  crawle landet nie auf .onion, Werkzeug-Gating (onion ohne tor). NICHT testbar hier: der echte Tor-Abruf
+  (kein Tor im Env) - ehrlich im Changelog vermerkt. Tests: test_webcrawler.py (4 neu, 13 gesamt).
 - **Oberflaeche aufgeraeumt: Seitenleiste in Gruppen (Owner-Wunsch "strukturierter, nicht ewig scrollen") - v1.151.0:**
   Reiner Frontend-Umbau (index.html, app.css, app.js), kein Python/server.py. Die ueberfuellte Gruppe
   "Werkzeuge & Modi" (~21 Knoepfe) in 5 <details class="sb-group">-Gruppen aufgeteilt: grp-modi (offen),

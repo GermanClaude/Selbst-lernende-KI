@@ -91,6 +91,12 @@ Legende:
 == FUNKTIONEN: AUSBAUSTUFEN BESTEHENDER WERKZEUGE ==
 
 - Webcrawler Stufe 2: Eigener Seiten-Reiter mit Live-Mitschauen ("Geister-Tippen").
+  [DARK-WEB DA 2026-12-08 - v1.152.0] Owner-Wunsch "auch (legales) Dark-Web durchsuchen": web_crawler hat
+  jetzt tor=true -> ruft AUSDRUECKLICH angegebene .onion-Ziele ueber Tor ab (socks5h://127.0.0.1:9050,
+  braucht laufendes Tor + pysocks). SICHER: folgt .onion-Links NIE von selbst (links_finden/ist_onion), nur
+  explizite Ziele, ohne tor uebergangen. Clearnet weiter SSRF-geschuetzt. Test: test_webcrawler.py (4 neu).
+  NICHT hier testbar: der echte Tor-Abruf. OFFEN: Reiter mit Live-Mitschauen (GUI, braucht server.py);
+  optional ein serioeser .onion-Index (z.B. Ahmia ueber Clearnet) zum Finden legaler Onion-Quellen.
 - [TEILWEISE 2026-12-06 - v1.116.0] Adblocker Stufe 2/3: Hintergrund-Prozess als Reiter + intelligentes
   Urteil je Domain.
   GEMACHT: "intelligentes Urteil je Domain" - adblocker.urteil/urteil_text (heuristisch: werbung/tracker/

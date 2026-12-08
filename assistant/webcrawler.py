@@ -22,6 +22,15 @@ def _sauber(url: str) -> str:
     return (url or "").split("#", 1)[0].strip()
 
 
+def ist_onion(url: str) -> bool:
+    """Zeigt die Adresse auf einen Tor-/Dark-Web-Dienst (.onion)?"""
+    try:
+        host = urlparse(url if "//" in (url or "") else "//" + (url or "")).netloc.lower()
+    except ValueError:
+        return False
+    return host.rstrip(".").endswith(".onion")
+
+
 def links_finden(html: str, basis: str, schluessel: list[str], breit: bool = False) -> list[str]:
     """http(s)-Links aus der Seite, dedupliziert. Standard: gleiche Domain ODER passend zum Fokus.
     breit=True (tiefer Modus): ALLE Links folgen - auch fremde Domains/verwandte Themen (für die tief
@@ -34,6 +43,8 @@ def links_finden(html: str, basis: str, schluessel: list[str], breit: bool = Fal
         p = urlparse(u)
         if p.scheme not in ("http", "https") or not p.netloc:
             continue
+        if p.netloc.lower().rstrip(".").endswith(".onion"):
+            continue   # Dark-Web-Links NIE von selbst folgen - nur ausdruecklich angegebene .onion-Ziele
         passend = breit or (p.netloc.lower() == basis_host) or (not schluessel) \
             or any(k in u.lower() for k in schluessel)
         if passend and u not in gesehen:
