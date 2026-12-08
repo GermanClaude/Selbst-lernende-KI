@@ -16,6 +16,13 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Einkaeufer-Kern (Backlog "Einkaeufer"/Preisvergleichs-Crawler) - v1.139.0:** assistant/preisvergleich.py
+  (rein/testbar) + Werkzeug 'preisvergleich' (tools/preisvergleich_tool.py). preise_finden (Betrag+Waehrung
+  aus Text, dt./engl. Zahlformate, guenstigster zuerst), shop_vertrauen (Heuristik: heikle TLD, Punycode,
+  Marken-Name mitten im Namen, Lock-Woerter -> gut/unklar/vorsicht + Gruende, KEINE Garantie), vergleichen
+  (ordnet: serioeser + guenstiger zuerst, 'empfehlung' aufs erste). NUR auswerten - kein Netz, kein Kauf,
+  keine Haftung; die Websuche macht die KI mit web_suche. Test: tests/test_preisvergleich.py (11). OFFEN
+  (gross, SPAETER): die eigene Einkaeufer-Seite + Web-weite Suche/Crawler, Scam-Seiten-Abgleich.
 - **Chat-Gedaechtnis ueberlebt App-Neustart (Owner-Wunsch "Gedaechtnis bleibt nach Schliessen/Start erhalten") - v1.138.0:**
   Befund: Faeden werden nach JEDER Antwort gesichert (controller.py:1666 _gespraech_sichern_locked, atomar in
   gespraeche.py), ABER beim Neustart wurde der aktive Faden nicht zurueckgeladen - _gespraeche_init setzte nur die

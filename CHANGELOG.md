@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.139.0 – 2026-12-08
+
+- **Neuer Einkäufer-Helfer: Preise aus Text ziehen, Shop-Adressen auf Warnsignale prüfen, Angebote vergleichen.** Erster, ehrlicher Baustein für den gewünschten „Einkäufer": das Werkzeug **`preisvergleich`**. Es kann (1) aus einem Text **alle Preise** herausziehen – versteht `1.299,00 €`, `1,299.00`, `19,99 EUR`, `$...` usw. und sortiert vom günstigsten zum teuersten; (2) eine **Shop-Adresse grob einschätzen** (Warnsignale wie verdächtige Endungen, Marken-Name mitten in der Adresse, Lock-Wörter – **keine Garantie**, nur ein Hinweis); (3) mehrere **Angebote vergleichen** und ordnen (seriöser wirkende Shops zuerst, darin der günstigste Preis). Bewusst **nur auswerten**: Nova kauft nichts, ruft nichts von selbst im Netz ab und übernimmt **keine Haftung bei Betrug** – die eigentliche Web-Suche macht sie mit ihren vorhandenen Such-Werkzeugen, und Entscheiden/Kaufen tust du selbst. (Die große eigene Einkäufer-Seite mit Web-weiter Suche bleibt der nächste, größere Schritt.)
+
 ## 1.138.0 – 2026-12-07
 
 - **Dein Chat bleibt nach einem Neustart erhalten – Nova „vergisst" das laufende Gespräch nicht mehr.** Bisher wurde zwar jedes Gespräch sauber auf der Platte gespeichert (nach jeder Antwort, abgesichert), aber beim **Schließen und erneuten Öffnen** der App fing Nova mit einem **leeren Fenster** an – das zuletzt geführte Gespräch war zwar noch da, wurde aber nicht automatisch zurückgeladen, und auch Novas **Kontext** (woran sie sich im Gespräch gerade erinnert) war weg. Jetzt holt Nova beim Start den **aktiven Gesprächsfaden von selbst zurück**: sowohl die **Anzeige** (was du siehst) als auch den **Modell-Verlauf** (woran Nova sich erinnert). Du machst also genau da weiter, wo du aufgehört hast. Abgesichert: Es wird nur in ein frisches, ruhendes Hauptfenster geladen – nie etwas Laufendes überschrieben –, und ein beschädigter Gesprächsstand blockiert den Start nie.
