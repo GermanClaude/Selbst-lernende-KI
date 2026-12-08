@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Mail per Chat senden + Werbung aufraeumen (Owner-Wahl "Chat-Werkzeug statt server.py") - v1.145.0:**
+  Werkzeug 'mail' (assistant/tools/mail_tool.py). HINTERGRUND: controller.mail_senden/_entwurf/_aufraeumen
+  sind fertig, aber NICHT ueber /api/mail erreichbar (nur hinzufuegen/entfernen/test/ordner/nachrichten/
+  nachricht geroutet) - und server.py ist in dieser Umgebung nur lesbar. Darum KEIN Panel-Knopf (brauchte
+  3 neue Routen in server.py), sondern ein Chat-Werkzeug, das mailclient direkt nutzt. Aktionen: 'konten'
+  (listet), 'senden' (an/betreff/text/cc; ctx.permissions.require(Risk.DANGEROUS) VOR dem Senden -> in
+  safe_mode gesperrt, sonst Rueckfrage/je nach auto_confirm), 'aufraeumen' (nachrichten(INBOX,50) -> werbung
+  filtern -> require(Risk.MODERATE, zerstoerend=True) -> in_papierkorb; umkehrbar). Konto via _konto_waehlen
+  (Name/Email/Id, Teiltreffer), sonst erstes. root aus ctx.extra config.project_root/app_root. Passwort nie
+  sichtbar (mailclient kapselt). Tests: tests/test_mail_tool.py (8, netzfrei, Permissions-Fakes Ja/Nein).
+  OFFEN: Panel-Knoepfe (Verfassen/Aufraeumen) blieben bewusst aus - brauchen server.py-Routen (Owner wollte das nicht).
 - **Mail-Panel zeigt die Scam-Warnung (Owner-Wahl "Mail-Panel bauen") - v1.144.0:**
   Reiner Frontend-Ausbau (app.js renderMail + app.css), kein Python. Das vorhandene Mail-Panel (Liste/Lesen)
   zeigt jetzt die Flags: Liste -> farbiges Abzeichen "⚠ Phishing" (rot, m.scam=='warnung') / "⚠ Verdächtig"

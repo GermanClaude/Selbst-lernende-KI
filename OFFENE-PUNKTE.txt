@@ -62,8 +62,12 @@ Legende:
   nach Bestätigung); wichtige Mails hervorheben (ist_wichtig: direkt an mich + Signalwort). Mehrere Konten
   gehen schon (Stufe 1). Controller: mail_entwurf/mail_senden/mail_aufraeumen. Test: test_mailclient.py (21).
   "Zusammenfassen" = das Modell fasst den gelieferten Volltext zusammen (liest mailclient.nachricht).
-  OFFEN: die Oberfläche dazu (Verfassen-Fenster, "Werbung in den Papierkorb"-Knopf im Mail-Panel/app.js) -
-  bewusst nicht blind gebaut (GUI hier nicht testbar); die Controller-API steht bereit.
+  [PER CHAT DA 2026-12-08 - v1.145.0] Senden + Werbung-Aufräumen gibt es jetzt als Chat-Werkzeug 'mail'
+  (tools/mail_tool.py: konten/senden/aufraeumen), nutzt mailclient direkt, nur nach Bestätigung
+  (senden=DANGEROUS, aufräumen=MODERATE+zerstörend -> Papierkorb, umkehrbar). Test: test_mail_tool.py (8).
+  BEWUSST KEIN Panel-Knopf: der bräuchte neue Routen in server.py (entwurf/senden/aufraeumen sind dort NICHT
+  geroutet), und server.py ist nur lesbar -> Owner hat sich für das Chat-Werkzeug statt server.py entschieden.
+  OFFEN (nur falls Owner server.py doch freigibt): die 3 /api/mail-Routen + Verfassen-/Aufräumen-Knöpfe im Panel.
   [ERLEDIGT 2026-12-07 - v1.126.0] Ordner-VERWALTUNG: mailclient.ordner_anlegen/ordner_umbenennen/
   ordner_loeschen (IMAP CREATE/RENAME/DELETE, verbinden-injizierbar) + Controller mail_ordner_anlegen/
   _umbenennen/_loeschen. Schutz: INBOX und Papierkorb unantastbar, Anlegen idempotent, Loeschen zerstoerend

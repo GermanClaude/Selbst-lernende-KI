@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.145.0 – 2026-12-08
+
+- **Nova kann jetzt im Chat E-Mails schreiben/senden und die Werbung aufräumen – immer erst auf dein „Ja".** Neues Werkzeug **`mail`**: Sag Nova z. B. „schreib an anna@… – ich komme morgen später" oder „räum die Werbung in meinem Posteingang auf", und sie erledigt es über dein eingerichtetes Postfach. Drei Aktionen: **Postfächer anzeigen**, **senden** (Empfänger, Betreff, Text, optional CC) und **aufräumen** (als Werbung erkannte Mails in den **Papierkorb** – nur verschoben, nichts endgültig gelöscht, bleibt wiederherstellbar). **Nichts passiert von selbst:** Senden und Aufräumen laufen **nur nach ausdrücklicher Bestätigung** (Senden ist als weitreichend eingestuft, es wird also wie bei anderen heiklen Aktionen vorher gefragt). Dein **Passwort sieht die KI nie**, und **keine Bank-/Zahlungsdaten** per Mail. (Das Lesen mit der Phishing-Warnung läuft weiter über den Mail-Client-Seitenreiter.)
+
 ## 1.144.0 – 2026-12-08
 
 - **Im Mail-Client siehst du die Betrugs-Warnung jetzt direkt – mit farbigem Abzeichen und Warn-Banner.** Die automatische Phishing-Prüfung aus 1.143.0 wird jetzt im **Mail-Panel sichtbar**: In der **Nachrichtenliste** bekommt eine verdächtige Mail ein farbiges Abzeichen – **rot „⚠ Phishing"** (klare Warnung) oder **gelb „⚠ Verdächtig"** – samt passender farbiger Markierung am Rand. Zusätzlich werden **„Wichtig"** und **„Werbung"** als Abzeichen angezeigt (die Einschätzung gab es schon, jetzt sieht man sie). **Öffnest** du eine verdächtige Mail, steht ganz oben ein deutliches **Warn-Banner** mit der Einstufung, den **konkreten Gründen** („fragt nach deinem Passwort", „Zeitdruck/Drohung" …), **Tipps** und den **auffälligen Links** – erst darunter die eigentliche Nachricht. Alles bleibt **nur ein Hinweis**: es wird nichts geklickt, geöffnet, verschoben oder gelöscht, keine Garantie.
