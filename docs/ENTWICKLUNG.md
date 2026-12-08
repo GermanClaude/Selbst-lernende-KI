@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Lehrer: Lernkarten/Quiz mit Wiederholung - v1.149.0:**
+  assistant/lernkarten.py (rein + Persistenz, testbar) + Werkzeug 'lernkarten' (tools/lernkarten_tool.py).
+  Die KI liefert Frage/Antwort-Paare; das Modul verwaltet Stapel (data/lernkarten/<slug>.json), fragt
+  FAELLIGE Karten ab und plant per Leitner-Boxen (richtig -> box+1, Abstand 0/1/3/7/16/35 Tage; falsch ->
+  box 1, sofort). Funktionen: stapel_anlegen (ergaenzt bestehenden), stapel_liste, naechste_karte (niedrigste
+  Box zuerst), antwort_werten, stand (Box-Verteilung), stapel_loeschen. _heute() monkeypatchbar fuer Tests.
+  Werkzeug-Aktionen: anlegen/abfragen/antwort/stand/stapel/loeschen (loeschen MODERATE+zerstoerend). root aus
+  ctx.extra. Tests: tests/test_lernkarten.py (10). OFFEN (Lehrer): Material per Webcam/Handy einscannen -> das
+  macht die KI mit 'sehen'; interaktive Lernspiele/Charakter spaeter.
 - **Passwort-Werkzeug: Staerke pruefen + sicher erzeugen - v1.148.0:**
   assistant/passwort.py (rein/testbar) + Werkzeug 'passwort' (tools/passwort_tool.py). staerke(pw):
   Entropie ~ laenge*log2(pool je Zeichenklassen) -> Bits; Strafen fuer haeufige/geleakte (kleine Liste

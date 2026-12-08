@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.149.0 – 2026-12-08
+
+- **Neuer Lern-Modus: Nova fragt dich mit Karteikarten ab und wiederholt klug (Lehrer).** Du gibst Nova Lernstoff als Frage/Antwort (z. B. Vokabeln, Prüfungsfragen – auch aus eingescanntem Material), und sie legt dir einen **Lernstapel** an und **fragt dich ab**. Dabei merkt sie sich, was sitzt: Mit dem bewährten **Leitner-System** kommen Karten, die du **richtig** hast, in immer **größeren Abständen** wieder (1 → 3 → 7 → 16 → 35 Tage), und Karten, die du **falsch** hast, gleich wieder – so übst du gezielt das, was noch wackelt. Befehle im Chat: Stapel anlegen, abfragen, Fortschritt ansehen, mehrere Stapel verwalten. Alles bleibt **lokal auf deinem PC**, kein Netz; einen Stapel löscht Nova nur nach Rückfrage.
+
 ## 1.148.0 – 2026-12-08
 
 - **Neues Passwort-Werkzeug: Nova prüft, wie sicher ein Passwort ist – und erzeugt dir auf Wunsch ein richtig starkes.** Sag z. B. „wie sicher ist *Sommer2024*?" → Nova sagt dir die **Stärke** (schwach/mittel/stark/sehr stark, mit Punktzahl und geschätzter Entropie) und **woran es hakt** („steht auf Listen häufiger Passwörter", „enthält eine Jahreszahl/Tastaturfolge", „zu kurz"…) plus Tipps. Oder „**erzeuge mir ein starkes Passwort**" → Nova würfelt eins mit **kryptografisch sicherem Zufall** (Länge und Zeichenarten einstellbar, auch mehrere auf einmal). **Wichtig und bewusst:** Das Werkzeug **trägt nirgends etwas ein und loggt sich nirgends an** – es zeigt dir nur die Einschätzung bzw. das neue Passwort; **speichern** tust du es selbst (am besten im **Tresor**, `/zugang`), und benutze es nur für ein Konto. Die Stärke-Einschätzung ist eine Hilfe, keine Garantie.

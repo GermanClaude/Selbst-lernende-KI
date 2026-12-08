@@ -212,6 +212,10 @@ Legende:
       niedrig_besser), Punkte 0-100 + Begruendung, bestes vorgeschlagen. NUR rechnen, keine Garantie. Test:
       test_berater.py (10). OFFEN: Stil-/Kleidungsberatung per Foto (braucht Vision/Bildbearbeitung) + Charakter.
     * Lehrer: Lernstoff per Handy-App/Webcam einscannen und daraus Tests/interaktive Lernspiele machen.
+      [KERN DA 2026-12-08 - v1.149.0] Werkzeug 'lernkarten' (assistant/lernkarten.py): Lernstoff als
+      Frage/Antwort-Karten ueben mit Wiederholung (Leitner-Boxen). Stapel anlegen/abfragen/werten/stand/
+      loeschen, lokal (data/lernkarten/). Die KI liefert die Karten (Einscannen per 'sehen'). Test:
+      test_lernkarten.py (10). OFFEN: richtige interaktive Lernspiele + eigener Charakter.
     * Bot-Ersteller: erstellt Bots/Dinge.
     * Gerätemanager: prüft das ganze System, hält die Hardware gesund (keine Überlastung), codet
       Optimierungen.
