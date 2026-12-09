@@ -4607,3 +4607,49 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .frg-leer, .jrnl-leer { color: var(--text-3); font-size: calc(13px * var(--font-scale)); }
 .btn-sm { padding: 3px 10px; font-size: calc(12px * var(--font-scale)); }
 .jrnl-txt { font-variant-numeric: tabular-nums; }
+
+/* ---- Virenscanner-Reiter (renderVirenscan) - nur Theme-Variablen, damit jeder App-Stil greift ---- */
+.vs-kopfzeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vs-info { font-size: calc(12px * var(--font-scale)); color: var(--text-3); line-height: 1.5; }
+.vs-start { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vs-ordner { display: flex; gap: 6px; width: 100%; }
+.vs-ordner .input { flex: 1; min-width: 0; }
+.vs-phase { font-weight: 600; font-size: calc(13px * var(--font-scale)); margin-bottom: 6px; }
+.vs-balken { height: 10px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border);
+  background: var(--surface-2); }
+.vs-balken > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+.vs-prog.vs-laeuft .vs-balken > span { animation: vs-puls 1.4s ease-in-out infinite; }
+@keyframes vs-puls { 50% { opacity: .65; } }
+.vs-datei { margin-top: 6px; font-family: Consolas, ui-monospace, monospace; font-size: calc(11.5px * var(--font-scale));
+  color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; }
+.vs-zahlen { margin-top: 4px; font-size: calc(12px * var(--font-scale)); color: var(--text-3);
+  font-variant-numeric: tabular-nums; }
+.vs-zaehler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.vs-chip { font-size: calc(11px * var(--font-scale)); padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); }
+.vs-chip.hoch { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
+.vs-chip.mittel { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-border); }
+.vs-chip.ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-border); }
+.vs-fund { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius);
+  padding: 10px 12px; margin-bottom: 8px; background: var(--surface); }
+.vs-fund.vs-hoch { border-left-color: var(--danger); }
+.vs-fund.vs-mittel { border-left-color: var(--warn); }
+.vs-fund.vs-niedrig { border-left-color: var(--border-strong); }
+.vs-fund.vs-erledigt { opacity: .72; }
+.vs-f-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vs-f-titel { font-weight: 600; overflow-wrap: anywhere; }
+.vs-f-pfad { margin-top: 3px; font-family: Consolas, ui-monospace, monospace; font-size: calc(11px * var(--font-scale));
+  color: var(--text-3); overflow-wrap: anywhere; }
+.vs-f-gruende { margin: 6px 0 0 18px; padding: 0; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2);
+  line-height: 1.45; }
+.vs-f-empf { margin-top: 6px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); }
+.vs-f-empf b { color: var(--text); }
+.vs-f-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.vs-f-ergebnis { margin-top: 6px; font-size: calc(12px * var(--font-scale)); color: var(--ok); }
+.vs-f-ergebnis.fehler { color: var(--danger); }
+.btn.vs-gefahr { background: var(--danger); border-color: var(--danger); color: #fff; }
+.vs-q { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0;
+  border-bottom: 1px solid var(--border); font-size: calc(12.5px * var(--font-scale)); }
+.vs-q-name { font-weight: 600; }
+.vs-q-ort { flex: 1 1 200px; color: var(--text-3); font-size: calc(11px * var(--font-scale)); overflow-wrap: anywhere; }
+.vs-leer { color: var(--text-3); font-size: calc(12.5px * var(--font-scale)); }

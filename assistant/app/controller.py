@@ -4025,6 +4025,53 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception:  # noqa: BLE001
             logger.debug("Vertretung fortsetzen ging nicht", exc_info=True)
 
+    # -- Virenscanner (assistant/virenscan.py) - eigener Reiter, Aktionen nur per Klick -------------
+    def _virenscanner(self):
+        vs = self.__dict__.get("_virenscan")
+        if vs is None:
+            from .. import virenscan
+
+            eigene = (str(self.config.project_root), str(Path(__file__).resolve().parents[2]))   # Nova selbst
+            vs = virenscan.Virenscanner(self.config.project_root, self._event, text=schoen, eigene=eigene)
+            self._virenscan = vs
+        return vs
+
+    def virenscan_zustand(self) -> dict:
+        return self._virenscanner().zustand()
+
+    def virenscan_aktion(self, body: dict) -> dict:
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        vs = self._virenscanner()
+        if akt == "start":
+            return vs.starten(str(b.get("umfang") or "schnell"), str(b.get("ordner") or "").strip().strip('"'))
+        if akt == "stopp":
+            return vs.stoppen()
+        if akt == "datenbank":
+            return vs.datenbank_aktualisieren()
+        if akt in ("quarantaene", "loeschen", "ignorieren", "wiederherstellen", "endgueltig"):
+            return vs.aktion(akt, str(b.get("id") or ""))
+        return {"ok": False, "error": "Unbekannte Aktion."}
+
+    def _scan_command(self, args: str) -> None:
+        """In der App: /scan oeffnet den Virenscanner-Reiter und startet dort live (statt nur eines Textberichts).
+        /scan datei <pfad>, /scan letzter, /scan ignorieren laufen wie bisher (Terminal-Variante)."""
+        teile = (args or "").strip().split(None, 1)
+        sub = teile[0].lower() if teile else ""
+        if sub in ("", "schnell", "voll", "gruendlich", "gründlich", "vollstaendig", "ordner"):
+            if sub == "ordner":
+                umfang, ordner = "ordner", (teile[1].strip().strip('"') if len(teile) > 1 else "")
+            else:
+                umfang, ordner = ("schnell" if sub in ("", "schnell") else "voll"), ""
+            r = self._virenscanner().starten(umfang, ordner)
+            self._event({"type": "open", "what": "werkzeug", "werkzeug": "virenscan"})
+            if r.get("ok"):
+                print("Der Virenscanner läuft – Fortschritt und Funde siehst du im Reiter „Virenscanner“.")
+            else:
+                print(r.get("error") or "Der Scan ging nicht.")
+            return
+        super()._scan_command(args)
+
     def blank_senden(self, text, images=None) -> dict:
         b = getattr(self, "_blank", None)
         if not b:

@@ -2363,6 +2363,200 @@
         + '(Prüfung etwa jede Minute, mit Ruhepause je Auslöser).');
     }
 
+    // Virenscanner (assistant/virenscan.py): live prüfen, Funde mit Empfehlung, Quarantäne – Aktionen nur per Klick.
+    let virenscanRef = null;
+    function renderVirenscan(body) {
+      virenscanRef = null;
+      const STUFE = { hoch: 'HOCH', mittel: 'MITTEL', niedrig: 'niedrig' };
+      const kopfSek = sektion(body, 'Virenscanner');
+      absatz(kopfSek, 'Nova prüft deine Dateien live – mit Windows Defender, einer Datenbank bekannter Schadsoftware '
+        + 'und eigenen Regeln gegen Infostealer, Trojaner, Spyware, Phishing und getarnte Programme. '
+        + 'Gelöscht oder verschoben wird nichts ohne deinen Klick.');
+      const kopf = h('div', 'vs-kopfzeile'); kopfSek.appendChild(kopf);
+      const info = h('div', 'vs-info'); kopfSek.appendChild(info);
+
+      const startSek = sektion(body, 'Scan starten');
+      const start = h('div', 'vs-start'); startSek.appendChild(start);
+      const ordnerZeile = h('div', 'vs-ordner'); startSek.appendChild(ordnerZeile);
+      const ordnerFeld = h('input', 'input'); ordnerFeld.type = 'text';
+      ordnerFeld.placeholder = 'Einen Ordner prüfen, z. B. C:\\Users\\…\\Downloads';
+      ordnerZeile.appendChild(ordnerFeld);
+
+      const progSek = sektion(body, 'Fortschritt'); progSek.hidden = true;
+      const prog = h('div', 'vs-prog'); progSek.appendChild(prog);
+      const phase = h('div', 'vs-phase'); prog.appendChild(phase);
+      const balken = h('div', 'vs-balken'); const fuellung = h('span'); balken.appendChild(fuellung); prog.appendChild(balken);
+      const datei = h('div', 'vs-datei'); prog.appendChild(datei);
+      const zahlen = h('div', 'vs-zahlen'); prog.appendChild(zahlen);
+      const zaehler = h('div', 'vs-zaehler'); prog.appendChild(zaehler);
+
+      const fundListe = h('div', 'vs-funde'); sektion(body, 'Funde').appendChild(fundListe);
+      const qListe = h('div', 'vs-qliste'); sektion(body, 'Quarantäne').appendChild(qListe);
+      notiz(body, 'Quarantäne: die Datei wird verschlüsselt weggesperrt, kann nicht mehr laufen und lässt sich jederzeit '
+        + 'wiederherstellen. Beide Wege beenden zuerst alle zugehörigen Prozesse – auch Kopien und abgespaltene, '
+        + 'die sich vom Ursprung gelöst haben – und entfernen Autostart-Reste. „Löschen“ entfernt die Datei endgültig. '
+        + 'Dateien im Windows-Ordner überlässt Nova dem Windows Defender.');
+
+      let laeuft = false;
+      const karten = new Map();
+      const zahl = (n) => Number(n || 0).toLocaleString('de-DE');
+      const kurzPfad = (p) => { p = String(p || ''); return p.length > 90 ? '…' + p.slice(-89) : p; };
+      function dauer(s) {
+        s = Math.max(0, Math.round(Number(s) || 0));
+        const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+        return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
+      }
+      // Zweistufig: erster Klick fragt nach, zweiter (innerhalb von 4 s) führt aus.
+      function sicherKnopf(parent, label, frage, cls, ic, los) {
+        const b = knopf(parent, label, cls, ic, () => {
+          if (!b.dataset.sicher) {
+            b.dataset.sicher = '1'; b.lastChild.textContent = frage;
+            setTimeout(() => { if (b.isConnected && b.dataset.sicher) { delete b.dataset.sicher; b.lastChild.textContent = label; } }, 4000);
+            return;
+          }
+          los(b);
+        });
+        return b;
+      }
+
+      function kopfFuellen(r) {
+        kopf.replaceChildren();
+        statusPille(kopf, laeuft, 'Scan läuft …', 'Bereit');
+        const db = (r && r.datenbank) || {};
+        const teile = [r && r.defender ? 'Windows Defender: verfügbar' : 'Windows Defender: nicht gefunden'];
+        teile.push('Malware-Datenbank: ' + (db.anzahl ? zahl(db.anzahl) + ' Fingerabdrücke'
+          + (db.stand ? ', Stand ' + new Date(db.stand * 1000).toLocaleDateString('de-DE') : '') : 'noch leer – „Datenbank aktualisieren“'));
+        if (r && !r.admin) teile.push('ohne Admin-Rechte: Dienste und Systemeinträge kann Nova nur melden');
+        if (db.laeuft) teile.push('Aktualisierung läuft …'); else if (db.meldung) teile.push(db.meldung);
+        info.textContent = teile.join(' · ');
+      }
+      function startFuellen() {
+        start.replaceChildren();
+        if (laeuft) { knopf(start, 'Scan stoppen', 'secondary', 'x', () => aktion({ aktion: 'stopp' })); return; }
+        knopf(start, 'Schnellscan', 'primary', 'play', () => aktion({ aktion: 'start', umfang: 'schnell' }));
+        knopf(start, 'Vollständiger Scan', 'secondary', 'search', () => aktion({ aktion: 'start', umfang: 'voll' }));
+        knopf(start, 'Datenbank aktualisieren', 'secondary', 'refresh', () => aktion({ aktion: 'datenbank' }));
+      }
+      const ordnerKnopf = knopf(ordnerZeile, 'Ordner prüfen', 'secondary', 'folder', () => {
+        const o = ordnerFeld.value.trim(); if (!o) { ordnerFeld.focus(); return; }
+        aktion({ aktion: 'start', umfang: 'ordner', ordner: o });
+      });
+      ordnerFeld.addEventListener('keydown', (e) => { if (e.key === 'Enter') ordnerKnopf.click(); });
+
+      function fortschritt(z) {
+        if (!z) { progSek.hidden = true; return; }
+        progSek.hidden = false;
+        laeuft = !!z.laeuft;
+        prog.classList.toggle('vs-laeuft', laeuft);
+        phase.textContent = z.text || '';
+        const pz = Math.max(0, Math.min(100, Number(z.prozent || 0)));
+        fuellung.style.width = (z.phase === 'zaehlen' ? 2 : pz) + '%';
+        datei.textContent = z.aktuell ? kurzPfad(z.aktuell) : '';
+        datei.title = z.aktuell || '';
+        const teile = [];
+        if (z.gesamt) teile.push(zahl(z.geprueft) + ' von ' + zahl(z.gesamt) + ' Dateien (' + pz.toFixed(pz < 10 ? 1 : 0) + ' %)');
+        else if (z.phase === 'zaehlen') teile.push('zähle Dateien …');
+        if (laeuft && z.tempo) teile.push(zahl(Math.round(z.tempo)) + ' Dateien/s');
+        if (laeuft && z.phase === 'dateien' && z.eta != null) teile.push('noch ca. ' + dauer(z.eta));
+        if (!laeuft && z.dauer != null) teile.push('Dauer ' + dauer(z.dauer));
+        if (z.fehler) teile.push(z.fehler);
+        zahlen.textContent = teile.join(' · ');
+        zaehler.replaceChildren();
+        const f = z.funde || {};
+        if (!((f.hoch || 0) + (f.mittel || 0) + (f.niedrig || 0))) {
+          zaehler.appendChild(h('span', 'vs-chip ok', laeuft ? 'bisher nichts gefunden' : 'nichts gefunden'));
+        }
+        for (const s of ['hoch', 'mittel', 'niedrig']) if (f[s]) zaehler.appendChild(h('span', 'vs-chip ' + s, f[s] + ' × ' + STUFE[s]));
+      }
+
+      function fundKarte(f) {
+        const k = h('div', 'vs-fund vs-' + (f.stufe || 'niedrig') + (f.status !== 'offen' ? ' vs-erledigt' : ''));
+        const kk = h('div', 'vs-f-kopf'); k.appendChild(kk);
+        kk.appendChild(h('span', 'vs-chip ' + f.stufe, STUFE[f.stufe] || f.stufe));
+        kk.appendChild(h('span', 'vs-f-titel', f.titel || ''));
+        kk.appendChild(h('span', 'vs-chip' + (f.bestaetigt ? ' hoch' : ''), f.bestaetigt ? '✔ bestätigt: ' + (f.quelle || '') : (f.quelle || 'Hinweis')));
+        if (f.pfad && f.pfad !== f.titel) k.appendChild(h('div', 'vs-f-pfad', f.pfad));
+        if ((f.gruende || []).length) {
+          const ul = h('ul', 'vs-f-gruende'); for (const g of f.gruende.slice(0, 6)) ul.appendChild(h('li', null, g)); k.appendChild(ul);
+        }
+        if (f.status === 'offen') {
+          const e = h('div', 'vs-f-empf'); e.appendChild(h('b', null, 'Empfehlung: ')); e.appendChild(document.createTextNode(f.empfehlung_text || ''));
+          k.appendChild(e);
+          const kn = h('div', 'vs-f-knoepfe'); k.appendChild(kn);
+          if (f.pfad && ['loeschen', 'quarantaene', 'pruefen'].includes(f.empfehlung)) {
+            knopf(kn, 'In Quarantäne', f.empfehlung === 'quarantaene' ? 'primary' : 'secondary', 'shield',
+              (ev) => tu(ev.currentTarget, { aktion: 'quarantaene', id: f.id }));
+            sicherKnopf(kn, 'Löschen', 'Wirklich endgültig löschen?', 'secondary' + (f.empfehlung === 'loeschen' ? ' vs-gefahr' : ''),
+              'trash', (b) => tu(b, { aktion: 'loeschen', id: f.id }));
+          }
+          knopf(kn, 'Ignorieren', 'secondary', 'x', (ev) => tu(ev.currentTarget, { aktion: 'ignorieren', id: f.id }));
+        } else if (f.ergebnis) {
+          k.appendChild(h('div', 'vs-f-ergebnis' + (f.status === 'fehler' ? ' fehler' : ''), f.ergebnis));
+        }
+        return k;
+      }
+      function fundZeigen(f) {
+        const alt = karten.get(f.id), neu = fundKarte(f);
+        karten.set(f.id, neu);
+        if (alt && alt.isConnected) { alt.replaceWith(neu); return; }
+        const leer = fundListe.querySelector('.vs-leer'); if (leer) leer.remove();
+        if (f.stufe === 'hoch') fundListe.prepend(neu); else fundListe.appendChild(neu);
+      }
+      function funde(liste) {
+        fundListe.replaceChildren(); karten.clear();
+        if (!liste.length) { fundListe.appendChild(h('div', 'vs-leer', laeuft ? 'Bisher nichts gefunden.' : 'Keine Funde – starte einen Scan.')); return; }
+        for (const f of liste) { const k = fundKarte(f); karten.set(f.id, k); fundListe.appendChild(k); }
+      }
+      function quarantaene(liste) {
+        qListe.replaceChildren();
+        if (!liste.length) { qListe.appendChild(h('div', 'vs-leer', 'Leer.')); return; }
+        for (const q of liste) {
+          const z = h('div', 'vs-q');
+          z.appendChild(h('span', 'vs-q-name', q.name || ''));
+          z.appendChild(h('span', 'vs-q-ort', q.original || ''));
+          knopf(z, 'Wiederherstellen', 'secondary', 'refresh', (ev) => tu(ev.currentTarget, { aktion: 'wiederherstellen', id: q.id }));
+          sicherKnopf(z, 'Endgültig löschen', 'Wirklich endgültig?', 'secondary', 'trash', (b) => tu(b, { aktion: 'endgueltig', id: q.id }));
+          qListe.appendChild(z);
+        }
+      }
+      function fuellen(r) {
+        if (!r || !r.ok) return;
+        laeuft = !!r.laeuft;
+        fortschritt(r.fortschritt);
+        laeuft = !!r.laeuft;
+        kopfFuellen(r); startFuellen(); ordnerKnopf.disabled = laeuft;
+        funde(r.befunde || []);
+        quarantaene(r.quarantaene || []);
+      }
+      async function aktion(payload) {
+        const r = await post('/api/virenscan', payload);
+        if (r && r.ok === false && r.error) toast(r.error, 'error');
+        else if (r && r.text) toast(r.text, 'ok');
+        if (r && r.zustand) fuellen(r.zustand); else if (r && Array.isArray(r.befunde)) fuellen(r);
+        return r;
+      }
+      async function tu(btn, payload) {
+        if (btn) btn.disabled = true;
+        const r = await aktion(payload);
+        if (btn && btn.isConnected) btn.disabled = false;
+        return r;
+      }
+      async function laden() {
+        const r = await getJson('/api/virenscan');
+        if (!r || !r.ok) { fundListe.replaceChildren(); fundListe.textContent = 'Konnte den Virenscanner nicht laden.'; return; }
+        fuellen(r);
+      }
+      virenscanRef = (ev) => {
+        if (!ev) { laden(); return; }
+        if (ev.type === 'virenscan_fund' && ev.fund) { fundZeigen(ev.fund); return; }
+        if (ev.type !== 'virenscan') return;
+        const warAn = laeuft;
+        if (ev.datenbank || (warAn && ev.laeuft === false) || (!warAn && ev.laeuft)) { laden(); return; }   // Start/Ende: alles frisch
+        fortschritt(ev);
+      };
+      laden();
+    }
+
     // Blanke KI: oeffnet ein EIGENES Programmfenster (siehe Seitenleisten-Knopf #sb-blank unten),
     // nicht als Seitenreiter. Eigene, schlanke Seite /blank mit eigenem Modell/Schlüssel.
 
@@ -2703,6 +2897,7 @@
       werkstatt: { icon: 'users', titel: 'KI-Werkstatt', sub: 'Nova & eine externe KI reden – du moderierst', render: renderWerkstatt },
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
+      virenscan: { icon: 'bug', titel: 'Virenscanner', sub: 'Live prüfen – mit Empfehlung und Quarantäne', render: renderVirenscan },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
@@ -2741,7 +2936,8 @@
 
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
-    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive };
+    function virenscanLive(ev) { if (aktiv === 'virenscan' && virenscanRef) virenscanRef(ev); }
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -12487,6 +12683,9 @@
       case 'waechter': // ein Auslöser hat gemeldet -> offenen Wächter-Reiter aktualisieren
         Werkzeug.waechterLive();
         break;
+      case 'virenscan': case 'virenscan_fund': // Virenscanner: Fortschritt / neuer Fund -> offenen Reiter live nachführen
+        Werkzeug.virenscanLive(ev);
+        break;
       case 'blank_msg': case 'blank_chunk': case 'blank_done': // Blanke KI laeuft im eigenen Fenster (/blank)
         break;
       case 'premium_unlock': // Premium freigeschaltet: Vollbild-Feier mit Konfetti
@@ -12689,6 +12888,7 @@
         else if (ev.what === 'feedback') openFeedback({ trigger: 'menue' });
         else if (ev.what === 'handy' && window.NovaSehen) window.NovaSehen.handyDialog(true); // /sehen handy
         else if (ev.what === 'spiel' && window.NovaSpiel) window.NovaSpiel.oeffnen({ ziel: String(ev.ziel || ''), modus: String(ev.modus || 'normal') });
+        else if (ev.what === 'werkzeug' && ev.werkzeug) Werkzeug.open(String(ev.werkzeug)); // z. B. /scan -> Virenscanner-Reiter
         break;
       case 'appearance':
         loadAppearance(true);

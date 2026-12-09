@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Virenscanner-Reiter (Rundum-Paket fuer /scan) - v1.158.0 (reserviert):** assistant/virenscan.py. ScanJob (Phasen
+  zaehlen -> dateien -> system -> gegenprobe -> fertig; Meldungen gedrosselt 0,3 s; Restzeit ab 20 Dateien; Dauer friert
+  am Ende ein). datei_bewerten: SHA-256 gegen data/virenscan/hashes.txt (MalwareBazaar "recent", per Knopf), MZ-Kopf bei
+  DOKUMENT_ENDUNGEN, sicherheit._datei_regeln nur in beschreibbaren Ordnern, inhalt_pruefen (Stealer-Quelle + Versand =
+  hoch; starke vs. SCHWACHE_BEFEHLE; Phishing-Regeln nur in Ankunfts-Ordnern Downloads/Desktop/Dokumente/Temp).
+  WICHTIG: Nova-Checkouts (Ordner mit assistant/virenscan.py + sicherheit.py) laufen OHNE Inhaltsregeln - deren Regeln
+  enthalten die Suchwoerter selbst (sonst meldet Nova ihren eigenen Quellcode). Gegenprobe: MpCmdRun -File
+  -DisableRemediation (hoechstens 40). System-Bereiche: sicherheit._SAMMEL_SKRIPT mit NOVA_SEKUNDEN=1 -> bewerten ->
+  aus_fund. Aktionen NUR per Klick: behandeln() prueft SHA-Gleichheit -> prozesse_jagen (ziele_finden: Pfad,
+  Befehlszeile, Hash-Kopie, Baum ohne PID-Wiederverwendung, verwaiste nur aus EIGENEM Ordner; KRITISCH + eigene PIDs
+  tabu; erst NtSuspendProcess fuer alle, dann TerminateProcess; 3 Runden) -> autostarts_aufraeumen (Run/RunOnce/
+  Policies, Autostart-Ordner, Aufgaben, Dienste stoppen+deaktivieren; Werte als JSON in NOVA_EINTRAEGE - keine
+  Einschleusung) -> Quarantaene (XOR 0x5A + info.json) bzw. Loeschen. Gesperrt: Windows-Ordner (ausser Windows\Temp),
+  Nova selbst, veraenderte Datei. App: /api/virenscan GET/POST, controller._scan_command oeffnet den Reiter (Ereignis
+  open/what=werkzeug) und startet; app.js renderVirenscan + Ereignisse virenscan/virenscan_fund. Tests:
+  tests/test_virenscan.py - Proben werden zur Laufzeit zusammengesetzt (test_diese_datei_loest_keinen_fund_aus).
 - **Antwort-Vertretung im eigenen Telegram - v1.157.0:** assistant/vertretung.py (Logik + Waechter mit eingesteckten
   Funktionen) + tools/vertretung_tool.py (starten/stoppen/status; Start IMMER per confirm_fn bestaetigt, auch bei
   Vollzugriff; im AFK nie) + telegram_konto (chat_aufloesen nur Einzelpersonen, keine Gruppen/Bots; letzte_id,
