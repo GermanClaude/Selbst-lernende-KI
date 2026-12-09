@@ -251,6 +251,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["agenten_api"] = self._agenten_api()   # dirigierte Agent-Fenster (Premium Max)
         self.tool_ctx.extra["system_neu"] = self.brain.werkzeuge_geaendert   # System-Prompt neu (z.B. Rolle)
         self.tool_ctx.extra["live_fenster_oeffnen"] = self.live_fenster_oeffnen  # Werkzeug 'live_fenster'
+        if primary:   # nur die Haupt-Spur: sonst wuerden zwei Waechter derselben Person doppelt antworten
+            self.tool_ctx.extra["vertretung_api"] = self._vertretung_api()   # Werkzeug 'vertretung'
         self._cloudflare_http = None  # fuer Tests austauschbar (None = echtes Netz)
         self._ollama_caps: dict[tuple[str, str], list] = {}  # (Adresse, Modell) -> Faehigkeiten
         # Live-Sehen: wartende Wortmeldung (nur die neueste) und ob gerade eine laeuft
@@ -3935,6 +3937,94 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         return {"ok": True, "fenster": "nativ", "modus": modus}
 
+    # -- Antwort-Vertretung im eigenen Telegram (assistant/vertretung.py) ----------------------------
+    def _vertretung_api(self) -> dict:
+        def bereit() -> str | None:
+            from .. import telegram_konto
+
+            return telegram_konto.konto(self.config.project_root).problem()
+
+        return {
+            "bereit": bereit,                                            # None = ok, sonst Hinweistext
+            "vorschau": lambda chat: self._vertretung_waechter().vorschau(chat),
+            "starten": lambda **kw: self._vertretung_waechter().starten(**kw),
+            "stoppen": lambda chat="": self._vertretung_waechter().stoppen(chat),
+            "status": lambda: self._vertretung_waechter().status_text(),
+        }
+
+    def _vertretung_waechter(self):
+        w = self.__dict__.get("_vertretung")
+        if w is None:
+            from .. import profil, telegram_konto, vertretung
+
+            root = self.config.project_root
+            try:
+                owner = " ".join(str(profil.load_about(root).get("name") or "").split())[:60]
+            except Exception:  # noqa: BLE001
+                owner = ""
+            w = vertretung.Waechter(root, telegram_konto.konto(root), self._vertretung_antwort,
+                                    self._vertretung_melden, owner=owner, ki_name=self.config.ki.name)
+            self._vertretung = w
+        return w
+
+    def _vertretung_antwort(self, system: str, text: str) -> str:
+        """Antwort-Modell der Vertretung - QUARANTAENE: eigener Provider mit LEERER Werkzeugliste, ohne Verlauf
+        und ohne Novas Gedaechtnis/Persoenlichkeit. Was die andere Person schreibt, kann hier nichts ausloesen
+        ausser Text, und an nichts Privates herankommen."""
+        import inspect
+
+        from ..providers import build_provider
+        from ..tools.base import ToolContext, ToolRegistry
+
+        prov = build_provider(self.config, system, ToolRegistry(), ToolContext(permissions=self.permissions),
+                              client=getattr(self.brain.provider, "client", None))
+        prov.wait_fn = None   # keine "denkt nach"-Blase im Fenster
+        kwargs = {"on_text": None, "max_tool_rounds": 1, "announce_limit": False}
+        if "allow_tools" in inspect.signature(prov.respond).parameters:
+            kwargs["allow_tools"] = False
+        try:
+            return prov.respond(text, **kwargs) or ""
+        finally:
+            u = getattr(prov, "usage", None)   # Kosten zaehlen zur Sitzung (wie bei der Nebenantwort)
+            if u is not None:
+                try:
+                    self.brain.provider.usage.add(input_full=u.input_full_tokens, cache_hit=u.cache_hit_tokens,
+                                                  output=u.output_tokens, usd=u.usd, bepreist=u.bepreist)
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def _vertretung_melden(self, text: str, wichtig: bool = False) -> None:
+        """Hinweis im Fenster; Wichtiges (Heikles, Pause, Ende, nicht gesendet) zusaetzlich aufs Handy ueber den
+        Nova-Bot, wenn eingerichtet - dein Mensch ist bei einer Vertretung ja oft gerade nicht am PC."""
+        self._notice(text, "info")
+        if not wichtig:
+            return
+        try:
+            from ..handy import HandyRelay
+
+            token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+            chat_id = int(os.environ.get("TELEGRAM_CHAT_ID", "").strip() or "0")
+            if token and chat_id:
+                HandyRelay(token, chat_id=chat_id).sende(text[:3500])
+        except Exception:  # noqa: BLE001 - das Handy ist nur ein Zusatz
+            logger.debug("Vertretung: Handy-Hinweis ging nicht", exc_info=True)
+
+    def _vertretung_fortsetzen(self) -> None:
+        """Nach einem Neustart: eine noch gueltige Vertretung weiterlaufen lassen (mit Hinweis)."""
+        if not self.primary:
+            return
+        try:
+            from .. import vertretung
+
+            if not vertretung.laden(self.config.project_root):
+                return
+            namen = self._vertretung_waechter().fortsetzen()
+            if namen:
+                self._notice("\U0001F4E8 Antwort-Vertretung laeuft weiter fuer: " + ", ".join(namen)
+                             + " (stoppen: sag mir einfach, ich soll aufhoeren).", "info")
+        except Exception:  # noqa: BLE001
+            logger.debug("Vertretung fortsetzen ging nicht", exc_info=True)
+
     def blank_senden(self, text, images=None) -> dict:
         b = getattr(self, "_blank", None)
         if not b:
@@ -4341,6 +4431,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._zeitplan_starten()  # geplante Aufgaben (auch ohne dass jemand die App offen hat)
         self._proaktiv_starten()  # proaktive Meldungen (nur wenn eingeschaltet + Premium)
         self._waechter_starten()  # Waechter/Ausloeser (CZ): meldet sich bei selbst gesetzten Bedingungen
+        self._vertretung_fortsetzen()   # Antwort-Vertretung (Telegram) nach Neustart weiterlaufen lassen
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)
@@ -4490,6 +4581,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         if self._live is not None:
             self._live.stop()
+        w = self.__dict__.get("_vertretung")   # Antwort-Vertretung: Hintergrund-Schleife anhalten (Stand bleibt
+        if w is not None:                      # gespeichert und laeuft nach dem Neustart weiter)
+            w.anhalten()
         self._stop_watch.set()
         self.stop()
         try:

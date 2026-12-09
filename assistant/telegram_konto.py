@@ -237,6 +237,75 @@ class Konto:
 
         return f"Gesendet an {self._lauf(los())}."
 
+    # -- Fuer die Antwort-Vertretung (assistant/vertretung.py) -------------------------------------
+    async def _ziel(self, c, chat_id: int):
+        """Chat zu einer ID. Nach einem Neustart kennt die Sitzung die Person evtl. noch nicht - dann einmal
+        die Chatliste durchgehen (fuellt den Zwischenspeicher von Telethon)."""
+        try:
+            return await c.get_entity(int(chat_id))
+        except (ValueError, TypeError):
+            async for d in c.iter_dialogs(limit=300):
+                if int(getattr(d, "id", 0) or 0) == int(chat_id):
+                    return d.entity
+        raise KontoFehler(f"Chat {chat_id} nicht gefunden.")
+
+    def chat_aufloesen(self, chat: str) -> tuple[int, str]:
+        """(ID, Name) einer EINZELPERSON - Gruppen, Kanaele und Bots gehen fuer die Vertretung nicht."""
+        async def los():
+            c = await self._verbunden()
+            e = await self._chat_finden(c, chat)
+            if getattr(e, "title", None) is not None or not hasattr(e, "first_name"):
+                raise KontoFehler("Die Vertretung geht nur in Einzelchats mit einer Person - nicht in Gruppen "
+                                  "oder Kanaelen.")
+            if getattr(e, "bot", False):
+                raise KontoFehler("Fuer Bots gibt es keine Vertretung (Gefahr von Endlos-Antworten).")
+            name = " ".join(x for x in (e.first_name, getattr(e, "last_name", None)) if x) or chat
+            return int(e.id), name
+
+        return self._lauf(los())
+
+    def letzte_id(self, chat_id: int) -> int:
+        async def los():
+            c = await self._verbunden()
+            ziel = await self._ziel(c, chat_id)
+            async for m in c.iter_messages(ziel, limit=1):
+                return int(m.id)
+            return 0
+
+        return self._lauf(los())
+
+    def neue_nachrichten(self, chat_id: int, seit_id: int, anzahl: int = 30) -> list:
+        """Nachrichten mit einer ID groesser als seit_id, aelteste zuerst (wird nicht als gelesen markiert)."""
+        async def los():
+            c = await self._verbunden()
+            ziel = await self._ziel(c, chat_id)
+            raus = [_als_dict(m) async for m in c.iter_messages(ziel, min_id=int(seit_id or 0), limit=anzahl)]
+            return list(reversed(raus))
+
+        return self._lauf(los())
+
+    def verlauf_liste(self, chat_id: int, anzahl: int = 20) -> list:
+        async def los():
+            c = await self._verbunden()
+            ziel = await self._ziel(c, chat_id)
+            raus = [_als_dict(m) async for m in c.iter_messages(ziel, limit=anzahl)]
+            return list(reversed(raus))
+
+        return self._lauf(los())
+
+    def senden_id(self, chat_id: int, text: str) -> int:
+        async def los():
+            c = await self._verbunden()
+            ziel = await self._ziel(c, chat_id)
+            m = await c.send_message(ziel, text)
+            return int(getattr(m, "id", 0) or 0)
+
+        return self._lauf(los())
+
+
+def _als_dict(m) -> dict:
+    return {"id": int(m.id), "text": m.message or "", "out": bool(m.out), "medien": bool(m.media)}
+
 
 _KONTEN: dict[str, Konto] = {}
 

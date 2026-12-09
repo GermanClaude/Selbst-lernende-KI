@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Antwort-Vertretung im eigenen Telegram - v1.157.0:** assistant/vertretung.py (Logik + Waechter mit eingesteckten
+  Funktionen) + tools/vertretung_tool.py (starten/stoppen/status; Start IMMER per confirm_fn bestaetigt, auch bei
+  Vollzugriff; im AFK nie) + telegram_konto (chat_aufloesen nur Einzelpersonen, keine Gruppen/Bots; letzte_id,
+  neue_nachrichten, verlauf_liste, senden_id; _ziel faellt nach Neustart auf die Chatliste zurueck). Controller
+  (nur Haupt-Spur, sonst doppelte Antworten): tool_ctx.extra["vertretung_api"]; _vertretung_antwort = QUARANTAENE
+  (build_provider mit LEERER ToolRegistry, eigener System-Prompt ohne Gedaechtnis/Persoenlichkeit, allow_tools=False);
+  _vertretung_melden (wichtig -> zusaetzlich Nova-Bot aufs Handy); Fortsetzen in startup(), anhalten in shutdown().
+  Je Durchgang: Grenze -> neue Nachrichten -> fremde ausgehende Nachricht = Owner hat uebernommen -> Pause;
+  Mindestabstand 15 s, 30/Stunde, Sicherheitsgrenze 300; heikel() -> Hinweis im Prompt + Meldung; vor dem Senden
+  werte_schwaerzen + antwort_pruefen (Link, lange Zahlenfolge). data/vertretung.json haelt nur Zaehler/IDs, nie
+  Nachrichtentexte. Tests: tests/test_vertretung.py.
 - **Start-Bugs behoben - v1.156.1:** (a) Autostart-Gruss nannte keine Uhrzeit -> Modell sagte "Guten Morgen" um
   16 Uhr. Jetzt controller._autostart_hallo_hinweis() mit Uhrzeit + tagesbrief.begruessung, dazu das Netz
   tagesbrief.gruss_korrigieren (ersetzt einen unpassenden Tageszeit-Gruss, auch bei Proaktiv). (b) Endlose
