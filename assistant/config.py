@@ -703,10 +703,12 @@ class PermissionSettings:
 
 @dataclass
 class OberflaecheSettings:
-    # Sprache der App-Oberflaeche als ISO-Code (z.B. "en", "de", "es"). Standard: Englisch.
+    # Sprache der App-Oberflaeche als ISO-Code (z.B. "en", "de", "es") oder "auto".
+    # Standard "auto" = die Anzeigesprache von Windows (Owner-Entscheidung 09.12.2026); kennt Nova sie
+    # nicht, gilt Englisch. Ein ausdruecklich gewaehlter Code bleibt immer, wie er ist.
     # Eine Sandbox-Nova erbt diese Einstellung von der echten Nova, von der sie gestartet wurde
     # (sandbox.py kopiert settings.toml und pinnt die Sprache) - sie faellt NICHT auf Englisch zurueck.
-    sprache: str = "en"
+    sprache: str = "auto"
 
 
 @dataclass

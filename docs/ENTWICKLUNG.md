@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Oberflächen-Sprache: Standard = Windows-Sprache (09.12.2026, Owner-Entscheidung nach Bedien-Rundgang):**
+  Vorher war der Standard Englisch – weil nur ~95 Texte übersetzbar sind, sah ein deutscher Nutzer beim ersten Start
+  ein Gemisch („New conversation“ neben deutschem Rest). Jetzt: `[oberflaeche] sprache = "auto"` (Standard in
+  `config.py`) = Anzeigesprache von Windows (`sprachen.system_sprache()`: `GetUserDefaultUILanguage` →
+  `LCIDToLocaleName`, sonst `LANGUAGE/LC_ALL/LC_MESSAGES/LANG`; `code_aus_locale` bildet „de-DE“/„de_DE.UTF-8“ auf
+  einen der 50 Codes ab). Nicht erkannt oder keine der 50 → Englisch. Ein ausdrücklich gewählter Code (auch „en“)
+  bleibt. Einstellungen-Panel: erste Option „Automatisch - Windows-Sprache (Deutsch)“ (Optionen dürfen jetzt eine
+  Funktion sein, `einstellungen._optionen`). Tests sehen nie die echte Systemsprache (`tests/conftest.py`
+  autouse-Fixture setzt `sprachen._system_cache = [""]`). 9 neue Tests in `test_sprachen.py`.
 - **Echtes Musikstudio (LMMS) per Werkzeug - v1.161.0 (reserviert):** assistant/tonstudio.py + tools/tonstudio_tool.py
   (`tonstudio`). Nutzerwunsch: Nova soll in einem ECHTEN, kostenlosen Studio arbeiten (keine KI-Musik) und das SCHNELL
   (nicht Minuten pro Note per Mausklick). Loesung: Nova schreibt das LMMS-Projekt (.mmp, XML) direkt - Spuren,

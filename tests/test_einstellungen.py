@@ -55,7 +55,7 @@ def test_schema_integritaet(tmp_path):
             assert isinstance(wert, erwartet[typ]), f"{section}.{key}: {type(wert).__name__} statt {typ}"
         if typ == "choice":
             assert optionen, f"choice {section}.{key} ohne Optionen"
-            werte = [o["wert"] if isinstance(o, dict) else o for o in optionen]   # Picker: {wert,label} erlaubt
+            werte = E._erlaubte_werte(optionen)   # Picker: {wert,label} und Funktion (spaet ausgewertet) erlaubt
             if wert is not None:
                 assert wert in werte, f"Standard {wert!r} nicht in Optionen von {section}.{key}"
         else:
@@ -78,7 +78,9 @@ def test_sprach_picker_zeigt_native_namen_speichert_code(tmp_path):
     assert all(isinstance(o, dict) and "wert" in o and "label" in o for o in opts)
     labels = {o["wert"]: o["label"] for o in opts}
     assert labels["en"] == "English" and labels["de"] == "Deutsch (German)"
-    assert eintrag["wert"] == "en"                     # Standard Englisch
+    assert eintrag["wert"] == "auto"                   # Standard: wie Windows (Owner-Entscheidung 09.12.2026)
+    assert labels["auto"].startswith("Automatisch") and opts[0]["wert"] == "auto"
+    assert E.schreiben(tmp_path, cfg, "oberflaeche", "sprache", "auto")["ok"]
     # gueltigen Code setzen -> gespeichert; Unsinn -> abgelehnt
     assert E.schreiben(tmp_path, cfg, "oberflaeche", "sprache", "es")["ok"]
     assert cfg.oberflaeche.sprache == "es"

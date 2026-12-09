@@ -13,8 +13,8 @@ from . import sprachen
 
 # (section, key, label, typ, optionen)
 SCHEMA = [
-    ("oberflaeche", "sprache", "Sprache der App (Standard Englisch; neu laden für volle Wirkung)",
-     "choice", sprachen.wahl_optionen()),
+    ("oberflaeche", "sprache", "Sprache der App (Standard: wie Windows; neu laden für volle Wirkung)",
+     "choice", sprachen.wahl_optionen_mit_auto),
     ("voice", "sofort_senden", "Gesprochenes sofort senden (nach F2)", "bool", None),
     ("voice", "f2_aufnahme", "Sprechtaste F2 aktiv", "bool", None),
     ("voice", "live_mitschrift", "Live-Mitschrift im Sprachmodus", "bool", None),
@@ -53,12 +53,17 @@ def _wert(config, section: str, key: str):
 def _erlaubte_werte(optionen) -> list[str]:
     """Die gueltigen Werte einer choice-Einstellung. optionen darf eine Liste aus einfachen Strings
     ODER aus {"wert", "label"}-Objekten sein (z.B. der Sprach-Picker mit nativen Namen)."""
-    return [o["wert"] if isinstance(o, dict) else o for o in (optionen or [])]
+    return [o["wert"] if isinstance(o, dict) else o for o in (_optionen(optionen) or [])]
+
+
+def _optionen(optionen):
+    """Optionen duerfen auch eine Funktion sein (erst beim Lesen ausgewertet, z.B. "Automatisch (Deutsch)")."""
+    return optionen() if callable(optionen) else optionen
 
 
 def lesen(config) -> list[dict]:
     """Aktuelle Werte aller Panel-Einstellungen (fuer die Anzeige)."""
-    return [{"section": s, "key": k, "label": label, "typ": typ, "optionen": optionen,
+    return [{"section": s, "key": k, "label": label, "typ": typ, "optionen": _optionen(optionen),
              "wert": _wert(config, s, k)}
             for (s, k, label, typ, optionen) in SCHEMA]
 

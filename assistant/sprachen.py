@@ -1,7 +1,9 @@
 """Oberflaechen-Sprache: Nova laesst sich auf eine von 50 Weltsprachen umstellen.
 
-Grundsaetze (Owner-Wunsch 05.12.2026):
-- Standard ist ENGLISCH. Wer nichts einstellt, bekommt Englisch.
+Grundsaetze (Owner-Wunsch 05.12.2026, Standard geaendert 09.12.2026):
+- Standard ist "auto" = die ANZEIGESPRACHE VON WINDOWS (bzw. LANG/LC_* auf Linux). Wer nichts einstellt,
+  bekommt also seine eigene Sprache; ist sie keine der 50 Sprachen oder nicht erkennbar, gilt ENGLISCH.
+  Ein ausdruecklich gewaehlter Code (auch "en") bleibt immer, wie er ist.
 - Eine Sandbox-Nova (`sandbox.py`) erbt die Sprache der echten Nova, von der aus sie gestartet wurde -
   nicht Englisch. Das ergibt sich von selbst: die Sandbox kopiert die settings.toml der echten Nova, und
   die Sprache steht dort ([oberflaeche] sprache). `sandbox.starten` pinnt sie zusaetzlich ausdruecklich.
@@ -19,11 +21,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-STANDARD = "en"     # Standard-Oberflaechensprache (Owner-Wunsch)
+STANDARD = "en"     # Rueckfall-Sprache, wenn die Systemsprache unbekannt/nicht erkennbar ist
+AUTO = "auto"       # Einstellungswert: wie das Betriebssystem (Windows-Anzeigesprache)
 QUELLE = "de"       # Sprache der Schluessel/Quelltexte im Code
 
 # Notfall-Liste, falls sich sprachen.json nicht lesen laesst - damit nie etwas abstuerzt.
@@ -106,16 +111,83 @@ def ist_rtl(code) -> bool:
     return bool(e and e.get("rtl"))
 
 
+# -- Systemsprache (fuer "auto") ----------------------------------------------------
+_system_cache: list[str] = []    # einmal ermittelt: [code] ('' = nicht erkannt); Tests setzen ihn fest
+
+
+def _system_locale_roh() -> str:
+    """Rohname der Anzeigesprache des Systems, z.B. 'de-DE' (Windows) oder 'de_DE.UTF-8' (Linux); '' = unbekannt.
+    Windows: die ANZEIGESPRACHE (GetUserDefaultUILanguage), nicht das Zahlen-/Datumsformat."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            k32 = ctypes.windll.kernel32
+            puffer = ctypes.create_unicode_buffer(85)
+            if k32.LCIDToLocaleName(k32.GetUserDefaultUILanguage(), puffer, 85, 0):
+                return puffer.value
+        except Exception:  # noqa: BLE001
+            pass
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        wert = (os.environ.get(name) or "").split(":")[0].strip()
+        if wert:
+            return wert
+    return ""
+
+
+def code_aus_locale(roh) -> str:
+    """'de-DE' / 'de_DE.UTF-8' / 'zh-Hans-CN' / 'yue-HK' -> bekannter Sprachcode; '' wenn keiner passt."""
+    s = str(roh or "").strip().lower().split(".")[0].split("@")[0].replace("_", "-")
+    if not s or s in ("c", "posix"):
+        return ""
+    for kandidat in (s, s.split("-")[0]):
+        if ist_bekannt(kandidat):
+            return kandidat
+    return ""
+
+
+def system_sprache() -> str:
+    """Die erkannte Systemsprache als bekannter Code ('' = nicht erkannt/keine der 50). Einmal je Lauf."""
+    if not _system_cache:
+        try:
+            code = code_aus_locale(_system_locale_roh())
+        except Exception:  # noqa: BLE001
+            code = ""
+        _system_cache.append(code)
+    return _system_cache[0]
+
+
+def ist_auto(wert) -> bool:
+    return str(wert or "").strip().lower() in ("", AUTO)
+
+
 # -- Aufloesung der aktuellen Sprache -----------------------------------------------
 def aktuelle_sprache(config) -> str:
-    """Der Code der eingestellten Oberflaechensprache; STANDARD (en), wenn nichts/Unbekanntes gesetzt ist.
-    In einer Sandbox ist die Einstellung beim Start auf die der echten Nova gepinnt - derselbe Weg."""
+    """Der Code der Oberflaechensprache. "auto"/leer/fehlend = Systemsprache (Windows), sonst STANDARD (en);
+    ein unbekannter Code -> STANDARD. In einer Sandbox ist die Einstellung beim Start auf die der echten
+    Nova gepinnt (aufgeloest, also ein fester Code) - derselbe Weg."""
     code = ""
     try:
         code = (getattr(getattr(config, "oberflaeche", None), "sprache", "") or "").strip().lower()
     except Exception:  # noqa: BLE001
         code = ""
+    if ist_auto(code):
+        return system_sprache() or STANDARD
     return code if ist_bekannt(code) else STANDARD
+
+
+def auto_label() -> str:
+    """Anzeige der Option "auto" im Sprach-Picker - mit der Sprache, die dabei herauskommt."""
+    sys_code = system_sprache()
+    quelle = "Windows-Sprache" if sys.platform == "win32" else "Systemsprache"
+    if sys_code:
+        return f"Automatisch - {quelle} ({name_nativ(sys_code) or sys_code})"
+    return f"Automatisch - {quelle} nicht erkannt, daher English"
+
+
+def wahl_optionen_mit_auto() -> list[dict]:
+    """Sprach-Picker im Einstellungen-Panel: zuerst "Automatisch (wie Windows)", dann die 50 Sprachen."""
+    return [{"wert": AUTO, "label": auto_label()}] + wahl_optionen()
 
 
 # -- Katalog + Uebersetzen ----------------------------------------------------------

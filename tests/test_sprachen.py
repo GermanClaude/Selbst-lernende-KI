@@ -248,3 +248,77 @@ def test_tool_oberflaeche_sprache_selbstuebersetzung(tmp_path, monkeypatch):
     assert "gleich lang" in werkzeug.run(ctx, aktion="eintragen", code="tr",
                                          schluessel=["Hund"], uebersetzungen=[])
     assert "Unbekannt" in werkzeug.run(ctx, aktion="fehlend", code="zz")
+
+
+# -- Standard "auto" = Windows-Sprache (Owner-Entscheidung 09.12.2026) ------------
+def test_standard_ist_auto_in_der_config(tmp_path):
+    from assistant.config import load_config
+
+    assert load_config(tmp_path).oberflaeche.sprache == "auto"
+
+
+def test_auto_folgt_der_systemsprache():
+    S._system_cache[:] = ["de"]
+    assert S.aktuelle_sprache(_cfg("auto")) == "de"
+    assert S.aktuelle_sprache(_cfg("AUTO")) == "de"
+    assert S.aktuelle_sprache(_cfg("")) == "de"                # leer = auto
+    assert S.aktuelle_sprache(types.SimpleNamespace()) == "de"  # kein Feld = auto
+    assert S.aktuelle_sprache(_cfg("en")) == "en"              # ausdruecklich gewaehlt bleibt
+    assert S.aktuelle_sprache(_cfg("es")) == "es"
+    assert S.aktuelle_sprache(_cfg("xx")) == "en"              # Unsinn -> Englisch, nicht System
+
+
+def test_auto_ohne_erkannte_systemsprache_ist_englisch():
+    S._system_cache[:] = [""]
+    assert S.aktuelle_sprache(_cfg("auto")) == "en"
+
+
+@pytest.mark.parametrize("roh, code", [
+    ("de-DE", "de"), ("de_DE.UTF-8", "de"), ("de_AT@euro", "de"), ("en-US", "en"), ("pt-BR", "pt"),
+    ("zh-Hans-CN", "zh"), ("yue-HK", "yue"), ("tr-TR", "tr"), ("C", ""), ("POSIX", ""), ("", ""),
+    (None, ""), ("xx-YY", ""),
+])
+def test_code_aus_locale(roh, code):
+    assert S.code_aus_locale(roh) == code
+
+
+def test_systemsprache_wird_einmal_ermittelt(monkeypatch):
+    aufrufe = []
+
+    def roh():
+        aufrufe.append(1)
+        return "fr-FR"
+
+    monkeypatch.setattr(S, "_system_locale_roh", roh)
+    S._system_cache.clear()
+    assert S.system_sprache() == "fr"
+    assert S.system_sprache() == "fr" and len(aufrufe) == 1
+
+
+def test_systemsprache_fehler_wird_still_englisch(monkeypatch):
+    def kaputt():
+        raise OSError("kein Zugriff")
+
+    monkeypatch.setattr(S, "_system_locale_roh", kaputt)
+    S._system_cache.clear()
+    assert S.system_sprache() == ""
+    assert S.aktuelle_sprache(_cfg("auto")) == "en"
+
+
+def test_locale_aus_umgebung_ausserhalb_von_windows(monkeypatch):
+    monkeypatch.setattr(S.sys, "platform", "linux")
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "es_ES.UTF-8")
+    assert S._system_locale_roh() == "es_ES.UTF-8"
+    monkeypatch.setenv("LANGUAGE", "it:en")
+    assert S._system_locale_roh() == "it"
+
+
+def test_picker_bietet_automatisch_zuerst_mit_ergebnis():
+    S._system_cache[:] = ["de"]
+    opts = S.wahl_optionen_mit_auto()
+    assert opts[0]["wert"] == "auto" and "Deutsch" in opts[0]["label"]
+    assert len(opts) == 51 and opts[1]["wert"] == "en"
+    S._system_cache[:] = [""]
+    assert "English" in S.wahl_optionen_mit_auto()[0]["label"]
