@@ -25,11 +25,14 @@ _SPUR = {
                                  "Z.B. 'C4+E4+G4/4 A3+C4+E4/4' oder 'E4/1 G4/0.5 A4/0.5 R/2'"},
         "schlag": {"type": "string",
                    "description": "Fuer EIN Schlagzeug-Instrument: Muster in Sechzehnteln, x = Schlag, "
-                                  "X = betont, . = Pause, 16 Zeichen = 1 Takt. Z.B. 'x...x...x...x...'"},
+                                  "X = betont, g = leise, . = Pause. 1 Takt = takt x 4 Zeichen: 4/4 -> 16, "
+                                  "3/4 (Walzer) -> 12. Z.B. 4/4 'x...x...x...x...', 3/4 'x...x...x...'"},
         "schlagzeug": {"type": "object",
-                       "description": "Ganzes Schlagzeug auf einmal: {klang: muster}, z.B. {\"kick\": "
+                       "description": "Ganzes Schlagzeug auf einmal: {klang: muster}, Musterlaenge wie bei "
+                                      "'schlag' (4/4: 16 Zeichen, 3/4: 12). Z.B. 4/4 {\"kick\": "
                                       "\"x.......x.x.....\", \"snare\": \"....x.......x...\", \"hihat\": "
-                                      "\"x.x.x.x.x.x.x.x.\"}"},
+                                      "\"x.x.x.x.x.x.x.x.\"}; 3/4-Walzer {\"kick\": \"x...........\", "
+                                      "\"snare\": \"....x...x...\", \"hihat\": \"x.x.x.x.x.x.\"}"},
         "wiederholen": {"type": "integer", "description": "Wie oft das Muster hintereinander laeuft (Standard 1)"},
         "ab_takt": {"type": "integer", "description": "In welchem Takt die Spur einsetzt (1 = sofort)"},
         "lautstaerke": {"type": "integer",
@@ -50,20 +53,28 @@ class TonstudioTool(Tool):
         "'spur' = eine Spur hinzufuegen oder ersetzen (gleicher Name) in einem bestehenden Song; "
         "'spur_entfernen' (name); 'aendern' (tempo/takt); 'rendern' (format wav/mp3/ogg); "
         "'oeffnen' = Projekt sichtbar in LMMS oeffnen, damit dein Mensch im Studio weitermachen kann; "
-        "'anhoeren' = fertiges Stueck abspielen; 'instrumente' (optional suche) = Katalog/Presets; "
-        "'liste' = vorhandene Songs; 'status'; 'installieren' = LMMS einrichten (fragt vorher). "
+        "'anhoeren' = fertiges Stueck im Audio-Player abspielen - NUR wenn dein Mensch das ausdruecklich will "
+        "(oeffnet ein Fenster); 'instrumente' (optional suche) = Katalog/Presets; "
+        "'liste' = vorhandene Songs; 'status'; 'installieren' = LMMS und die ECHTEN INSTRUMENTE (SoundFont mit "
+        "aufgenommenen Klaengen, kostenlos) einrichten (fragt vorher). Mit SoundFont klingen Klavier, Gitarren, "
+        "Cembalo, Streicher, Blaeser und Schlagzeug wie echt; 'gm:<0-127>' waehlt jedes General-MIDI-Instrument. "
         "So schreibst du Spuren: noten 'Ton/Dauer' mit Dauer in Vierteln (C4 = mittleres C, # und b fuer "
         "Vorzeichen), Akkorde mit + ('C4+E4+G4/4'), Pause 'R/1'. Schlagzeug mit 'schlagzeug': {kick, snare, "
-        "hihat, ...: Muster} - 16 Zeichen = 1 Takt in Sechzehnteln, x = Schlag. 'wiederholen' wiederholt "
-        "ein Muster, 'ab_takt' setzt Spuren spaeter ein (Aufbau: Intro, Strophe, Refrain). "
+        "hihat, ...: Muster} in Sechzehnteln, x = Schlag - 1 Takt = takt x 4 Zeichen (4/4: 16, 3/4: 12). "
+        "'wiederholen' wiederholt ein Muster, 'ab_takt' setzt Spuren spaeter ein (Aufbau: Intro, Strophe, "
+        "Refrain). Jedes Muster sollte volle Takte dauern (Noten-Dauern zusammen = Vielfaches von takt). "
         "Beispiel spuren: [{\"name\": \"Klavier\", \"instrument\": \"klavier\", \"noten\": \"C4+E4+G4/4 "
         "A3+C4+E4/4 F3+A3+C4/4 G3+B3+D4/4\", \"wiederholen\": 2}, {\"name\": \"Bass\", \"instrument\": "
         "\"bass\", \"noten\": \"C2/4 A1/4 F1/4 G1/4\", \"wiederholen\": 2}, {\"name\": \"Beat\", "
         "\"schlagzeug\": {\"kick\": \"x.......x.x.....\", \"snare\": \"....x.......x...\", \"hihat\": "
         "\"x.x.x.x.x.x.x.x.\"}, \"wiederholen\": 8}]. "
         "Komponiere VOLLSTAENDIG und musikalisch: passende Tonart, Akkordfolge, Bass auf den Grundtoenen, "
-        "eine Melodie mit Anfang und Schluss, Schlagzeug passend zum Stil. Ergebnis: Audio unter musik/ und "
-        "das Studio-Projekt unter musik/studio/."
+        "eine Melodie mit Anfang und Schluss, Schlagzeug passend zum Stil. Damit es nach Band klingt und nicht "
+        "nach Computer: Begleitung rhythmisch spielen (gebrochene Akkorde/Arpeggien, Anschlaege) statt Akkorde "
+        "taktlang auszuhalten; lange Flaechen nur leise und sparsam; Abschnitte abwechseln (Intro, Strophe, "
+        "Refrain, Schluss) mit 'ab_takt'. Ein Song dauert normalerweise 1:30 bis 3 Minuten - nur eine kurze "
+        "Skizze, wenn dein Mensch das will. Ergebnis: Audio unter musik/ und das Studio-Projekt unter "
+        "musik/studio/. Danach NICHT von selbst abspielen - sag, wo die Datei liegt."
     )
     input_schema = {
         "type": "object",
@@ -109,10 +120,11 @@ class TonstudioTool(Tool):
                 return ("Das Musikstudio LMMS ist noch nicht installiert. Mit aktion='installieren' richte ich "
                         "es ein (kostenlos, ca. 35 MB) - danach kann ich sofort loslegen.")
             daten = ts.daten_ordner(exe)
+            sf2 = ts.soundfont_finden()
             if aktion == "song":
                 song = ts.song_aus_dict({"titel": titel, "tempo": tempo or 120, "takt": takt or 4,
                                          "spuren": spuren})
-                return self._fertig(ts, ts.produzieren(exe, daten, song, ws, fmt), song, "gebaut")
+                return self._fertig(ts, ts.produzieren(exe, daten, song, ws, fmt, sf2=sf2), song, "gebaut", sf2)
             if aktion in ("spur", "spur_entfernen", "aendern"):
                 song = ts.laden(ws, titel)
                 if aktion == "spur":
@@ -121,7 +133,7 @@ class TonstudioTool(Tool):
                     was = self._spur_entfernen(ts, song, name)
                 else:
                     was = self._aendern(ts, song, tempo, takt)
-                return self._fertig(ts, ts.produzieren(exe, daten, song, ws, fmt), song, was)
+                return self._fertig(ts, ts.produzieren(exe, daten, song, ws, fmt, sf2=sf2), song, was, sf2)
             mmp, _js = ts.projekt_pfade(ws, titel)
             if not mmp.is_file():
                 ts.laden(ws, titel)     # wirft mit Liste der vorhandenen Songs
@@ -143,15 +155,27 @@ class TonstudioTool(Tool):
     # ------------------------------------------------------------------ Aktionen
     @staticmethod
     def _installieren(ctx: ToolContext, ts) -> str:
-        if ts.finde_lmms() is not None:
-            return "LMMS ist schon installiert - ich kann direkt Musik machen."
-        ctx.permissions.require(Risk.MODERATE,
-                                "Das kostenlose Musikstudio LMMS (ca. 35 MB, offizielles winget-Paket) "
-                                "herunterladen und installieren")
-        ok, text = ts.installiere()
-        if ok and ts.finde_lmms() is not None:
-            return text + " Ich kann jetzt Songs bauen (aktion='song')."
-        return text
+        teile = []
+        if ts.finde_lmms() is None:
+            ctx.permissions.require(Risk.MODERATE,
+                                    "Das kostenlose Musikstudio LMMS (ca. 35 MB, offizielles winget-Paket) "
+                                    "herunterladen und installieren")
+            ok, text = ts.installiere()
+            if not (ok and ts.finde_lmms() is not None):
+                return text
+            teile.append(text)
+        else:
+            teile.append("LMMS ist schon installiert.")
+        if ts.soundfont_finden() is None:
+            ctx.permissions.require(Risk.MODERATE,
+                                    f"Echte Instrumente fuer das Studio herunterladen: SoundFont 'MuseScore General' "
+                                    f"(ca. {ts.SOUNDFONT_MB} MB, MIT-Lizenz, offizieller MuseScore-Server)")
+            pfad = ts.soundfont_laden()
+            teile.append(f"Echte Instrumente geladen ({pfad.name}) - Klavier, Gitarren, Streicher, Blaeser und "
+                         "Schlagzeug klingen jetzt wie aufgenommen.")
+        else:
+            teile.append("Die echten Instrumente (SoundFont) sind auch schon da.")
+        return " ".join(teile) + " Ich kann jetzt Songs bauen (aktion='song')."
 
     @staticmethod
     def _instrumente(ts, suche: str) -> str:
@@ -175,6 +199,9 @@ class TonstudioTool(Tool):
         if exe is None:
             return "LMMS ist nicht installiert (aktion='installieren' richtet es ein)."
         zeilen = [f"LMMS ist bereit: {exe}"]
+        sf2 = ts.soundfont_finden()
+        zeilen.append(f"Echte Instrumente: {sf2.name}" if sf2 else
+                      "Echte Instrumente fehlen noch - es klingt nach Synthesizer. aktion='installieren' laedt sie.")
         if ws:
             zeilen.append(TonstudioTool._liste(ts, Path(ws)))
         return "\n".join(zeilen)
@@ -245,16 +272,20 @@ class TonstudioTool(Tool):
         return f"Zu '{titel}' gibt es noch keine Audiodatei - erst aktion='song' oder 'rendern'."
 
     @staticmethod
-    def _fertig(ts, info: dict, song, was: str) -> str:
+    def _fertig(ts, info: dict, song, was: str, sf2=None) -> str:
         sek = int(round(info["sekunden"]))
-        spuren = ", ".join(f"{s.name} ({ts.instrument_anzeige(s.instrument)})" for s in song.spuren)
+        spuren = ", ".join(f"{s.name} ({ts.instrument_anzeige(s.instrument, sf2)})" for s in song.spuren)
         kopf = "Fertig gebaut im Studio" if was == "gebaut" else was
         text = (f"{kopf}: '{song.titel}' - {len(song.spuren)} Spuren, "
                 f"{info['takte']} Takte, {song.tempo} BPM, Laenge {sek // 60}:{sek % 60:02d}.\n"
                 f"Spuren: {spuren}\n"
                 f"Audio: musik/{Path(info['audio']).name}  |  Studio-Projekt: musik/studio/{Path(info['mmp']).name}\n"
                 "Abgemischt: Lautstaerken automatisch gestaffelt, Summe ohne Uebersteuerung. "
-                "Anhoeren mit aktion='anhoeren', im Studio ansehen mit aktion='oeffnen'.")
+                "Nur auf Wunsch deines Menschen: vorspielen mit aktion='anhoeren', im Studio zeigen mit "
+                "aktion='oeffnen'.")
+        if sf2 is None:
+            text += ("\nKlang: Synthesizer - fuer echte aufgenommene Instrumente einmal aktion='installieren' "
+                     "(laedt die kostenlose SoundFont, fragt vorher).")
         if info.get("hinweise"):
             text += "\nHinweis: " + " ".join(info["hinweise"])
         return text

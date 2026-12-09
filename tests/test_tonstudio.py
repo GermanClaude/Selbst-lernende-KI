@@ -18,6 +18,12 @@ from assistant.config import PermissionSettings
 from assistant.permissions import PermissionManager
 from assistant.tools import ToolContext, build_registry
 
+
+@pytest.fixture(autouse=True)
+def _keine_echte_soundfont(monkeypatch):
+    # Tests sehen nie die echte SoundFont auf dem Rechner (sonst klaenge jeder PC anders).
+    monkeypatch.setattr(ts, "soundfont_finden", lambda ordner=None: None)
+
 _XIZ = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE ZynAddSubFX-data>
 <ZynAddSubFX-data version-major="1" version-minor="1">
@@ -370,8 +376,8 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(ts, "finde_lmms", lambda sucher=None: exe)
     fake = FakeLmms(amps=[0.1, 0.5, 0.9, 0.2, 0.3, 0.3])
     echt = ts.produzieren
-    monkeypatch.setattr(ts, "produzieren", lambda e, dd, song, ws, fmt="wav", run=None:
-                        echt(e, dd, song, ws, fmt, run=fake))
+    monkeypatch.setattr(ts, "produzieren", lambda e, dd, song, ws, fmt="wav", run=None, sf2=None:
+                        echt(e, dd, song, ws, fmt, run=fake, sf2=sf2))
     assert ts.daten_ordner(exe) == d
     return fake
 
@@ -444,3 +450,170 @@ def test_werkzeug_instrumente_und_registrierung():
     assert tool is not None and "song" in tool.input_schema["properties"]["aktion"]["enum"]
     out, err = reg.execute(_ctx(Path(".")), "tonstudio", {"aktion": "instrumente"})
     assert "klavier" in out and "kick" in out and "Schlagzeug" in out
+
+
+# ------------------------------------------------------------------ Echte Instrumente (SoundFont)
+_SF2 = Path("C:/Nova/soundfonts/MuseScore_General.sf2")
+
+
+def test_mit_soundfont_echte_aufnahmen_statt_synthesizer():
+    assert ts.instrument_finden("klavier", sf2=_SF2) == ("Konzertfluegel", "sf2:0/0")
+    assert ts.instrument_finden("Konzertgitarre", sf2=_SF2)[1] == "sf2:0/24"
+    assert ts.instrument_finden("cembalo", sf2=_SF2)[1] == "sf2:0/6"
+    assert ts.instrument_finden("kick", sf2=_SF2)[1] == "sf2:128/0@36"
+    assert ts.instrument_finden("crash", sf2=_SF2)[1] == "sf2:128/0@49"
+    # Synth-Klaenge bleiben bewusst Synthesizer, ohne SoundFont gilt der alte Katalog
+    assert ts.instrument_finden("synth_lead", sf2=_SF2)[1].startswith("xpf:")
+    assert ts.instrument_finden("klavier")[1].startswith("zyn:")
+    # jedes General-MIDI-Instrument direkt - aber nur mit SoundFont
+    assert ts.instrument_finden("gm:71", sf2=_SF2)[1] == "sf2:0/71"
+    assert ts.instrument_finden("GM 105", sf2=_SF2)[1] == "sf2:0/105"
+    with pytest.raises(ts.StudioFehler, match="installieren"):
+        ts.instrument_finden("gm:71")
+    with pytest.raises(ts.StudioFehler):
+        ts.instrument_finden("gm:300", sf2=_SF2)
+
+
+def test_neue_instrumente_haben_rueckfall_ohne_soundfont(tmp_path):
+    for key in ts.GM_INSTRUMENTE:
+        assert key in ts.INSTRUMENTE, key
+    for key in ts.GM_SCHLAGZEUG:
+        assert key in ts.INSTRUMENTE, key
+    assert ts.instrument_anzeige("cello", _SF2) == "Cello" and ts.instrument_anzeige("cello") == "Cello"
+    assert ts.instrument_anzeige("klavier", _SF2) == "Konzertfluegel"
+
+
+def test_sf2_spur_im_projekt(tmp_path):
+    song = ts.song_aus_dict({"titel": "Echt", "tempo": 100, "spuren": [
+        {"name": "Gitarre", "instrument": "gitarre", "noten": "C4+E4+G4/2 R/2"},
+        {"name": "Beat", "schlagzeug": {"kick": "x...", "crash": "x..."}}]})
+    wurzel = _xml(song, sf2=_SF2)
+    spuren = wurzel.findall(".//track")
+    sf = spuren[0].find(".//sf2player")
+    assert sf is not None and sf.get("src") == "C:/Nova/soundfonts/MuseScore_General.sf2"
+    assert (sf.get("bank"), sf.get("patch"), sf.get("reverbOn")) == ("0", "25", "1")
+    assert spuren[0].find(".//instrumenttrack").get("basenote") == "57"
+    assert spuren[0].find(".//midiport").get("basevelocity") == str(ts.SF2_ANSCHLAG)
+    # Gitarrenakkord wie mit der Hand angeschlagen: Saiten minimal nacheinander, Tonhoehen bleiben
+    noten = spuren[0].findall(".//note")
+    assert [n.get("pos") for n in noten] == ["0", "1", "2"]
+    assert [n.get("key") for n in noten] == ["48", "52", "55"]
+    assert all(1 <= int(n.get("vol")) <= 200 for n in noten)
+    # Schlagzeug: Taste = GM-Note - 12; Trommel kurz, Becken lang
+    kick, crash = spuren[1], spuren[2]
+    assert kick.find(".//sf2player").get("bank") == "128"
+    assert {n.get("key") for n in kick.iter("note")} == {"24"}
+    assert {n.get("len") for n in kick.iter("note")} == {"48"}
+    assert {n.get("key") for n in crash.iter("note")} == {"37"}
+    assert {n.get("len") for n in crash.iter("note")} == {"192"}
+
+
+def test_anschlag_lebendig_aber_gleichbleibend():
+    song = ts.song_aus_dict({"titel": "L", "spuren": [
+        {"name": "Klavier", "instrument": "klavier", "noten": "C4/1 D4/1 E4/1 F4/1 G4/0.5 A4/0.5", "wiederholen": 2}]})
+    a = ts.projekt_xml(song, sf2=_SF2)
+    assert a == ts.projekt_xml(song, sf2=_SF2)                    # gleiche Spur -> gleiches Ergebnis
+    vols = [int(n.get("vol")) for n in _xml(song, sf2=_SF2).iter("note")]
+    assert len(set(vols)) > 2                                     # nicht alle gleich laut
+    assert vols[0] > vols[-1]                                     # Eins betont, Nachschlag leiser
+    # ohne SoundFont bleibt alles wie bisher (keine Aenderung an den Synth-Projekten)
+    assert {n.get("vol") for n in _xml(song).iter("note")} == {"100"}
+
+
+_ORIGINAL_FINDEN = ts.soundfont_finden     # vor dem autouse-Fixture gemerkt: die echte Funktion
+
+
+def test_soundfont_finden(tmp_path):
+    ordner = tmp_path / "sf"
+    ordner.mkdir()
+    (ordner / "klein.sf2").write_bytes(b"x" * 10)
+    assert _ORIGINAL_FINDEN(ordner) is None                        # zu klein = kaputt/unvollstaendig
+    (ordner / "MuseScore_General.sf2").write_bytes(b"RIFF" + b"\0" * 1_000_100)
+    assert _ORIGINAL_FINDEN(ordner) == ordner / "MuseScore_General.sf2"
+    assert _ORIGINAL_FINDEN(tmp_path / "gibtsnicht") is None
+    assert ts.soundfont_ordner().name == "soundfonts"
+
+
+def test_soundfont_laden_nur_vollstaendig(tmp_path):
+    def gut(url, pfad):
+        assert url == ts.SOUNDFONT_URL
+        Path(pfad).write_bytes(b"RIFF\0\0\0\0sfbk" + b"\0" * 1_000_100)
+
+    ziel = ts.soundfont_laden(tmp_path, holen=gut)
+    assert ziel == tmp_path / ts.SOUNDFONT_DATEI and ziel.is_file()
+    assert not list(tmp_path.glob("*.teil"))
+
+    def kaputt(url, pfad):
+        Path(pfad).write_bytes(b"<html>Fehler</html>")
+
+    with pytest.raises(ts.StudioFehler, match="unvollstaendig"):
+        ts.soundfont_laden(tmp_path / "neu", holen=kaputt)
+    assert not list((tmp_path / "neu").iterdir())
+
+
+def test_produzieren_reicht_soundfont_durch(tmp_path):
+    d = _daten(tmp_path)
+    fake = FakeLmms(amps=[0.1, 0.5, 0.9, 0.2])
+    info = ts.produzieren(Path("lmms.exe"), d, _song(), tmp_path / "ws", run=fake, sf2=_SF2)
+    text = info["mmp"].read_text(encoding="utf-8")
+    assert text.count("<sf2player") == 4                           # Klavier, Bass, Kick, Snare
+
+
+def test_werkzeug_laedt_echte_instrumente_nur_mit_erlaubnis(tmp_path, monkeypatch):
+    monkeypatch.setattr(ts, "finde_lmms", lambda sucher=None: tmp_path / "lmms.exe")
+    geladen = []
+    monkeypatch.setattr(ts, "soundfont_laden", lambda ordner=None, holen=None: geladen.append(1) or _SF2)
+    gefragt = []
+    reg = build_registry()
+    out, err = reg.execute(_ctx(tmp_path, confirm=lambda m, r: gefragt.append(m) or False),
+                           "tonstudio", {"aktion": "installieren"})
+    assert gefragt and "MuseScore" in gefragt[0] and "MB" in gefragt[0] and geladen == []
+    out, err = reg.execute(_ctx(tmp_path), "tonstudio", {"aktion": "installieren"})
+    assert geladen == [1] and "Echte Instrumente geladen" in out
+
+
+def test_werkzeug_sagt_wenn_es_nach_synthesizer_klingt(tmp_path, studio):
+    out, err = build_registry().execute(_ctx(tmp_path), "tonstudio", {"aktion": "song", "titel": "S", "spuren": [
+        {"instrument": "klavier", "noten": "C4/4"}]})
+    assert "Synthesizer" in out and "installieren" in out
+    out, err = build_registry().execute(_ctx(tmp_path), "tonstudio", {"aktion": "status"})
+    assert "Echte Instrumente fehlen" in out
+
+
+def test_muster_hinweise_bei_schiefem_takt():
+    walzer = ts.song_aus_dict({"titel": "W", "takt": 3, "spuren": [
+        {"name": "Cembalo", "instrument": "cembalo", "noten": "A3/1 C4/1 E4/1"},          # genau 1 Takt
+        {"name": "Melodie", "instrument": "floete", "noten": "E5/1 D5/1"},               # 2 von 3 Vierteln
+        {"name": "Beat", "schlagzeug": {"kick": "x...........", "hihat": "x.x.x.x.x.x.x.x."}}]})
+    hinweise = ts.muster_hinweise(walzer)
+    assert len(hinweise) == 2
+    assert "Melodie" in hinweise[0] and "2 Viertel" in hinweise[0]
+    assert "Beat: hihat" in hinweise[1] and "16 Schritte" in hinweise[1] and "12" in hinweise[1]
+    assert ts.muster_hinweise(_song()) == []
+
+
+def test_werkzeug_beschreibung_fuehrt_zu_ganzen_songs():
+    tool = build_registry().get("tonstudio")
+    beschreibung = tool.description
+    assert "3/4: 12" in beschreibung and "NICHT von selbst abspielen" in beschreibung
+    assert "1:30 bis 3 Minuten" in beschreibung
+
+
+def test_taktstriche_sind_nur_optisch():
+    from assistant import musik
+
+    mit = musik.noten_parsen("G4/1 D5/1 B4/1 | A4/1 B4/1 C5/1|")
+    ohne = musik.noten_parsen("G4/1 D5/1 B4/1 A4/1 B4/1 C5/1")
+    assert mit == ohne and [e[1] for e in mit] == [0, 1, 2, 3, 4, 5]
+    spur = ts.Spur(name="M", instrument="cembalo", noten="G4/1 D5/1 B4/1 | A4/1 B4/1 C5/1")
+    assert ts.spur_noten(spur)[1] == 6 * ts.TICKS_VIERTEL
+    walzer = ts.Song(titel="W", takt=3, spuren=[spur])
+    assert ts.muster_hinweise(walzer) == [] and ts.song_takte(walzer) == 2
+
+
+def test_hinweis_wenn_spur_frueh_aufhoert():
+    song = ts.song_aus_dict({"titel": "Lang", "takt": 3, "spuren": [
+        {"name": "Cembalo", "instrument": "cembalo", "noten": "G4/1 D5/1 B4/1", "wiederholen": 40},
+        {"name": "Beat", "schlagzeug": {"kick": "x..........."}, "wiederholen": 12}]})
+    hinweise = ts.muster_hinweise(song)
+    assert len(hinweise) == 1 and "Beat: kick" in hinweise[0] and "Takt 12" in hinweise[0] and "40" in hinweise[0]

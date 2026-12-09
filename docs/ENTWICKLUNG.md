@@ -43,7 +43,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Werkzeug-Aktionen: song/spur/spur_entfernen/aendern/rendern/oeffnen (fragt)/anhoeren/instrumente (+suche)/liste/
   status/installieren (winget LMMS.LMMS, fragt). Persona Musikmacher, Musik-Modus-Prompt und Musik-Seite verweisen
   darauf; `musikstudio_oeffnen` bleibt fuer andere DAWs (Bildschirm-Steuerung). Tests: tests/test_tonstudio.py
-  (Fake-LMMS-Daten + Fake-Runner, kein LMMS noetig). Offen: Hall/Effekte je Spur, Gesang, SF2-Klangbank (GM).
+  (Fake-LMMS-Daten + Fake-Runner, kein LMMS noetig). Offen: Effekte je Spur, Gesang.
+  **Echte Instrumente (09.12.2026, Owner: „klingt noch nach KI/Synthesizer“):** General-MIDI-SoundFont
+  MuseScore General (MIT, 216 MB, offizieller MuseScore-Server ftp.osuosl.org) in `%LOCALAPPDATA%/Nova/soundfonts`
+  (`soundfont_finden/_laden`, Download erst als .teil + RIFF/sfbk-Pruefung; Werkzeug `installieren` fragt vorher).
+  Ist sie da, spielen die akustischen Katalog-Instrumente echte Aufnahmen: `GM_INSTRUMENTE` (Schluessel -> GM-Programm)
+  und `GM_SCHLAGZEUG` (Schluessel -> GM-Drum-Note, Bank 128); Quelle `sf2:<bank>/<prog>[@<note>]`, LMMS-`sf2player`
+  mit etwas Raumhall. Gemessen: LMMS rechnet die SoundFont-Note aus der Frequenz -> basenote 57 passt (alle +-4 Cent);
+  Drum-Taste = GM-Note - 12, Trommeln 1 Viertel, Becken 1 Takt lang. Synth-Klaenge bleiben bewusst Synthesizer,
+  `gm:<0..127>` waehlt jedes GM-Instrument. `_lebendig`: Taktschwerpunkt-Betonung + kleine Anschlag-Schwankung
+  (deterministisch je Spur) + bei Saiten/Cembalo Akkorde minimal versetzt angeschlagen; midiport basevelocity 96.
+  Neue Katalog-Instrumente (Cello, Kontrabass, Sax, Oboe, Horn, Banjo, Slap-Bass, Tamburin ...) mit Zyn-Rueckfall.
+  Aus dem Test mit der ECHTEN Nova (DeepSeek, Testkopie): `muster_hinweise` meldet Muster, die nicht in volle Takte
+  passen (16er-Schlagzeug im 3/4-Takt!), und Spuren, die lange vor Songende aufhoeren; '|' in Noten ist jetzt nur ein
+  optischer Taktstrich (`musik.noten_parsen`, vorher je '|' eine Viertel Pause); die Beschreibung sagt 1 Takt =
+  takt x 4 Zeichen, Song 1:30-3 min, Begleitung rhythmisch, und „NICHT von selbst abspielen“ (Nova rief sonst
+  ungefragt `anhoeren` = Player-Fenster).
 - **Discord ueber einen eigenen Bot - v1.160.0 (reserviert):** assistant/discord_konto.py (REST v10 nur mit urllib,
   kein Websocket, keine Zusatz-Bibliothek; `http` und `schlafen` einsteckbar -> Tests ohne Netz). Bewusst ein
   BOT-Konto: ein persoenliches Konto per Programm ("Self-Bot") verbieten die Discord-Regeln (Sperr-Risiko). Darum

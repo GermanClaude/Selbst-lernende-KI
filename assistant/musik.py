@@ -33,12 +33,13 @@ def setzen(root, an: bool) -> None:
 def noten_parsen(text: str) -> list[tuple[int, float, float, int]]:
     """Einfache Notenschrift -> MIDI-Events [(note, start_viertel, dauer_viertel, velocity)].
     Format je Einheit: 'Note/Dauer' (Dauer in Vierteln). Akkord mit '+': 'C4+E4+G4/2'. Pause: 'R' oder '-'.
-    Beispiel: 'C4/1 E4/1 G4/2 R/1 C4+E4+G4/4'. Fehlt die Dauer, gilt 1 Viertel."""
+    Beispiel: 'C4/1 E4/1 G4/2 R/1 C4+E4+G4/4'. Fehlt die Dauer, gilt 1 Viertel. '|' ist nur ein optischer
+    Taktstrich (keine Pause)."""
     from . import midi
 
     events: list[tuple[int, float, float, int]] = []
     start = 0.0
-    for teil in (text or "").replace(",", " ").split():
+    for teil in (text or "").replace(",", " ").replace("|", " ").split():   # | = nur optischer Taktstrich
         noten_str, dauer_str = teil.rsplit("/", 1) if "/" in teil else (teil, "1")
         try:
             dauer = max(0.0, float(dauer_str))

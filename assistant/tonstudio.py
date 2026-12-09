@@ -17,12 +17,14 @@ import gzip
 import json
 import math
 import os
+import random
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 from array import array
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -58,10 +60,17 @@ INSTRUMENTE: dict[str, tuple[str, str]] = {
     "akkordeon": ("Akkordeon", "zyn:Organ/0101-Accordion 1.xiz"),
     "cembalo": ("Cembalo", "xpf:Vibed/Harpsichord.xpf#-12"),
     "spielzeugklavier": ("Spielzeugklavier", "xpf:BitInvader/toy_piano.xpf"),
+    "mundharmonika": ("Mundharmonika", "zyn:Organ/0101-Accordion 1.xiz"),
+    "celesta": ("Celesta", "xpf:TripleOscillator/Bell.xpf"),
+    "glockenspiel": ("Glockenspiel", "xpf:TripleOscillator/Bell.xpf"),
+    "marimba": ("Marimba", "zyn:Collection/0001-Xylophone.xiz"),
     # Streicher, Choere, Flaechen
     "streicher": ("Streicher", "zyn:Strings/0033-Strings1.xiz"),
     "streicher_dunkel": ("Streicher dunkel", "zyn:Strings/0034-Dark Strings.xiz"),
     "geige": ("Geige (Synth-Violine)", "zyn:Strings/0050-Synth Violin 1.xiz"),
+    "bratsche": ("Bratsche", "zyn:Strings/0033-Strings1.xiz"),
+    "cello": ("Cello", "zyn:Strings/0034-Dark Strings.xiz"),
+    "kontrabass": ("Kontrabass (gestrichen)", "zyn:Strings/0034-Dark Strings.xiz"),
     "chor": ("Chor (Ahh)", "zyn:ChoirAndVoice/0001-AHH Choir 1.xiz"),
     "chor_ooh": ("Chor (Ooh)", "zyn:ChoirAndVoice/0004-Voice OOH.xiz"),
     "flaeche": ("Weiche Flaeche (Pad)", "zyn:Pads/0065-Soft Pad.xiz"),
@@ -72,16 +81,31 @@ INSTRUMENTE: dict[str, tuple[str, str]] = {
     "klarinette": ("Klarinette", "zyn:ReedAndWind/0006-Clarinet.xiz"),
     "blech": ("Blechblaeser", "zyn:Brass/0065-Simple Brass.xiz"),
     "trompete": ("Trompete (FM)", "zyn:Brass/0001-FM Thrumpet.xiz"),
+    "posaune": ("Posaune", "zyn:Brass/0065-Simple Brass.xiz"),
+    "horn": ("Waldhorn", "zyn:Brass/0065-Simple Brass.xiz"),
+    "tuba": ("Tuba", "zyn:Brass/0065-Simple Brass.xiz"),
+    "saxophon": ("Saxophon", "zyn:ReedAndWind/0006-Clarinet.xiz"),
+    "tenorsaxophon": ("Tenorsaxophon", "zyn:ReedAndWind/0006-Clarinet.xiz"),
+    "oboe": ("Oboe", "zyn:ReedAndWind/0006-Clarinet.xiz"),
+    "fagott": ("Fagott", "zyn:ReedAndWind/0006-Clarinet.xiz"),
     # Saiten
     "gitarre": ("Gitarre (clean)", "zyn:Guitar/0065-Clean Guitar1.xiz"),
     "e_gitarre": ("E-Gitarre", "zyn:Guitar/0066-Electric Guitar.xiz"),
     "verzerrte_gitarre": ("Verzerrte Gitarre", "zyn:Guitar/0001-Dist Guitar 1.xiz#-12"),
     "nylon_gitarre": ("Nylon-Gitarre", "zyn:Collection/0108-Nylon Guitar.xiz"),
+    "jazz_gitarre": ("Jazzgitarre", "zyn:Guitar/0065-Clean Guitar1.xiz"),
+    "angezerrte_gitarre": ("Angezerrte Gitarre (Overdrive)", "zyn:Guitar/0001-Dist Guitar 1.xiz#-12"),
+    "banjo": ("Banjo", "zyn:Plucked/0001-Plucked 1.xiz"),
+    "sitar": ("Sitar", "zyn:Plucked/0001-Plucked 1.xiz"),
     "zupf": ("Gezupft (Pluck)", "zyn:Plucked/0001-Plucked 1.xiz"),
     "pizzicato": ("Streicher gezupft (Pizzicato)", "zyn:Collection/0026-Pizzicato Strings.xiz"),
     "harfe": ("Harfe", "xpf:OpulenZ/Harp.xpf"),
     # Bass
     "bass": ("Bass", "zyn:Bass/0001-Bass 1.xiz"),
+    "bass_gepickt": ("E-Bass (Plektrum)", "zyn:Bass/0001-Bass 1.xiz"),
+    "akustikbass": ("Akustik-Bass (Kontrabass gezupft)", "zyn:Bass/0001-Bass 1.xiz"),
+    "fretless": ("Bundloser Bass", "zyn:Bass/0001-Bass 1.xiz"),
+    "slap_bass": ("Slap-Bass", "zyn:Bass/0001-Bass 1.xiz"),
     "bass_analog": ("Analog-Bass", "zyn:Bass/0006-Analogue Bass.xiz#-12"),
     "synth_bass": ("Synth-Bass (Pluck)", "xpf:TripleOscillator/PluckBass.xpf"),
     "acid_bass": ("Acid-Bass (303)", "xpf:LB302/AcidLead.xpf"),
@@ -104,6 +128,7 @@ INSTRUMENTE: dict[str, tuple[str, str]] = {
     "clap": ("Klatschen (Clap)", "sample:drums/clap01.ogg"),
     "hihat": ("Hi-Hat geschlossen", "sample:drums/hihat_closed01.ogg"),
     "hihat_offen": ("Hi-Hat offen", "sample:drums/hihat_opened01.ogg"),
+    "hihat_pedal": ("Hi-Hat Fuss", "sample:drums/hihat_foot_pedal01.ogg"),
     "ride": ("Ride-Becken", "sample:drums/ride01.ogg"),
     "crash": ("Crash-Becken", "sample:drums/crash01.ogg"),
     "tom_hoch": ("Tom hoch", "sample:drums/tom_hi01.ogg"),
@@ -111,6 +136,8 @@ INSTRUMENTE: dict[str, tuple[str, str]] = {
     "tom_tief": ("Tom tief", "sample:drums/tom_low01.ogg"),
     "rim": ("Rimshot", "sample:drums/rim01.ogg"),
     "shaker": ("Shaker", "sample:drums/shaker01.ogg"),
+    "tamburin": ("Tamburin", "sample:drums/shaker02.ogg"),
+    "cowbell": ("Kuhglocke", "sample:drums/wood01.ogg"),
 }
 
 # Andere Schreibweisen (englisch, mit Umlaut-Ersatz, Synonyme) -> Katalog-Schluessel.
@@ -124,7 +151,114 @@ ALIASE = {
     "open_hihat": "hihat_offen", "hihat_open": "hihat_offen", "becken": "crash", "cymbal": "crash",
     "tom": "tom_mittel", "rimshot": "rim", "harpsichord": "cembalo", "accordion": "akkordeon",
     "akustikgitarre": "gitarre", "keyboard": "klavier", "synth": "synth_lead",
+    "westerngitarre": "gitarre", "konzertgitarre": "nylon_gitarre", "spanische_gitarre": "nylon_gitarre",
+    "acoustic_guitar": "gitarre", "nylon": "nylon_gitarre", "fluegel": "klavier", "flügel": "klavier",
+    "grand_piano": "klavier", "e-bass": "bass", "ebass": "bass", "violoncello": "cello", "viola": "bratsche",
+    "double_bass": "akustikbass", "upright_bass": "akustikbass", "sax": "saxophon", "saxophone": "saxophon",
+    "trombone": "posaune", "french_horn": "horn", "waldhorn": "horn", "harmonica": "mundharmonika",
+    "tambourine": "tamburin", "kuhglocke": "cowbell", "overdrive": "angezerrte_gitarre",
+    "jazzgitarre": "jazz_gitarre", "slap": "slap_bass", "spieluhr": "spielzeugklavier",
 }
+
+# ---------------------------------------------------------------------------------------------
+# Echte Instrumente: eine General-MIDI-SoundFont (MuseScore General, MIT-Lizenz, ~216 MB). Ist sie da,
+# spielen die akustischen Instrumente ECHTE AUFNAHMEN statt Synthesizer (Klavier, Gitarren, Streicher,
+# Blaeser, Schlagzeug ...). Reine Synth-Klaenge (synth_lead, acid_bass, chiptune ...) bleiben bewusst
+# Synthesizer. Ohne SoundFont gilt der Katalog oben (ZynAddSubFX/LMMS-Presets).
+# ---------------------------------------------------------------------------------------------
+SOUNDFONT_DATEI = "MuseScore_General.sf2"
+SOUNDFONT_URL = "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2"
+SOUNDFONT_MB = 216
+SF2_ANSCHLAG = 96            # MIDI-Anschlag bei Notenlautstaerke 100 (LMMS rechnet vol * basis / 100)
+
+# Katalog-Schluessel -> (General-MIDI-Programm 0..127, Anzeigename)
+GM_INSTRUMENTE: dict[str, tuple[int, str]] = {
+    "klavier": (0, "Konzertfluegel"), "klavier_hell": (1, "Klavier (hell)"),
+    "e_piano": (4, "E-Piano (Rhodes)"), "e_piano_weich": (5, "E-Piano (weich)"),
+    "orgel": (16, "Orgel (Hammond)"), "kirchenorgel": (19, "Kirchenorgel"), "akkordeon": (21, "Akkordeon"),
+    "mundharmonika": (22, "Mundharmonika"), "cembalo": (6, "Cembalo"), "spielzeugklavier": (10, "Spieluhr"),
+    "celesta": (8, "Celesta"), "glockenspiel": (9, "Glockenspiel"), "vibraphon": (11, "Vibraphon"),
+    "marimba": (12, "Marimba"), "xylophon": (13, "Xylophon"), "glocke": (14, "Roehrenglocken"),
+    "streicher": (48, "Streicher"), "streicher_dunkel": (49, "Streicher (weich)"), "geige": (40, "Geige"),
+    "bratsche": (41, "Bratsche"), "cello": (42, "Cello"), "kontrabass": (43, "Kontrabass (gestrichen)"),
+    "pizzicato": (45, "Streicher gezupft (Pizzicato)"), "harfe": (46, "Harfe"),
+    "chor": (52, "Chor (Aah)"), "chor_ooh": (53, "Chor (Ooh)"), "flaeche": (89, "Warme Flaeche (Pad)"),
+    "floete": (73, "Floete"), "panfloete": (75, "Panfloete"), "klarinette": (71, "Klarinette"),
+    "oboe": (68, "Oboe"), "fagott": (70, "Fagott"), "saxophon": (65, "Altsaxophon"),
+    "tenorsaxophon": (66, "Tenorsaxophon"), "trompete": (56, "Trompete"), "posaune": (57, "Posaune"),
+    "tuba": (58, "Tuba"), "horn": (60, "Waldhorn"), "blech": (61, "Blechblaeser-Satz"),
+    "gitarre": (25, "Akustikgitarre (Stahlsaiten)"), "nylon_gitarre": (24, "Konzertgitarre (Nylon)"),
+    "e_gitarre": (27, "E-Gitarre (clean)"), "jazz_gitarre": (26, "Jazzgitarre"),
+    "angezerrte_gitarre": (29, "Angezerrte Gitarre (Overdrive)"), "verzerrte_gitarre": (30, "Verzerrte Gitarre"),
+    "banjo": (105, "Banjo"), "sitar": (104, "Sitar"),
+    "bass": (33, "E-Bass (Finger)"), "bass_gepickt": (34, "E-Bass (Plektrum)"),
+    "akustikbass": (32, "Akustik-Bass (Kontrabass gezupft)"), "fretless": (35, "Bundloser Bass"),
+    "slap_bass": (36, "Slap-Bass"),
+}
+# Schlagzeug: Katalog-Schluessel -> Note im General-MIDI-Schlagzeug (Bank 128, Set 0 = Standard-Set)
+GM_SCHLAGZEUG: dict[str, int] = {
+    "kick": 36, "kick_hart": 36, "kick_hiphop": 36, "kick_akustisch": 35, "snare": 38, "snare_hiphop": 40,
+    "snare_akustisch": 38, "clap": 39, "rim": 37, "hihat": 42, "hihat_pedal": 44, "hihat_offen": 46,
+    "ride": 51, "crash": 49, "tom_hoch": 50, "tom_mittel": 47, "tom_tief": 45, "shaker": 82,
+    "tamburin": 54, "cowbell": 56,
+}
+_NACHKLANG_LANG = {49, 51, 46, 57, 52, 55}   # Becken/offene Hi-Hat duerfen lange ausklingen
+# Saiteninstrumente: Akkorde werden wie mit der Hand angeschlagen (Saiten minimal nacheinander)
+_ANGESCHLAGEN = {"gitarre", "nylon_gitarre", "e_gitarre", "jazz_gitarre", "angezerrte_gitarre",
+                 "verzerrte_gitarre", "banjo", "sitar", "harfe", "cembalo"}
+
+
+def soundfont_ordner() -> Path:
+    """Ablage der SoundFont: %LOCALAPPDATA%/Nova/soundfonts (Linux/macOS: ~/.local/share/Nova/soundfonts)."""
+    basis = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
+    return Path(basis) / "Nova" / "soundfonts"
+
+
+def soundfont_finden(ordner: Path | None = None) -> Path | None:
+    """Die SoundFont fuer echte Instrumente (MuseScore General bevorzugt, sonst irgendeine .sf2) oder None."""
+    ordner = Path(ordner) if ordner else soundfont_ordner()
+    kandidaten = [ordner / SOUNDFONT_DATEI] + (sorted(ordner.glob("*.sf2")) if ordner.is_dir() else [])
+    for p in kandidaten:
+        try:
+            if p.is_file() and p.stat().st_size > 1_000_000:
+                return p
+        except OSError:
+            continue
+    return None
+
+
+def soundfont_laden(ordner: Path | None = None, holen=None) -> Path:
+    """Laedt MuseScore General (MIT-Lizenz) vom offiziellen MuseScore-Server. holen(url, ziel) injizierbar
+    (Tests). Erst als .teil, dann umbenannt - ein abgebrochener Download gilt nie als fertig."""
+    ordner = Path(ordner) if ordner else soundfont_ordner()
+    ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ordner / SOUNDFONT_DATEI
+    teil = ordner / (SOUNDFONT_DATEI + ".teil")
+    if holen is None:
+        def holen(url, pfad):
+            import urllib.request
+
+            anfrage = urllib.request.Request(url, headers={"User-Agent": "Nova-Tonstudio"})
+            with urllib.request.urlopen(anfrage, timeout=60) as antwort, open(pfad, "wb") as f:  # noqa: S310
+                shutil.copyfileobj(antwort, f, 1024 * 1024)
+    try:
+        holen(SOUNDFONT_URL, teil)
+        with open(teil, "rb") as f:
+            kopf = f.read(12)
+        if kopf[:4] != b"RIFF" or kopf[8:12] != b"sfbk" or teil.stat().st_size < 1_000_000:
+            raise StudioFehler("Der Download der Instrumente war unvollstaendig - bitte spaeter noch einmal.")
+        teil.replace(ziel)
+    finally:
+        teil.unlink(missing_ok=True)
+    return ziel
+
+
+def _gm_programm(roh: str) -> int | None:
+    """'gm:71' / 'gm 71' / 'gm71' -> 71 (jedes der 128 General-MIDI-Instrumente direkt)."""
+    m = re.fullmatch(r"\s*gm\s*[:_ -]?\s*(\d{1,3})\s*", (roh or "").lower())
+    if m and 0 <= int(m.group(1)) <= 127:
+        return int(m.group(1))
+    return None
 
 
 def _schluessel(name: str) -> str:
@@ -134,21 +268,34 @@ def _schluessel(name: str) -> str:
     return s
 
 
-def instrument_finden(name: str, daten: Path | None = None) -> tuple[str, str]:
+def instrument_finden(name: str, daten: Path | None = None, sf2: Path | None = None) -> tuple[str, str]:
     """Freundlicher Name / Alias / Preset-Pfad -> (Anzeigename, Quelle). Wirft StudioFehler.
 
+    Mit SoundFont (sf2) spielen die akustischen Katalog-Instrumente echte Aufnahmen ('sf2:0/<programm>',
+    Schlagzeug 'sf2:128/0@<note>'); 'gm:<0..127>' waehlt jedes General-MIDI-Instrument direkt.
     Ausser dem Katalog geht auch jedes LMMS-Preset oder Sample direkt, z.B.
     'TripleOscillator/PluckBass', 'ZynAddSubFX/Strings/0065-Simple Strings' oder
     'drums/snare_hiphop02' - dafuer wird `daten` (LMMS-Datenordner) gebraucht."""
     roh = (name or "").strip()
     if not roh:
         raise StudioFehler("Bei einer Spur fehlt das Instrument (z.B. 'klavier', 'bass', 'kick').")
+    programm = _gm_programm(roh)
+    if programm is not None:
+        if sf2 is None:
+            raise StudioFehler(f"'{roh}' braucht die echten Instrumente (SoundFont) - aktion='installieren' "
+                               "laedt sie (kostenlos).")
+        return f"General-MIDI-Instrument {programm}", f"sf2:0/{programm}"
     s = _schluessel(roh)
     s = ALIASE.get(s, ALIASE.get(roh.strip().lower(), s))
+    if s not in INSTRUMENTE and s.replace("-", "_") in INSTRUMENTE:
+        s = s.replace("-", "_")
     if s in INSTRUMENTE:
+        if sf2 is not None and s in GM_INSTRUMENTE:
+            programm, anzeige = GM_INSTRUMENTE[s]
+            return anzeige, f"sf2:0/{programm}"
+        if sf2 is not None and s in GM_SCHLAGZEUG:
+            return INSTRUMENTE[s][0], f"sf2:128/0@{GM_SCHLAGZEUG[s]}"
         return INSTRUMENTE[s]
-    if s.replace("-", "_") in INSTRUMENTE:
-        return INSTRUMENTE[s.replace("-", "_")]
     if daten is not None:
         quelle = _datei_suchen(roh, Path(daten))
         if quelle:
@@ -269,8 +416,12 @@ def spuren_aus_dict(d: dict) -> list[Spur]:
     return _spur_aus_dict(d, 1)
 
 
-def instrument_anzeige(name: str) -> str:
+def instrument_anzeige(name: str, sf2: Path | None = None) -> str:
     k = katalog_schluessel(name)
+    if sf2 is not None and k in GM_INSTRUMENTE:
+        return GM_INSTRUMENTE[k][1]
+    if sf2 is not None and _gm_programm(name) is not None:
+        return f"General-MIDI-Instrument {_gm_programm(name)}"
     return INSTRUMENTE[k][0] if k else (name or "?")
 
 
@@ -334,7 +485,7 @@ def spur_noten(spur: Spur) -> tuple[list[tuple[int, int, int, int]], int]:
         ende = max(ende, pos + laenge)
     # Pausen am Ende zaehlen mit (z.B. 'C4/1 R/3' = ein voller Takt).
     gesamt = 0.0
-    for teil in (spur.noten or "").replace(",", " ").split():
+    for teil in (spur.noten or "").replace(",", " ").replace("|", " ").split():
         try:
             gesamt += float(teil.rsplit("/", 1)[1]) if "/" in teil else 1.0
         except ValueError:
@@ -360,6 +511,37 @@ def song_takte(song: Song) -> int:
 
 def dauer_sekunden(song: Song) -> float:
     return song_takte(song) * song.takt * 60.0 / max(1, song.tempo)
+
+
+def muster_hinweise(song: Song) -> list[str]:
+    """Muster, die nicht in volle Takte passen (z.B. 16er-Schlagzeug im 3/4-Takt): sie werden auf volle Takte
+    aufgefuellt, dazwischen entsteht Stille. Der Hinweis sagt der KI, wie sie es richtig schreibt."""
+    hinweise = []
+    schritte_takt = song.takt * TICKS_VIERTEL // TICKS_SCHRITT
+    takt = _takt_ticks(song)
+    for spur in song.spuren:
+        if spur.schlag:
+            n = _schritte(spur.schlag)
+            if n % schritte_takt:
+                hinweise.append(f"Spur '{spur.name}': Muster hat {n} Schritte, ein {song.takt}/4-Takt hat "
+                                f"{schritte_takt} - es entsteht eine Luecke. Bitte {schritte_takt} (oder ein "
+                                f"Vielfaches) Zeichen schreiben.")
+        elif spur.noten:
+            _noten, roh = spur_noten(spur)
+            if roh % takt:
+                viertel = roh / TICKS_VIERTEL
+                hinweise.append(f"Spur '{spur.name}': Noten dauern {viertel:g} Viertel - kein voller "
+                                f"{song.takt}/4-Takt, der Rest bis zum Taktende bleibt bei jeder Wiederholung still.")
+    # Spuren, die lange vor dem Schluss aufhoeren (z.B. Schlagzeug nur im ersten Drittel) - oft ein
+    # Rechenfehler bei 'wiederholen'. Nur ein Hinweis: ein bewusst kurzes Intro ist erlaubt.
+    gesamt = song_takte(song)
+    for spur in song.spuren:
+        _noten, roh = spur_noten(spur)
+        ende = (spur.ab_takt - 1) + _muster_ticks(song, roh) // takt * spur.wiederholen
+        if gesamt >= 8 and ende <= gesamt * 0.75 and ende < gesamt - 4:
+            hinweise.append(f"Spur '{spur.name}' hoert schon nach Takt {ende} auf, der Song geht bis Takt "
+                            f"{gesamt} - gewollt? Sonst 'wiederholen' erhoehen.")
+    return hinweise
 
 
 # ---------------------------------------------------------------------------------------------
@@ -463,12 +645,44 @@ def quelle_zerlegen(quelle: str) -> tuple[str, str, int]:
     return art, rel, halbtoene
 
 
+def _sf2_instrument(sf2: Path, bank: int, programm: int, schlagzeug: bool) -> ET.Element:
+    """LMMS-SoundFont-Player mit einer echten Aufnahme. Etwas Raumhall (wie ein Zimmer, nicht wie eine
+    Kirche) - trockene Samples klingen sonst nach Computer; Schlagzeug bekommt weniger davon."""
+    hulle = ET.Element("instrument", {"name": "sf2player"})
+    ET.SubElement(hulle, "sf2player", {
+        "src": Path(sf2).as_posix(), "bank": str(bank), "patch": str(programm), "gain": "1",
+        "reverbOn": "1", "reverbRoomSize": "0.35" if schlagzeug else "0.5", "reverbDamping": "0.5",
+        "reverbWidth": "0.8", "reverbLevel": "0.2" if schlagzeug else "0.35",
+        "chorusOn": "0", "chorusNum": "3", "chorusLevel": "2", "chorusSpeed": "0.3", "chorusDepth": "8"})
+    return hulle
+
+
+def sf2_quelle(quelle: str) -> tuple[int, int, int | None] | None:
+    """'sf2:0/24' -> (0, 24, None); 'sf2:128/0@36' -> (128, 0, 36); sonst None."""
+    m = re.fullmatch(r"sf2:(\d+)/(\d+)(?:@(\d+))?", quelle or "")
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
+
+
 def instrumenttrack(quelle: str, daten: Path | None, faktor: float = 1.0, panorama: int = 0,
-                    tonal: bool = True) -> ET.Element:
-    """Baut das <instrumenttrack>-Element fuer eine Quelle ('zyn:', 'xpf:', 'sample:').
+                    tonal: bool = True, sf2: Path | None = None) -> ET.Element:
+    """Baut das <instrumenttrack>-Element fuer eine Quelle ('sf2:', 'zyn:', 'xpf:', 'sample:').
     faktor = Lautstaerke-Faktor (1.0 = normal)."""
     art, rel, korrektur = quelle_zerlegen(quelle)
     faktor = max(0.0, float(faktor))
+    gm = sf2_quelle(quelle)
+    if gm is not None and sf2 is not None:
+        # LMMS rechnet fuer die SoundFont die MIDI-Note aus der Frequenz: Grundton 57 = A4 = Note 69,
+        # also klingt jede Note wie geschrieben.
+        bank, programm, _note = gm
+        it = _instrumenttrack_basis(_vol(100 * faktor), panorama)
+        it.append(_sf2_instrument(sf2, bank, programm, bank == 128))
+        it.extend(_standard_teile())
+        port = it.find("midiport")
+        if port is not None:
+            port.set("basevelocity", str(SF2_ANSCHLAG))
+        return it
     if art == "xpf" and daten is not None and (daten / "presets" / rel).is_file():
         it = _xpf_instrumenttrack(daten / "presets" / rel, faktor, panorama, tonal)
         if tonal and korrektur:
@@ -493,12 +707,36 @@ def instrumenttrack(quelle: str, daten: Path | None, faktor: float = 1.0, panora
     return it
 
 
+def _lebendig(noten: list, spur: Spur, takt: int, angeschlagen: bool) -> list:
+    """Macht gespielte Noten menschlicher: Betonung nach Taktschwerpunkt (Eins am staerksten, Nachschlaege
+    leiser), kleine Schwankung im Anschlag und - bei Saiteninstrumenten - Akkorde wie mit der Hand
+    angeschlagen (jede Saite ein paar Millisekunden spaeter). Gleiche Spur = gleiches Ergebnis."""
+    zufall = random.Random(zlib.crc32(f"{spur.name}|{spur.instrument}".encode("utf-8")))
+    aus = []
+    akkord_index: dict[int, int] = {}
+    for key, pos, laenge, vol in noten:
+        if pos % takt == 0:
+            betonung = 1.08
+        elif pos % TICKS_VIERTEL == 0:
+            betonung = 1.0
+        else:
+            betonung = 0.92
+        neu_vol = _vol(vol * betonung * (1.0 + zufall.uniform(-0.07, 0.07)))
+        versatz = 0
+        if angeschlagen and laenge > 6:
+            versatz = akkord_index.get(pos, 0)
+            akkord_index[pos] = versatz + 1
+        aus.append((key, pos + versatz, laenge - versatz if laenge > 0 else laenge, max(1, neu_vol)))
+    return aus
+
+
 def projekt_xml(song: Song, daten: Path | None = None, pegel: list[float] | None = None,
-                mastervol: int = 100, nur_spur: int | None = None) -> str:
+                mastervol: int = 100, nur_spur: int | None = None, sf2: Path | None = None) -> str:
     """Das komplette LMMS-Projekt (.mmp) als Text.
 
     pegel: Lautstaerke-Faktor je Spur aus dem automatischen Abmischen (Standard 1.0).
-    nur_spur: nur diese Spur (Index) - fuer Messungen."""
+    nur_spur: nur diese Spur (Index) - fuer Messungen.
+    sf2: SoundFont fuer echte Instrumente (None = Synthesizer/LMMS-Presets)."""
     wurzel = ET.Element("lmms-project", {"version": "1.0", "creator": "LMMS", "creatorversion": "1.2.2",
                                          "type": "song"})
     ET.SubElement(wurzel, "head", {"timesig_numerator": str(song.takt), "timesig_denominator": "4",
@@ -512,16 +750,25 @@ def projekt_xml(song: Song, daten: Path | None = None, pegel: list[float] | None
     for index, spur in enumerate(song.spuren):
         if nur_spur is not None and index != nur_spur:
             continue
-        _anzeige, quelle = instrument_finden(spur.instrument, daten)
+        _anzeige, quelle = instrument_finden(spur.instrument, daten, sf2)
         faktor = spur.lautstaerke / 100.0 * (pegel[index] if pegel and index < len(pegel) else 1.0)
-        it = instrumenttrack(quelle, daten, faktor, spur.panorama, tonal=not spur.schlag)
+        it = instrumenttrack(quelle, daten, faktor, spur.panorama, tonal=not spur.schlag, sf2=sf2)
         track = ET.SubElement(tc, "track", {"type": "0", "name": spur.name[:60], "muted": "0", "solo": "0"})
         track.append(it)
         noten, roh = spur_noten(spur)
-        if spur.schlag:
+        gm = sf2_quelle(quelle) if sf2 is not None else None
+        if spur.schlag and gm is not None and gm[2] is not None:
+            # General-MIDI-Schlagzeug: jede Trommel ist eine Taste (Note = MIDI - 12, Grundton 57).
+            # Feste Laenge statt "Sample ganz": Becken klingen lang, Trommeln kurz aus.
+            taste = gm[2] - 12
+            dauer = 4 * TICKS_VIERTEL if gm[2] in _NACHKLANG_LANG else TICKS_VIERTEL
+            noten = [(taste, pos, dauer, vol) for _k, pos, _l, vol in noten]
+        elif spur.schlag:
             # Schlagzeug spielt auf dem Grundton seines Instruments (Sample/Trommel unverstimmt).
             grund = _ganzzahl(it.get("basenote", GRUNDTON), GRUNDTON, 0, 119)
             noten = [(grund, pos, laenge, vol) for _k, pos, laenge, vol in noten]
+        if gm is not None:
+            noten = _lebendig(noten, spur, takt, katalog_schluessel(spur.instrument) in _ANGESCHLAGEN)
         laenge = _muster_ticks(song, roh)
         for i in range(spur.wiederholen):
             pos = (spur.ab_takt - 1) * takt + i * laenge
@@ -625,8 +872,12 @@ ROLLEN = {
     "kick": "kick", "kick_hart": "kick", "kick_hiphop": "kick", "kick_akustisch": "kick",
     "snare": "snare", "snare_hiphop": "snare", "snare_akustisch": "snare", "clap": "snare", "rim": "snare",
     "tom_hoch": "tom", "tom_mittel": "tom", "tom_tief": "tom", "crash": "becken", "ride": "becken",
-    "hihat": "hihat", "hihat_offen": "hihat", "shaker": "hihat",
+    "hihat": "hihat", "hihat_offen": "hihat", "shaker": "hihat", "hihat_pedal": "hihat", "tamburin": "hihat",
+    "cowbell": "hihat",
     "bass": "bass", "bass_analog": "bass", "synth_bass": "bass", "acid_bass": "bass", "sub_bass": "bass",
+    "bass_gepickt": "bass", "akustikbass": "bass", "fretless": "bass", "slap_bass": "bass", "tuba": "bass",
+    "saxophon": "melodie", "tenorsaxophon": "melodie", "oboe": "melodie", "mundharmonika": "melodie",
+    "angezerrte_gitarre": "melodie",
     "floete": "melodie", "panfloete": "melodie", "klarinette": "melodie", "trompete": "melodie",
     "geige": "melodie", "synth_lead": "melodie", "chiptune": "melodie", "e_gitarre": "melodie",
     "verzerrte_gitarre": "melodie",
@@ -722,7 +973,8 @@ def _sekunden(song: Song, ticks: int) -> float:
     return ticks / TICKS_VIERTEL * 60.0 / max(1, song.tempo)
 
 
-def abmischen(exe: Path, song: Song, daten: Path | None, arbeit: Path, run=None) -> tuple[list[float], list[str]]:
+def abmischen(exe: Path, song: Song, daten: Path | None, arbeit: Path, run=None,
+              sf2: Path | None = None) -> tuple[list[float], list[str]]:
     """Misst jede Spur (je EIN Muster, alle nacheinander in einem einzigen Probelauf) und gibt Faktoren
     zurueck, mit denen die Spuren zueinander passen. -> (pegel je Spur, Hinweise)."""
     takt = _takt_ticks(song)
@@ -740,7 +992,7 @@ def abmischen(exe: Path, song: Song, daten: Path | None, arbeit: Path, run=None)
     messung = Song(titel=song.titel, tempo=song.tempo, takt=song.takt, spuren=mess_spuren)
     arbeit.mkdir(parents=True, exist_ok=True)
     mmp = arbeit / "messung.mmp"
-    mmp.write_text(projekt_xml(messung, daten), encoding="utf-8")
+    mmp.write_text(projekt_xml(messung, daten, sf2=sf2), encoding="utf-8")
     wav = rendern(exe, mmp, arbeit / "messung.wav", "wav", run, gleitkomma=True)
     werte, skala, rate, kanaele = wav_lesen(wav)
     pegel, hinweise = [], []
@@ -755,29 +1007,30 @@ def abmischen(exe: Path, song: Song, daten: Path | None, arbeit: Path, run=None)
 
 
 def produzieren(exe: Path, daten: Path | None, song: Song, ws: Path, fmt: str = "wav",
-                run=None) -> dict:
+                run=None, sf2: Path | None = None) -> dict:
     """Projekt bauen, automatisch abmischen, speichern und mit LMMS fertig rendern.
+    sf2: SoundFont fuer echte Instrumente (None = Synthesizer/LMMS-Presets).
     -> {'mmp', 'audio', 'takte', 'sekunden', 'hinweise'}"""
     if not song.spuren:
         raise StudioFehler("Der Song hat keine Spuren mehr.")
     mmp, js = projekt_pfade(ws, song.titel)
     arbeit = mmp.parent / ".arbeit"
     try:
-        pegel, hinweise = abmischen(exe, song, daten, arbeit, run)
+        pegel, hinweise = abmischen(exe, song, daten, arbeit, run, sf2)
         probe = arbeit / "mix.mmp"
-        probe.write_text(projekt_xml(song, daten, pegel), encoding="utf-8")
+        probe.write_text(projekt_xml(song, daten, pegel, sf2=sf2), encoding="utf-8")
         mix = rendern(exe, probe, arbeit / "mix.wav", "wav", run, gleitkomma=True)
         _rms, spitze = pegel_messen(*wav_lesen(mix))
         master = max(5, min(200, int(round(100 * ZIEL_SPITZE / spitze)))) if spitze > 1e-4 else 100
         mmp.parent.mkdir(parents=True, exist_ok=True)
-        mmp.write_text(projekt_xml(song, daten, pegel, master), encoding="utf-8")
+        mmp.write_text(projekt_xml(song, daten, pegel, master, sf2=sf2), encoding="utf-8")
         gespeichert = {**song_als_dict(song), "pegel": [round(x, 4) for x in pegel], "master": master}
         js.write_text(json.dumps(gespeichert, ensure_ascii=False, indent=1), encoding="utf-8")
         audio = rendern(exe, mmp, Path(ws) / "musik" / f"{dateiname(song.titel)}.{fmt}", fmt, run)
     finally:
         shutil.rmtree(arbeit, ignore_errors=True)
     return {"mmp": mmp, "audio": audio, "takte": song_takte(song), "sekunden": dauer_sekunden(song),
-            "hinweise": hinweise}
+            "hinweise": muster_hinweise(song) + hinweise}
 
 
 def oeffnen(exe: Path, mmp: Path) -> None:
