@@ -1272,7 +1272,7 @@
     if (byId('neustart-overlay')) return;
     const text = grund === 'entzug'
       ? 'Dein Zugang wurde angepasst. Nova startet kurz neu, damit der neue Stand gilt …'
-      : 'Der Modus hat sich geaendert. Nova startet kurz neu …';
+      : 'Der Modus hat sich geändert. Nova startet kurz neu …';
     const ov = document.createElement('div');
     ov.id = 'neustart-overlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;'
@@ -1495,8 +1495,8 @@
   async function fragAutostart() {
     const ja = await confirmDialog({
       icon: 'power', cls: 'risk-none', title: 'Mit Windows starten?',
-      body: 'Soll ich kuenftig automatisch mitstarten, wenn du den PC hochfaehrst? Dann bin ich gleich '
-          + 'da und melde mich kurz von selbst. Du kannst es jederzeit aendern – sag mir einfach, '
+      body: 'Soll ich künftig automatisch mitstarten, wenn du den PC hochfährst? Dann bin ich gleich '
+          + 'da und melde mich kurz von selbst. Du kannst es jederzeit ändern – sag mir einfach, '
           + 'ich soll den Autostart an- oder ausschalten.',
       ok: 'Ja, mit Windows starten', cancel: 'Nein, danke',
     });
@@ -3028,7 +3028,7 @@
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
-      musik: { icon: 'music', titel: 'Musik-Werkzeug', sub: 'Songtext, Aufbau und Akkorde schreiben', render: renderMusik },
+      musik: { icon: 'music', titel: 'Musik-Werkzeug', sub: 'Songs im Studio bauen, Texte & Akkorde schreiben', render: renderMusik },
       mitschnitt: { icon: 'mic', titel: 'Mitschnitt / Transkription', sub: 'Ton lokal mitschreiben – keine Token', render: renderMitschnitt },
       einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
       aktivitaet: { icon: 'activity', titel: 'Aktivität', sub: 'Verlauf dessen, was Nova tut – lokal', render: renderAktivitaet },

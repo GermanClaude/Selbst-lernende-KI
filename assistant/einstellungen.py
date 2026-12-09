@@ -13,7 +13,7 @@ from . import sprachen
 
 # (section, key, label, typ, optionen)
 SCHEMA = [
-    ("oberflaeche", "sprache", "Sprache der App (Standard Englisch; neu laden fuer volle Wirkung)",
+    ("oberflaeche", "sprache", "Sprache der App (Standard Englisch; neu laden für volle Wirkung)",
      "choice", sprachen.wahl_optionen()),
     ("voice", "sofort_senden", "Gesprochenes sofort senden (nach F2)", "bool", None),
     ("voice", "f2_aufnahme", "Sprechtaste F2 aktiv", "bool", None),
@@ -21,7 +21,7 @@ SCHEMA = [
     ("voice", "live_genau", "Live-Mitschrift genauer (etwas langsamer)", "bool", None),
     ("voice", "unterbrechen", "Dazwischenreden stoppt Nova", "bool", None),
     ("voice", "erkennung", "Spracherkennung", "choice", ["auto", "whisper", "google"]),
-    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, gross=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3"]),
+    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, groß=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3"]),
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "kraftstufe", "Kraftstufe (nur Denk-Tiefe & Antwortlänge, nicht die Werkzeugzahl)", "choice", ["sparflamme", "normal", "volle_kraft"]),
