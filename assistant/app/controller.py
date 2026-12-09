@@ -21,7 +21,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any, Callable
 
@@ -1204,6 +1204,31 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         "bist, und eine kleine offene Frage, woran ihr heute arbeitet. Keine Werkzeuge."
     )
 
+    def _autostart_hallo_hinweis(self) -> str:
+        """Der Autostart-Hinweis MIT echter Uhrzeit - ohne sie nahm das Modell nach dem Hochfahren einfach
+        "Guten Morgen" an (auch um 16 Uhr)."""
+        from datetime import datetime
+
+        from ..tagesbrief import begruessung
+
+        jetzt = datetime.now()
+        return (self._AUTOSTART_HALLO_HINWEIS + f" Es ist jetzt {jetzt:%H:%M} Uhr - nimm als Tageszeit-Gruss "
+                f"\"{begruessung(jetzt.hour)}\" und keinen anderen.")
+
+    @contextmanager
+    def _ohne_denkanzeige(self):
+        """Hintergrund-Wortmeldung (Autostart-Gruss, Proaktiv): KEINE "denkt nach"-Blase im Fenster
+        anstossen. Diese Wege enden mit einer Hinweis-Karte statt mit "done" - eine geoeffnete Blase
+        zaehlte sonst endlos weiter ("denkt nach … 53 s") und sah aus, als schreibe Nova gerade. Sicher,
+        weil waehrenddessen busy=True gilt (keine Haupt-Antwort parallel). Wie bei der Nebenantwort."""
+        provider = self.brain.provider
+        alt = provider.wait_fn
+        provider.wait_fn = None
+        try:
+            yield
+        finally:
+            provider.wait_fn = alt
+
     def _autostart_an(self) -> bool:
         try:
             from .. import selbststart as S
@@ -1276,11 +1301,13 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         alt_confirm = self.permissions.confirm_fn
         self.permissions.confirm_fn = lambda _m, _r=None: False   # niemand da, der antwortet
         snapshot = self.brain.provider.history_snapshot()
+        hinweis = self._autostart_hallo_hinweis()   # derselbe Text fuer Wortmeldung UND drop_turn
         antwort = ""
         try:
             if not schon_weg:
                 self.permissions.begin_away()
-            antwort = self.brain.wortmeldung(self._AUTOSTART_HALLO_HINWEIS, on_text=None) or ""
+            with self._ohne_denkanzeige():
+                antwort = self.brain.wortmeldung(hinweis, on_text=None) or ""
         except Exception:  # noqa: BLE001
             logger.debug("Autostart-Begruessung ging nicht", exc_info=True)
             try:
@@ -1295,13 +1322,21 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 self.busy = False
             self._state_changed()
         try:
-            if not self.brain.provider.drop_turn(snapshot, self._AUTOSTART_HALLO_HINWEIS):
+            if not self.brain.provider.drop_turn(snapshot, hinweis):
                 self.brain.provider.als_wortmeldung(snapshot)
         except Exception:  # noqa: BLE001
             pass
-        antwort = (antwort or "").strip()
+        antwort = self._gruss_zur_uhrzeit((antwort or "").strip())
         if antwort and not ist_still(antwort):
             self._notice("\U0001F4A1 " + antwort, "info")
+
+    @staticmethod
+    def _gruss_zur_uhrzeit(text: str) -> str:
+        from datetime import datetime
+
+        from ..tagesbrief import gruss_korrigieren
+
+        return gruss_korrigieren(text, datetime.now().hour)
 
     def _aus_sprache_lernen(self, gesendet: str) -> None:
         """Kam die Nachricht gerade aus dem Mikrofon und wurde vor dem Senden korrigiert, merkt sich Nova
@@ -2238,7 +2273,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         try:
             if not schon_weg:
                 self.permissions.begin_away()
-            antwort = self.brain.wortmeldung(anweisung, on_text=None) or ""   # on_text=None: nichts streamen
+            with self._ohne_denkanzeige():   # endet mit einer Karte, nie mit "done" -> keine Denk-Blase
+                antwort = self.brain.wortmeldung(anweisung, on_text=None) or ""   # on_text=None: nichts streamen
         except Exception:  # noqa: BLE001
             logger.exception("Proaktiv-Wortmeldung")
             try:
@@ -2257,7 +2293,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 self.brain.provider.als_wortmeldung(snapshot)
         except Exception:  # noqa: BLE001
             pass
-        antwort = (antwort or "").strip()
+        antwort = self._gruss_zur_uhrzeit((antwort or "").strip())
         if not antwort or ist_still(antwort):
             return False
         PV.notieren(root)

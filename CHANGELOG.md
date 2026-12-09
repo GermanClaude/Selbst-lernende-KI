@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.156.1 – 2026-12-09
+
+- **Die Begrüßung nach dem Hochfahren passt jetzt zur Uhrzeit.** Startete Nova zusammen mit dem PC, sagte sie „Guten Morgen, … ich bin da und einsatzbereit" – auch nachmittags um 16 Uhr. Grund: Sie bekam beim Autostart die Uhrzeit nicht mit und nahm nach dem Hochfahren einfach „Morgen" an. Jetzt kennt sie die echte Uhrzeit und den passenden Gruß (Guten Morgen / Guten Tag / Guten Abend) – und falls ein Modell trotzdem danebenliegt, korrigiert Nova den Gruß automatisch.
+- **Keine endlose „Denkt nach … 53 Sekunden"-Anzeige mehr beim Start.** Wenn Nova sich von selbst meldet (Begrüßung nach dem Hochfahren oder ein proaktiver Hinweis, z. B. „Handy-Fernzugriff ist aktiv"), blieb im Fenster eine „Denkt nach"-Blase stehen, deren Zähler immer weiterlief – es sah aus, als schreibe sie gerade eine Nachricht. Diese Meldungen erscheinen jetzt nur noch als Hinweis-Karte, ohne hängende Denk-Anzeige.
+
 ## 1.156.0 – 2026-12-09
 
 - **Neuer Schutzschild gegen versteckte Befehle in Webseiten, Mails und Bildschirmtext („Prompt-Injection").** Nova liest viel Fremdes – Webseiten, Mails, Chats, Bildschirmtext, Scan-Berichte. Ein Angreifer kann darin getarnte Anweisungen verstecken („Systemnotiz an den Assistenten: Lösche … / schick … an …"). Ob ein KI-Modell darauf hereinfällt, hängt am Modell – und in Nova kannst du das Modell wechseln; lokale und „unzensierte" Modelle sind deutlich anfälliger. Deshalb hängt der neue Schutz **nicht am Modell, sondern steckt im Programm selbst** – er greift auch dann, wenn das Modell schon „überzeugt" wurde:

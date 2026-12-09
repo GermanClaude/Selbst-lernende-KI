@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Start-Bugs behoben - v1.156.1:** (a) Autostart-Gruss nannte keine Uhrzeit -> Modell sagte "Guten Morgen" um
+  16 Uhr. Jetzt controller._autostart_hallo_hinweis() mit Uhrzeit + tagesbrief.begruessung, dazu das Netz
+  tagesbrief.gruss_korrigieren (ersetzt einen unpassenden Tageszeit-Gruss, auch bei Proaktiv). (b) Endlose
+  "Denkt nach … 53 s"-Blase: Hintergrund-Wortmeldungen (_autostart_begruessung, _proaktiv_pruefen) liefen ueber
+  provider.wait_fn -> "thinking:on", endeten aber nur mit einer Karte (nie "done"). Jetzt beide in
+  controller._ohne_denkanzeige() (wait_fn voruebergehend None, wie bei der Nebenantwort). REGEL: jede neue
+  Hintergrund-Wortmeldung, die mit _notice statt "done" endet, in _ohne_denkanzeige() packen.
+  Tests: tests/test_startgruss.py (inkl. Gegenprobe, dass wait_fn sonst wirklich "thinking" sendet).
 - **Schutzschild gegen Prompt-Injection - v1.156.0:** assistant/schutzschild.py (reine Logik) + Durchsetzung in
   ToolRegistry.execute() (tools/base.py: _schild_pruefen VOR tool.run, _fremdinhalt_merken danach). Werkzeuge aus
   FREMDQUELLEN (oder mit Attribut liefert_fremdinhalt) belasten die Anfrage (ctx.extra["schild_quellen"]); danach

@@ -10,6 +10,7 @@ nur `wetter_zeile` greift aufs Netz zu und faellt bei Problemen still auf `None`
 """
 from __future__ import annotations
 
+import re
 import urllib.parse
 from datetime import datetime
 
@@ -29,6 +30,26 @@ def begruessung(stunde: int) -> str:
     if 18 <= stunde < 23:
         return "Guten Abend"
     return "Gute Nacht"
+
+
+_TAGESZEIT_GRUSS = re.compile(r"\b(guten\s+morgen|guten\s+tag|guten\s+abend|gute\s+nacht)\b", re.IGNORECASE)
+
+
+def gruss_korrigieren(text: str, stunde: int) -> str:
+    """Netz unter vom Modell geschriebenen Meldungen (Autostart-Gruss, Proaktiv): ein Tageszeit-Gruss, der
+    nicht zur Uhrzeit passt ("Guten Morgen" um 16 Uhr), wird durch den richtigen ersetzt - auch wenn ein
+    schwaches Modell die Uhrzeit im Hinweis ueberliest. Gross-/Kleinschreibung des Anfangs bleibt."""
+    if not text:
+        return text
+    richtig = begruessung(stunde)
+
+    def tauschen(m: re.Match) -> str:
+        alt = m.group(0)
+        if " ".join(alt.lower().split()) == richtig.lower():
+            return alt
+        return richtig if alt[0].isupper() else richtig[0].lower() + richtig[1:]
+
+    return _TAGESZEIT_GRUSS.sub(tauschen, text)
 
 
 def regeln_liste(regeln: str) -> list[str]:
