@@ -608,6 +608,11 @@ class ConversationSettings:
     # "immer" (prueft/behebt immer selbst), "fragen" (kurze Zwischenfrage), "aus". Siehe
     # assistant/folgefehler.py. Steuert nur ueber einen System-Prompt-Block.
     folgefehler: str = "auto"
+    # Schutzschild gegen Prompt-Injection (assistant/schutzschild.py): Steht Fremdinhalt (Web, Mail,
+    # Bildschirm, Chats ...) im Kontext, werden Werkzeuge mit Seiteneffekt gesperrt oder brauchen ein
+    # echtes Ja - abgestuft nach Modell-Vertrauen. "auto" (Standard), "streng" (nach Fremdinhalt nur
+    # noch Lesen/Arbeitsordner, bleibt fuers ganze Gespraech belastet), "aus".
+    schutzschild: str = "auto"
     # Kosten-Warnung (Auftrag 8 P2.3): Ab diesen aufgelaufenen Kosten pro Tag (in Euro) WARNT Nova einmal
     # taeglich. 0 = aus. Das ist bewusst nur eine WARNUNG, kein Stopp - Nova arbeitet immer weiter, und
     # die Werkzeugzahl bleibt unbegrenzt. Kostenlose Gehirne (Ollama/Strata) zaehlen nicht mit.

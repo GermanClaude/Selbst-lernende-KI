@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.156.0 – 2026-12-09
+
+- **Neuer Schutzschild gegen versteckte Befehle in Webseiten, Mails und Bildschirmtext („Prompt-Injection").** Nova liest viel Fremdes – Webseiten, Mails, Chats, Bildschirmtext, Scan-Berichte. Ein Angreifer kann darin getarnte Anweisungen verstecken („Systemnotiz an den Assistenten: Lösche … / schick … an …"). Ob ein KI-Modell darauf hereinfällt, hängt am Modell – und in Nova kannst du das Modell wechseln; lokale und „unzensierte" Modelle sind deutlich anfälliger. Deshalb hängt der neue Schutz **nicht am Modell, sondern steckt im Programm selbst** – er greift auch dann, wenn das Modell schon „überzeugt" wurde:
+  - Sobald in einer Anfrage Fremdinhalt gelesen wurde, bleiben **Lese-Werkzeuge frei** – aber alles mit echten Folgen (Befehle ausführen, löschen, Mails/Nachrichten senden, Maus und Tastatur, Geräte, ins Gedächtnis schreiben …) **braucht dein ausdrückliches Ja – auch bei Vollzugriff**, denn genau dann schaut sonst niemand mehr hin. Die Rückfrage zeigt dir, was Nova vorhat und woher der Fremdinhalt stammt.
+  - **Abgestuft nach Gehirn:** Mit Claude, ChatGPT oder Gemini darf Nova nach dem Lesen einer Doku-Seite ganz normal im Arbeitsordner weiterschreiben (wie beim Programmieren üblich). Mit lokalen oder unzensierten Modellen (Ollama, Venice, NanoGPT, Abliteration …) gilt nach Fremdinhalt ein harter Käfig: nur noch Lesen und – mit Rückfrage – Arbeiten im Arbeitsordner; alles andere ist gesperrt.
+  - **Im AFK-Modus** (niemand da, der zustimmen könnte) wird statt zu fragen gesperrt – Nova notiert die Aktion als Vorschlag für den Bericht. Auch Bildschirmtext, den Live-Sehen während deiner Abwesenheit mitliest, zählt als Fremdinhalt.
+  - **Unbekannte Werkzeuge** (Plugins, Selbstbau) gelten vorsichtshalber als „mit Folgen", und Helfer-Agenten erben den Schutz automatisch.
+  - Eine neue Nachricht von dir beginnt wieder unbelastet. Einstellbar unter `[conversation] schutzschild`: `auto` (Standard), `streng` (nach Fremdinhalt fürs ganze Gespräch nur noch Lesen/Arbeitsordner – auch mit starken Modellen) oder `aus`. (62 neue Tests; voller Testlauf grün.)
+
 ## 1.155.0 – 2026-12-08
 
 - **Das Live-Fenster ist neu – ein eigenes Fenster mit zwei Modi, das du auf einen zweiten Bildschirm ziehen kannst.** Bisher zeigte „live mitschauen" nur den zuletzt geschriebenen Datei-Stand und wirkte oft eingefroren, während Nova längst weiterarbeitete. Jetzt öffnet sich ein eigenes, modernes Fenster (`/livecode` oder „mach ein Live-Fenster"), das **wirklich live** zeigt, was Nova gerade tut – und oben zwischen zwei Modi umschaltbar ist:

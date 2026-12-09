@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Schutzschild gegen Prompt-Injection - v1.156.0:** assistant/schutzschild.py (reine Logik) + Durchsetzung in
+  ToolRegistry.execute() (tools/base.py: _schild_pruefen VOR tool.run, _fremdinhalt_merken danach). Werkzeuge aus
+  FREMDQUELLEN (oder mit Attribut liefert_fremdinhalt) belasten die Anfrage (ctx.extra["schild_quellen"]); danach
+  entscheidet die Tabelle Stufe (lesen/arbeitsordner/seiteneffekt - Unbekanntes = seiteneffekt) x Modell-Vertrauen
+  (hoch/mittel/niedrig, pro Aufruf gesetzt in providers/base.py _schild_stand) -> erlauben/fragen/sperren. "fragen"
+  ruft permissions.confirm_fn DIREKT (an auto_confirm/Vollzugriff vorbei), im AFK wird gesperrt. Reset je neuer
+  Anfrage in brain._schild_neue_anfrage (nicht im AFK, nicht bei "streng" ausser neues Gespraech). Live-Sehen-Text
+  im AFK-Prompt seedet die Quelle (controller one_round). Helfer-Agenten teilen tool_ctx und erben den Schild.
+  Freigabe-Haken ctx.extra["schild_freigabe"] (callable) fuer eine spaetere, eng begrenzte Antwort-Vertretung.
+  Einstellung [conversation] schutzschild = auto/streng/aus. Neue Werkzeuge bitte in NUR_LESEN/ARBEITSORDNER/
+  FREMDQUELLEN einordnen - test_listen_passen_zu_echten_werkzeugen faengt Tippfehler. Tests: tests/test_schutzschild.py.
 - **Live-Fenster als eigenes Fenster mit 2 Modi (Ruhe/Kino) - v1.155.0:** assistant/app/static/live.html +
   live.js, Route /live (Token-Pruefung wie /blank), controller.live_fenster_oeffnen (zweites pywebview-Fenster
   ueber _neues_fenster + launcher._live_url, Startmodus per ?modus=ruhe|kino). Das Werkzeug live_fenster nutzt

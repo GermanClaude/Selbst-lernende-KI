@@ -95,6 +95,7 @@ class Brain:
         nur mit dem ersten Teil an das Modell, das "automatisch weiter" kommt ohne."""
         self._on_text = on_text
         self.compact_interrupted = False
+        self._schild_neue_anfrage()
         conv = self.config.conversation
         extra = max(0, int(conv.automatisch_weiter or 0) if auto_continue is None else int(auto_continue))
         rounds_limit = conv.max_werkzeug_runden if max_tool_rounds is None else max_tool_rounds
@@ -133,6 +134,23 @@ class Brain:
 
         antwort, _geblockt = pruefe_ausgabe(antwort)
         return antwort
+
+    def _schild_neue_anfrage(self) -> None:
+        """Schutzschild (assistant/schutzschild.py): eine neue Anfrage deines Menschen beginnt unbelastet -
+        der Fremdinhalt einer frueheren Antwort sperrt nicht ewig. NICHT zuruecksetzen im AFK-Modus (dort
+        gibt kein Mensch eine neue Anweisung, und der Fremdinhalt steht weiter im Verlauf) und nicht im
+        Modus "streng" (der bleibt fuers ganze Gespraech belastet) - ausser es beginnt ein neues Gespraech."""
+        try:
+            from .schutzschild import normalisiere
+
+            ctx = self.provider.tool_ctx
+            modus = normalisiere(getattr(self.config.conversation, "schutzschild", "auto"))
+            neues_gespraech = not (getattr(self.provider, "messages", None) or [])
+            afk = bool(getattr(ctx.permissions, "away", False))
+            if neues_gespraech or (modus != "streng" and not afk):
+                ctx.extra.pop("schild_quellen", None)
+        except Exception:  # noqa: BLE001 - der Schild darf eine Antwort nie verhindern
+            pass
 
     def wortmeldung(self, user_text: str, on_text: StreamFn | None = None, bilder: list[Bild] | None = None) -> str:
         """Wortmeldung von Live-Sehen: hoechstens ein Werkzeug-Schritt und danach immer eine Antwort

@@ -11,8 +11,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from .. import schutzschild as _schild
 from ..bilder import Bild, platzhalter_text
-from ..permissions import PermissionManager
+from ..permissions import PermissionManager, Risk
 
 
 @dataclass
@@ -187,8 +188,14 @@ class ToolRegistry:
                 return ("Konnte die Werkzeug-Eingabe nicht als JSON lesen.", True)
         if not isinstance(raw_input, dict):
             return ("Werkzeug-Eingabe muss ein Objekt sein.", True)
+        # Schutzschild gegen Prompt-Injection (assistant/schutzschild.py): steht Fremdinhalt im Kontext,
+        # werden Seiteneffekte gesperrt oder der Mensch gefragt. Ohne Fremdinhalt geht es sofort weiter.
+        sperre = _schild_pruefen(ctx, name, raw_input)
+        if sperre is not None:
+            return (sperre, True)
         try:
             result = tool.run(ctx, **raw_input)
+            _fremdinhalt_merken(ctx, name, tool)
             if isinstance(result, ToolOutput):
                 return (result, False)
             from ..geheimnisse import werte_schwaerzen
@@ -200,3 +207,58 @@ class ToolRegistry:
             from ..geheimnisse import werte_schwaerzen
 
             return (werte_schwaerzen(f"Fehler bei '{name}': {exc}"), True)
+
+
+# -- Schutzschild (assistant/schutzschild.py) -----------------------------------------------------
+def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
+    """None = das Werkzeug darf laufen; sonst der Text fuer die KI (gesperrt bzw. vom Menschen abgelehnt).
+
+    Liest aus ctx.extra: "schild_quellen" (wer hat in dieser Anfrage Fremdinhalt geliefert),
+    "modell_vertrauen" + "schild_modus" (setzt der Provider pro Aufruf) und optional "schild_freigabe"
+    (callable(name, eingabe) -> bool: eine vom Menschen vorab erteilte, eng begrenzte Freigabe - z.B. eine
+    spaetere Antwort-Vertretung "antworte Lara, hoechstens 10 Nachrichten")."""
+    extra = ctx.extra if isinstance(ctx.extra, dict) else {}
+    quellen = extra.get("schild_quellen")
+    if not quellen:
+        return None                       # kein Fremdinhalt im Kontext -> nichts zu pruefen
+    freigabe = extra.get("schild_freigabe")
+    if callable(freigabe):
+        try:
+            if freigabe(name, eingabe):
+                return None
+        except Exception:  # noqa: BLE001 - eine kaputte Freigabe gibt nie etwas frei
+            pass
+    pm = ctx.permissions
+    entscheidung = _schild.entscheiden(name, quellen=quellen,
+                                       vertrauen=extra.get("modell_vertrauen") or "mittel",
+                                       afk=bool(getattr(pm, "away", False)),
+                                       modus=extra.get("schild_modus") or "auto")
+    if entscheidung.aktion == "erlauben":
+        return None
+    if entscheidung.aktion == "sperren":
+        return entscheidung.grund
+    # "fragen": direkt den Menschen fragen - bewusst AN auto_confirm/Vollzugriff vorbei (wie bei
+    # Zugangsdaten-Befehlen), denn genau dann schaut sonst niemand mehr hin.
+    frage_fn = getattr(pm, "confirm_fn", None)
+    if not callable(frage_fn):
+        return _schild.text_ohne_menschen(name, quellen)
+    from ..geheimnisse import werte_schwaerzen
+
+    frage = entscheidung.grund + "\n    " + werte_schwaerzen(_schild.kurzbeschreibung(name, eingabe))
+    try:
+        ja = bool(frage_fn(frage, Risk.DANGEROUS))
+    except Exception:  # noqa: BLE001 - Rueckfrage ging schief -> lieber nicht ausfuehren
+        ja = False
+    return None if ja else _schild.text_abgelehnt(name)
+
+
+def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool) -> None:
+    """Nach einem Werkzeug, das Fremdinhalt liefert, gilt die laufende Anfrage als belastet."""
+    if not _schild.ist_fremdquelle(name, tool) or not isinstance(ctx.extra, dict):
+        return
+    quellen = ctx.extra.get("schild_quellen")
+    if not isinstance(quellen, list):
+        quellen = []
+        ctx.extra["schild_quellen"] = quellen
+    if name not in quellen:
+        quellen.append(name)

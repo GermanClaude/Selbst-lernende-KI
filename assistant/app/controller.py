@@ -2650,6 +2650,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 if session.stop_event.is_set():
                     return
                 gesehen = self.sehen.afk_zeilen_nehmen()  # nur mit [sehen] bei_abwesenheit
+                if gesehen:   # Schutzschild: Bildschirmtext im Prompt ist Fremdinhalt (kommt an keinem Werkzeug vorbei)
+                    _quellen = self.tool_ctx.extra.setdefault("schild_quellen", [])
+                    if "live_sehen" not in _quellen:
+                        _quellen.append("live_sehen")
                 auftraege = ""
                 neue = session.eingaben_abholen()  # hat dein Mensch zwischendurch etwas geschickt?
                 if neue:

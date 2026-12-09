@@ -428,12 +428,37 @@ class LLMProvider(ABC):
         Notbremse gegen Endlos-Loops, vor allem ueber Nacht/AFK ohne Stopp-Knopf."""
         return bool(self._sackgasse is not None and self._sackgasse.abbruch)
 
+    def _schild_stand(self) -> None:
+        """Schutzschild: Vertrauen ins GERADE arbeitende Gehirn + Modus fuer ToolRegistry.execute()
+        bereitlegen - pro Werkzeug-Aufruf frisch, damit ein Gehirn-Wechsel oder der Rueckfall auf ein
+        lokales Modell sofort gilt (die Modell-Haerte gehoert dem Anbieter, nicht uns)."""
+        try:
+            from ..schutzschild import modell_vertrauen, normalisiere
+
+            anbieter = getattr(self, "name", "") or ""
+            aktiv = getattr(self.config, "active_provider", "") or ""
+            modell = ""
+            for kandidat in (anbieter, aktiv):
+                try:
+                    modell = self.config.model_of(kandidat) or ""
+                except Exception:  # noqa: BLE001 - unbekannter Schluessel: Modellname ist nur ein Zusatz
+                    modell = ""
+                if modell:
+                    break
+            extra = self.tool_ctx.extra
+            extra["modell_vertrauen"] = modell_vertrauen(anbieter if anbieter != "unbekannt" else aktiv, modell)
+            extra["schild_modus"] = normalisiere(
+                getattr(getattr(self.config, "conversation", None), "schutzschild", "auto"))
+        except Exception:  # noqa: BLE001 - der Schild darf ein Werkzeug nie am Laufen hindern
+            pass
+
     def _exec_tool(self, name: str, tool_input: Any) -> tuple[str | ToolOutput, bool]:
         """Fuehrt ein Werkzeug aus und kuerzt die Ausgabe im Sparmodus.
 
         Ergebnis ist ein Text - oder ein ToolOutput, wenn das Werkzeug Bilder mitliefert
         (gekuerzt wird dann nur der Text, nie die Bilddaten)."""
         self._check_cancel()
+        self._schild_stand()
         output, is_error = self.registry.execute(self.tool_ctx, name, tool_input)
         self._check_cancel()
         text, bilder = aufteilen(output)
