@@ -16,6 +16,25 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Echtes Musikstudio (LMMS) per Werkzeug - v1.161.0 (reserviert):** assistant/tonstudio.py + tools/tonstudio_tool.py
+  (`tonstudio`). Nutzerwunsch: Nova soll in einem ECHTEN, kostenlosen Studio arbeiten (keine KI-Musik) und das SCHNELL
+  (nicht Minuten pro Note per Mausklick). Loesung: Nova schreibt das LMMS-Projekt (.mmp, XML) direkt - Spuren,
+  Instrumente, Muster, Noten - und laesst LMMS 1.2.2 per Kommandozeile rendern (`lmms render <mmp> -o <ziel> -f wav|mp3|ogg`;
+  `-o` NACH der Datei, FLAC geht in 1.2 per CLI nicht). Gemessene Eckdaten: 48 Ticks/Viertel, key = MIDI-12 (A4 = 57 =
+  440 Hz), Spur-`vol` linear (0..200), jede Note braucht `vol` (fehlt es -> stumm). ZynAddSubFX bekommt in 1.2 die Taste
+  eine Oktave zu tief -> Zyn-Spuren basenote 45. Instrumente: Katalog `INSTRUMENTE` (Name -> `zyn:<Bank>/<x>.xiz`,
+  `xpf:<Plugin>/<x>.xpf`, `sample:drums/<x>.ogg`); .xiz (gzip) wird als `<MASTER><PART id=0><INSTRUMENT>` eingebettet,
+  .xpf-`<instrumenttrack>` uebernommen (tonal: basenote 57; Schlagzeug: Preset-Grundton + Note auf diesem Grundton).
+  Presets, die nachgemessen eine Oktave daneben liegen, tragen eine Korrektur `#-12` (YIN-Messung je Katalog-Eintrag,
+  alle anderen klingen wie geschrieben). Schlagzeug-Samples: Noten mit len -192 = Sample ganz abspielen.
+  Automatisches Abmischen (`produzieren`): 1) Messlauf - je Spur EIN Muster hintereinander (1 Takt Luft) in einem
+  Gleitkomma-Render, RMS der klingenden 50-ms-Bloecke je Fenster -> Faktor = `ZIEL_RMS[rolle]`/RMS (Rollen kick, snare,
+  bass, melodie, begleitung, flaeche ...); 2) Probemix -> Spitze -> `mastervol` auf -1 dB; 3) Endfassung. 2-Min-Song mit
+  7 Spuren ~23 s. Ablage: musik/studio/<titel>.mmp + .song.json (Nova-Fassung inkl. Pegel), Audio musik/<titel>.<fmt>.
+  Werkzeug-Aktionen: song/spur/spur_entfernen/aendern/rendern/oeffnen (fragt)/anhoeren/instrumente (+suche)/liste/
+  status/installieren (winget LMMS.LMMS, fragt). Persona Musikmacher, Musik-Modus-Prompt und Musik-Seite verweisen
+  darauf; `musikstudio_oeffnen` bleibt fuer andere DAWs (Bildschirm-Steuerung). Tests: tests/test_tonstudio.py
+  (Fake-LMMS-Daten + Fake-Runner, kein LMMS noetig). Offen: Hall/Effekte je Spur, Gesang, SF2-Klangbank (GM).
 - **Discord ueber einen eigenen Bot - v1.160.0 (reserviert):** assistant/discord_konto.py (REST v10 nur mit urllib,
   kein Websocket, keine Zusatz-Bibliothek; `http` und `schlafen` einsteckbar -> Tests ohne Netz). Bewusst ein
   BOT-Konto: ein persoenliches Konto per Programm ("Self-Bot") verbieten die Discord-Regeln (Sperr-Risiko). Darum

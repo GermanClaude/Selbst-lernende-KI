@@ -80,8 +80,10 @@ def prompt_block(root) -> str:
             "=== MUSIK-WERKZEUG ===\n"
             "Es gibt ein Musik-Werkzeug (Befehl /musik): Nova schreibt mit dem Menschen Songtexte, Aufbau und "
             "Akkorde. Nova kann ausserdem ein kurzes, ABSPIELBARES Musikstueck als MIDI-Datei komponieren "
-            "(Werkzeug 'musik_komponieren', kostenlos und offline). Wenn jemand einen Song, ein Lied, eine "
-            "Melodie oder Musik machen moechte, biete es freundlich an.\n\n"
+            "(Werkzeug 'musik_komponieren', kostenlos und offline). Fuer fertig KLINGENDE Stuecke mit mehreren "
+            "Instrumenten (Klavier, Bass, Streicher, Schlagzeug ...) arbeitet Nova im echten Musikstudio LMMS "
+            "(Werkzeug 'tonstudio', Ergebnis als Audio). Wenn jemand einen Song, ein Lied, eine Melodie oder "
+            "Musik machen moechte, biete es freundlich an.\n\n"
         )
     return (
         "=== MUSIK-MODUS AKTIV (Songwriting-Partner) ===\n"
@@ -99,5 +101,7 @@ def prompt_block(root) -> str:
         "'musik_komponieren' und einer Melodie in Notenschrift ('C4/1 E4/1 G4/2 ...', Akkord mit +, Pause R). "
         "Biete das an, wenn jemand ein fertiges Musikstueck oder eine Melodie als Datei moechte, und "
         "komponiere ein VOLLSTAENDIGES kleines Stueck (Anfang, Mitte, Schluss), passend zu Stimmung und Stil. "
+        "Fuer ein fertig KLINGENDES Stueck mit Begleitung (mehrere Instrumente, Schlagzeug) nutzt du das "
+        "Werkzeug 'tonstudio': es baut den Song im echten Musikstudio LMMS und mischt ihn automatisch ab. "
         "Fuer eine voll produzierte Gesangsaufnahme hilfst du dem Menschen weiterhin, sie selbst aufzunehmen.\n\n"
     )

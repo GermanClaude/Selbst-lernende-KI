@@ -70,8 +70,9 @@ class MusikstudioOeffnenTool(Tool):
         "kannst (du bedienst es danach sichtbar am Bildschirm mit deiner PC-Steuerung). Erkennt u.a. FL "
         "Studio, Ableton, Reaper, LMMS, Cakewalk, Studio One, MuseScore, Audacity, Cubase, Bitwig. name: "
         "optional ein Wunschprogramm; sonst nimmt Nova das erste gefundene. Ist keins installiert, nennt "
-        "Nova kostenlose zum Nachinstallieren. Nutze es, wenn dein Mensch in einem echten Studio Musik "
-        "machen will."
+        "Nova kostenlose zum Nachinstallieren. Fuer fertige Stuecke ist das Werkzeug 'tonstudio' (LMMS, "
+        "ganzer Song in einem Aufruf) VIEL schneller - dieses hier nur, wenn dein Mensch ein bestimmtes "
+        "anderes Programm sichtbar bedient haben will."
     )
     input_schema = {
         "type": "object",

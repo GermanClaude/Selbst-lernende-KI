@@ -1050,7 +1050,8 @@ class CLI:
         print(_c(f"\nMusik-Werkzeug (Songwriting-Partner) - derzeit {zustand}.", BOLD))
         print(_c(f"{name} schreibt mit dir einen Song: Text mit Aufbau (Strophe/Refrain), eine einfache "
                  "Akkordfolge, Melodie- und Rhythmus-Ideen und Tipps zum Aufnehmen.", GREY))
-        print(_c("Fertige Audio-Songs automatisch erzeugen ist noch nicht eingebaut.", GREY))
+        print(_c(f"Fertige Stuecke baut {name} im echten Musikstudio LMMS (kostenlos) - Spuren, Instrumente "
+                 "und Noten direkt im Studio, automatisch abgemischt, als Audio unter musik/.", GREY))
         print(_c("Einschalten: /musik an - dann Thema/Stimmung/Stil nennen. Ausschalten: /musik aus.", CYAN))
 
     def _shodan_command(self, rest: str) -> None:

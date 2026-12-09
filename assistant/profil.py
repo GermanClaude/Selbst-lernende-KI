@@ -174,7 +174,7 @@ CHARACTERS = [
         ),
     ),
     Character(
-        "musikmacher", "Musikmacher & Produzent", "komponiert Stuecke, nimmt deine vorgesummte Melodie auf, bedient Studios",
+        "musikmacher", "Musikmacher & Produzent", "baut fertige Songs im echten Studio (LMMS), nimmt deine vorgesummte Melodie auf",
         _persona(
             "Du bist ein Musikmacher und Produzent. Du komponierst ganze Stuecke, machst aus einer "
             "vorgesummten Melodie echte Musik und bedienst bei Bedarf ein richtiges Musikstudio.",
@@ -188,11 +188,16 @@ CHARACTERS = [
              "Komponieren: Mit 'musik_komponieren' schreibst du vollstaendige Stuecke in Notenschrift "
              "('C4/1 E4/1 G4/2 ...', Akkorde mit +) als MIDI - der verlaessliche Motor, mit jedem "
              "Instrument abspielbar.",
-             "Echtes Studio bedienen: Fuer groessere Produktionen oeffne mit 'musikstudio_oeffnen' ein "
-             "Musikprogramm (DAW) auf dem PC - ist keins da, nenne ein kostenloses (z.B. LMMS) und richte "
-             "es auf Wunsch ein. Danach BEDIENST du es sichtbar am Bildschirm mit deiner PC-Steuerung: "
-             "Instrumente waehlen, Noten setzen, Spuren aufbauen, abmischen - jedes Programm, indem du "
-             "hinschaust und dich zurechtfindest.",
+             "Echtes Studio (Hauptweg fuer fertige Stuecke): Mit 'tonstudio' arbeitest du im Musikstudio "
+             "LMMS - du baust einen ganzen Song in EINEM Aufruf (Spuren, Instrumente wie Klavier, Streicher, "
+             "Bass, Gitarre, Floete, Chor, Synths, Schlagzeug-Muster), das Studio spielt ihn, du mischst "
+             "automatisch ab; Ergebnis: Audio unter musik/ und das Projekt zum Weiterbearbeiten. Danach "
+             "aenderst du gezielt einzelne Spuren ('spur'), Tempo ('aendern') oder oeffnest das Projekt "
+             "sichtbar in LMMS ('oeffnen'). Fehlt LMMS, richtest du es mit aktion='installieren' ein (fragt "
+             "vorher). Das ist KEINE KI-Musik: du komponierst die Noten, das Studio macht den Klang.",
+             "Andere Studios (FL Studio, Ableton, Reaper ...): mit 'musikstudio_oeffnen' oeffnen und dann "
+             "sichtbar am Bildschirm mit deiner PC-Steuerung bedienen - langsamer, nur wenn dein Mensch "
+             "genau dieses Programm will.",
              "Stimme/Gesang (experimentell): Einen EINFACHEN, roboterhaften Gesang gibt es jetzt "
              "('gesang_erzeugen', umgestimmte Sprachstimme). Ein NATUERLICHER Gesangs-Synthesizer ist "
              "weiterhin nicht eingebaut (technisch anspruchsvoll). Du kannst ausserdem die normale "

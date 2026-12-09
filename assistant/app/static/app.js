@@ -1692,7 +1692,10 @@
         const feld = sektion(body, 'Worum soll es gehen?');
         textFeld(feld, 'Thema, Stimmung, Stil … z.B. „ruhiger Song über einen Neuanfang“', 'Losschreiben', 'send');
       }
-      notiz(body, 'Fertige Audio-Songs automatisch erzeugen ist (noch) nicht eingebaut.');
+      notiz(body, 'Fertige Stücke baut ' + kiName() + ' im echten Musikstudio LMMS (kostenlos): Spuren, '
+        + 'Instrumente und Noten direkt im Studio, automatisch abgemischt, als Audio-Datei unter musik/. '
+        + 'Sag z. B. „Mach mir einen ruhigen Lo-Fi-Song mit Klavier, Bass und Schlagzeug“. Keine KI-Musik – '
+        + 'die Noten komponiert ' + kiName() + ', den Klang macht das Studio.');
     }
 
     function renderMitschnitt(body) {
