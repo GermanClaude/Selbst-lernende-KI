@@ -16,6 +16,13 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Live-Fenster als eigenes Fenster mit 2 Modi (Ruhe/Kino) - v1.155.0:** assistant/app/static/live.html +
+  live.js, Route /live (Token-Pruefung wie /blank), controller.live_fenster_oeffnen (zweites pywebview-Fenster
+  ueber _neues_fenster + launcher._live_url, Startmodus per ?modus=ruhe|kino). Das Werkzeug live_fenster nutzt
+  den Haken tool_ctx.extra["live_fenster_oeffnen"], sonst Tkinter-Rueckfall (live_coding). Datei-Inhalte kommen
+  ueber live_coding.melder_setzen als SSE-Ereignis "livecode" (auf 40000 Zeichen gekappt); der Melder wird beim
+  Oeffnen gesetzt und beim Schliessen geloescht. Ruhe = immer aktueller Stand; Kino = Ghostwriting nur fuer den
+  geaenderten Bereich + Markier-Kasten + chunk/tool/agent-Strom. Tests: tests/test_live_view.py.
 - **Mail-Client Stufe 2 fertig: Verfassen (Entwurf -> Bestaetigung -> Senden) und "Werbung aufraeumen" - v1.153.0:**
   Die Oberflaeche (app.js: verfassen/aufraeumen) rief /api/mail mit entwurf/senden/aufraeumen auf, die
   Gegenstelle fehlte in 1.152.0 (Klick -> "Unbekannte Aktion"). Jetzt in assistant/app/server.py nachgezogen
