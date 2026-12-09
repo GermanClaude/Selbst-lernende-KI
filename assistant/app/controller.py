@@ -40,6 +40,7 @@ from .controller_auftrag8 import Auftrag8Mixin
 from .controller_dienste import DiensteMixin
 from .controller_zusammenarbeit import ZusammenarbeitMixin
 from .controller_oberflaeche import OberflaecheMixin
+from .controller_dauer import DauerMixin
 
 logger = get_logger()
 
@@ -144,6 +145,7 @@ COMMANDS = [
                    "Erfolg - start, schritt, stand, stop"),
     ("/sehen handy", "Handy als Kamera koppeln (QR-Code)"),
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
+    ("/dauer", "Dauer-Aktiv: Nova bleibt dran und reagiert sofort auf neue Nachrichten - stopp, weiter"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
@@ -200,7 +202,7 @@ def _afk_noise(text: str) -> bool:
     return all(w in _AFK_FUELLWOERTER for w in woerter)  # nur Fuelllaute, nichts Inhaltliches
 
 
-class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, CLI):
+class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
         super().__init__(config, started_by=started_by)
@@ -253,6 +255,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["live_fenster_oeffnen"] = self.live_fenster_oeffnen  # Werkzeug 'live_fenster'
         if primary:   # nur die Haupt-Spur: sonst wuerden zwei Waechter derselben Person doppelt antworten
             self.tool_ctx.extra["vertretung_api"] = self._vertretung_api()   # Werkzeug 'vertretung'
+            self.tool_ctx.extra["dauer_api"] = self._dauer_api()             # Werkzeug 'dauer_aktiv'
         self._cloudflare_http = None  # fuer Tests austauschbar (None = echtes Netz)
         self._ollama_caps: dict[tuple[str, str], list] = {}  # (Adresse, Modell) -> Faehigkeiten
         # Live-Sehen: wartende Wortmeldung (nur die neueste) und ob gerade eine laeuft
@@ -357,6 +360,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                        "images": list(item.get("images") or [])} for item in list(self._queue)],
             "afk": self._afk.status() if self._afk is not None else None,
             "afk_pending": self._afk_pending is not None,
+            "dauer": self._dauer_kurz(),
             "sehen": self.sehen.status(),
             "spiel": self.spiel.status(),
             "auto_confirm": bool(self.permissions.settings.auto_confirm),
@@ -1683,6 +1687,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 return None
             self.brain.provider.cancel_event.clear()
             return {"afk": session}
+        dauer = self._dauer_job_locked()   # Dauer-Aktiv: neue Ereignisse (controller_dauer.py)
+        if dauer is not None:
+            return dauer
         if self._sehen_pending is not None:
             from ..live import SEEN_HOLD
 
@@ -1733,6 +1740,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             target, args = self._work, (None, lambda: self._run_afk(job["afk"]))
         elif "sehen" in job:
             target, args = self._work, (None, lambda: self._run_sehen(job["sehen"]))
+        elif "dauer" in job:
+            target, args = self._work, (None, lambda: self._run_dauer(job["dauer"]))
         else:
             item = job["message"]
             target, args = self._work, (item["text"], None, item["model_text"], item["shown"])
@@ -2692,10 +2701,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     _quellen = self.tool_ctx.extra.setdefault("schild_quellen", [])
                     if "live_sehen" not in _quellen:
                         _quellen.append("live_sehen")
-                auftraege = ""
+                auftraege = self._dauer_fuer_afk()  # Dauer-Aktiv: neue Ereignisse in diesen Schritt
                 neue = session.eingaben_abholen()  # hat dein Mensch zwischendurch etwas geschickt?
                 if neue:
-                    auftraege = ("[Dein Mensch hat dir geschrieben, waehrend du allein arbeitest - er ist noch "
+                    auftraege += ("[Dein Mensch hat dir geschrieben, waehrend du allein arbeitest - er ist noch "
                                  "weg, es ist KEINE Rueckkehr. Beziehe das ab jetzt in deine Arbeit ein:]\n"
                                  + "\n".join(f"- {e}" for e in neue) + "\n\n")
                 self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=gesehen + auftraege + prompt,
@@ -4479,6 +4488,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._proaktiv_starten()  # proaktive Meldungen (nur wenn eingeschaltet + Premium)
         self._waechter_starten()  # Waechter/Ausloeser (CZ): meldet sich bei selbst gesetzten Bedingungen
         self._vertretung_fortsetzen()   # Antwort-Vertretung (Telegram) nach Neustart weiterlaufen lassen
+        self._dauer_fortsetzen()        # Dauer-Aktiv-Modus nach Neustart weiterlaufen lassen
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)

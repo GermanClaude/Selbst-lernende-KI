@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Dauer-Aktiv-Modus - v1.159.0 (reserviert):** assistant/dauerbetrieb.py (Logik, ohne Controller testbar),
+  app/controller_dauer.py (DauerMixin), tools/dauer_tool.py (`dauer_aktiv`). Anlass: Nova beendete eine Koordination
+  mit "den Rest uebernimmt Claude", weil eine Antwort endet und sie erst bei der naechsten Nachricht aufwacht. Jetzt:
+  Schleife (1,5 s) prueft Kanaele - DateiKanal (Angehaengtes exakt, sonst difflib-+Zeilen; Neustart: Laenge +
+  SHA-256 des Gelesenen -> Nachholen), TelegramKanal (eigenes Konto, nur eingehende, fremd=True), Wecker (N Min. ohne
+  Ereignis). Ereignisse -> `_dauer_job_locked` in `_next_job_locked` (NACH deinen Nachrichten und dem AFK-Start, VOR
+  Live-Sehen) bzw. `_dauer_wecken`, wenn frei; Runde = `_answer(as_notice=True)` ohne Werkzeug-Grenze. WICHTIG:
+  Eigene Zeilen - `tools/base._beobachten` reicht jede Werkzeug-Eingabe an `extra["werkzeug_beobachter"]`; Zeilen
+  (>= 6 Zeichen), die darin stehen, sind Novas und wecken nicht (sonst Endlos-Selbstgespraech). Schutzschild: fremde
+  Ereignisse setzen `extra["schild_vorbelastung"]`, das `brain._schild_neue_anfrage` NACH dem Zuruecksetzen wieder
+  eintraegt. Nur der Mensch beendet: Werkzeug lehnt starten/stoppen/weiter in `extra["dauer_runde"]` und im AFK ab.
+  Bremsen: Sackgasse (4x gleiche Antwort, Nur-Wecker-Runden ausgenommen; 3 Fehler) -> Pause bis "weiter"; Grenzen
+  max_runden/minuten optional; Mindestabstand 4 s (Ereignisse werden je Quelle zusammengelegt). AFK laeuft: Ereignisse
+  gehen ueber `_dauer_fuer_afk` in den naechsten AFK-Schritt. Speichert in data/dauerbetrieb.json nur Einstellungen,
+  Zaehler und Lese-Stand; laeuft nach Neustart weiter. UI: Reiter `dauer` (app.js renderDauer, Entwurf ueberlebt das
+  Neuzeichnen), Knopf in "Modi", /api/dauer, /dauer [stopp|weiter]. Tests: tests/test_dauerbetrieb.py.
 - **Virenscanner-Reiter (Rundum-Paket fuer /scan) - v1.158.0 (reserviert):** assistant/virenscan.py. ScanJob (Phasen
   zaehlen -> dateien -> system -> gegenprobe -> fertig; Meldungen gedrosselt 0,3 s; Restzeit ab 20 Dateien; Dauer friert
   am Ende ein). datei_bewerten: SHA-256 gegen data/virenscan/hashes.txt (MalwareBazaar "recent", per Knopf), MZ-Kopf bei

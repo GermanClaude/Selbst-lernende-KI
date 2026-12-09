@@ -149,6 +149,12 @@ class Brain:
             afk = bool(getattr(ctx.permissions, "away", False))
             if neues_gespraech or (modus != "streng" and not afk):
                 ctx.extra.pop("schild_quellen", None)
+            # Vorbelastung durch den Aufrufer (z.B. Dauer-Aktiv-Runde mit einer fremden Telegram-Nachricht im
+            # Prompt): die steht schon VOR dem ersten Werkzeug im Kontext - also gleich belastet beginnen.
+            vorab = [q for q in (ctx.extra.get("schild_vorbelastung") or ()) if q]
+            if vorab:
+                quellen = ctx.extra.setdefault("schild_quellen", [])
+                quellen.extend(q for q in vorab if q not in quellen)
         except Exception:  # noqa: BLE001 - der Schild darf eine Antwort nie verhindern
             pass
 

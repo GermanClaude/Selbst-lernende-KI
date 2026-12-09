@@ -447,6 +447,8 @@ class AppServer:
                     return self._json(ctl.waechter_zustand())
                 if url.path == "/api/virenscan":       # Virenscanner-Reiter: Fortschritt, Funde, Quarantaene
                     return self._json(ctl.virenscan_zustand())
+                if url.path == "/api/dauer":           # Dauer-Aktiv-Reiter: Kanaele, Runden, Protokoll
+                    return self._json(ctl.dauer_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
                     return self._json(ctl.blank_zustand())
                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
@@ -763,6 +765,8 @@ class AppServer:
                     return self._json(ctl.waechter_aktion(body or {}))
                 if url.path == "/api/virenscan":       # Virenscanner: starten/stoppen/Quarantaene/... (nur per Klick)
                     return self._json(ctl.virenscan_aktion(body or {}))
+                if url.path == "/api/dauer":           # Dauer-Aktiv: start/stopp/weiter
+                    return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
                     akt = str((body or {}).get("aktion") or "")
                     if akt == "start":

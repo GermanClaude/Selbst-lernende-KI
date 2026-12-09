@@ -2889,6 +2889,127 @@
         + 'Die Tagesregeln bleiben lokal bei dir gespeichert.');
     }
 
+    // Dauer-Aktiv (assistant/dauerbetrieb.py): Nova bleibt dran und wacht bei jedem neuen Ereignis wieder auf.
+    // Der Reiter wird bei jedem neuen Stand neu gezeichnet – darum merkt sich dauerEntwurf, was du schon getippt hast.
+    const dauerEntwurf = { auftrag: '', dateien: '', telegram_chat: '', wecker_minuten: '', max_runden: '', minuten: '', handy: false };
+    function renderDauer(body) {
+      const kopfSek = sektion(body, 'Dauer-Aktiv');
+      absatz(kopfSek, 'Nova bleibt dran, statt nach einer Antwort fertig zu sein: Sobald in einem beobachteten Kanal '
+        + 'etwas Neues steht – eine gemeinsame Datei (z. B. die Koordination mit Claude), ein Telegram-Chat oder ein '
+        + 'Wecker –, wacht sie auf und reagiert sofort. Deine Nachrichten gehen immer vor. Beenden kannst nur du.');
+      const kopf = h('div', 'da-kopf'); kopfSek.appendChild(kopf);
+      const info = h('div', 'da-info'); kopfSek.appendChild(info);
+      const kanaele = h('div', 'da-kanaele'); kopfSek.appendChild(kanaele);
+      const startSek = sektion(body, 'Starten');
+      const startBox = h('div', 'da-start'); startSek.appendChild(startBox);
+      const proto = h('div', 'da-proto'); proto.textContent = 'Lade …'; sektion(body, 'Protokoll').appendChild(proto);
+      notiz(body, 'Was Nova selbst in eine beobachtete Datei schreibt, weckt sie nicht – sonst redete sie mit sich selbst. '
+        + 'Telegram-Nachrichten sind fremder Inhalt: dafür gilt der Schutzschild (Senden, Löschen o. Ä. nur nach deinem Ja). '
+        + 'Jede Runde kostet wie eine normale Antwort. Dreht sich Nova im Kreis (mehrmals dieselbe Antwort), pausiert sie '
+        + 'und meldet sich. Nach einem Neustart läuft der Modus weiter.');
+
+      const uhr = (t) => new Date((Number(t) || 0) * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      function grenzen(r) {
+        const teile = [];
+        if (r.max_runden) teile.push('höchstens ' + r.max_runden + ' Runden');
+        if (r.bis) teile.push('bis ' + uhr(r.bis));
+        return teile.length ? teile.join(' und ') : 'bis du Stopp sagst';
+      }
+      function feld(label, el, key, hilfe) {
+        const z = h('label', 'da-feld');
+        z.appendChild(h('span', 'da-label', label));
+        z.appendChild(el);
+        if (hilfe) z.appendChild(h('span', 'da-hilfe', hilfe));
+        if (el.type === 'checkbox') {
+          el.checked = !!dauerEntwurf[key];
+          el.addEventListener('change', () => { dauerEntwurf[key] = el.checked; });
+        } else {
+          el.value = dauerEntwurf[key] == null ? '' : dauerEntwurf[key];
+          el.addEventListener('input', () => { dauerEntwurf[key] = el.value; });
+        }
+        startBox.appendChild(z);
+        return el;
+      }
+      function zahlFeld(ph) { const e = h('input', 'input da-zahl'); e.type = 'number'; e.min = '0'; e.placeholder = ph; return e; }
+
+      function formular(r) {
+        startBox.replaceChildren();
+        const auf = h('textarea', 'input'); auf.rows = 2;
+        auf.placeholder = 'z. B. Koordiniere Claude bei der Handy-App – reagiere auf jeden seiner Einträge';
+        feld('Auftrag', auf, 'auftrag');
+        const dat = h('textarea', 'input'); dat.rows = 2;
+        dat.placeholder = 'C:\\Users\\…\\nova-git\\KOORDINATION-NOVA.md';
+        feld('Dateien beobachten (eine pro Zeile, voller Pfad)', dat, 'dateien');
+        const tg = h('input', 'input'); tg.type = 'text'; tg.placeholder = 'Name, @username oder ID – leer lassen = kein Telegram';
+        feld('Telegram-Chat (dein eigenes Konto)', tg, 'telegram_chat', r.telegram_hinweis || '');
+        const zeile = h('div', 'da-zeile'); startBox.appendChild(zeile);
+        const box = startBox;
+        // drei Zahlen nebeneinander
+        const wk = zahlFeld('0 = aus'), mr = zahlFeld('0 = keine'), mi = zahlFeld('0 = bis Stopp');
+        for (const [label, el, key] of [['Wecker alle … Min.', wk, 'wecker_minuten'], ['Höchstens … Runden', mr, 'max_runden'], ['Höchstens … Min.', mi, 'minuten']]) {
+          const z = h('label', 'da-feld');
+          z.appendChild(h('span', 'da-label', label)); z.appendChild(el);
+          el.value = dauerEntwurf[key] == null ? '' : dauerEntwurf[key];
+          el.addEventListener('input', () => { dauerEntwurf[key] = el.value; });
+          zeile.appendChild(z);
+        }
+        const hy = h('input'); hy.type = 'checkbox';
+        const hz = h('label', 'da-check'); hz.appendChild(hy); hz.appendChild(document.createTextNode(' Jede Reaktion auch aufs Handy schicken'));
+        hy.checked = !!dauerEntwurf.handy; hy.addEventListener('change', () => { dauerEntwurf.handy = hy.checked; });
+        box.appendChild(hz);
+        const knoepfe = h('div', 'da-knoepfe'); box.appendChild(knoepfe);
+        const los = knopf(knoepfe, 'Dauer-Aktiv starten', 'primary', 'play', async () => {
+          los.disabled = true;
+          const rr = await post('/api/dauer', { aktion: 'start', ...dauerEntwurf });
+          los.disabled = false;
+          if (rr && rr.ok) fuellen(rr); else toast((rr && rr.error) || 'Ging nicht.', 'error');
+        });
+      }
+
+      function fuellen(r) {
+        const aktiv = !!r.aktiv;
+        kopf.replaceChildren();
+        statusPille(kopf, aktiv, r.pausiert ? 'Pausiert' : (r.runde_laeuft ? 'Läuft – Nova reagiert gerade' : 'Läuft – Nova wartet auf Neues'), 'Aus');
+        if (aktiv && r.pausiert) knopf(kopf, 'Weiter', 'primary', 'play', async () => { const rr = await post('/api/dauer', { aktion: 'weiter' }); if (rr) fuellen(rr); });
+        if (aktiv) knopf(kopf, 'Stopp', 'secondary da-stopp', 'stop', async () => { const rr = await post('/api/dauer', { aktion: 'stopp' }); if (rr) fuellen(rr); });
+        info.replaceChildren();
+        if (aktiv) {
+          info.textContent = 'Seit ' + uhr(r.gestartet) + ' · ' + r.runden + ' Runde' + (r.runden === 1 ? '' : 'n') + ' · ' + grenzen(r)
+            + (r.wartend ? ' · ' + r.wartend + ' wartend' : '') + (r.handy ? ' · aufs Handy' : '')
+            + (r.auftrag ? ' · Auftrag: ' + r.auftrag : '');
+          if (r.pausiert) info.appendChild(h('div', 'da-pausiert', r.pausiert));
+        } else if (r.ende_grund) {
+          info.textContent = 'Zuletzt beendet: ' + r.ende_grund + ' (' + r.runden + ' Runde' + (r.runden === 1 ? '' : 'n') + ').';
+        }
+        kanaele.replaceChildren();
+        if (aktiv) {
+          for (const k of r.kanaele || []) {
+            const z = h('div', 'da-kanal' + (k.fehler ? ' da-fehler' : ''));
+            z.appendChild(icon(k.art === 'datei' ? 'file' : k.art === 'telegram' ? 'send' : 'clock'));
+            z.appendChild(h('span', 'da-k-titel', k.titel));
+            if (k.fehler) z.appendChild(h('span', 'da-k-fehler', k.fehler));
+            kanaele.appendChild(z);
+          }
+        }
+        startSek.hidden = aktiv;
+        if (!aktiv) formular(r);
+        proto.replaceChildren();
+        const p = (r.protokoll || []).slice().reverse();
+        if (!p.length) proto.textContent = 'Noch nichts passiert.';
+        for (const e of p.slice(0, 30)) {
+          const z = h('div', 'da-eintrag da-' + (e.art || 'hinweis'));
+          z.appendChild(h('span', 'da-e-zeit', uhr(e.zeit)));
+          z.appendChild(h('span', 'da-e-text', e.text || ''));
+          proto.appendChild(z);
+        }
+      }
+      (async () => {
+        const r = await getJson('/api/dauer');
+        if (!r || !r.ok) { proto.textContent = 'Konnte den Stand nicht laden.'; return; }
+        fuellen(r);
+      })();
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
       tagesbrief: { icon: 'sun', titel: 'Tagesbrief', sub: 'Zeit, Datum, Wetter & deine Tagesregeln – gratis', render: renderTagesbrief },
@@ -2898,6 +3019,7 @@
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
       virenscan: { icon: 'bug', titel: 'Virenscanner', sub: 'Live prüfen – mit Empfehlung und Quarantäne', render: renderVirenscan },
+      dauer: { icon: 'refresh', titel: 'Dauer-Aktiv', sub: 'Nova bleibt dran und reagiert sofort', render: renderDauer },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
       kirat: { icon: 'scale', titel: 'KI-Rat', sub: 'Entscheidungen von mehreren Seiten sehen', render: renderKirat },
@@ -4391,6 +4513,7 @@
       const modi = [];
       if (s.busy) modi.push('arbeitet');
       if (s.afk) modi.push('AFK');
+      if (s.dauer && s.dauer.aktiv) modi.push(s.dauer.pausiert ? 'Dauer-Aktiv (Pause)' : 'Dauer-Aktiv');
       if (s.sehen && s.sehen.aktiv) modi.push('sieht zu');
       if (s.spiel && (s.spiel.aktiv || s.spiel.an)) modi.push('spielt');
       if (s.jarvis) modi.push('Sprachmodus');

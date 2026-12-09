@@ -4653,3 +4653,32 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .vs-q-name { font-weight: 600; }
 .vs-q-ort { flex: 1 1 200px; color: var(--text-3); font-size: calc(11px * var(--font-scale)); overflow-wrap: anywhere; }
 .vs-leer { color: var(--text-3); font-size: calc(12.5px * var(--font-scale)); }
+
+/* Dauer-Aktiv-Reiter (assistant/dauerbetrieb.py) – nur Theme-Variablen */
+.da-kopf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.da-info { margin-top: 6px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.da-pausiert { margin-top: 6px; padding: 6px 10px; border-radius: var(--radius); color: var(--warn);
+  background: var(--warn-soft); border: 1px solid var(--warn-border); }
+.da-kanaele { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.da-kanal { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface-2); font-size: calc(12.5px * var(--font-scale)); }
+.da-kanal svg { flex: none; width: 15px; height: 15px; color: var(--accent); }
+.da-k-titel { font-weight: 600; overflow-wrap: anywhere; }
+.da-k-fehler { margin-left: auto; color: var(--danger); font-size: calc(11.5px * var(--font-scale)); }
+.da-kanal.da-fehler { border-color: var(--danger-border); }
+.da-start { display: flex; flex-direction: column; gap: 10px; }
+.da-feld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.da-label { font-size: calc(12px * var(--font-scale)); font-weight: 600; color: var(--text-2); }
+.da-hilfe { font-size: calc(11.5px * var(--font-scale)); color: var(--text-3); }
+.da-feld textarea { resize: vertical; font-family: inherit; }
+.da-zeile { display: flex; gap: 8px; flex-wrap: wrap; }
+.da-zeile .da-feld { flex: 1 1 120px; }
+.da-check { display: flex; gap: 6px; align-items: center; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); }
+.da-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+.da-proto { display: flex; flex-direction: column; gap: 2px; font-size: calc(12.5px * var(--font-scale)); }
+.da-eintrag { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.da-e-zeit { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.da-e-text { color: var(--text-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.da-eintrag.da-ereignis .da-e-text { color: var(--text); }
+.da-eintrag.da-pause .da-e-text, .da-eintrag.da-ende .da-e-text { color: var(--warn); }
+.da-eintrag.da-start .da-e-text { color: var(--ok); }

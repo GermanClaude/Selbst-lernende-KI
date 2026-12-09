@@ -2316,6 +2316,10 @@ class CLI:
         self.sehen.zustimmen()
         return True
 
+    # -- Dauer-Aktiv-Modus (assistant/dauerbetrieb.py): nur in der App (app/controller_dauer.py) ------
+    def _dauer_command(self, args: str) -> None:
+        print("Den Dauer-Aktiv-Modus gibt es nur in der App - dort wartet Nova im Hintergrund auf neue Nachrichten.")
+
     # -- Sicherheits-Check (assistant/sicherheit.py) --------------------------------
     def _scan_command(self, args: str) -> None:
         """/scan [gruendlich] | /scan datei <pfad> | /scan letzter - laeuft ohne KI (kostet nichts)."""
@@ -3543,6 +3547,8 @@ class CLI:
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):
             self._scan_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/dauer", "/daueraktiv", "/dauer-aktiv", "/dauerbetrieb"):
+            self._dauer_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/bild", "/bilder"):
             self._bild_hilfe()  # im Terminal faengt _loop /bild vorher ab
         elif base in ("/novaaiupdate", "/novaupdate"):   # geschlossen, steht in keiner Befehlsliste

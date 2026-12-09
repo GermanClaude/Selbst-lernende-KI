@@ -193,6 +193,7 @@ class ToolRegistry:
         sperre = _schild_pruefen(ctx, name, raw_input)
         if sperre is not None:
             return (sperre, True)
+        _beobachten(ctx, name, raw_input)
         try:
             result = tool.run(ctx, **raw_input)
             _fremdinhalt_merken(ctx, name, tool)
@@ -207,6 +208,18 @@ class ToolRegistry:
             from ..geheimnisse import werte_schwaerzen
 
             return (werte_schwaerzen(f"Fehler bei '{name}': {exc}"), True)
+
+
+def _beobachten(ctx: ToolContext, name: str, eingabe: dict) -> None:
+    """Wer zusehen will, bekommt Name + Eingabe jedes ausgefuehrten Werkzeugs - z.B. der Dauer-Aktiv-Modus
+    (assistant/dauerbetrieb.py): was Nova selbst in eine beobachtete Datei schreibt, ist keine neue Nachricht.
+    Ein Fehler im Beobachter haelt nie ein Werkzeug auf."""
+    fn = ctx.extra.get("werkzeug_beobachter") if isinstance(ctx.extra, dict) else None
+    if callable(fn):
+        try:
+            fn(name, eingabe)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 # -- Schutzschild (assistant/schutzschild.py) -----------------------------------------------------
