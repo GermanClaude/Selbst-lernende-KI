@@ -20,10 +20,11 @@ class DauerMixin:
     def _dauerbetrieb(self):
         db = self.__dict__.get("_dauer_obj")
         if db is None:
-            from .. import dauerbetrieb, telegram_konto
+            from .. import dauerbetrieb, discord_konto, telegram_konto
 
             root = self.config.project_root
-            db = dauerbetrieb.Dauerbetrieb(root, konto_fn=lambda: telegram_konto.konto(root))
+            db = dauerbetrieb.Dauerbetrieb(root, konto_fn=lambda: telegram_konto.konto(root),
+                                           discord_fn=discord_konto.konto)
             self._dauer_obj = db
         return db
 
@@ -43,11 +44,16 @@ class DauerMixin:
             hinweis = telegram_konto.konto(self.config.project_root).problem() or ""
         except Exception:  # noqa: BLE001
             hinweis = "Telegram-Konto nicht verfuegbar."
-        return {"ok": True, **self._dauerbetrieb().status(), "telegram_hinweis": schoen(hinweis) if hinweis else ""}
+        from .. import discord_konto
+
+        dc_hinweis = "" if discord_konto.konto().token else (
+            "Discord ist noch nicht eingerichtet – /discord zeigt, wie (ein eigener Bot, ca. 3 Minuten).")
+        return {"ok": True, **self._dauerbetrieb().status(), "telegram_hinweis": schoen(hinweis) if hinweis else "",
+                "discord_hinweis": dc_hinweis}
 
     def dauer_aktion(self, body: dict) -> dict:
-        """UI: start (auftrag, dateien = Text mit einer Datei pro Zeile, telegram_chat, wecker_minuten, max_runden,
-        minuten, handy) | stopp | weiter."""
+        """UI: start (auftrag, dateien = Text mit einer Datei pro Zeile, telegram_chat, discord_ziel, wecker_minuten,
+        max_runden, minuten, handy) | stopp | weiter."""
         from .. import dauerbetrieb
 
         body = body or {}
@@ -60,6 +66,7 @@ class DauerMixin:
                 einst = self._dauer_vorbereiten(
                     auftrag=str(body.get("auftrag") or ""), dateien=dateien,
                     telegram_chat=str(body.get("telegram_chat") or ""),
+                    discord_ziel=str(body.get("discord_ziel") or ""),
                     wecker_minuten=_zahl(body.get("wecker_minuten")), max_runden=_zahl(body.get("max_runden")),
                     minuten=_zahl(body.get("minuten")), handy=bool(body.get("handy")))
                 self._dauer_starten(einst)
@@ -87,7 +94,7 @@ class DauerMixin:
             "weiter": self._dauer_weiter,
         }
 
-    def _dauer_vorbereiten(self, *, auftrag: str = "", dateien=None, telegram_chat: str = "",
+    def _dauer_vorbereiten(self, *, auftrag: str = "", dateien=None, telegram_chat: str = "", discord_ziel: str = "",
                            wecker_minuten: int = 0, max_runden: int = 0, minuten: int = 0, handy: bool = False):
         from .. import dauerbetrieb
 
@@ -102,8 +109,22 @@ class DauerMixin:
                 raise dauerbetrieb.DauerFehler(problem)
             chat_id, name = konto.chat_aufloesen(chat)
             telegram = {"chat_id": int(chat_id), "name": name}
+        discord = None
+        ziel = (discord_ziel or "").strip()
+        if ziel:
+            from .. import discord_konto
+
+            dk = discord_konto.konto()
+            if dk.problem():   # kurz - die ganze Anleitung zeigt /discord
+                raise dauerbetrieb.DauerFehler("Discord ist noch nicht eingerichtet (kein Bot-Token) - /discord zeigt, "
+                                               "wie (ein eigener Bot, ca. 3 Minuten).")
+            try:
+                kanal_id, name = dk.ziel(ziel)
+            except discord_konto.KontoFehler as exc:
+                raise dauerbetrieb.DauerFehler(f"Discord: {exc}") from exc
+            discord = {"chat_id": int(kanal_id), "name": name}
         return dauerbetrieb.Einstellungen(auftrag=auftrag, dateien=list(dateien or []), telegram=telegram,
-                                          wecker_minuten=wecker_minuten, max_runden=max_runden, minuten=minuten,
+                                          discord=discord, wecker_minuten=wecker_minuten, max_runden=max_runden, minuten=minuten,
                                           handy=handy).pruefen()
 
     def _dauer_starten(self, einst) -> str:
@@ -227,15 +248,18 @@ class DauerMixin:
 
     def _run_dauer(self, ereignisse: list) -> None:
         """Eine Dauer-Runde: wie eine Nachricht, aber als Hinweis-Karte (keine Sprechblase 'von dir'), ohne
-        Werkzeug-Grenze. Fremde Telegram-Nachrichten belasten die Runde von Anfang an (Schutzschild)."""
+        Werkzeug-Grenze. Fremde Telegram-/Discord-Nachrichten belasten die Runde von Anfang an (Schutzschild)."""
+        from .. import dauerbetrieb
+
         db = self._dauerbetrieb()
         if not db.aktiv:
             db.runde_fertig("", ereignisse)
             return
         extra = self.tool_ctx.extra
         extra["dauer_runde"] = True
-        if any(e.fremd for e in ereignisse):
-            extra["schild_vorbelastung"] = ["telegram_konto"]
+        quellen = dauerbetrieb.schild_quellen(ereignisse)
+        if quellen:
+            extra["schild_vorbelastung"] = quellen
         anzeige = db.anzeige(ereignisse)
         self._last_answer = ""
         fehler = False
@@ -269,10 +293,14 @@ class DauerMixin:
         ereignisse = db.nehmen_fuer_afk()
         if not ereignisse:
             return ""
-        if any(e.fremd for e in ereignisse):
+        from .. import dauerbetrieb
+
+        neu = dauerbetrieb.schild_quellen(ereignisse)
+        if neu:
             quellen = self.tool_ctx.extra.setdefault("schild_quellen", [])
-            if "telegram_konto" not in quellen:
-                quellen.append("telegram_konto")
+            for q in neu:
+                if q not in quellen:
+                    quellen.append(q)
         return db.afk_text(ereignisse)
 
     # -- Melden ---------------------------------------------------------------------------------------

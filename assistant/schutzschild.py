@@ -64,7 +64,7 @@ ARBEITSORDNER = frozenset({
 FREMDQUELLEN = frozenset({
     "web_suche", "web_abrufen", "web_crawler", "shodan_suche", "shodan_host", "preisvergleich",
     "bildschirmfoto", "bildschirm_text", "live_sehen", "video_ansehen", "app_bedienen", "zwischenablage",
-    "mail", "telegram", "telegram_konto", "extern_zugang", "ssh_geraet", "handy_bedienen",
+    "mail", "telegram", "telegram_konto", "discord", "extern_zugang", "ssh_geraet", "handy_bedienen",
     "handy_steuern", "transkription", "sicherheits_check", "rechnung_lesen",
 })
 

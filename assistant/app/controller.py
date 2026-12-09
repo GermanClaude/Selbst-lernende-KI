@@ -146,6 +146,7 @@ COMMANDS = [
     ("/sehen handy", "Handy als Kamera koppeln (QR-Code)"),
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
     ("/dauer", "Dauer-Aktiv: Nova bleibt dran und reagiert sofort auf neue Nachrichten - stopp, weiter"),
+    ("/discord", "Discord ueber deinen eigenen Bot: Anleitung, Stand - /discord token <TOKEN> zum Einrichten"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
@@ -3948,32 +3949,61 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     # -- Antwort-Vertretung im eigenen Telegram (assistant/vertretung.py) ----------------------------
     def _vertretung_api(self) -> dict:
-        def bereit() -> str | None:
+        """dienst: 'telegram' (eigenes Konto, Standard) oder 'discord' (ueber den Nova-Bot) - je ein eigener Waechter."""
+        def bereit(dienst: str = "telegram") -> str | None:
+            if dienst == "discord":
+                from .. import discord_konto
+
+                return discord_konto.konto().problem()
             from .. import telegram_konto
 
             return telegram_konto.konto(self.config.project_root).problem()
 
+        def stoppen(chat: str = "", dienst: str = "") -> list:
+            namen = []
+            for d in ((dienst,) if dienst else ("telegram", "discord")):   # leer = in beiden
+                namen += self._vertretung_waechter(d).stoppen(chat)
+            return namen
+
+        def status() -> str:
+            tg = self._vertretung_waechter("telegram").status_text()
+            dc = self._vertretung_waechter("discord").status_text()
+            if not self._vertretung_waechter("discord")._liste:
+                return tg
+            dc = dc.replace("Antwort-Vertretung:", "Antwort-Vertretung (Discord):", 1)
+            return dc if not self._vertretung_waechter("telegram")._liste else tg + "\n" + dc
+
         return {
             "bereit": bereit,                                            # None = ok, sonst Hinweistext
-            "vorschau": lambda chat: self._vertretung_waechter().vorschau(chat),
-            "starten": lambda **kw: self._vertretung_waechter().starten(**kw),
-            "stoppen": lambda chat="": self._vertretung_waechter().stoppen(chat),
-            "status": lambda: self._vertretung_waechter().status_text(),
+            "vorschau": lambda chat, dienst="telegram": self._vertretung_waechter(dienst).vorschau(chat),
+            "starten": lambda dienst="telegram", **kw: self._vertretung_waechter(dienst).starten(**kw),
+            "stoppen": stoppen,
+            "status": status,
         }
 
-    def _vertretung_waechter(self):
-        w = self.__dict__.get("_vertretung")
+    def _vertretung_waechter(self, dienst: str = "telegram"):
+        schluessel = "_vertretung_discord" if dienst == "discord" else "_vertretung"
+        w = self.__dict__.get(schluessel)
         if w is None:
-            from .. import profil, telegram_konto, vertretung
+            from .. import profil, vertretung
 
             root = self.config.project_root
             try:
                 owner = " ".join(str(profil.load_about(root).get("name") or "").split())[:60]
             except Exception:  # noqa: BLE001
                 owner = ""
-            w = vertretung.Waechter(root, telegram_konto.konto(root), self._vertretung_antwort,
-                                    self._vertretung_melden, owner=owner, ki_name=self.config.ki.name)
-            self._vertretung = w
+            if dienst == "discord":
+                from .. import discord_konto
+
+                w = vertretung.Waechter(root, discord_konto.AktuellesKonto(), self._vertretung_antwort,
+                                        self._vertretung_melden, owner=owner, ki_name=self.config.ki.name,
+                                        dienst="Discord", datei=vertretung.DATEI_DISCORD)
+            else:
+                from .. import telegram_konto
+
+                w = vertretung.Waechter(root, telegram_konto.konto(root), self._vertretung_antwort,
+                                        self._vertretung_melden, owner=owner, ki_name=self.config.ki.name)
+            setattr(self, schluessel, w)
         return w
 
     def _vertretung_antwort(self, system: str, text: str) -> str:
@@ -4022,17 +4052,19 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         """Nach einem Neustart: eine noch gueltige Vertretung weiterlaufen lassen (mit Hinweis)."""
         if not self.primary:
             return
-        try:
-            from .. import vertretung
+        from .. import vertretung
 
-            if not vertretung.laden(self.config.project_root):
-                return
-            namen = self._vertretung_waechter().fortsetzen()
-            if namen:
-                self._notice("\U0001F4E8 Antwort-Vertretung laeuft weiter fuer: " + ", ".join(namen)
-                             + " (stoppen: sag mir einfach, ich soll aufhoeren).", "info")
-        except Exception:  # noqa: BLE001
-            logger.debug("Vertretung fortsetzen ging nicht", exc_info=True)
+        for dienst, datei, zusatz in (("telegram", vertretung.DATEI, ""),
+                                      ("discord", vertretung.DATEI_DISCORD, " (Discord)")):
+            try:
+                if not vertretung.laden(self.config.project_root, datei):
+                    continue
+                namen = self._vertretung_waechter(dienst).fortsetzen()
+                if namen:
+                    self._notice(f"\U0001F4E8 Antwort-Vertretung{zusatz} laeuft weiter fuer: " + ", ".join(namen)
+                                 + " (stoppen: sag mir einfach, ich soll aufhoeren).", "info")
+            except Exception:  # noqa: BLE001
+                logger.debug("Vertretung fortsetzen ging nicht", exc_info=True)
 
     # -- Virenscanner (assistant/virenscan.py) - eigener Reiter, Aktionen nur per Klick -------------
     def _virenscanner(self):
@@ -4638,9 +4670,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         if self._live is not None:
             self._live.stop()
-        w = self.__dict__.get("_vertretung")   # Antwort-Vertretung: Hintergrund-Schleife anhalten (Stand bleibt
-        if w is not None:                      # gespeichert und laeuft nach dem Neustart weiter)
-            w.anhalten()
+        for schluessel in ("_vertretung", "_vertretung_discord"):   # Antwort-Vertretung: Hintergrund-Schleife
+            w = self.__dict__.get(schluessel)                         # anhalten (Stand bleibt gespeichert und
+            if w is not None:                                         # laeuft nach dem Neustart weiter)
+                w.anhalten()
         self._stop_watch.set()
         self.stop()
         try:
@@ -4652,7 +4685,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
 # Befehle, deren Angaben geheim sind - im Verlauf nur verdeckt anzeigen (Code, Passwort, Tokens).
 _GEHEIME_BEFEHLE = re.compile(
-    r"^(/telegram\s+konto\s+(?:passwort|code|zugang)|/handy\s+token|/telegram\s+token|/anruf\s+schluessel"
+    r"^(/telegram\s+konto\s+(?:passwort|code|zugang)|/handy\s+token|/telegram\s+token|/discord\s+token"
+    r"|/anruf\s+schluessel"
     r"|/geraete\s+smarthome\s+\S+|/abgleich\s+einrichten\s+\S+|/plugins\s+einfuegen|/plugins\s+einfügen)\s+\S.*$",
     re.IGNORECASE | re.DOTALL)
 

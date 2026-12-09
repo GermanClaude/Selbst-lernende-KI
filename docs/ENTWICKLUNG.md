@@ -16,6 +16,19 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Discord ueber einen eigenen Bot - v1.160.0 (reserviert):** assistant/discord_konto.py (REST v10 nur mit urllib,
+  kein Websocket, keine Zusatz-Bibliothek; `http` und `schlafen` einsteckbar -> Tests ohne Netz). Bewusst ein
+  BOT-Konto: ein persoenliches Konto per Programm ("Self-Bot") verbieten die Discord-Regeln (Sperr-Risiko). Darum
+  sieht Nova nur Server, in die der Bot eingeladen ist, und DMs an ihn; Personen per Name werden ueber
+  `/guilds/{id}/members/search` gesucht (braucht Server Members Intent), Kanaltexte brauchen Message Content Intent
+  (sonst Hinweis statt leerer Zeile). 429 -> retry_after abwarten; Senden immer mit `allowed_mentions: {parse: []}`
+  (nie @everyone), >2000 Zeichen in Teilen. Token: `/discord token <T>` -> .env `DISCORD_BOT_TOKEN`, im Verlauf
+  verdeckt (`_GEHEIME_BEFEHLE`); `/discord vergessen`. Werkzeug `discord` (status/kanaele/lesen/senden/einrichten):
+  Lesen ist Fremdquelle (FREMDQUELLEN + liefert_fremdinhalt), Senden immer `require(MODERATE)`. Vertretung:
+  `Waechter(..., dienst="Discord", datei=vertretung_discord.json)` mit `discord_konto.AktuellesKonto()` (folgt einem
+  neuen Token), Werkzeug `vertretung` hat `dienst`; nur DMs mit Menschen (keine Kanaele, keine Bots). Dauer-Aktiv:
+  `DiscordKanal` (DM oder Server-Kanal, Absender je Zeile), `Einstellungen.discord`, `schild_quellen()` belastet die
+  Runde mit "discord". UI: Feld im Dauer-Aktiv-Reiter, Knopf "Discord" in Kommunikation. Tests: tests/test_discord.py.
 - **Dauer-Aktiv-Modus - v1.159.0 (reserviert):** assistant/dauerbetrieb.py (Logik, ohne Controller testbar),
   app/controller_dauer.py (DauerMixin), tools/dauer_tool.py (`dauer_aktiv`). Anlass: Nova beendete eine Koordination
   mit "den Rest uebernimmt Claude", weil eine Antwort endet und sie erst bei der naechsten Nachricht aufwacht. Jetzt:

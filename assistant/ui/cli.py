@@ -2320,6 +2320,48 @@ class CLI:
     def _dauer_command(self, args: str) -> None:
         print("Den Dauer-Aktiv-Modus gibt es nur in der App - dort wartet Nova im Hintergrund auf neue Nachrichten.")
 
+    # -- Discord ueber den Nova-Bot (assistant/discord_konto.py) ----------------------------------------
+    def _discord_befehl(self, args: list[str]) -> None:
+        """/discord (Anleitung bzw. Stand) | /discord token <TOKEN> (in die .env, dann pruefen) | /discord vergessen."""
+        import os
+
+        from .. import discord_konto as dk
+        from ..config import save_env_value
+
+        sub = (args[0].lower() if args else "")
+        if sub == "token":
+            token = args[1].strip() if len(args) > 1 else ""
+            if not token:
+                print(_c("So: /discord token <TOKEN> (den Token gibt es im Developer Portal unter 'Bot').", YELLOW))
+                return
+            try:
+                save_env_value(self.config.project_root, dk.TOKEN_ENV, token)
+            except OSError as exc:
+                print(_c(f"Konnte den Token nicht speichern: {exc}", YELLOW))
+            os.environ[dk.TOKEN_ENV] = token
+            try:
+                print(_c("Discord-Token gespeichert (in der .env). " + dk.konto().status(), GREEN))
+            except dk.KontoFehler as exc:
+                print(_c(f"Token gespeichert, aber Discord sagt: {exc}", YELLOW))
+            return
+        if sub in ("vergessen", "aus", "abmelden"):
+            try:
+                save_env_value(self.config.project_root, dk.TOKEN_ENV, "")
+            except OSError:
+                pass
+            os.environ.pop(dk.TOKEN_ENV, None)
+            print(_c("Discord-Token entfernt - Nova kommt nicht mehr an deinen Bot.", GREEN))
+            return
+        konto = dk.konto()
+        if konto.problem():
+            print(dk.ANLEITUNG + "\nDanach: /discord token <TOKEN>")
+            return
+        try:
+            print("Discord: " + konto.status() + "\nSag mir z.B. 'lies meine Discord-DMs von Max', 'schreib in "
+                  "#allgemein ...' oder 'bleib dran und reagier auf #nova'. /discord vergessen entfernt den Token.")
+        except dk.KontoFehler as exc:
+            print(_c(f"Discord: {exc}", YELLOW))
+
     # -- Sicherheits-Check (assistant/sicherheit.py) --------------------------------
     def _scan_command(self, args: str) -> None:
         """/scan [gruendlich] | /scan datei <pfad> | /scan letzter - laeuft ohne KI (kostet nichts)."""
@@ -3450,6 +3492,8 @@ class CLI:
             self._rechte_command(cmd.split()[1:])
         elif base in ("/sprachmodus", "/sprechen", "/jarvis"):
             self._jarvis_terminal()
+        elif base == "/discord":
+            self._discord_befehl(cmd.split()[1:])
         elif base in ("/handy", "/telegram", "/fern", "/fernzugriff"):
             args = cmd.split()[1:]
             if args and args[0].lower() == "konto":

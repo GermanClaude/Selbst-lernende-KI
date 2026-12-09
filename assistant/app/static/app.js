@@ -2891,12 +2891,12 @@
 
     // Dauer-Aktiv (assistant/dauerbetrieb.py): Nova bleibt dran und wacht bei jedem neuen Ereignis wieder auf.
     // Der Reiter wird bei jedem neuen Stand neu gezeichnet – darum merkt sich dauerEntwurf, was du schon getippt hast.
-    const dauerEntwurf = { auftrag: '', dateien: '', telegram_chat: '', wecker_minuten: '', max_runden: '', minuten: '', handy: false };
+    const dauerEntwurf = { auftrag: '', dateien: '', telegram_chat: '', discord_ziel: '', wecker_minuten: '', max_runden: '', minuten: '', handy: false };
     function renderDauer(body) {
       const kopfSek = sektion(body, 'Dauer-Aktiv');
       absatz(kopfSek, 'Nova bleibt dran, statt nach einer Antwort fertig zu sein: Sobald in einem beobachteten Kanal '
-        + 'etwas Neues steht – eine gemeinsame Datei (z. B. die Koordination mit Claude), ein Telegram-Chat oder ein '
-        + 'Wecker –, wacht sie auf und reagiert sofort. Deine Nachrichten gehen immer vor. Beenden kannst nur du.');
+        + 'etwas Neues steht – eine gemeinsame Datei (z. B. die Koordination mit Claude), ein Telegram-Chat, Discord oder '
+        + 'ein Wecker –, wacht sie auf und reagiert sofort. Deine Nachrichten gehen immer vor. Beenden kannst nur du.');
       const kopf = h('div', 'da-kopf'); kopfSek.appendChild(kopf);
       const info = h('div', 'da-info'); kopfSek.appendChild(info);
       const kanaele = h('div', 'da-kanaele'); kopfSek.appendChild(kanaele);
@@ -2904,7 +2904,7 @@
       const startBox = h('div', 'da-start'); startSek.appendChild(startBox);
       const proto = h('div', 'da-proto'); proto.textContent = 'Lade …'; sektion(body, 'Protokoll').appendChild(proto);
       notiz(body, 'Was Nova selbst in eine beobachtete Datei schreibt, weckt sie nicht – sonst redete sie mit sich selbst. '
-        + 'Telegram-Nachrichten sind fremder Inhalt: dafür gilt der Schutzschild (Senden, Löschen o. Ä. nur nach deinem Ja). '
+        + 'Telegram- und Discord-Nachrichten sind fremder Inhalt: dafür gilt der Schutzschild (Senden, Löschen o. Ä. nur nach deinem Ja). '
         + 'Jede Runde kostet wie eine normale Antwort. Dreht sich Nova im Kreis (mehrmals dieselbe Antwort), pausiert sie '
         + 'und meldet sich. Nach einem Neustart läuft der Modus weiter.');
 
@@ -2942,6 +2942,8 @@
         feld('Dateien beobachten (eine pro Zeile, voller Pfad)', dat, 'dateien');
         const tg = h('input', 'input'); tg.type = 'text'; tg.placeholder = 'Name, @username oder ID – leer lassen = kein Telegram';
         feld('Telegram-Chat (dein eigenes Konto)', tg, 'telegram_chat', r.telegram_hinweis || '');
+        const dc = h('input', 'input'); dc.type = 'text'; dc.placeholder = 'Person (Name, @name, ID) oder #kanal bzw. Server/#kanal – leer = kein Discord';
+        feld('Discord (über deinen Nova-Bot)', dc, 'discord_ziel', r.discord_hinweis || '');
         const zeile = h('div', 'da-zeile'); startBox.appendChild(zeile);
         const box = startBox;
         // drei Zahlen nebeneinander
@@ -2985,7 +2987,7 @@
         if (aktiv) {
           for (const k of r.kanaele || []) {
             const z = h('div', 'da-kanal' + (k.fehler ? ' da-fehler' : ''));
-            z.appendChild(icon(k.art === 'datei' ? 'file' : k.art === 'telegram' ? 'send' : 'clock'));
+            z.appendChild(icon(k.art === 'datei' ? 'file' : k.art === 'telegram' ? 'send' : k.art === 'discord' ? 'chat' : 'clock'));
             z.appendChild(h('span', 'da-k-titel', k.titel));
             if (k.fehler) z.appendChild(h('span', 'da-k-fehler', k.fehler));
             kanaele.appendChild(z);

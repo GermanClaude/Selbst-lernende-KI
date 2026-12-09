@@ -14,7 +14,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
-               lernkarten_tool, vertretung_tool, dauer_tool)
+               lernkarten_tool, vertretung_tool, dauer_tool, discord_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -84,6 +84,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     lernkarten_tool.register(registry)  # Lehrer: Lernkarten/Quiz mit Wiederholung (Leitner), lokal
     vertretung_tool.register(registry)  # Antwort-Vertretung im eigenen Telegram (Hintergrund, Modell ohne Werkzeuge)
     dauer_tool.register(registry)       # Dauer-Aktiv-Modus: bei jedem neuen Ereignis wieder aufwachen
+    discord_tool.register(registry)     # Discord ueber den Nova-Bot (lesen; senden mit Nachfrage)
     return registry
 
 

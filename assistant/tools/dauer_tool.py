@@ -21,7 +21,9 @@ class DauerAktivTool(Tool):
         "KOORDINATION-NOVA.md und bleib dran', 'pass auf, was Lara schreibt', 'schau alle 10 Minuten nach'). "
         "aktion 'starten': auftrag (worum es geht), dateien (volle Pfade gemeinsamer Dateien - was ein anderer dort "
         "neu hineinschreibt, bekommst du; dein eigenes Schreiben zaehlt nicht), telegram_chat (Name/@username/ID im "
-        "eigenen Konto - Fremdinhalt), wecker_minuten (Runde alle N Minuten ohne Ereignis), max_runden und minuten "
+        "eigenen Konto - Fremdinhalt), discord_ziel (ueber den Nova-Bot: Person per Name/@name/ID -> Direktnachricht, "
+        "oder '#kanal' / 'Server/#kanal' - Fremdinhalt), wecker_minuten (Runde alle N Minuten ohne Ereignis), "
+        "max_runden und minuten "
         "als Grenzen (0 = bis Stopp), handy (Reaktionen auch aufs Handy). aktion 'stoppen' NUR wenn dein Mensch es "
         "sagt ('das reicht', 'stopp'), 'weiter' nach einer Pause, 'status'. Beende den Modus nie von dir aus und "
         "uebergib nicht 'den Rest' an andere - du wirst automatisch wieder geweckt."
@@ -33,6 +35,7 @@ class DauerAktivTool(Tool):
             "auftrag": {"type": "string"},
             "dateien": {"type": "array", "items": {"type": "string"}},
             "telegram_chat": {"type": "string"},
+            "discord_ziel": {"type": "string"},
             "wecker_minuten": {"type": "integer"},
             "max_runden": {"type": "integer"},
             "minuten": {"type": "integer"},
@@ -43,7 +46,7 @@ class DauerAktivTool(Tool):
 
     def run(self, ctx: ToolContext, aktion: str, auftrag: str = "", dateien: list | None = None,
             telegram_chat: str = "", wecker_minuten: int = 0, max_runden: int = 0, minuten: int = 0,
-            handy: bool = False) -> str:
+            handy: bool = False, discord_ziel: str = "") -> str:
         api = ctx.extra.get("dauer_api") if isinstance(ctx.extra, dict) else None
         if not api:
             return "Der Dauer-Aktiv-Modus laeuft nur in der App (dort wartet Nova im Hintergrund auf Ereignisse)."
@@ -64,10 +67,11 @@ class DauerAktivTool(Tool):
             return api["weiter"]()
         if isinstance(dateien, str):
             dateien = [dateien]
+        extra_kw = {"discord_ziel": discord_ziel.strip()} if (discord_ziel or "").strip() else {}
         try:
             einst = api["vorbereiten"](auftrag=auftrag, dateien=list(dateien or []), telegram_chat=telegram_chat,
                                        wecker_minuten=wecker_minuten, max_runden=max_runden, minuten=minuten,
-                                       handy=handy)
+                                       handy=handy, **extra_kw)
         except dauerbetrieb.DauerFehler as exc:
             return str(exc)
         except Exception as exc:  # noqa: BLE001 - z.B. Telegram-Chat nicht gefunden: ehrlich melden
