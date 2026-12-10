@@ -226,6 +226,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   mit Zeitschätzung, nie im AFK), optional `als_hintergrund` + `bereich`. Selbst gemalte Bilder melden `lokal`,
   darum kein „Bildbeschreibungen gehen an AI Horde“-Hinweis. Test: `tests/test_malen.py` (Paint nachgebaut, keine
   echte Maus). Echt geprüft: DeepSeek-Chat malt Sonnenuntergang als Chat-Hintergrund und Segelboot live in Paint.
+- **Live-Kopplung Handy ↔ PC (10.12.2026, 1.164.0):** `assistant/live_kopplung.py` + `assistant/app/kopplung_dienst.py`.
+  Der PC (Gastgeber) öffnet auf Wunsch ein eigenes **Live-Tor** (`LiveTor`, ThreadingHTTPServer auf 0.0.0.0, Port
+  8766, belegt → die nächsten 9): jede Anfrage braucht den Kopplungs-Schlüssel (`secrets.token_urlsafe(32)`, Kopf
+  `X-Live-Schluessel` oder `?k=`, `hmac.compare_digest`), nur private/Loopback/link-lokale Absender
+  (`erlaubter_absender`), 10 Fehlversuche → 10 min Sperre, Körper ≤ 64 KB. Endpunkte: `/` (Seite
+  `static/kopplung.html/.js/.css`, strenge CSP, kein Referrer), `/ereignisse` (SSE, `?bild=1` = auch Bildschirm),
+  `/zustand`, `POST /senden` (→ `controller.submit("📱 Vom Handy: …", interrupt)`), `/stopp`, `/bildschirm`
+  (Schalter; dann alle 1,5 s ein JPEG ≤ 1280 px per PIL ImageGrab, nur an Zuschauer mit `bild=1`), für eine
+  Handy-Nova `POST /gast/ereignisse` (gebündelt) und `GET /gast/auftrag` (Long-Poll 25 s).
+  `ereignis_fuer_partner` lässt nur Haupt-Spur, Nutzer-Text, Antwort-Stücke, Werkzeug-Schritte, Hinweise,
+  Fehler, Rückfragen (nur lesbar – beantwortet wird am Gerät selbst) und Bild-Titel durch (keine Gedanken, keine
+  Pfade/Zustände). `EventHub.mithoerer` (zählt nicht als Fenster) speist Tor bzw. `GastBruecke`; die Gast-Seite
+  (z. B. Termux-Nova, `_auf_handy()` → Name „Handy“) liest `/ereignisse`, schickt eigene Ereignisse und holt
+  Aufträge („💻 Vom PC: …“, Stopp). In der eigenen Oberfläche kommt die andere Nova als `{"type":"partner"}`,
+  Zustandswechsel als `{"type":"kopplung"}`. Reiter „Handy & PC live“ (`renderKopplung`): Kopplung starten
+  (QR per `kamera/qr.qr_svg`, braucht segno – in der Exe enthalten), Link einfügen (Gast), Live-Ansicht +
+  Eingreifen (Senden/Sofort/Stopp), Bildschirm-Schalter, Neuer Schlüssel, Beenden. Wird geteilt: roter Rahmen
+  ums Fenster (`data-bildschirm-geteilt`). Gespeichert in `data/live_kopplung.json` (Update fasst `data/` nie an),
+  startet mit der App neu (`AppServer._kopplung_vorbereiten`). Nur WLAN/Heimnetz, http (kein TLS) – darum
+  Schlüssel jederzeit erneuerbar. Test: `tests/test_kopplung.py` (nur 127.0.0.1). Echt geprüft in der Testkopie:
+  Handy-Seite schickt Auftrag, PC-Nova antwortet live mit Werkzeug-Schritt; Bildschirm-Teilen mit Testbild.
   Test: `tests/test_fensterglas.py` (8).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.

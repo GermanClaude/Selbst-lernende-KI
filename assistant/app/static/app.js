@@ -2617,6 +2617,200 @@
     }
     function designLive() { if (aktiv === 'design' && designRef) designRef(); }
 
+    // ---- Live-Kopplung: Handy <-> PC (zusehen + eingreifen, nur im Heim-WLAN) -----------------------
+    const kpLog = [];          // Ereignisse der anderen Nova (zuletzt 300)
+    let kpRef = null;          // offener Reiter: (ev) => nachfuehren
+    let kpZustandRef = null;   // offener Reiter: (zustand) => neu aufbauen
+    function kopplungEreignis(ev) {
+      kpLog.push(ev); if (kpLog.length > 300) kpLog.splice(0, kpLog.length - 300);
+      if (aktiv === 'kopplung' && kpRef) kpRef(ev);
+    }
+    function kopplungZustand(z) { if (aktiv === 'kopplung' && kpZustandRef) kpZustandRef(z); }
+    function renderKopplung(body) {
+      const s = sektion(body, 'Handy & PC live');
+      absatz(s, 'Koppelt die Nova am PC mit deinem Handy. Dann siehst du auf dem einen Gerät live, was Nova auf dem '
+        + 'anderen gerade macht – und kannst eingreifen: ihr etwas sagen, sie sofort umlenken oder stoppen. '
+        + 'Funktioniert im selben WLAN; alles bleibt in deinem Heimnetz.');
+      const box = h('div', 'kp-box'); s.appendChild(box);
+      const live = sektion(body, ''); live.hidden = true;
+      let zustand = null;
+
+      function partnerName() { return (zustand && zustand.partner_name) || (zustand && zustand.rolle === 'gast' ? 'PC' : 'Handy'); }
+
+      async function aktion(daten, okText) {
+        const r = await post('/api/kopplung', daten);
+        if (r && r.ok) { if (okText) toast(okText, 'ok'); aufbauen(r.zustand); }
+        else { toast((r && r.error) || 'Ging gerade nicht.', 'error'); if (r && r.zustand) aufbauen(r.zustand); }
+        return r;
+      }
+
+      function aufbauen(z) {
+        zustand = z || {};
+        box.replaceChildren();
+        if (!zustand.rolle) {
+          const k1 = h('div', 'kp-karte');
+          k1.appendChild(h('h4', null, 'Dieses Gerät zeigt sich (meist der PC)'));
+          absatz(k1, 'Startet die Kopplung und zeigt einen QR-Code. Den scannst du mit dem Handy – schon siehst du '
+            + 'Nova live und kannst ihr schreiben. Beim ersten Mal fragt Windows, ob Nova im Heimnetz erreichbar sein '
+            + 'darf: „Private Netzwerke“ erlauben.');
+          const b1 = h('div', 'wz-btns'); k1.appendChild(b1);
+          knopf(b1, 'Kopplung starten', 'primary', 'smartphone', () => aktion({ aktion: 'gastgeber' }, 'Kopplung läuft.'));
+          box.appendChild(k1);
+          const k2 = h('div', 'kp-karte');
+          k2.appendChild(h('h4', null, 'Mit einem gekoppelten PC verbinden (Nova auf dem Handy)'));
+          absatz(k2, 'Läuft auf diesem Gerät eine eigene Nova (z. B. auf dem Handy), füge hier den Link vom PC ein. '
+            + 'Dann sieht auch der PC live, was Nova hier macht, und kann ihr Aufträge geben.');
+          const zeile = h('div', 'kp-zeile');
+          const feld = h('input', 'kp-link'); feld.type = 'url'; feld.placeholder = 'http://192.168.…:8766/?k=…';
+          feld.setAttribute('aria-label', 'Kopplungs-Link vom PC');
+          zeile.appendChild(feld);
+          knopf(zeile, 'Verbinden', 'secondary', 'globe', () => {
+            if (!feld.value.trim()) { feld.focus(); return; }
+            aktion({ aktion: 'verbinden', link: feld.value.trim() }, 'Verbinde mit dem PC …');
+          });
+          k2.appendChild(zeile);
+          box.appendChild(k2);
+          live.hidden = true;
+          return;
+        }
+        const kopf = h('div', 'kp-kopf');
+        if (zustand.rolle === 'gastgeber') {
+          statusPille(kopf, zustand.zuschauer > 0 || zustand.partner_verbunden,
+            zustand.partner_verbunden ? `${partnerName()}-Nova verbunden` : `${zustand.zuschauer} Gerät(e) schauen zu`,
+            'Wartet aufs Handy');
+          box.appendChild(kopf);
+          const qr = h('div', 'kp-qr');
+          if (zustand.qr_svg) {
+            const img = h('img'); img.alt = 'QR-Code für die Kopplung';
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(zustand.qr_svg);
+            qr.appendChild(img);
+          }
+          const rechts = h('div', 'kp-qr-text');
+          absatz(rechts, 'Mit dem Handy scannen (Kamera-App) oder den Link dort öffnen – im Browser oder in der Nova-Handy-App.');
+          const link = h('code', 'kp-linktext', zustand.link || ''); rechts.appendChild(link);
+          const btns = h('div', 'wz-btns'); rechts.appendChild(btns);
+          knopf(btns, 'Link kopieren', 'secondary', 'copy', async () => {
+            try { await navigator.clipboard.writeText(zustand.link); toast('Link kopiert.', 'ok'); }
+            catch (e) { toast('Kopieren ging nicht – bitte von Hand markieren.', 'error'); }
+          });
+          if (!zustand.qr_svg) notiz(rechts, 'QR-Code geht hier gerade nicht – öffne den Link am Handy (z. B. per Nachricht an dich selbst).');
+          if (zustand.kein_netz) notiz(rechts, 'Kein WLAN gefunden – das Handy erreicht den PC so nicht. Ist der PC im Heimnetz?');
+          qr.appendChild(rechts);
+          box.appendChild(qr);
+        } else {
+          statusPille(kopf, zustand.partner_verbunden, `Verbunden mit Nova am ${partnerName()}`, 'Nicht verbunden');
+          box.appendChild(kopf);
+          if (zustand.fehler) notiz(box, zustand.fehler);
+        }
+        const opt = h('div', 'kp-zeile');
+        if (zustand.bildschirm_moeglich) {
+          const lab = h('label', 'kp-schalter');
+          const cb = h('input'); cb.type = 'checkbox'; cb.checked = !!zustand.bildschirm;
+          cb.addEventListener('change', () => aktion({ aktion: 'bildschirm', an: cb.checked },
+            cb.checked ? 'Bildschirm wird live geteilt.' : 'Bildschirm wird nicht mehr geteilt.'));
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(zustand.rolle === 'gastgeber'
+            ? ' Meinen Bildschirm live mitsenden' : ' Bildschirm des PCs live zeigen'));
+          opt.appendChild(lab);
+        }
+        knopf(opt, 'Kopplung beenden', 'secondary', 'x', () => aktion({ aktion: 'trennen' }, 'Kopplung beendet.'));
+        if (zustand.rolle === 'gastgeber') {
+          knopf(opt, 'Neuer Schlüssel', 'secondary', 'refresh', () => aktion({ aktion: 'gastgeber', neu: true },
+            'Neuer Schlüssel – alte Links gelten nicht mehr.'));
+        }
+        box.appendChild(opt);
+        if (zustand.rolle === 'gastgeber' && zustand.bildschirm) {
+          notiz(box, 'Dein Bildschirm wird gerade live an das gekoppelte Gerät gesendet.');
+        }
+        liveAufbauen();
+      }
+
+      // ---- Live-Ansicht der anderen Nova + Eingreifen
+      let feed = null; let blase = null; let schirm = null;
+      function liveAufbauen() {
+        live.hidden = false; live.replaceChildren();
+        live.appendChild(h('h3', 'wz-h', `Live: Nova am ${partnerName()}`));
+        if (zustand.rolle === 'gastgeber' && !zustand.partner_verbunden) {
+          feed = null; schirm = null;
+          notiz(live, 'Läuft auf dem Handy eine eigene Nova und ist sie mit dem Link verbunden, siehst du hier live, '
+            + 'was sie macht, und kannst ihr Aufträge geben. Vom Handy-Browser aus siehst und steuerst du den PC auch ohne.');
+          return;
+        }
+        schirm = h('img', 'kp-schirm'); schirm.alt = `Bildschirm (${partnerName()}, live)`; schirm.hidden = true;
+        live.appendChild(schirm);
+        feed = h('div', 'kp-feed'); feed.setAttribute('aria-live', 'polite');
+        live.appendChild(feed);
+        blase = null;
+        if (!kpLog.length) feed.appendChild(h('p', 'wz-note', 'Noch nichts passiert. Sobald Nova dort arbeitet, siehst du es hier live.'));
+        for (const ev of kpLog) zeigen(ev, true);
+        const form = h('div', 'kp-eingabe');
+        const ta = h('textarea'); ta.rows = 2; ta.maxLength = 4000;
+        ta.placeholder = `Sag der Nova am ${partnerName()}, was sie tun soll …`;
+        form.appendChild(ta);
+        const reihe = h('div', 'kp-zeile');
+        const lab = h('label', 'kp-schalter'); const sofort = h('input'); sofort.type = 'checkbox';
+        lab.appendChild(sofort); lab.appendChild(document.createTextNode(' Sofort (unterbrechen)'));
+        reihe.appendChild(lab);
+        const senden = async () => {
+          const t = ta.value.trim(); if (!t) { ta.focus(); return; }
+          const r = await post('/api/kopplung', { aktion: 'senden', text: t, unterbrechen: sofort.checked });
+          if (r && r.ok) { ta.value = ''; sofort.checked = false; toast(`An die Nova am ${partnerName()} geschickt.`, 'ok'); }
+          else toast((r && r.error) || 'Ging gerade nicht.', 'error');
+        };
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); senden(); }
+        });
+        knopf(reihe, 'Senden', 'primary', 'send', senden);
+        knopf(reihe, 'Stopp', 'secondary', 'stop', async () => {
+          const r = await post('/api/kopplung', { aktion: 'stopp' });
+          if (r && r.ok) toast('Stopp geschickt.', 'ok'); else toast((r && r.error) || 'Ging gerade nicht.', 'error');
+        });
+        form.appendChild(reihe);
+        live.appendChild(form);
+      }
+      function zeigen(ev, still) {
+        if (!feed) return;
+        const e = ev.ereignis || {};
+        const leer = feed.querySelector('.wz-note'); if (leer && e.type !== 'bildschirm') leer.remove();
+        const neu = (cls, text) => { const d = h('div', cls, text); feed.appendChild(d); return d; };
+        switch (e.type) {
+          case 'user': blase = null; neu('kp-msg nutzer', e.text || ''); break;
+          case 'chunk':
+            if (!blase) blase = neu('kp-msg nova', '');
+            blase.textContent += e.text || '';
+            break;
+          case 'tool': blase = null; neu('kp-schritt', (e.name || '') + (e.detail ? ' – ' + e.detail : '')); break;
+          case 'done': blase = null; break;
+          case 'stopped': blase = null; neu('kp-karte-klein', 'Angehalten.'); break;
+          case 'notice': neu('kp-karte-klein', e.text || ''); break;
+          case 'error': neu('kp-karte-klein fehler', e.text || ''); break;
+          case 'ask': neu('kp-karte-klein frage', `Nova wartet am ${ev.von || partnerName()} auf eine Bestätigung: ${e.text || ''}`); break;
+          case 'image': neu('kp-karte-klein', 'Bild erstellt: ' + (e.text || '')); break;
+          case 'bildschirm':
+            if (schirm && zustand && zustand.bildschirm) { schirm.src = e.bild; schirm.hidden = false; }
+            return;
+          default: return;
+        }
+        while (feed.children.length > 300) feed.firstChild.remove();
+        if (!still) feed.scrollTop = feed.scrollHeight;
+      }
+
+      kpRef = (ev) => zeigen(ev, false);
+      kpZustandRef = (z) => {
+        // nur neu aufbauen, wenn sich etwas Sichtbares geaendert hat (der QR-Code kommt nur per GET mit)
+        if (!zustand || z.rolle !== zustand.rolle || z.partner_verbunden !== zustand.partner_verbunden
+          || z.zuschauer !== zustand.zuschauer || z.bildschirm !== zustand.bildschirm || z.fehler !== zustand.fehler) {
+          getJson('/api/kopplung').then((r) => { if (r && r.ok !== false) aufbauen(r); });
+        }
+      };
+      box.textContent = 'Lade …';
+      getJson('/api/kopplung').then((r) => {
+        if (!r) { box.textContent = 'Konnte den Stand nicht laden.'; return; }
+        if (r.ok === false) { box.textContent = r.error || 'Live-Kopplung ist hier nicht verfügbar.'; return; }
+        aufbauen(r);
+      });
+    }
+
     function renderWegwerfmail(body) {
       const s = sektion(body, 'Wegwerf-E-Mail');
       absatz(s, 'Eine temporäre E-Mail-Adresse für Anmeldungen – ohne deine echte Adresse herzugeben. '
@@ -5082,6 +5276,7 @@
       farben: { icon: 'palette', titel: 'Nachrichten-Farben', sub: 'Blasenfarben & Chat-Hintergrund', render: renderFarben },
       design: { icon: 'sparkles', titel: 'Design', sub: 'Alles am Aussehen – Farben, Glas, Themes, Teilen', render: renderDesign },
       wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
+      kopplung: { icon: 'smartphone', titel: 'Handy & PC live', sub: 'Live zusehen und eingreifen – im Heim-WLAN', render: renderKopplung },
     };
 
     function render() {
@@ -5181,6 +5376,7 @@
     }
     return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
       webcrawlerLive, adblockerLive, lernenLive, geraeteLive, designLive, ansichtUmschalten, nebenChat, neueAntwort,
+      kopplungEreignis, kopplungZustand,
       seite: () => !!aktiv && alsSeite };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
@@ -11525,6 +11721,10 @@
   const tts = {
     voice: null, voices: 0, waiting: false, waitTimer: 0, noVoice: !synth, blocked: false, fails: 0,
     queue: [], cur: null, ends: new Map(), answered: new Set(), maxTurn: 0, cooldown: 0, pumpTimer: 0, followAt: 0,
+    // Server-Stimme: der Python-Teil liest vor (pyttsx3 / Piper / Kokoro / Cloud) und schickt
+    // fertige Audiodaten. Dann braucht das Fenster KEINE speechSynthesis - die klingt unter
+    // Windows blechern. Wird beim Jarvis-Start vom Server gesetzt (siehe ttsServerSetzen).
+    server: false, audio: null, audioUrl: '', audioTimer: 0,
   };
 
   function voiceRank(v) {
@@ -11736,6 +11936,9 @@
     if (it.local) return 'show';
     if (!lead.owner) return 'wait'; // noch offen, welches Fenster vorliest (hoechstens ~0,5 s)
     if (!iSpeak()) return 'follow';
+    // Server-Stimme: der Python-Teil liest vor - das Fenster zeigt nur Untertitel und meldet
+    // den Fortschritt, sobald die Audiodaten wirklich zu Ende sind (siehe ttsServerWiedergabe).
+    if (tts.server) return 'server';
     if (!synth || tts.noVoice || tts.blocked) return 'show';
     return tts.waiting ? 'wait' : 'speak';
   }
@@ -11752,6 +11955,13 @@
         : (mode === 'follow' || mode === 'show') ? tts.followAt - now : 0;
       if (wait > 0) { tts.pumpTimer = setTimeout(ttsPump, wait + 5); return; }
       tts.queue.shift();
+      if (mode === 'server') {
+        // Der Python-Teil liest vor: Untertitel zeigen, Fortschritt meldet die Wiedergabe.
+        showSub(it.text);
+        orb.kick(0.8);
+        ttsServerWiedergabe(it);
+        continue;
+      }
       if (mode === 'show' || mode === 'follow') {
         showSub(it.text);
         orb.kick(0.8);
@@ -15068,6 +15278,7 @@
     card: (level, text) => addCard(level, text), // Spielbericht (spiel.js): Karte, Bilder haengt spiel.js an
   });
 
+  let kopplungTeilt = false;   // Live-Kopplung: wird der Bildschirm gerade geteilt? (Hinweis-Rahmen)
   function handleEvent(ev) {
     // Gehoert das Ereignis zu einer ANDEREN Spur (nicht der sichtbaren)? Dann nur deren Reiter
     // aktualisieren und die Hauptansicht in Ruhe lassen. Ungetaggte Ereignisse = Haupt-Spur.
@@ -15338,6 +15549,19 @@
         else if (ev.what === 'spiel' && window.NovaSpiel) window.NovaSpiel.oeffnen({ ziel: String(ev.ziel || ''), modus: String(ev.modus || 'normal') });
         else if (ev.what === 'werkzeug' && ev.werkzeug) Werkzeug.open(String(ev.werkzeug)); // z. B. /scan -> Virenscanner-Reiter
         break;
+      case 'partner':          // Live-Kopplung: Ereignis der anderen Nova (Handy/PC)
+        Werkzeug.kopplungEreignis(ev);
+        break;
+      case 'kopplung': {       // Live-Kopplung: Zustand geaendert (verbunden, Zuschauer, Bildschirm)
+        const kz = ev.zustand || {};
+        if (kz.rolle === 'gastgeber' && kz.bildschirm && !kopplungTeilt) {
+          toast('Dein Bildschirm wird jetzt live an das gekoppelte Gerät gesendet.', 'ok');
+        }
+        kopplungTeilt = kz.rolle === 'gastgeber' && !!kz.bildschirm;
+        document.documentElement.toggleAttribute('data-bildschirm-geteilt', kopplungTeilt);
+        Werkzeug.kopplungZustand(kz);
+        break;
+      }
       case 'appearance':
         loadAppearance(true);
         Werkzeug.designLive();   // offene Design-Seite nachführen, wenn Nova im Chat etwas ändert
@@ -15385,6 +15609,12 @@
   renderSwitches();
   loadAppearance(false);
   setTimeout(() => { fensterGlas(); }, 400);   // gespeichertes Fenster-Glas ans App-Fenster legen
+  setTimeout(() => {                            // Live-Kopplung: teilt dieser PC gerade den Bildschirm? (roter Rahmen)
+    getJson('/api/kopplung').then((z) => {
+      kopplungTeilt = !!(z && z.rolle === 'gastgeber' && z.bildschirm);
+      document.documentElement.toggleAttribute('data-bildschirm-geteilt', kopplungTeilt);
+    });
+  }, 900);
   connect();
   input.focus();
 })();

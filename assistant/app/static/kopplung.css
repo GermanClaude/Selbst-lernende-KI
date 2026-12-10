@@ -1,0 +1,50 @@
+/* Live-Kopplung: die Seite, die das Handy (oder ein anderes Geraet im WLAN) vom PC-Nova-Live-Tor laedt. */
+:root { color-scheme: dark; --bg: #0f1117; --fl: #181b24; --rand: #2a2f3d; --text: #e8eaf0; --leise: #9aa1b2;
+  --akzent: #7c83ff; --gruen: #3ecf8e; --rot: #ff5d6c; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column; min-height: 100dvh; }
+.kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px;
+  padding-top: max(12px, env(safe-area-inset-top)); background: var(--fl); border-bottom: 1px solid var(--rand);
+  position: sticky; top: 0; z-index: 2; }
+.titel { display: flex; align-items: center; gap: 10px; min-width: 0; }
+h1 { font-size: 17px; margin: 0; }
+.sub { margin: 0; color: var(--leise); font-size: 13px; }
+.punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--leise); flex: none; }
+.punkt.an { background: var(--gruen); box-shadow: 0 0 0 4px rgba(62, 207, 142, .18); }
+.punkt.arbeitet { background: var(--akzent); animation: puls 1.2s ease-in-out infinite; }
+.punkt.aus { background: var(--rot); }
+@keyframes puls { 50% { box-shadow: 0 0 0 6px rgba(124, 131, 255, .25); } }
+.knopf { border: 1px solid var(--rand); background: #222634; color: var(--text); border-radius: 10px;
+  padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.knopf.haupt { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.knopf.stopp { border-color: rgba(255, 93, 108, .5); color: #ffb3bb; }
+.knopf:disabled { opacity: .5; cursor: default; }
+.schirm { padding: 10px 14px 0; }
+.schalter { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.schalter input { width: 18px; height: 18px; accent-color: var(--akzent); }
+.schalter.klein { font-size: 13px; color: var(--leise); }
+.hinweis { color: var(--leise); font-size: 12.5px; margin: 6px 0 0; }
+#schirm { display: block; width: 100%; margin-top: 10px; border-radius: 10px; border: 1px solid var(--rand);
+  background: #000; }
+.verlauf { flex: 1; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.leer { color: var(--leise); text-align: center; margin-top: 24px; }
+.msg { max-width: 92%; padding: 9px 12px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+.msg.nutzer { align-self: flex-end; background: var(--akzent); color: #fff; border-bottom-right-radius: 4px; }
+.msg.nova { align-self: flex-start; background: var(--fl); border: 1px solid var(--rand); border-bottom-left-radius: 4px; }
+.schritt { align-self: flex-start; color: var(--leise); font-size: 12.5px; padding-left: 4px; }
+.schritt::before { content: "\2699\FE0F  "; }
+.karte { align-self: stretch; font-size: 13.5px; padding: 8px 11px; border-radius: 10px; border: 1px dashed var(--rand);
+  color: var(--leise); }
+.karte.frage { border-color: rgba(255, 196, 0, .55); color: #ffe08a; }
+.karte.fehler { border-color: rgba(255, 93, 108, .55); color: #ffb3bb; }
+.eingabe { position: sticky; bottom: 0; background: var(--fl); border-top: 1px solid var(--rand); padding: 10px 14px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+textarea { width: 100%; resize: vertical; min-height: 44px; border-radius: 10px; border: 1px solid var(--rand);
+  background: var(--bg); color: var(--text); font: inherit; padding: 9px 11px; }
+textarea:focus { outline: 2px solid var(--akzent); outline-offset: 1px; }
+.zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: #2b3040; color: var(--text);
+  padding: 8px 14px; border-radius: 10px; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }

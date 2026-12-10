@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.164.0 – 2026-12-11
+
+- **Neu: Handy & PC live.** Koppel die Nova am PC mit deinem Handy (Seitenleiste → System & Ansicht → „Handy & PC live“ → „Kopplung starten“, dann den QR-Code mit dem Handy scannen). Auf dem Handy siehst du live, was Nova am PC gerade macht – jede Antwort und jeden Arbeitsschritt – und kannst eingreifen: ihr etwas sagen, sie sofort umlenken („Sofort“) oder stoppen.
+- **Auf Wunsch auch den Bildschirm:** Ein Schalter zeigt dir den PC-Bildschirm live auf dem Handy. Solange er geteilt wird, hat das Nova-Fenster am PC einen roten Rahmen.
+- **Und umgekehrt:** Läuft auf dem Handy eine eigene Nova, verbindest du sie mit dem Link vom PC. Dann sieht der PC live, was die Handy-Nova macht, und kann ihr Aufträge geben.
+- **Sicher:** Das Ganze funktioniert nur in deinem eigenen WLAN und nur mit dem geheimen Schlüssel aus dem QR-Code; „Neuer Schlüssel“ macht alte Links sofort ungültig. Beim ersten Mal fragt Windows, ob Nova im Heimnetz erreichbar sein darf – „Private Netzwerke“ erlauben.
+
 ## 1.163.0 – 2026-12-10
 
 - **Dein eigenes Bild als Hintergrund:** Unter Design → „Hintergrundbild“ ziehst du einfach ein Foto vom PC hinein (oder klickst auf „Vom PC wählen …“). Du entscheidest, ob es hinter der ganzen App oder nur hinter dem Chat liegt, und machst es mit dem Schleier-Regler dunkler, damit der Text gut lesbar bleibt. Große Fotos werden automatisch passend verkleinert.

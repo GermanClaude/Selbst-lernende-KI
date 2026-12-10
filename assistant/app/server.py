@@ -73,6 +73,12 @@ _VERALTET_HTML = (
 ).encode("utf-8")
 
 
+def _auf_handy() -> bool:
+    """Laeuft diese Nova auf einem Handy (Termux/Android)?"""
+    import sys
+    return sys.platform == "android" or bool(os.environ.get("ANDROID_ROOT")) or "com.termux" in os.environ.get("PREFIX", "")
+
+
 class EventHub:
     """Verteilt Ereignisse an alle offenen Fenster (jedes hat eine eigene Warteschlange)."""
 
@@ -81,6 +87,7 @@ class EventHub:
         self._lock = threading.Lock()
         self.last_seen = time.monotonic()
         self.ever_connected = False
+        self.mithoerer: list = []      # weitere Empfaenger (z.B. Live-Kopplung) - zaehlen nicht als Fenster
 
     def subscribe(self) -> queue.Queue:
         q: queue.Queue = queue.Queue(maxsize=5000)
@@ -102,6 +109,11 @@ class EventHub:
             return len(self._clients)
 
     def broadcast(self, event: dict) -> None:
+        for hoerer in list(self.mithoerer):
+            try:
+                hoerer(event)
+            except Exception:  # noqa: BLE001 - ein Mithoerer darf die KI nie aufhalten
+                logger.debug("Mithoerer-Fehler", exc_info=True)
         data = json.dumps(event, ensure_ascii=False)
         with self._lock:
             clients = list(self._clients)
@@ -231,10 +243,32 @@ class AppServer:
             pass
         self.lanes = {"haupt": self.controller}
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
+        self._kopplung_vorbereiten()
+
+    # -- Live-Kopplung (Handy <-> PC im Heimnetz) -------------------------------------
+    def _kopplung_vorbereiten(self) -> None:
+        """Dienst anlegen und eine gespeicherte Kopplung wieder starten (ohne Kopplung passiert nichts)."""
+        self.kopplung = None
+        try:
+            from .kopplung_dienst import KopplungDienst
+            root = getattr(getattr(self.controller, "config", None), "project_root", None)
+            if root is None:
+                return
+            self.kopplung = KopplungDienst(root, self.hub.broadcast, lambda: self.controller,
+                                           name="Handy" if _auf_handy() else "PC")
+            self.hub.mithoerer.append(self.kopplung.mithoeren)
+            threading.Thread(target=self.kopplung.autostart, name="kopplung-start", daemon=True).start()
+        except Exception:  # noqa: BLE001
+            logger.warning("Live-Kopplung nicht verfuegbar", exc_info=True)
 
     def stop(self) -> None:
         self.stopping.set()
         self.hub.broadcast({"type": "bye"})
+        if getattr(self, "kopplung", None) is not None:
+            try:
+                self.kopplung.beenden()
+            except Exception:  # noqa: BLE001
+                pass
         for spur in [s for s in getattr(self, "lanes", {}) if s != "haupt"]:
             try:
                 self.lane_schliessen(spur)
@@ -512,6 +546,10 @@ class AppServer:
                     return self._json(ctl.fensterglas_zustand())
                 if url.path == "/api/design/bilder":       # Novas Bilder (Arbeitsordner/bilder) fuer den Hintergrund
                     return self._json(ctl.design_bilder())
+                if url.path == "/api/kopplung":            # Live-Kopplung Handy <-> PC
+                    if getattr(server, "kopplung", None) is None:
+                        return self._json({"ok": False, "error": "Live-Kopplung ist hier nicht verf\u00fcgbar."})
+                    return self._json({"ok": True, **server.kopplung.zustand()})
                 if url.path == "/api/setup":
                     return self._json(ctl.setup_info())
                 if url.path == "/api/feedback":
@@ -893,6 +931,10 @@ class AppServer:
                     return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/design":          # Design-Seite: Farben, Schrift, Calminium, Import, Teilen
                     return self._json(ctl.design_aktion(body))
+                if url.path == "/api/kopplung":        # Live-Kopplung: koppeln, verbinden, senden, stoppen, Bildschirm
+                    if getattr(server, "kopplung", None) is None:
+                        return self._json({"ok": False, "error": "Live-Kopplung ist hier nicht verf\u00fcgbar."})
+                    return self._json(server.kopplung.aktion(body or {}))
                 if url.path == "/api/fensterglas":     # Fenster-Glas setzen / nach Laden oder Hell-Dunkel neu anwenden
                     return self._json(ctl.fensterglas_aktion(body))
                 if url.path == "/api/appearance/hintergrund":   # Hintergrundbild setzen (Bild als data:-URL)

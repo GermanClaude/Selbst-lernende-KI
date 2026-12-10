@@ -17,3 +17,17 @@ def _systemsprache_neutral():
     sprachen._system_cache[:] = [""]
     yield
     sprachen._system_cache[:] = alt
+
+
+@pytest.fixture(autouse=True)
+def _umgebung_zuruecksetzen():
+    """Kein Test vererbt Umgebungsvariablen an spaetere Tests. Wichtig, weil load_config() ohne Ordner die echte
+    .env des Projekts in os.environ liest: steht dort z.B. ein Claude-Schluessel, sahen spaetere Tests ihn und
+    schlugen nur im Gesamtlauf fehl (nie einzeln)."""
+    import os
+
+    vorher = dict(os.environ)
+    yield
+    if dict(os.environ) != vorher:
+        os.environ.clear()
+        os.environ.update(vorher)

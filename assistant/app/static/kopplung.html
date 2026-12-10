@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f1117">
+  <title>Nova live</title>
+  <link rel="stylesheet" href="/kopplung.css">
+</head>
+<body>
+  <header class="kopf">
+    <div class="titel">
+      <span class="punkt" id="punkt" aria-hidden="true"></span>
+      <div>
+        <h1 id="h-name">Nova live</h1>
+        <p class="sub" id="status">Verbinde …</p>
+      </div>
+    </div>
+    <button type="button" class="knopf stopp" id="stopp" title="Nova anhalten">Stopp</button>
+  </header>
+
+  <section class="schirm" id="schirm-bereich">
+    <label class="schalter">
+      <input type="checkbox" id="schirm-an">
+      <span>Bildschirm live zeigen</span>
+    </label>
+    <p class="hinweis" id="schirm-hinweis" hidden>Der Bildschirm wird erst gesendet, wenn du ihn hier einschaltest – am PC siehst du dann einen Hinweis.</p>
+    <img id="schirm" alt="Bildschirm des PCs (live)" hidden>
+  </section>
+
+  <main class="verlauf" id="verlauf" aria-live="polite"></main>
+
+  <form class="eingabe" id="form">
+    <textarea id="text" rows="2" placeholder="Sag Nova, was sie tun soll …" maxlength="4000"></textarea>
+    <div class="zeile">
+      <label class="schalter klein" title="Die laufende Antwort anhalten und gleich das hier machen">
+        <input type="checkbox" id="sofort"><span>Sofort (unterbrechen)</span>
+      </label>
+      <button type="submit" class="knopf haupt">Senden</button>
+    </div>
+  </form>
+  <script src="/kopplung.js"></script>
+</body>
+</html>
