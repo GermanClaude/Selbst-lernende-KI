@@ -8,6 +8,7 @@ den Verlauf strikt append-only und den System-Prompt stabil - das spart am meist
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from ..logging_setup import get_logger
@@ -55,15 +56,15 @@ class DeepSeekProvider(LLMProvider):
         # OpenAI-Format: System-Prompt ist die erste Nachricht.
         self.messages: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt}]
         if self.client is None:
-            self.client = self._make_client()
+            self._client_im_hintergrund()   # Start wartet nicht auf die Bibliothek
 
     def _make_client(self) -> Any:
+        key = self.config.deepseek_api_key
+        if not key:
+            return None   # ohne Schluessel die schwere Bibliothek gar nicht erst laden
         try:
             from openai import OpenAI
         except ImportError:
-            return None
-        key = self.config.deepseek_api_key
-        if not key:
             return None
         from openai import Timeout
 
@@ -87,6 +88,7 @@ class DeepSeekProvider(LLMProvider):
     ) -> str:
         self.hit_limit = False
         self._sackgasse_start(sackgasse)
+        self._auftrag_text = user_text or ""   # Denk-Tiefe "automatisch" richtet sich nach dieser Nachricht
         if self.client is None:
             hint = self._install_hint()
             if on_text:
@@ -269,7 +271,7 @@ class DeepSeekProvider(LLMProvider):
             return "aus"
         from ..modelle import deepseek_denken
 
-        return deepseek_denken(self.config, self.effort_override)
+        return deepseek_denken(self.config, self.effort_override, getattr(self, "_auftrag_text", ""))
 
     def _max_tokens(self, level: str) -> int:
         # Der Denk-Text zaehlt mit - beim Nachdenken mehr Platz lassen.
@@ -353,6 +355,16 @@ class DeepSeekProvider(LLMProvider):
 
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
+        # Gedanken live: gebuendelt weitergeben (nicht jedes Token einzeln ans Fenster).
+        gedanken_puffer: list[str] = []
+        gedanken_zeit = [time.monotonic()]
+
+        def gedanken_raus() -> None:
+            if gedanken_puffer:
+                self._gedanken_zeigen("".join(gedanken_puffer))
+                gedanken_puffer.clear()
+            gedanken_zeit[0] = time.monotonic()
+
         # tool_calls nach Index sammeln (Fragmente kommen verteilt an).
         tool_acc: dict[int, dict[str, str]] = {}
 
@@ -369,7 +381,12 @@ class DeepSeekProvider(LLMProvider):
                 delta = chunk.choices[0].delta
                 if getattr(delta, "reasoning_content", None):
                     reasoning_parts.append(delta.reasoning_content)
+                    if self.denk_fn:
+                        gedanken_puffer.append(delta.reasoning_content)
+                        if time.monotonic() - gedanken_zeit[0] > 0.15:
+                            gedanken_raus()
                 if getattr(delta, "content", None):
+                    gedanken_raus()   # Rest der Gedanken vor dem ersten Antwort-Wort
                     text_parts.append(delta.content)
                     if on_text:
                         on_text(delta.content)
@@ -396,6 +413,7 @@ class DeepSeekProvider(LLMProvider):
 
         finally:
             self._active_stream = None
+            gedanken_raus()
 
         tool_calls = [tool_acc[i] for i in sorted(tool_acc) if tool_acc[i]["name"]]
         return ("".join(text_parts), tool_calls, "".join(reasoning_parts) if thinking else None)

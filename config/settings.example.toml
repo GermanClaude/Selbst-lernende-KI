@@ -38,9 +38,9 @@ server_side_fallback = false
 # "deepseek-v4-pro" = staerker bei schweren Aufgaben. Die alten Namen deepseek-chat und
 # deepseek-reasoner hat DeepSeek abgeschaltet - sie werden automatisch umgestellt.
 model = "deepseek-flash"
-# Nachdenken vor der Antwort (auch mit /denken): aus = schnell | low = ausgewogen |
-# high = gruendlich | max = maximal
-denken = "aus"
+# Nachdenken vor der Antwort (auch mit /denken): auto = automatisch (einfache Fragen sofort,
+# knifflige Aufgaben mit Bedenkzeit) | aus = schnell | low = ausgewogen | high = gruendlich | max = maximal
+denken = "auto"
 base_url = "https://api.deepseek.com"
 # Maximale Laenge EINER Antwort (mindestens 8192 empfohlen).
 # Zu klein = grosse Dateien werden mitten im Schreiben abgeschnitten.

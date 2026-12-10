@@ -8,8 +8,11 @@ from typing import Any, Callable
 
 from ..cancel import Abgebrochen
 from ..config import Config
+from ..logging_setup import get_logger
 from ..tools import ToolContext, ToolRegistry
 from ..tools.base import ToolOutput
+
+logger = get_logger()
 
 StreamFn = Callable[[str], None]
 
@@ -205,10 +208,48 @@ class Usage:
         return self.input_full_tokens + self.cache_hit_tokens + self.output_tokens
 
 
+_IM_BAU = object()   # Merker: der API-Client wird gerade im Hintergrund gebaut
+
+
 class LLMProvider(ABC):
     """Oberklasse fuer ein 'Gehirn'. Jeder Provider verwaltet seinen eigenen Verlauf."""
 
     name: str = "unbekannt"
+
+    # -- API-Client: im Hintergrund bauen, damit der Start nicht wartet ----------------------------
+    @property
+    def client(self) -> Any:
+        """Der API-Client. Ist er noch im Bau (Hintergrund), wartet der Aufrufer kurz darauf - am
+        Verhalten aendert sich nichts, nur der Start muss nicht mehr auf ihn warten."""
+        wert = self.__dict__.get("_client")
+        if wert is _IM_BAU:
+            with self.__dict__["_client_sperre"]:
+                if self.__dict__.get("_client") is _IM_BAU:
+                    try:
+                        neu = self._make_client()
+                    except Exception:  # noqa: BLE001 - wie frueher: kein Client = Hinweis statt Absturz
+                        logger.warning("API-Client liess sich nicht bauen", exc_info=True)
+                        neu = None
+                    # Wurde inzwischen ausdruecklich ein Client gesetzt (Modellwechsel, Tests), gewinnt der.
+                    if self.__dict__.get("_client") is _IM_BAU:
+                        self.__dict__["_client"] = neu
+            wert = self.__dict__.get("_client")
+        return wert
+
+    @client.setter
+    def client(self, wert: Any) -> None:
+        self.__dict__["_client"] = wert
+
+    def _client_im_hintergrund(self) -> None:
+        """Baut den API-Client in einem Hintergrund-Thread. Grund: die openai-/anthropic-Bibliothek zu
+        laden kostet 1-1,5 s (hunderte Module) - das lag sonst beim Start VOR dem Fenster. Wer .client
+        braucht, bevor er fertig ist, wartet an derselben Sperre (kein doppelter Bau)."""
+        self.__dict__["_client_sperre"] = threading.Lock()
+        self.__dict__["_client"] = _IM_BAU
+        threading.Thread(target=lambda: self.client, name="client-bau", daemon=True).start()
+
+    def _make_client(self) -> Any:   # von den Gehirnen ueberschrieben
+        return None
 
     def __init__(
         self,
@@ -233,6 +274,8 @@ class LLMProvider(ABC):
         self._sackgasse = None
         self.last_text = ""             # Text der letzten Modell-Antwort (z.B. Bericht eines Agenten)
         self.wait_fn: Callable[[], None] | None = None  # "denkt nach"-Anzeige der Oberflaeche
+        # Gedanken live in der Oberflaeche (Denk-Text, waehrend das Modell nachdenkt). None = nicht zeigen.
+        self.denk_fn: Callable[[str], None] | None = None
         # Stopp-Knopf der App: von einem anderen Thread gesetzt, hier regelmaessig geprueft.
         self.cancel_event = threading.Event()
         self._active_stream: Any = None
@@ -354,6 +397,14 @@ class LLMProvider(ABC):
         if self.wait_fn:
             try:
                 self.wait_fn()
+            except Exception:  # noqa: BLE001 - Anzeige darf nie stoeren
+                pass
+
+    def _gedanken_zeigen(self, text: str) -> None:
+        """Ein Stueck Denk-Text an die Oberflaeche geben (live). Darf die Antwort nie stoeren."""
+        if self.denk_fn and text:
+            try:
+                self.denk_fn(text)
             except Exception:  # noqa: BLE001 - Anzeige darf nie stoeren
                 pass
 

@@ -146,8 +146,9 @@ class ClaudeSettings:
 @dataclass
 class DeepSeekSettings:
     model: str = DEFAULT_DEEPSEEK_MODEL
-    # Nachdenken vor der Antwort: aus (schnell) | low | high | max (gruendlich)
-    denken: str = "aus"
+    # Nachdenken vor der Antwort: auto (Standard: einfache Fragen sofort, knifflige mit Bedenkzeit) |
+    # aus (immer schnell) | low | high | max (gruendlich)
+    denken: str = "auto"
     base_url: str = "https://api.deepseek.com"
     max_tokens: int = 8192  # kleiner = grosse Dateien brechen beim Schreiben ab
     temperature: float = 0.6

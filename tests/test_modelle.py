@@ -66,7 +66,7 @@ def test_description_for_the_app_lists_everything(tmp_path):
     ids = [m["id"] for m in info["claude"]["modelle"]]
     assert ids == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
     assert [m["id"] for m in info["deepseek"]["modelle"]] == ["deepseek-flash", "deepseek-v4-pro"]
-    assert [d["id"] for d in info["deepseek"]["denktiefen"]] == ["aus", "low", "high", "max"]
+    assert [d["id"] for d in info["deepseek"]["denktiefen"]] == ["auto", "aus", "low", "high", "max"]
     assert info["claude"]["denken"] == cfg.claude.effort
     cfg.claude.model = "claude-opus-5"  # eigenes Modell aus settings.toml wird mit angezeigt
     assert beschreibung(cfg)["claude"]["modelle"][-1]["id"] == "claude-opus-5"
@@ -238,3 +238,32 @@ def test_custom_model_keeps_working_and_prices_are_in_euro(tmp_path):
     assert result["ok"] and cfg.claude.effort == "max" and cfg.claude.model == "claude-opus-4-7"
     preis = beschreibung(cfg)["claude"]["modelle"][0]["preis"]
     assert "€" in preis and "$" not in preis
+
+
+def test_deepseek_automatisch_denkt_nur_bei_kniffligem():
+    from assistant.modelle import deepseek_denken, denk_bedarf
+
+    # Alltag bleibt sofort (erstes Wort nach ~1 s) ...
+    for text in ("hi", "weiter", "Hallo Nova, wie geht's dir?", "Was ist die Hauptstadt von Australien?",
+                 "Warum ist der Himmel blau?", "Schreib Lara, dass ich morgen später komme."):
+        assert denk_bedarf(text) == "aus", text
+    # ... echte Denk-Aufgaben bekommen Bedenkzeit.
+    assert denk_bedarf("Was ist 17 * 23 + 4?") == "low"
+    assert denk_bedarf("Vergleich bitte Wärmepumpe und Gasheizung und erklär, warum sich was lohnt.") == "low"
+    assert denk_bedarf("Traceback (most recent call last):\n  File x.py, line 3") == "low"
+    assert denk_bedarf("Plane mir eine Woche Urlaub. " + "Mit Route, Budget und Unterkünften. " * 50) == "high"
+    assert denk_bedarf("```python\n" + "x = 1\n" * 120 + "```") == "high"
+
+    class Cfg:
+        class deepseek:
+            denken = "auto"
+    assert deepseek_denken(Cfg, text="Hallo") == "aus"
+    assert deepseek_denken(Cfg, text="Was ist 17 * 23?") == "low"
+    Cfg.deepseek.denken = "high"                       # feste Stufe bleibt fest
+    assert deepseek_denken(Cfg, text="Hallo") == "high"
+    assert finde_denktiefe("deepseek", "automatisch") == "auto"
+
+
+def test_neuer_standard_ist_automatisch(tmp_path):
+    cfg = load_config(tmp_path)
+    assert cfg.deepseek.denken == "auto"

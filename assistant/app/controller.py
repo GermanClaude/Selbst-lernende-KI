@@ -211,6 +211,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.primary = primary   # True = Haupt-Spur: globale Hintergrund-Dienste laufen nur hier
         self.spur = spur         # Kennung dieser Spur (parallele Chat-Spuren); "haupt" = die urspruengliche
         self.brain.provider.wait_fn = lambda: self._event({"type": "thinking", "on": True})
+        self.brain.provider.denk_fn = lambda t: self._event({"type": "gedanken", "text": t})
         self.tool_ctx.extra["cancel_event"] = self.brain.provider.cancel_event
         self.tool_ctx.extra["tresor_filler"] = lambda daten: __import__("assistant.tresor", fromlist=["x"]).tippe_login(daten, self.config.ki.name)
         self.busy = False
@@ -1229,12 +1230,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         zaehlte sonst endlos weiter ("denkt nach … 53 s") und sah aus, als schreibe Nova gerade. Sicher,
         weil waehrenddessen busy=True gilt (keine Haupt-Antwort parallel). Wie bei der Nebenantwort."""
         provider = self.brain.provider
-        alt = provider.wait_fn
+        alt, alt_denk = provider.wait_fn, getattr(provider, "denk_fn", None)
         provider.wait_fn = None
+        provider.denk_fn = None
         try:
             yield
         finally:
             provider.wait_fn = alt
+            provider.denk_fn = alt_denk
 
     def _autostart_an(self) -> bool:
         try:

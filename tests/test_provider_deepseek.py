@@ -106,3 +106,51 @@ def test_request_without_images_is_exactly_as_before(tmp_path):
     assert isinstance(prov.messages[3]["content"], str)
     assert not prov.client.chat.completions.non_stream_calls
     mem.close()
+
+
+def test_gedanken_kommen_live_und_vor_der_antwort(tmp_path):
+    from types import SimpleNamespace
+
+    def denk(t):
+        d = SimpleNamespace(content=None, tool_calls=None, reasoning_content=t)
+        return SimpleNamespace(choices=[SimpleNamespace(delta=d)], usage=None)
+
+    stream = [denk("Erst "), denk("ueberlegen."), ds_text_chunk("Antwort."), ds_usage_chunk()]
+    prov, mem = _provider(tmp_path, [stream])
+    prov.config.deepseek.denken = "low"
+    reihenfolge = []
+    prov.denk_fn = lambda t: reihenfolge.append(("gedanke", t))
+    out = prov.respond("Warum?", on_text=lambda t: reihenfolge.append(("text", t)))
+    assert "Antwort." in out
+    gedanken = "".join(t for art, t in reihenfolge if art == "gedanke")
+    assert gedanken == "Erst ueberlegen."
+    # Alle Gedanken sind raus, bevor das erste Antwort-Wort kommt.
+    erstes_wort = next(i for i, (art, _t) in enumerate(reihenfolge) if art == "text")
+    assert all(art == "gedanke" for art, _t in reihenfolge[:erstes_wort])
+    mem.close()
+
+
+def test_client_im_hintergrund_ueberschreibt_keinen_gesetzten(tmp_path):
+    import threading
+
+    prov, mem = _provider(tmp_path, [[ds_text_chunk("x"), ds_usage_chunk()]])
+    gebaut = threading.Event()
+    freigabe = threading.Event()
+
+    def langsamer_bau():
+        gebaut.set()
+        freigabe.wait(5)
+        return "ECHTER-CLIENT"
+
+    prov._make_client = langsamer_bau
+    prov.client = None
+    prov._client_im_hintergrund()
+    assert gebaut.wait(5)
+    prov.client = "GESETZT"            # z.B. Modellwechsel oder Test-Attrappe, waehrend der Bau laeuft
+    freigabe.set()
+    for _ in range(100):
+        if prov.__dict__["_client_sperre"].acquire(timeout=0.05):
+            prov.__dict__["_client_sperre"].release()
+            break
+    assert prov.client == "GESETZT"
+    mem.close()

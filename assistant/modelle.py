@@ -279,6 +279,8 @@ DENKTIEFEN = {
         ("max", "maximal", "so gruendlich wie moeglich - dauert lange, kostet am meisten"),
     ],
     "deepseek": [
+        ("auto", "automatisch", "antwortet bei einfachen Fragen sofort und denkt bei kniffligen Aufgaben "
+                                "vorher nach - mehr Tiefe, ohne Alltagsfragen langsamer zu machen"),
         ("aus", "schnell", "antwortet sofort, ohne vorher nachzudenken"),
         ("low", "ausgewogen", "denkt kurz nach"),
         ("high", "gruendlich", "denkt laenger nach - fuer knifflige Aufgaben"),
@@ -641,21 +643,58 @@ def normalisiere_nanogpt(ng) -> None:
 
 def _deepseek_stufe(wert) -> str | None:
     wert = str(wert or "").strip().lower()
-    if wert in ("aus", "low", "high", "max"):
+    if wert in ("auto", "aus", "low", "high", "max"):
         return wert
     # Claude-Stufen und Synonyme sinnvoll uebersetzen (DeepSeek kennt nur low/high/max)
     return {"off": "aus", "none": "aus", "disabled": "aus", "nein": "aus", "minimal": "low",
-            "medium": "high", "xhigh": "high", "ultra": "max", "an": "high", "ein": "high"}.get(wert)
+            "medium": "high", "xhigh": "high", "ultra": "max", "an": "high", "ein": "high",
+            "automatisch": "auto", "adaptiv": "auto", "adaptive": "auto"}.get(wert)
 
 
-def deepseek_denken(config, override: str | None = None) -> str:
+# Woran "automatisch" erkennt, dass sich Nachdenken lohnt (Deutsch + Englisch, Wortanfaenge).
+_DENK_SIGNALE = re.compile(
+    r"\b(warum|wieso|weshalb|begr(?:ue|ü)nd|erkl(?:ae|ä)r|vergleich|analys|bewert|strateg|konzept|"
+    r"entwirf|entwurf|architektur|optimier|berechn|rechne|beweis|herleit|debug|fehlersuch|programmier|"
+    r"algorithm|schritt f(?:ue|ü)r schritt|vor- und nachteil|vor und nachteil|pro und contra|"
+    r"entscheid|abw(?:ae|ä)g|ursache|zusammenh(?:ae|ä)ng|recherch|plane\b|planung|"
+    r"why|explain|compare|analy[sz]|evaluat|design|optimi[sz]|calculat|prove|derive|step by step|"
+    r"trade-?off|research|strategy)", re.IGNORECASE)
+_RECHNUNG = re.compile(r"\d\s*[*/×÷^]\s*\d|\d+\s*%|\bwurzel\b|\bintegral|\bableitung", re.IGNORECASE)
+_CODE = re.compile(r"```|Traceback \(most recent call last\)|\bdef \w+\(|\bfunction \w+\(|\bclass \w+[:(]|"
+                   r"\bSELECT .+ FROM\b|Exception:|Error:", re.IGNORECASE)
+
+
+def denk_bedarf(text: str) -> str:
+    """Fuer die Denk-Tiefe "automatisch": 'aus' | 'low' | 'high' je nach Nachricht. Bewusst sparsam:
+    Gruesse, kurze Fragen und Alltagsauftraege bleiben sofort (kein Nachdenken = erstes Wort nach ~1 s);
+    nur echte Denk-Aufgaben (Begruenden, Vergleichen, Planen, Rechnen, Code, lange Auftraege) bekommen
+    Bedenkzeit. Reine Textregeln, kein Modellaufruf - kostet nichts und keine Zeit."""
+    t = str(text or "").strip()
+    n = len(t)
+    if n < 12:
+        return "aus"                                   # "hi", "weiter", "ok danke"
+    signale = {m.group(1).lower()[:6] for m in _DENK_SIGNALE.finditer(t)}
+    code = bool(_CODE.search(t))
+    rechnung = bool(_RECHNUNG.search(t))
+    if n > 1500 or (code and n > 600) or (len(signale) >= 3 and n > 300):
+        return "high"                                  # grosser Auftrag, langer Code, viele Teilfragen
+    if code or rechnung or n > 400 or len(signale) >= 2 or (signale and n >= 90):
+        return "low"
+    return "aus"
+
+
+def deepseek_denken(config, override: str | None = None, text: str | None = None) -> str:
     """Welche Denk-Stufe DeepSeek jetzt nutzt. 'override' kommt vom Live-Modus (Claude-Stufe):
     dort zaehlt Tempo - deshalb bewusst eine Stufe schneller als sonst ('low' = gar nicht
-    erst nachdenken, 'medium' = kurz)."""
+    erst nachdenken, 'medium' = kurz). Bei "auto" entscheidet die Nachricht ('text', siehe denk_bedarf)."""
     if override:
-        return {"low": "aus", "medium": "low", "high": "high", "xhigh": "high", "max": "max"}.get(
+        stufe = {"low": "aus", "medium": "low", "high": "high", "xhigh": "high", "max": "max"}.get(
             override, _deepseek_stufe(override) or config.deepseek.denken)
-    return _deepseek_stufe(config.deepseek.denken) or "aus"
+    else:
+        stufe = _deepseek_stufe(config.deepseek.denken) or "aus"
+    if stufe == "auto":
+        return denk_bedarf(text or "")
+    return stufe
 
 
 def preise(provider: str, model_id: str, now: datetime | None = None,
@@ -922,6 +961,7 @@ def finde_denktiefe(provider: str, wanted: str) -> str | None:
     if provider == "deepseek":  # DeepSeek hat keine Stufe "sehr gruendlich"
         idx = {3: 2}.get(idx, idx)
         idx = min(idx, 3)
+    levels = [w for w in levels if w != "auto"]   # Wort-Stufen (schnell..maximal) zaehlen ohne "automatisch"
     return levels[min(idx, len(levels) - 1)]
 
 

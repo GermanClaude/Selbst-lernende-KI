@@ -37,7 +37,7 @@ class AnthropicProvider(LLMProvider):
         self.messages: list[dict[str, Any]] = []
         self._error_status: int | None = None  # HTTP-Status des letzten API-Fehlers
         if self.client is None:
-            self.client = self._make_client()
+            self._client_im_hintergrund()   # Start wartet nicht auf die Bibliothek
 
     def _make_client(self) -> Any:
         import anthropic

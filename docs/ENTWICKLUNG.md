@@ -16,6 +16,29 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Tempo + Denk-Tiefe (10.12.2026, Owner: „viel schneller laden, in 1-3 s reagieren, Live-Übertragung“ und
+  „mehr Tiefe, bessere Qualität“):** gemessen mit der echten Nova (Quellcode, DeepSeek), nicht geschätzt.
+  (1) **Erste Nachricht** wartete 2,3-4,2 s, bevor die Anfrage überhaupt rausging: `_work` -> `state()` ->
+  `stimme_zustand` -> `stimme_lokal.stufen_status` -> `gpu_da()` lud **torch** (1,8 s). Jetzt: GPU nur prüfen, wenn
+  Chatterbox installiert ist, und einmal je Lauf merken (`_GPU_GEMERKT`). (2) **Start**: der Controller-Bau
+  (1,4-2,2 s, vor dem Fenster) war fast nur `import openai` (~760 Module). Jetzt baut `LLMProvider` den API-Client im
+  Hintergrund (`_client_im_hintergrund`, Eigenschaft `client` wartet bei Bedarf an einer Sperre; ein ausdrücklich
+  gesetzter Client gewinnt immer - sonst überschrieb der Hintergrund-Bau in Tests den Fake-Client und es gingen
+  ECHTE Anfragen raus). DeepSeek lädt die Bibliothek ohne Schlüssel gar nicht. (3) **Startbildschirm** blieb fest
+  ≥ 5 s stehen (`SPLASH_MIN`, 1.94.0) - jetzt 1,3 s (Zeichen einmal ganz eingeblendet), danach weg, sobald bereit.
+  Ergebnis Quellcode: Prozessstart -> Fenster 0,6-0,9 s (vorher ~3 s + 5 s Splash); Nachricht -> erstes Wort
+  1,3-1,5 s, davon Modell ~1 s (Messung `ttft_vergleich`: volle 96 Werkzeuge kosten dank Cache nur ~0,1-0,2 s
+  mehr als ein Mini-Prompt - Kürzen bringt für Tempo nichts). Anzeige war schon live (SSE, Rendern ≤ 80 ms).
+  **Offen (größter Rest): die Einzeldatei-exe entpackt sich bei JEDEM Start komplett (193 MB, gemessen 6 s mit
+  `--version`)** - lösbar nur durch eine andere Auslieferung (Ordner-Installation statt onefile), betrifft Updater
+  und Release -> eigener Schritt. (4) **Denk-Tiefe „automatisch“** (`[deepseek] denken = "auto"`, neuer Standard
+  in `config.py` und der Vorlage; wer „aus“ gespeichert hat, behält das): `modelle.denk_bedarf(text)` entscheidet je
+  Nachricht ohne Modellaufruf - Grüße/kurze Fragen/Alltagsaufträge `aus` (sofort), Begründen/Vergleichen/Planen/
+  Rechnen/Code/lange Aufträge `low`, sehr große Aufträge `high`. Die Nachricht merkt sich `DeepSeekProvider.respond`
+  (`_auftrag_text`). (5) **Gedanken live**: `LLMProvider.denk_fn` (Controller -> Ereignis `gedanken`), DeepSeek
+  bündelt den Denk-Text alle ~0,15 s; app.js zeigt ihn in einem aufklappbaren Feld „Gedanken“ vor der Antwort, das
+  zuklappt („Gedanken (23 s)“), sobald die Antwort beginnt - auch beim Nachdenken sieht man nach ~1-3 s etwas.
+  Hintergrund-Wortmeldungen (`_ohne_denkanzeige`) zeigen keine Gedanken. Tests: test_modelle.py (+2).
 - **Oberflächen-Sprache: Standard = Windows-Sprache (09.12.2026, Owner-Entscheidung nach Bedien-Rundgang):**
   Vorher war der Standard Englisch – weil nur ~95 Texte übersetzbar sind, sah ein deutscher Nutzer beim ersten Start
   ein Gemisch („New conversation“ neben deutschem Rest). Jetzt: `[oberflaeche] sprache = "auto"` (Standard in

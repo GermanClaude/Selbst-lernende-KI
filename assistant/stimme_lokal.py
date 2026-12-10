@@ -75,17 +75,25 @@ def chatterbox_paket_da() -> bool:
     return _importierbar("chatterbox") and _importierbar("torch")
 
 
-def gpu_da() -> bool:
-    """Gibt es eine nutzbare CUDA-GPU? Chatterbox ist ohne GPU in der Praxis zu langsam - dann Stufe B."""
-    if not _importierbar("torch"):
-        return False
-    try:
-        import torch
+_GPU_GEMERKT: list[bool] = []
 
-        return bool(torch.cuda.is_available())
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("GPU-Pruefung ging nicht: %s", exc)
-        return False
+
+def gpu_da() -> bool:
+    """Gibt es eine nutzbare CUDA-GPU? Chatterbox ist ohne GPU in der Praxis zu langsam - dann Stufe B.
+    Einmal je Lauf geprueft und gemerkt: torch zu laden dauert 1-2 s, und das lag sonst vor jeder ersten
+    Antwort (Oberflaechen-Zustand -> Stimmen-Auswahl). Die Grafikkarte wechselt im Lauf nicht."""
+    if _GPU_GEMERKT:
+        return _GPU_GEMERKT[0]
+    ergebnis = False
+    if _importierbar("torch"):
+        try:
+            import torch
+
+            ergebnis = bool(torch.cuda.is_available())
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("GPU-Pruefung ging nicht: %s", exc)
+    _GPU_GEMERKT.append(ergebnis)
+    return ergebnis
 
 
 # -- Integritaet (echte SHA-256, kein geratener Hash) --------------------------
@@ -178,7 +186,7 @@ def beste_stufe() -> str:
 def stufen_status() -> dict:
     """Fuer die Oberflaeche: welche Stufe wie weit ist (ohne schwere Importe/Downloads)."""
     cb_paket = chatterbox_paket_da()
-    cb_gpu = gpu_da()
+    cb_gpu = gpu_da() if cb_paket else False   # ohne Chatterbox egal - torch nicht laden
     cb_modell = chatterbox_modell_da()
     return {
         "beste": beste_stufe(),

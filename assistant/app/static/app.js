@@ -5142,8 +5142,46 @@
       this.updateLive();
     }
 
+    gedanken(t) {
+      // Live-Gedanken: eigenes, aufklappbares Feld vor der Antwort; zeigt waehrend des Denkens das
+      // Ende des Denk-Texts (die Antwort selbst bleibt davon getrennt).
+      if (!t) return;
+      if (!this.denk || this.denk.zu) {
+        const box = h('details', 'gedanken');
+        box.open = true;
+        const kopf = h('summary', null, 'Gedanken');
+        const inhalt = h('div', 'gedanken-text');
+        box.append(kopf, inhalt);
+        this.content.append(box);
+        this.seg = null;   // folgender Antwort-Text beginnt NACH den Gedanken
+        this.denk = { box, kopf, inhalt, roh: '', t0: Date.now(), timer: 0, zu: false };
+      }
+      const d = this.denk;
+      d.roh += t;
+      if (!d.timer) {
+        d.timer = setTimeout(() => {
+          d.timer = 0;
+          d.inhalt.textContent = d.roh.length > 1400 ? '… ' + d.roh.slice(-1400) : d.roh;
+          d.inhalt.scrollTop = d.inhalt.scrollHeight;
+          keepBottom();
+        }, 90);
+      }
+    }
+
+    gedankenZu() {
+      // Antwort beginnt: Gedanken einklappen (bleiben zum Nachlesen aufklappbar).
+      const d = this.denk;
+      if (!d || d.zu) return;
+      if (d.timer) { clearTimeout(d.timer); d.timer = 0; }
+      d.inhalt.textContent = d.roh;
+      d.box.open = false;
+      d.kopf.textContent = 'Gedanken (' + Math.max(1, Math.round((Date.now() - d.t0) / 1000)) + ' s)';
+      d.zu = true;
+    }
+
     text(t) {
       if (!t) return;
+      this.gedankenZu();
       if (!this.seg) {
         const el = h('div', 'md seg');
         this.content.append(el);
@@ -12266,15 +12304,15 @@
   let resyncWait = false;    // ... sobald der Server ruhig ist (keine Antwort laeuft, nichts wartet)
   let resyncCount = 0;
   let helloCount = 0;
-  const FLOW = new Set(['user', 'start', 'thinking', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
+  const FLOW = new Set(['user', 'start', 'thinking', 'gedanken', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
     'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht',
     'aside_start', 'aside_chunk', 'aside_end', 'aside_error']);
 
-  // Mindest-Anzeigezeit, damit man die Schmiede-Animation wirklich SIEHT: ohne sie verschwand der
-  // Startbildschirm oft schon ~150 ms nach dem Verbinden (also sofort). Jetzt bleibt er mindestens
-  // rund 5 Sekunden stehen - ausser der Nutzer wuenscht reduzierte Bewegung, dann sofort weg.
+  // Mindest-Anzeigezeit: so lange, bis das Nova-Zeichen einmal ganz eingeblendet ist (~1,25 s), damit
+  // es nicht nur aufblitzt. Frueher fest 5 s - Owner-Wunsch 2026-12-10: Nova soll SCHNELL da sein, also
+  // blendet der Startbildschirm aus, sobald Nova bereit ist (bei reduzierter Bewegung sofort).
   const splashReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const SPLASH_MIN = splashReduce ? 0 : 5000;
+  const SPLASH_MIN = splashReduce ? 0 : 1300;
   const splashStart = (window.performance && performance.now) ? performance.now() : Date.now();
   let splashWeg = false;
   let splashGeplant = false;
@@ -12843,6 +12881,11 @@
           if (rs.phase !== 'working') rs.phase = 'thinking';
         } else if (reply) reply.thinking(false);
         moodSync();
+        break;
+      case 'gedanken':
+        // Novas Gedanken live (Denk-Tiefe): klein und grau, klappt zu, sobald die Antwort beginnt.
+        ensureReply().gedanken(String(ev.text == null ? '' : ev.text));
+        if (rs.phase !== 'working') rs.phase = 'thinking';
         break;
       case 'chunk':
         ensureReply().text(String(ev.text == null ? '' : ev.text));
