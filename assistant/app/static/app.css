@@ -504,6 +504,10 @@ button:disabled { cursor: default; }
   transition: border-color .15s, color .15s, background .15s;
 }
 .model-chip[hidden], .topbar.tight .model-chip { display: none; }
+/* Noch enger: Sprachmodus-Knopf nur als Kugel (Name steht im Tooltip), Statustext darf gekuerzt werden */
+.topbar.tighter .jl-text { display: none; }
+.topbar.tighter .status { flex: 0 1 auto; min-width: 0; }
+.topbar.tighter #status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .model-chip:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); background: var(--surface-2); }
 .model-chip:focus-visible { border-radius: 999px; }
 .model-chip .ic { width: 13px; height: 13px; flex: none; color: var(--accent-text); }

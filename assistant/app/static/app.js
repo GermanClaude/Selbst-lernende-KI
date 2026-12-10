@@ -4649,8 +4649,12 @@
   const topbarEl = document.querySelector('.topbar');
   function fitTopbar() {
     if (!topbarEl) return;
-    topbarEl.classList.remove('tight');
-    if (topbarEl.scrollWidth > topbarEl.clientWidth + 1) topbarEl.classList.add('tight');
+    topbarEl.classList.remove('tight', 'tighter');
+    const zuEng = () => topbarEl.scrollWidth > topbarEl.clientWidth + 1;
+    if (zuEng()) topbarEl.classList.add('tight');
+    // Zweite Stufe (z.B. 1024 px + offenes Werkzeug-Panel): Sprachmodus nur als Kugel, Status kuerzen -
+    // sonst rutschte der Design-Knopf halb unter das Panel.
+    if (zuEng()) topbarEl.classList.add('tighter');
   }
   if (window.ResizeObserver && topbarEl) {
     const tro = new ResizeObserver(() => fitTopbar());
