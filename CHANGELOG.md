@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.156.3 – 2026-12-09
+
+- **Neuer Fachmodus „Belegordnung" (Themen-Modi, Batch 2).** Nova gleicht Belege (Rechnungen, Quittungen) gegen die tatsächlichen Zahlungen ab – Betrag ± 1 Cent und Datum ± 3 Tage, jeder Beleg und jede Zahlung nur einmal. Du bekommst eine Liste der Zahlungen ohne Beleg und der Belege ohne Zahlung, dazu die Monatssumme. Außerdem behält sie deine Abos im Blick: nächste Kündigungsfrist, Ampel (rot unter 7 Tagen, gelb unter 30) und die Jahreslast. Alle Beträge rechnet Python, nicht das Modell.
+
+## 1.156.2 – 2026-12-09
+
+- **Neuer Fachmodus „Zielrechner" (Themen-Modi, Batch 2).** Du sagst, was du erreichen willst (Sparziel, Notgroschen, Anschaffung) und bis wann – Nova rechnet die nötige Monatsrate aus, zeigt dieselbe Summe in 6/12/24/36 Monaten als Vergleichstabelle, rechnet Zinseszins und Sparplan-Endwert und sagt dir, was es kostet, später anzufangen. Jede Rate wird aufgerundet und mit Gegenprobe geprüft; Zinssätze gelten ausdrücklich als deine Annahme, keine Prognose – und es gibt keine Anlageempfehlung. Ziele werden gespeichert, der Stand steht in der Modus-Karte.
+
 ## 1.156.1 – 2026-12-09
 
 - **Die Begrüßung nach dem Hochfahren passt jetzt zur Uhrzeit.** Startete Nova zusammen mit dem PC, sagte sie „Guten Morgen, … ich bin da und einsatzbereit" – auch nachmittags um 16 Uhr. Grund: Sie bekam beim Autostart die Uhrzeit nicht mit und nahm nach dem Hochfahren einfach „Morgen" an. Jetzt kennt sie die echte Uhrzeit und den passenden Gruß (Guten Morgen / Guten Tag / Guten Abend) – und falls ein Modell trotzdem danebenliegt, korrigiert Nova den Gruß automatisch.

@@ -114,7 +114,22 @@ versorgen die App; `rollen_zustand()` liefert `tiefe`, `aktiv_stand` (echte Kenn
 mindestens eine echte Ausgabe, (c) benutzt mindestens zwei echte Werkzeuge. Jeder Rechenkern ist
 eine reine Funktion mit eigenem Test – 51 Tests in `tests/test_modi.py`.
 
+## Stand 2026-12-09: Batch 2 begonnen – `zielrechner` gebaut, Tests grün
+
+| Datei | Modus | Rechenkern | Ausgabe | Tests |
+|---|---|---|---|---|
+| `zielrechner.py` | Zielrechner | `rate_berechnen` (aufgerundet + Gegenprobe), `monate_bei_rate`, `zinseszins`, `sparplan_endwert`, `kosten_des_wartens`, `varianten` | Varianten-Tabelle (6/12/24/36 Monate), Sparplan-Hochrechnung | ✔ 17 Tests in `tests/test_modus_zielrechner.py` |
+
+| `belegordnung.py` | Belegordnung | `passt` (Betrag ± 1 Cent, Datum ± 3 Tage), `abgleichen` (beste Paarung, jeder Eintrag einmal), `kuendigungsfrist`, `abo_liste`, `monatssumme` | Liste fehlender Belege, Belege ohne Zahlung, Abo-Liste mit Frist + Jahreslast | ✔ 19 Tests in `tests/test_modus_belegordnung.py` |
+
+Regeln im Kern: jede Rate wird **aufgerundet** und mit Gegenprobe (Rate × Monate ≥ Fehlbetrag)
+ausgegeben; Zinssätze gelten ausdrücklich als **Annahme** des Nutzers, keine Prognose; keine
+Anlageempfehlung. Beim Belegabgleich gilt: Betrag ± 1 Cent UND Datum ± 3 Tage, jeder Eintrag höchstens
+einmal, bei mehreren Möglichkeiten gewinnt der kleinste Datumsabstand. Jahreslast rechnet in Decimal
+(kein Float). `packaging/ki.spec` um `assistant.modi.zielrechner` und `assistant.modi.belegordnung`
+ergänzt (sonst fehlen die Modi in der .exe). Registriert in `assistant/modi/__init__.py`.
+
 **Offen (Batch 2):** die übrigen Themen-Modi (belegordnung, postordnung, lernabfrage,
 stellenbewerbung, druckteile, webpruefer, eigenton, gespraechsnotizen, wochenblick, aktenordner,
-kundenpflege, ideenkanal, kanalplaner, releasefahrplan, depotblick, marktlexikon, zielrechner,
+kundenpflege, ideenkanal, kanalplaner, releasefahrplan, depotblick, marktlexikon,
 trainingsplan …). Muster und Gerüst stehen; je Modus bleibt die fachliche Rechenregel zu klären.

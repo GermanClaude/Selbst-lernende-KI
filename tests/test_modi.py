@@ -308,8 +308,10 @@ def test_mahnung_entwurf_nennt_betrag_und_verzug():
 
 # ---------------------------------------------------------------- Modus-Rahmen
 
-def test_vier_fachmodi_registriert():
-    assert schluessel() == ["fristenbuch", "kassenbuch", "rechnungsbuch", "tagesanker"]
+def test_fachmodi_registriert():
+    # Batch 1 (fristenbuch, kassenbuch, rechnungsbuch, tagesanker) + Batch 2 (belegordnung, zielrechner).
+    assert schluessel() == ["belegordnung", "fristenbuch", "kassenbuch", "rechnungsbuch", "tagesanker",
+                            "zielrechner"]
     assert hat_tiefe("rechnungsbuch") and not hat_tiefe("coder")
 
 

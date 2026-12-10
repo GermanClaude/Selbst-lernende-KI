@@ -180,8 +180,10 @@ a = Analysis(
                    # Themen-Modi mit eigenem Rechenkern: werden erst im Rollen-Prompt zur Laufzeit
                    # importiert (assistant/modi/__init__.py) - darum hier ausdruecklich, sonst fehlen
                    # sie in der .exe ("No module named assistant.modi").
-                   "assistant.modi", "assistant.modi.basis", "assistant.modi.fristenbuch",
+                   "assistant.modi", "assistant.modi.basis", "assistant.modi.belegordnung",
+                   "assistant.modi.fristenbuch",
                    "assistant.modi.kassenbuch", "assistant.modi.rechnungsbuch", "assistant.modi.tagesanker",
+                   "assistant.modi.zielrechner",
                    "assistant.premium", "assistant.diagnose", "assistant.deinstallieren", "assistant.wachwort",
                    "assistant.zeitplan", "assistant.anruf_gespraech", "assistant.handy_app",
                    # Freie Computerstimme (pyttsx3): der SAPI5-Treiber wird zur Laufzeit per Name geladen,

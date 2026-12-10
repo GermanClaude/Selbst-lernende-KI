@@ -11,16 +11,20 @@ Sitzungen nicht.
 from __future__ import annotations
 
 from .basis import Modus
+from .belegordnung import Belegordnung
 from .fristenbuch import Fristenbuch
 from .kassenbuch import Kassenbuch
 from .rechnungsbuch import Rechnungsbuch
 from .tagesanker import Tagesanker
+from .zielrechner import Zielrechner
 
 _BAU: dict[str, type[Modus]] = {
+    "belegordnung": Belegordnung,
     "fristenbuch": Fristenbuch,
     "kassenbuch": Kassenbuch,
     "rechnungsbuch": Rechnungsbuch,
     "tagesanker": Tagesanker,
+    "zielrechner": Zielrechner,
 }
 
 
