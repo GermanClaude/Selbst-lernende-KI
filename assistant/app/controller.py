@@ -96,7 +96,7 @@ COMMANDS = [
     ("/transkript start", "Ton lokal mitschreiben: System + Mikrofon zusammen - bis /transkript stop"),
     ("/protokoll an", "Aktivitaets-Protokoll: welche Apps/Fenster (kein Keylogger)"),
     ("/skill", "eigene Skills/Regeln (fuer alle Gehirne oder eins)"),
-    ("/aussehen vorlage hacker", "Design-Vorlage (hacker, mitternacht, dracula, retro, pastell, sonne)"),
+    ("/aussehen vorlage hacker", "Design-Vorlage (hacker, mitternacht, dracula, retro, fjord, wald, papier, pastell, sonne)"),
     ("/aussehen zuruecksetzen", "App wieder im Original-Aussehen"),
     ("/charakter", "Charakter anzeigen oder waehlen"),
     ("/stil", "Anrede, Laenge, Humor, Emojis"),

@@ -115,6 +115,112 @@ class OberflaecheMixin:
         eigen = aussehen.css(root)
         return (erzeugt + "\n" + eigen).strip() if erzeugt else eigen
 
+    # -- Design-Seite: alle Farben, Schrift, Calminium, Import/Teilen ------------------
+    def _design_pruefung(self, erg: dict) -> dict:
+        """Pruef-Ergebnis fuer die Oberflaeche (Meldungen mit Umlauten)."""
+        return {"ok": erg.get("ok", False), "fehler": [schoen(t) for t in erg.get("fehler", [])],
+                "hinweise": [schoen(t) for t in erg.get("hinweise", [])],
+                "design": erg.get("design", {}), "kontrast": erg.get("kontrast", {})}
+
+    def design_zustand(self) -> dict:
+        from .. import aussehen, design
+
+        root = self.config.project_root
+        data = aussehen.load(root)
+        return {
+            "ok": True,
+            "einstellungen": {k: v for k, v in data.items() if k not in ("begruessung", "beispiele")},
+            "design": design.aktuelles_design(root),
+            "vorlagen": [{"id": k, "name": schoen(t["name"]), "akzent": t["akzent"], "vars": t["vars"]}
+                         for k, t in aussehen.THEMES.items()],
+            "schriften": [{"id": k, "name": schoen(n), "stapel": s} for k, (n, s) in aussehen.SCHRIFTEN.items()],
+            "farb_vars": list(aussehen.FARB_VARS),
+            "calminium_standard": aussehen.CALMINIUM_STANDARD,
+            "meine": design.meine_designs(root),
+            "css": aussehen.css(root),
+        }
+
+    def design_aktion(self, body: dict) -> dict:
+        """Aenderungen von der Design-Seite. Jede wirksame Aenderung -> Ereignis 'appearance'."""
+        from .. import aussehen, design
+
+        if not isinstance(body, dict):
+            return {"ok": False, "error": "Keine gueltige Eingabe."}
+        root = self.config.project_root
+        aktion = str(body.get("aktion") or "")
+        try:
+            if aktion == "farbe":                      # eine Grundfarbe ("" = zuruecksetzen)
+                name, wert = str(body.get("name") or ""), body.get("wert") or ""
+                if name in ("akzentfarbe", "sphaere_farbe"):
+                    aussehen.save(root, {name: wert or None})
+                else:
+                    aussehen.save(root, {"farben": aussehen.farben_mischen(root, {name: wert})})
+            elif aktion == "farben_weg":
+                aussehen.save(root, {"farben": None})
+            elif aktion == "setzen":                   # schriftart, schriftgroesse, ecken, dichte, stil ...
+                erlaubt = ("schriftart", "schriftgroesse", "ecken", "dichte", "stil", "avatar", "bewegung")
+                aenderungen = {k: (body.get(k) if body.get(k) not in ("",) else None) for k in erlaubt if k in body}
+                if not aenderungen:
+                    return {"ok": False, "error": "Nichts angegeben."}
+                aussehen.save(root, aenderungen)
+            elif aktion == "calminium":
+                wert = ({"deckkraft": body.get("deckkraft", aussehen.CALMINIUM_STANDARD["deckkraft"]),
+                         "unschaerfe": body.get("unschaerfe", aussehen.CALMINIUM_STANDARD["unschaerfe"])}
+                        if body.get("an") else None)
+                aussehen.save(root, {"calminium": wert})
+            elif aktion == "vorlage":
+                aussehen.set_thema(root, str(body.get("name") or ""))
+            elif aktion in ("pruefen", "web"):         # nur ansehen - noch nichts uebernehmen
+                if aktion == "web":
+                    neu, art, adresse = design.aus_dem_web(str(body.get("url") or ""))
+                else:
+                    neu, art = design.umwandeln(str(body.get("text") or ""))
+                    adresse = ""
+                return {"ok": True, "art": art, "adresse": adresse, "pruefung": self._design_pruefung(design.pruefen(neu))}
+            elif aktion == "anwenden":
+                erg = design.anwenden(root, body.get("design") or {})
+                self._event({"type": "appearance"})
+                return {"ok": True, "pruefung": self._design_pruefung(erg)}
+            elif aktion == "teilen":
+                ordner = self.config.workspace_path / "designs"
+                erg = design.teilen(root, str(body.get("name") or ""), str(body.get("autor") or ""),
+                                    str(body.get("beschreibung") or ""), ordner=ordner)
+                return {"ok": erg["ok"], "code": erg.get("code"), "datei": erg.get("datei"),
+                        "pruefung": self._design_pruefung(erg["pruefung"])}
+            elif aktion == "sichern":
+                d = design.design_sichern(root, str(body.get("name") or "").strip()[:40])
+                return {"ok": True, "gesichert": d, "meine": design.meine_designs(root)}
+            elif aktion == "meine_anwenden":
+                treffer = next((d for d in design.meine_designs(root)
+                                if d.get("name", "").lower() == str(body.get("name") or "").lower()), None)
+                if not treffer:
+                    return {"ok": False, "error": "Dieses Design gibt es nicht mehr."}
+                design.anwenden(root, treffer, komplett=True)
+            elif aktion == "meine_loeschen":
+                if not body.get("bestaetigt"):
+                    return {"ok": False, "error": "Bitte bestaetigen."}
+                if not design.design_loeschen(root, str(body.get("name") or "")):
+                    return {"ok": False, "error": "Dieses Design gibt es nicht mehr."}
+                return {"ok": True, "meine": design.meine_designs(root)}
+            elif aktion == "css":                      # eigenes CSS (fuer Fortgeschrittene)
+                text = aussehen.set_css(root, str(body.get("css") or ""))
+                self._event({"type": "appearance"})
+                return {"ok": True, "css": text}
+            elif aktion == "zuruecksetzen":            # nur das Design - Bild, CSS, Begruessung bleiben
+                if not body.get("bestaetigt"):
+                    return {"ok": False, "error": "Bitte bestaetigen."}
+                data = aussehen.load(root)
+                for k in design.WERT_KEYS + ("thema",):
+                    data.pop(k, None)
+                aussehen.schreiben(root, data)
+            else:
+                return {"ok": False, "error": "Unbekannte Aktion."}
+        except (ValueError, TypeError) as exc:
+            return {"ok": False, "error": schoen(str(exc))}
+        self._event({"type": "appearance"})
+        zustand = self.design_zustand()
+        return {"ok": True, "einstellungen": zustand["einstellungen"], "design": zustand["design"]}
+
     # -- Stimme (Auswahl-Liste in der App) ---------------------------------------
     def stimme_zustand(self) -> dict:
         """Alles, was die App fuer die Stimmen-Auswahl braucht."""

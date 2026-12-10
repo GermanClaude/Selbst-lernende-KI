@@ -2062,8 +2062,434 @@
         fr.readAsDataURL(f);
       });
 
-      notiz(body, 'Tipp: Für eine komplette Design-Vorlage sag es Nova einfach (z. B. „stell das Design auf Dracula").');
+      const tipp = h('p', 'wz-note', 'Vorlagen, jede Grundfarbe, Schrift und den Glas-Modus Calminium findest du auf der ');
+      const zuDesign = h('button', 'ds-link', 'Design-Seite'); zuDesign.type = 'button';
+      zuDesign.addEventListener('click', () => open('design'));
+      tipp.append(zuDesign, document.createTextNode('.'));
+      body.appendChild(tipp);
     }
+
+    // Design-Seite: alles am Aussehen an einer Stelle – Hell/Dunkel, Stil, Vorlagen, Calminium (Glas),
+    // jede Grundfarbe, Schrift & Form, Themes aus dem Web, Teilen (erst nach Prüfung), Meine Designs,
+    // eigenes CSS. Alle Werte prüft der Server; ein Update ändert das Design nie.
+    const DESIGN_FARBEN = [
+      ['bg', 'Hintergrund'], ['bg-sidebar', 'Seitenleiste'], ['surface', 'Flächen (Karten, Eingabe)'],
+      ['surface-2', 'Flächen hervorgehoben'], ['surface-3', 'Flächen aktiv'], ['border', 'Rahmen'],
+      ['border-strong', 'Rahmen kräftig'], ['text', 'Text'], ['text-2', 'Nebentext'], ['text-3', 'Leiser Text'],
+    ];
+    const dsMerk = { eigen: 0, pruef: null, offen: {} };
+    let designRef = null;
+    function zuHex(wert) {
+      const v = String(wert || '').trim();
+      if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
+      if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + v.slice(1).split('').map((c) => c + c).join('').toLowerCase();
+      const m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+      if (!m) return '';
+      return '#' + [m[1], m[2], m[3]].map((x) => Math.min(255, Math.max(0, Number(x))).toString(16).padStart(2, '0')).join('');
+    }
+    function cssFarbe(name) { return zuHex(getComputedStyle(document.documentElement).getPropertyValue('--' + name)); }
+    function farbFelder(parent, werte) {     // kleine Farbmuster (Vorschau)
+      const reihe = h('div', 'ds-muster');
+      for (const f of werte) {
+        if (!f) continue;
+        const m = h('span', 'ds-muster-f');
+        m.style.background = f;
+        reihe.appendChild(m);
+      }
+      parent.appendChild(reihe);
+      return reihe;
+    }
+    function dsChips(parent, optionen, aktivWert, onWahl) {
+      const reihe = h('div', 'ds-chips');
+      for (const [wert, label, stilFn] of optionen) {
+        const b = h('button', 'ds-chip' + (wert === aktivWert ? ' an' : ''), label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', wert === aktivWert ? 'true' : 'false');
+        if (stilFn) stilFn(b);
+        b.addEventListener('click', () => {
+          for (const x of reihe.children) { x.classList.toggle('an', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }
+          onWahl(wert);
+        });
+        reihe.appendChild(b);
+      }
+      parent.appendChild(reihe);
+      return reihe;
+    }
+    function dsKlappe(parent, key, titel, offen) {   // aufklappbarer Abschnitt, merkt sich auf/zu
+      const d = h('details', 'ds-klappe');
+      d.open = key in dsMerk.offen ? dsMerk.offen[key] : !!offen;
+      d.appendChild(h('summary', 'ds-klappe-kopf', titel));
+      d.addEventListener('toggle', () => { dsMerk.offen[key] = d.open; });
+      parent.appendChild(d);
+      return d;
+    }
+    const dsZahl = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+    function pruefAnzeige(box, p, extra) {     // Ergebnis der Design-Prüfung zeigen
+      box.replaceChildren();
+      if (!p) return;
+      const d = p.design || {};
+      const kopf = h('div', 'ds-pruef-kopf');
+      kopf.appendChild(h('b', '', d.name || 'Ohne Namen'));
+      if (extra) kopf.appendChild(h('span', 'ds-pruef-art', extra));
+      box.appendChild(kopf);
+      const f = d.farben || {};
+      farbFelder(box, [f.bg, f['bg-sidebar'], f.surface, f['surface-3'], f.text, d.akzentfarbe, d.sphaere_farbe]);
+      const k = p.kontrast || {};
+      if (k.text) {
+        box.appendChild(h('div', 'ds-pruef-kontrast', 'Lesbarkeit: Text auf Hintergrund ' + dsZahl(k.text)
+          + ' · auf Flächen ' + dsZahl(k.text_flaeche) + (k.akzent ? ' · Akzent ' + dsZahl(k.akzent) : '') + ' (gut ab 4,5)'));
+      }
+      for (const t of p.fehler || []) box.appendChild(h('div', 'ds-pruef-fehler', t));
+      for (const t of p.hinweise || []) box.appendChild(h('div', 'ds-pruef-hinweis', t));
+      if (p.ok) box.appendChild(h('div', 'ds-pruef-ok', 'Geprüft: nur Farben und Einstellungen, gut genug lesbar.'));
+    }
+
+    function renderDesign(body) {
+      const lade = h('p', 'wz-p', 'Lade …');
+      body.appendChild(lade);
+      async function aktion(daten, still) {
+        dsMerk.eigen = Date.now();
+        const r = await post('/api/design', daten);
+        if (!r || !r.ok) { if (!still) toast((r && r.error) || 'Ging gerade nicht.', 'error'); return null; }
+        return r;
+      }
+      function neu() { dsMerk.eigen = Date.now(); body.replaceChildren(); renderDesign(body); }
+      designRef = () => { if (Date.now() - dsMerk.eigen > 2500) neu(); };
+
+      getJson('/api/design').then((r) => {
+        lade.remove();
+        if (!r || !r.ok) { absatz(body, 'Das Design konnte nicht geladen werden.'); return; }
+        const e = r.einstellungen || {};
+        const eigeneFarben = (r.design && r.design.farben) || {};
+
+        // 1) Grundlook: Hell/Dunkel + Stil
+        const s1 = sektion(body, 'Grundlook');
+        absatz(s1, 'Alles hier wirkt sofort und bleibt gespeichert – ein Update ändert dein Design nie.');
+        s1.appendChild(h('div', 'ds-label', 'Hell oder dunkel'));
+        dsChips(s1, [['auto', 'Wie Windows'], ['light', 'Hell'], ['dark', 'Dunkel']],
+          document.documentElement.dataset.theme || 'auto', (w) => applyTheme(w));
+        s1.appendChild(h('div', 'ds-label', 'Stil der App'));
+        dsChips(s1, STILE.map((x) => [x, STIL_NAME[x]]), document.documentElement.dataset.stil || 'klassisch',
+          (w) => applyStil(w));
+
+        // 2) Vorlagen
+        const s2 = sektion(body, 'Vorlagen');
+        const raster = h('div', 'ds-vorlagen');
+        const karten = [{ id: 'aus', name: 'Original', akzent: '', vars: null }].concat(r.vorlagen || []);
+        for (const v of karten) {
+          const an = (e.thema || 'aus') === v.id && !Object.keys(eigeneFarben).length;
+          const b = h('button', 'ds-vorlage' + (an ? ' an' : ''));
+          b.type = 'button';
+          b.setAttribute('aria-pressed', an ? 'true' : 'false');
+          const vs = v.vars || {};
+          const bild = h('span', 'ds-vorlage-bild');
+          bild.style.background = vs.bg || 'var(--bg)';
+          const leiste = h('span', 'ds-vl-leiste'); leiste.style.background = vs['bg-sidebar'] || 'var(--bg-sidebar)';
+          const flaeche = h('span', 'ds-vl-flaeche'); flaeche.style.background = vs.surface || 'var(--surface)';
+          flaeche.style.borderColor = vs.border || 'var(--border)';
+          const zeile = h('span', 'ds-vl-zeile'); zeile.style.background = vs.text || 'var(--text)';
+          const akz = h('span', 'ds-vl-akzent'); akz.style.background = v.akzent || 'var(--accent)';
+          flaeche.append(zeile, akz);
+          bild.append(leiste, flaeche);
+          b.append(bild, h('span', 'ds-vorlage-name', v.name));
+          b.addEventListener('click', async () => {
+            if (await aktion({ aktion: 'vorlage', name: v.id })) { toast('Vorlage „' + v.name + '“ ist aktiv.', 'ok'); neu(); }
+          });
+          raster.appendChild(b);
+        }
+        s2.appendChild(raster);
+
+        // 3) Calminium
+        const s3 = sektion(body, 'Calminium – ruhiger Glas-Modus');
+        absatz(s3, 'Flächen werden durchscheinend und weichgezeichnet, darunter liegt ein ruhiger Farbverlauf aus '
+          + 'deiner Akzentfarbe – oder dein Hintergrundbild. Steht still, nichts flackert.');
+        const calm = e.calminium && typeof e.calminium === 'object' ? e.calminium : null;
+        const std = r.calminium_standard || { deckkraft: 0.62, unschaerfe: 18 };
+        const cZeile = h('label', 'einst-zeile');
+        cZeile.appendChild(h('span', 'einst-label', 'Calminium einschalten'));
+        const cAn = h('input', 'einst-check'); cAn.type = 'checkbox'; cAn.checked = !!calm; cAn.id = 'ds-calminium';
+        cZeile.appendChild(cAn);
+        s3.appendChild(cZeile);
+        const regler = h('div', 'ds-regler-box');
+        regler.hidden = !calm;
+        function regel(label, min, max, step, wert, fmt) {
+          const z = h('label', 'ds-regler');
+          const t = h('span', 'einst-label', label + ': ' + fmt(wert));
+          const i = h('input', 'ds-range'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(step);
+          i.value = String(wert);
+          i.addEventListener('input', () => { t.textContent = label + ': ' + fmt(Number(i.value)); });
+          z.append(t, i);
+          regler.appendChild(z);
+          return i;
+        }
+        const deck = regel('Deckkraft der Flächen', 0.2, 0.95, 0.01, (calm || std).deckkraft, (x) => Math.round(x * 100) + ' %');
+        const blur = regel('Weichzeichner', 0, 40, 1, (calm || std).unschaerfe, (x) => x + ' px');
+        s3.appendChild(regler);
+        const calmSpeichern = async () => {
+          regler.hidden = !cAn.checked;
+          await aktion({ aktion: 'calminium', an: cAn.checked, deckkraft: Number(deck.value), unschaerfe: Number(blur.value) });
+        };
+        cAn.addEventListener('change', calmSpeichern);
+        deck.addEventListener('change', calmSpeichern);
+        blur.addEventListener('change', calmSpeichern);
+        if (!e.hintergrund) {
+          const tipp = h('p', 'wz-note', 'Tipp: Mit einem eigenen Hintergrundbild wirkt das Glas noch schöner – ');
+          const lk = h('button', 'ds-link', 'Hintergrundbild wählen'); lk.type = 'button';
+          lk.addEventListener('click', () => open('farben'));
+          tipp.appendChild(lk);
+          s3.appendChild(tipp);
+        }
+
+        // 4) Farben – jede Grundfarbe einzeln
+        const s4 = sektion(body, 'Farben');
+        absatz(s4, 'Jede Farbe der App einzeln. Beim Ziehen siehst du es sofort, gespeichert wird beim Loslassen.');
+        const kontrastZeile = h('div', 'ds-kontrast');
+        function kontrastWerte() {
+          const bg = cssFarbe('bg'); const tx = cssFarbe('text'); const sf = cssFarbe('surface');
+          if (!bg || !tx || !sf) return null;
+          return [contrast(hexRgb(tx), hexRgb(bg)), contrast(hexRgb(tx), hexRgb(sf))];
+        }
+        function kontrastNeu() {
+          const k = kontrastWerte();
+          if (!k) { kontrastZeile.textContent = ''; return; }
+          const min = Math.min(k[0], k[1]);
+          kontrastZeile.className = 'ds-kontrast ' + (min >= 4.5 ? 'gut' : (min >= 3 ? 'mittel' : 'schlecht'));
+          kontrastZeile.textContent = 'Lesbarkeit: Text auf Hintergrund ' + dsZahl(k[0]) + ', auf Flächen ' + dsZahl(k[1])
+            + (min >= 4.5 ? ' – gut lesbar' : min >= 3 ? ' – eher schwach (gut ab 4,5)' : ' – kaum lesbar');
+        }
+        const liste = h('div', 'einst-liste ds-farben');
+        const zeilen = [['akzentfarbe', 'Akzent (Knöpfe, Hervorhebungen)', e.akzentfarbe],
+          ['sphaere_farbe', 'Novas Sphäre', e.sphaere_farbe]]
+          .concat(DESIGN_FARBEN.map(([k, l]) => [k, l, eigeneFarben[k]]));
+        for (const [key, label, eigen] of zeilen) {
+          const z = h('div', 'einst-zeile');
+          const lab = h('span', 'einst-label', label);
+          if (eigen) lab.appendChild(h('span', 'ds-eigen', ' · eigene'));
+          z.appendChild(lab);
+          const wrap = h('div', 'farb-wrap');
+          const fi = h('input', 'farb-pick'); fi.type = 'color';
+          fi.value = zuHex(eigen) || cssFarbe(key === 'akzentfarbe' ? 'accent' : key === 'sphaere_farbe' ? 'orb-a' : key) || '#888888';
+          fi.setAttribute('aria-label', label);
+          const grund = key !== 'akzentfarbe' && key !== 'sphaere_farbe';
+          if (grund) {
+            fi.addEventListener('input', () => { document.documentElement.style.setProperty('--' + key, fi.value); kontrastNeu(); });
+          }
+          let vorher = fi.value;
+          fi.addEventListener('change', async () => {
+            const k = grund && ['bg', 'surface', 'text'].includes(key) ? kontrastWerte() : null;
+            if (k && Math.min(k[0], k[1]) < 2) {   // Sperre: sonst könnte man sich die ganze App unlesbar machen
+              document.documentElement.style.removeProperty('--' + key);
+              fi.value = vorher;
+              kontrastNeu();
+              toast('So wäre der Text nicht mehr lesbar – diese Farbe habe ich nicht gespeichert.', 'error');
+              return;
+            }
+            vorher = fi.value;
+            const ok = await aktion({ aktion: 'farbe', name: key, wert: fi.value });
+            if (grund) setTimeout(() => { document.documentElement.style.removeProperty('--' + key); kontrastNeu(); }, 900);
+            if (ok && !lab.querySelector('.ds-eigen')) lab.appendChild(h('span', 'ds-eigen', ' · eigene'));
+            if (ok) weg.disabled = false;
+          });
+          wrap.appendChild(fi);
+          const weg = h('button', 'farb-weg', 'Zurücksetzen'); weg.type = 'button';
+          weg.disabled = !eigen;
+          weg.addEventListener('click', async () => {
+            document.documentElement.style.removeProperty('--' + key);
+            if (await aktion({ aktion: 'farbe', name: key, wert: '' })) setTimeout(neu, 400);
+          });
+          wrap.appendChild(weg);
+          z.appendChild(wrap);
+          liste.appendChild(z);
+        }
+        s4.appendChild(liste);
+        s4.appendChild(kontrastZeile);
+        kontrastNeu();
+        if (Object.keys(eigeneFarben).length) {
+          knopf(s4, 'Alle eigenen Grundfarben zurücksetzen', 'secondary', 'refresh', async () => {
+            if (await aktion({ aktion: 'farben_weg' })) setTimeout(neu, 400);
+          });
+        }
+        const zuFarben = h('p', 'wz-note', 'Blasenfarben, Chat-Hintergrund und Hintergrundbild: ');
+        const lf = h('button', 'ds-link', 'Nachrichten-Farben öffnen'); lf.type = 'button';
+        lf.addEventListener('click', () => open('farben'));
+        zuFarben.appendChild(lf);
+        s4.appendChild(zuFarben);
+
+        // 5) Schrift & Form
+        const s5 = sektion(body, 'Schrift & Form');
+        s5.appendChild(h('div', 'ds-label', 'Schriftart'));
+        dsChips(s5, (r.schriften || []).map((x) => [x.id, x.name, (b) => { if (x.stapel) b.style.fontFamily = x.stapel; }]),
+          e.schriftart || 'standard', (w) => aktion({ aktion: 'setzen', schriftart: w }));
+        const gZeile = h('label', 'ds-regler');
+        const groesse = Number(e.schriftgroesse) || 100;
+        const gText = h('span', 'einst-label', 'Schriftgröße: ' + groesse + ' %');
+        const gIn = h('input', 'ds-range'); gIn.type = 'range'; gIn.min = '80'; gIn.max = '140'; gIn.step = '5'; gIn.value = String(groesse);
+        gIn.addEventListener('input', () => { gText.textContent = 'Schriftgröße: ' + gIn.value + ' %'; });
+        gIn.addEventListener('change', () => aktion({ aktion: 'setzen', schriftgroesse: Number(gIn.value) === 100 ? '' : Number(gIn.value) }));
+        gZeile.append(gText, gIn);
+        s5.appendChild(gZeile);
+        s5.appendChild(h('div', 'ds-label', 'Ecken'));
+        dsChips(s5, [['eckig', 'Eckig'], ['normal', 'Normal'], ['rund', 'Rund']], e.ecken || 'normal',
+          (w) => aktion({ aktion: 'setzen', ecken: w === 'normal' ? '' : w }));
+        s5.appendChild(h('div', 'ds-label', 'Abstände'));
+        dsChips(s5, [['kompakt', 'Kompakt'], ['normal', 'Normal'], ['luftig', 'Luftig']], e.dichte || 'normal',
+          (w) => aktion({ aktion: 'setzen', dichte: w === 'normal' ? '' : w }));
+        s5.appendChild(h('div', 'ds-label', 'Novas Gesicht und Bewegung'));
+        dsChips(s5, [['sphaere', 'Leuchtende Sphäre'], ['buchstabe', 'Buchstabe']], e.avatar || 'sphaere',
+          (w) => aktion({ aktion: 'setzen', avatar: w === 'sphaere' ? '' : w }));
+        dsChips(s5, [['ruhig', 'Ruhig'], ['normal', 'Normal'], ['lebhaft', 'Lebhaft']], e.bewegung || 'normal',
+          (w) => aktion({ aktion: 'setzen', bewegung: w === 'normal' ? '' : w }));
+
+        // 6) Themes aus dem Web
+        const s6 = sektion(body, 'Themes aus dem Web');
+        absatz(s6, 'Übernimm ein fertiges Farbthema: einen Nova-Design-Code, ein VS-Code-Theme, ein Windows-Terminal-'
+          + 'Schema oder ein Base16-Schema. Nova prüft es vorher auf Lesbarkeit und übernimmt nur Farben – nie Code.');
+        const urlZeile = h('div', 'ds-zeile');
+        const url = h('input', 'ds-eingabe'); url.type = 'url'; url.placeholder = 'https://… Link zur Theme-Datei (z. B. auf GitHub)';
+        url.setAttribute('aria-label', 'Adresse der Theme-Datei');
+        urlZeile.appendChild(url);
+        const ergBox = h('div', 'ds-pruef');
+        const uebernehmen = h('button', 'btn primary'); uebernehmen.type = 'button'; uebernehmen.hidden = true;
+        uebernehmen.append(icon('check'), document.createTextNode('Übernehmen'));
+        function pruefErgebnis(res) {
+          dsMerk.pruef = res && res.ok ? res : null;
+          if (!res || !res.ok) { ergBox.replaceChildren(); uebernehmen.hidden = true; toast((res && res.error) || 'Ging nicht.', 'error'); return; }
+          pruefAnzeige(ergBox, res.pruefung, res.art + (res.adresse ? ' · ' + res.adresse.replace(/^https:\/\//, '').slice(0, 60) : ''));
+          uebernehmen.hidden = !res.pruefung.ok;
+        }
+        const ladenBtn = knopf(urlZeile, 'Laden & prüfen', 'secondary', 'globe', async () => {
+          if (!url.value.trim()) { url.focus(); return; }
+          ladenBtn.disabled = true;
+          const res = await post('/api/design', { aktion: 'web', url: url.value.trim() });
+          ladenBtn.disabled = false;
+          pruefErgebnis(res);
+        });
+        s6.appendChild(urlZeile);
+        const ta = h('textarea', 'ds-text'); ta.rows = 4;
+        ta.placeholder = 'Oder hier einfügen: NOVA-DESIGN-1:…, Theme-JSON oder Base16 (base00: …)';
+        ta.setAttribute('aria-label', 'Design-Code oder Theme einfügen');
+        s6.appendChild(ta);
+        const taZeile = h('div', 'ds-zeile');
+        knopf(taZeile, 'Prüfen', 'secondary', 'eye', async () => {
+          if (!ta.value.trim()) { ta.focus(); return; }
+          pruefErgebnis(await post('/api/design', { aktion: 'pruefen', text: ta.value }));
+        });
+        const datei = document.createElement('input'); datei.type = 'file';
+        datei.accept = '.json,.jsonc,.yaml,.yml,.txt'; datei.hidden = true;
+        datei.addEventListener('change', () => {
+          const f = datei.files && datei.files[0]; datei.value = '';
+          if (!f) return;
+          if (f.size > 512 * 1024) { toast('Die Datei ist zu groß für ein Theme.', 'error'); return; }
+          const fr = new FileReader();
+          fr.onload = async () => { ta.value = String(fr.result || ''); pruefErgebnis(await post('/api/design', { aktion: 'pruefen', text: ta.value })); };
+          fr.readAsText(f);
+        });
+        taZeile.appendChild(datei);
+        knopf(taZeile, 'Datei wählen …', 'secondary', 'file', () => datei.click());
+        s6.appendChild(taZeile);
+        s6.appendChild(ergBox);
+        const uZeile = h('div', 'ds-zeile');
+        uZeile.appendChild(uebernehmen);
+        s6.appendChild(uZeile);
+        uebernehmen.addEventListener('click', async () => {
+          if (!dsMerk.pruef) return;
+          const res = await aktion({ aktion: 'anwenden', design: dsMerk.pruef.pruefung.design });
+          if (res) { toast('Design übernommen.', 'ok'); dsMerk.pruef = null; neu(); }
+        });
+        notiz(s6, 'Tipp: Viele Themes gibt es als Datei auf GitHub – öffne die .json- oder .yaml-Datei und nimm ihren Link. '
+          + 'Gefällt es dir nicht, wählst du einfach wieder eine Vorlage oder „Original“.');
+
+        // 7) Teilen (erst nach Prüfung)
+        const s7 = sektion(body, 'Design teilen');
+        absatz(s7, 'Mach aus deinem Design einen Code, den andere bei sich einfügen können. Vorher prüft Nova: '
+          + 'gut lesbar (Kontrast ab 4,5), nur Farben und Einstellungen, keine Links im Namen. Dein eigenes CSS '
+          + 'und dein Hintergrundbild bleiben privat.');
+        const tName = h('input', 'ds-eingabe'); tName.placeholder = 'Name des Designs (Pflicht)'; tName.maxLength = 40;
+        const tAutor = h('input', 'ds-eingabe'); tAutor.placeholder = 'Dein Name oder Spitzname (freiwillig)'; tAutor.maxLength = 40;
+        const tBeschr = h('input', 'ds-eingabe'); tBeschr.placeholder = 'Kurze Beschreibung (freiwillig)'; tBeschr.maxLength = 200;
+        tName.setAttribute('aria-label', 'Name des Designs');
+        tAutor.setAttribute('aria-label', 'Name des Erstellers');
+        tBeschr.setAttribute('aria-label', 'Beschreibung');
+        s7.append(tName, tAutor, tBeschr);
+        const tErg = h('div', 'ds-pruef');
+        const tZeile = h('div', 'ds-zeile');
+        knopf(tZeile, 'Prüfen & Code erzeugen', 'primary', 'sparkles', async () => {
+          const res = await post('/api/design', { aktion: 'teilen', name: tName.value, autor: tAutor.value, beschreibung: tBeschr.value });
+          tErg.replaceChildren();
+          if (!res || !res.pruefung) { toast((res && res.error) || 'Ging nicht.', 'error'); return; }
+          pruefAnzeige(tErg, res.pruefung, res.ok ? 'bereit zum Teilen' : 'noch nicht teilbar');
+          if (!res.ok) return;
+          const code = h('textarea', 'ds-text ds-code'); code.readOnly = true; code.rows = 3; code.value = res.code;
+          code.setAttribute('aria-label', 'Teilen-Code');
+          tErg.appendChild(code);
+          const z = h('div', 'ds-zeile');
+          knopf(z, 'Code kopieren', 'secondary', 'copy', async () => {
+            try { await navigator.clipboard.writeText(res.code); toast('Code kopiert.', 'ok'); } catch (_) { code.select(); toast('Markiert – mit Strg+C kopieren.', 'info'); }
+          });
+          tErg.appendChild(z);
+          if (res.datei) notiz(tErg, 'Auch als Datei gespeichert: ' + res.datei);
+          notiz(tErg, 'Teilen kannst du den Code z. B. in der Nova-Community – gepostet wird nichts von allein.');
+        });
+        s7.appendChild(tZeile);
+        s7.appendChild(tErg);
+
+        // 8) Meine Designs
+        const s8 = sektion(body, 'Meine Designs');
+        const mZeile = h('div', 'ds-zeile');
+        const mName = h('input', 'ds-eingabe'); mName.placeholder = 'Name für das aktuelle Design'; mName.maxLength = 40;
+        mName.setAttribute('aria-label', 'Name für das aktuelle Design');
+        mZeile.appendChild(mName);
+        knopf(mZeile, 'Sichern', 'secondary', 'star', async () => {
+          if (!mName.value.trim()) { mName.focus(); return; }
+          if (await aktion({ aktion: 'sichern', name: mName.value.trim() })) { toast('Gesichert.', 'ok'); neu(); }
+        });
+        s8.appendChild(mZeile);
+        const meine = r.meine || [];
+        if (!meine.length) notiz(s8, 'Noch keine eigenen Designs gesichert – so kannst du jederzeit zwischen deinen Looks wechseln.');
+        for (const d of meine) {
+          const z = h('div', 'ds-mein');
+          const info = h('div', 'ds-mein-info');
+          info.appendChild(h('b', '', d.name));
+          const f = d.farben || {};
+          farbFelder(info, [f.bg, f.surface, f.text, d.akzentfarbe]);
+          z.appendChild(info);
+          knopf(z, 'Anwenden', 'secondary', 'check', async () => {
+            if (await aktion({ aktion: 'meine_anwenden', name: d.name })) { toast('„' + d.name + '“ ist aktiv.', 'ok'); neu(); }
+          });
+          knopf(z, 'Löschen', 'secondary', 'trash', async () => {
+            const ok = await confirmDialog({ icon: 'trash', title: 'Design „' + d.name + '“ löschen?',
+              body: 'Es verschwindet aus „Meine Designs“. Dein aktuelles Aussehen bleibt, wie es ist.',
+              ok: 'Löschen', cancel: 'Behalten', cls: 'risk-moderate' });
+            if (ok && await aktion({ aktion: 'meine_loeschen', name: d.name, bestaetigt: true })) neu();
+          });
+          s8.appendChild(z);
+        }
+
+        // 9) Eigenes CSS
+        const s9 = dsKlappe(body, 'css', 'Eigenes CSS (für Fortgeschrittene)', false);
+        notiz(s9, 'Für alles, was oben fehlt. Nur Aussehen – keine Adressen oder Dateien von außen. Wird nie geteilt.');
+        const css = h('textarea', 'ds-text ds-css'); css.rows = 8; css.spellcheck = false; css.value = r.css || '';
+        css.setAttribute('aria-label', 'Eigenes CSS');
+        css.placeholder = '.bubble { border-radius: 4px; }';
+        s9.appendChild(css);
+        const cZ = h('div', 'ds-zeile');
+        knopf(cZ, 'CSS speichern', 'secondary', 'check', async () => {
+          const res = await aktion({ aktion: 'css', css: css.value });
+          if (res) { css.value = res.css || ''; toast('Eigenes CSS gespeichert.', 'ok'); }
+        });
+        s9.appendChild(cZ);
+
+        // 10) Zurücksetzen
+        const s10 = sektion(body, '');
+        knopf(s10, 'Design zurücksetzen', 'secondary', 'refresh', async () => {
+          const ok = await confirmDialog({ icon: 'refresh', title: 'Design zurücksetzen?',
+            body: 'Vorlage, eigene Farben, Schrift, Form und Calminium gehen zurück aufs Original. Hintergrundbild, '
+              + 'eigenes CSS und „Meine Designs“ bleiben.', ok: 'Zurücksetzen', cancel: 'Abbrechen', cls: 'risk-moderate' });
+          if (ok && await aktion({ aktion: 'zuruecksetzen', bestaetigt: true })) { toast('Design zurückgesetzt.', 'ok'); neu(); }
+        });
+      });
+    }
+    function designLive() { if (aktiv === 'design' && designRef) designRef(); }
 
     function renderWegwerfmail(body) {
       const s = sektion(body, 'Wegwerf-E-Mail');
@@ -4528,6 +4954,7 @@
       einstellungen: { icon: 'sliders', titel: 'Einstellungen', sub: 'Die wichtigsten Schalter direkt umstellen', render: renderEinstellungen },
       aktivitaet: { icon: 'activity', titel: 'Aktivität', sub: 'Verlauf dessen, was Nova tut – lokal', render: renderAktivitaet },
       farben: { icon: 'palette', titel: 'Nachrichten-Farben', sub: 'Blasenfarben & Chat-Hintergrund', render: renderFarben },
+      design: { icon: 'sparkles', titel: 'Design', sub: 'Alles am Aussehen – Farben, Glas, Themes, Teilen', render: renderDesign },
       wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
     };
 
@@ -4540,7 +4967,7 @@
     // daneben. Der Knopf im Kopf schaltet um; die Wahl merkt sich die App je Werkzeug. Schickt eine Seite etwas in
     // den Chat (oder wechselt man das Gespraech), rueckt sie neben den Chat - man sieht dann die Antwort.
     const SEITEN_STANDARD = new Set(['werkstatt', 'zugaenge', 'waechter', 'proben', 'musik', 'mitschnitt', 'einstellungen',
-      'aktivitaet', 'virenscan', 'webcrawler', 'adblocker', 'lernen', 'geraete', 'mail', 'entwicklerteam']);
+      'aktivitaet', 'virenscan', 'webcrawler', 'adblocker', 'lernen', 'geraete', 'mail', 'entwicklerteam', 'design']);
     const ansichtKnopf = byId('wz-ansicht');
     const zurueckKnopf = byId('wz-zurueck');
     const neuEl = byId('wz-neu');
@@ -4627,7 +5054,7 @@
       return false;
     }
     return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
-      webcrawlerLive, adblockerLive, lernenLive, geraeteLive, ansichtUmschalten, nebenChat, neueAntwort,
+      webcrawlerLive, adblockerLive, lernenLive, geraeteLive, designLive, ansichtUmschalten, nebenChat, neueAntwort,
       seite: () => !!aktiv && alsSeite };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
@@ -14747,6 +15174,7 @@
         break;
       case 'appearance':
         loadAppearance(true);
+        Werkzeug.designLive();   // offene Design-Seite nachführen, wenn Nova im Chat etwas ändert
         break;
       case 'ollama_pull':
         soOnPull(ev);

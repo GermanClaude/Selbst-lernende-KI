@@ -51,7 +51,8 @@ _PROTECTED_DIRS = {
     "dist", "build", "__pycache__",
 }
 _PROTECTED_FILES = {"config/settings.toml", "config/permissions.toml", "config/ueber_mich.json",
-                    "config/app-anpassung.json", "config/app-anpassung.css", "config/skills.json",
+                    "config/app-anpassung.json", "config/app-anpassung.css", "config/app-designs.json",
+                    "config/skills.json",
                     "config/geraete.json", "config/anruf_persona.txt",
                     "config/plugins.json"}
 # Nur anlegen, wenn sie fehlen - hier "erziehst" du deine KI.

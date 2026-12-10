@@ -171,6 +171,26 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Liste aus `workspace/mitschnitte/`, ansehen + kopieren, „Ordner öffnen“ nur per Klick; lesen nur Dateien
   `mitschnitt_*.md` aus diesem Ordner) und der Dateiname des laufenden/letzten Mitschnitts. „blank Ei Düsseldorf“
   bleibt bewusst offen. Test: `tests/test_vollseiten.py` (10).
+- **Design total individualisierbar (10.12.2026):** Neue Seite „Design“ (Werkzeug `design`, Standard-Seite,
+  Seitenleiste neben „Nachrichten-Farben“; `GET/POST /api/design` → `design_zustand`/`design_aktion` in
+  `controller_oberflaeche.py`). Inhalt: Hell/Dunkel + Stil, Vorlagen-Raster (neu: Fjord, Wald, Papier), jede der
+  zehn Grundfarben einzeln (`aussehen.FARB_VARS`, gespeichert als `farben`, Live-Vorschau beim Ziehen, Lesbarkeits-
+  Anzeige; Farben, die Text unter Kontrast 2 bringen, werden nicht gespeichert), Akzent + Sphäre, Schriftart
+  (`aussehen.SCHRIFTEN`, nur lokale Schriften), Größe/Ecken/Abstände/Gesicht, **Calminium** (ruhiger Glas-Modus:
+  `calminium` {deckkraft 0.2–0.95, unschaerfe 0–40}; durchscheinende, weichgezeichnete Flächen über einem
+  stillstehenden Verlauf aus Akzentfarben oder dem Hintergrundbild; Blasen ohne Weichzeichner; respektiert
+  `prefers-reduced-transparency`), **Themes aus dem Web** (`assistant/design.py`: Nova-Design-Code/JSON,
+  VS-Code-Theme inkl. JSONC/Alpha, Windows-Terminal-Schema, Base16/Tinted; Abruf nur https + `_netz_problem` auch
+  nach Weiterleitungen, max. 512 KB, GitHub-„blob“ → Rohdatei), **Teilen nach Prüfung** (`design.pruefen`: nur
+  erlaubte Werte, nie CSS/Bilder/Texte, Name/Beschreibung ohne Links/HTML, Text-Kontrast ≥ 4,5 zum Teilen bzw. ≥ 3
+  lokal → Teilen-Code `NOVA-DESIGN-1:` (zlib+base64) + Datei `workspace/designs/*.nova-design.json`; gepostet wird
+  nichts von allein), **Meine Designs** (`config/app-designs.json`, in `updater._PROTECTED_FILES`), eigenes CSS,
+  „Design zurücksetzen“ (Bild/CSS/Meine Designs bleiben). Ein reines Farbthema tauscht nur die Farben (Schrift,
+  Calminium bleiben); eigene gesicherte Designs stellen alles wieder her (`anwenden(komplett=True)`). Werkzeug
+  `app_anpassen`: neue Aktionen `design_import`/`design_teilen`, `setzen` kennt `farben` (einzeln mischend),
+  `schriftart`, `calminium` (+ `glas_deckkraft`/`glas_unschaerfe`, robust gedeutet). Offene Seite folgt Novas
+  Änderungen live (`Werkzeug.designLive`). Echte Fenster-Transparenz bis auf den Desktop (Windows-Mica) ist NICHT
+  gebaut – bräuchte einen Fenstertest auf dem echten Bildschirm. Test: `tests/test_design.py` (40).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

@@ -6,7 +6,7 @@ fremde Webseiten im Browser nicht ueber Umwege (DNS-Rebinding) Befehle schicken
 koennen. Der Server spricht nur mit der eigenen Oberflaeche:
   GET  /, /static/*      Oberflaeche
   GET  /api/events       Ereignisstrom (Server-Sent Events)
-  GET  /api/state, /api/history, /api/profile, /api/memory, /api/skills, /api/tutorial, /api/appearance, /custom.css,
+  GET  /api/state, /api/history, /api/profile, /api/memory, /api/skills, /api/tutorial, /api/appearance, /api/design, /custom.css,
        /api/setup, /api/feedback, /api/bewertungen, /api/ollama
   GET  /api/bild/<h|e|s>/<name>?t=   Bild anzeigen: h = hochgeladen (data/bilder/hochgeladen),
                                    e = erstellt (<Arbeitsordner>/bilder), s = Spielbericht
@@ -506,6 +506,8 @@ class AppServer:
                     return self._json(ctl.tutorial(ausfuehrlich=(query.get("detail") or [""])[0] == "1"))
                 if url.path == "/api/appearance":
                     return self._json(ctl.appearance())
+                if url.path == "/api/design":              # Design-Seite: alles am Aussehen
+                    return self._json(ctl.design_zustand())
                 if url.path == "/api/setup":
                     return self._json(ctl.setup_info())
                 if url.path == "/api/feedback":
@@ -885,6 +887,8 @@ class AppServer:
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/appearance":      # Farben-Panel: Nachrichten-Farben direkt setzen
                     return self._json(ctl.appearance_setzen(body))
+                if url.path == "/api/design":          # Design-Seite: Farben, Schrift, Calminium, Import, Teilen
+                    return self._json(ctl.design_aktion(body))
                 if url.path == "/api/appearance/hintergrund":   # Hintergrundbild setzen (Bild als data:-URL)
                     return self._json(ctl.hintergrundbild_setzen((body or {}).get("bild"),
                                                                  (body or {}).get("deckkraft", 0.35)))

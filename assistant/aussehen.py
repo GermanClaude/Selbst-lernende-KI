@@ -30,6 +30,24 @@ CHOICES = {
 }
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
 
+# Jede Grundfarbe der App einzeln (CSS-Variablen aus app.css). Reihenfolge = Reihenfolge auf der Design-Seite.
+FARB_VARS = ("bg", "bg-sidebar", "surface", "surface-2", "surface-3", "border", "border-strong",
+             "text", "text-2", "text-3")
+
+# Schriftarten - nur solche, die auf dem PC liegen (fremde Schriften aus dem Netz blockt das CSP ohnehin).
+SCHRIFTEN = {
+    "standard": ("Standard (Segoe UI)", ""),
+    "modern": ("Modern", "'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif"),
+    "technisch": ("Technisch (Bahnschrift)", "Bahnschrift, 'DIN Alternate', 'Arial Narrow', sans-serif"),
+    "serif": ("Mit Serifen (Georgia)", "Georgia, Cambria, 'Times New Roman', serif"),
+    "mono": ("Schreibmaschine (Monospace)", "ui-monospace, 'Cascadia Code', Consolas, monospace"),
+    "handschrift": ("Handschrift", "'Segoe Print', 'Ink Free', 'Comic Sans MS', cursive"),
+}
+
+# Calminium = ruhiger Glas-Modus: Flaechen werden durchscheinend und weichgezeichnet, darunter liegt ein
+# ruhiger Farbverlauf (oder dein Hintergrundbild). Deckkraft = wie viel von der Flaeche stehen bleibt.
+CALMINIUM_STANDARD = {"deckkraft": 0.62, "unschaerfe": 18}
+
 # Fertige Design-Vorlagen. Jede setzt ein paar CSS-Variablen der App (die die App-Oberflaeche
 # ueberall verwendet) sowie eine passende Akzent- und Sphaeren-Farbe. "schrift" (optional) stellt
 # die Schriftart um (z.B. Monospace fuer den Hacker-Look).
@@ -65,6 +83,24 @@ THEMES = {
         "vars": {"bg": "#fdf5f8", "bg-sidebar": "#fbeef3", "surface": "#ffffff", "surface-2": "#faf0f5",
                  "surface-3": "#f3e2ea", "border": "#f0d9e4", "border-strong": "#e6c2d3",
                  "text": "#3a2630", "text-2": "#6b4f5c", "text-3": "#9c7f8c"},
+    },
+    "fjord": {
+        "name": "Fjord (kuehles Blaugrau)", "akzent": "#88c0d0", "sphaere": "#81a1c1",
+        "vars": {"bg": "#242933", "bg-sidebar": "#1f232c", "surface": "#2b303b", "surface-2": "#323845",
+                 "surface-3": "#3b4252", "border": "#3b4252", "border-strong": "#4c566a",
+                 "text": "#eceff4", "text-2": "#c8ced9", "text-3": "#9aa3b5"},
+    },
+    "wald": {
+        "name": "Wald (ruhiges Dunkelgruen)", "akzent": "#7fbf7a", "sphaere": "#a3c77a",
+        "vars": {"bg": "#121a15", "bg-sidebar": "#0e1511", "surface": "#18221c", "surface-2": "#1f2b24",
+                 "surface-3": "#28372e", "border": "#26342b", "border-strong": "#37493d",
+                 "text": "#e4eee6", "text-2": "#b3c4b8", "text-3": "#8aa092"},
+    },
+    "papier": {
+        "name": "Papier (hell & ruhig)", "akzent": "#3b6ea8", "sphaere": "#3b6ea8",
+        "vars": {"bg": "#f4f1ea", "bg-sidebar": "#ece8de", "surface": "#fbfaf6", "surface-2": "#f0ece3",
+                 "surface-3": "#e5e0d4", "border": "#e0dacb", "border-strong": "#cec6b3",
+                 "text": "#2a2720", "text-2": "#585246", "text-3": "#7d7667"},
     },
     "sonne": {
         "name": "Sonne (warm & hell)", "akzent": "#e8690b", "sphaere": "#e8690b",
@@ -118,6 +154,25 @@ def validate(changes: dict) -> dict:
             if value not in CHOICES[key]:
                 raise ValueError(f"{key}: moeglich sind {', '.join(CHOICES[key])}")
             clean[key] = value
+        elif key == "farben":
+            if not isinstance(value, dict):
+                raise ValueError("farben bitte als Liste Name -> Hex-Farbe, z.B. {'bg': '#101217'}")
+            farben = {}
+            for name, farbe in value.items():
+                if name not in FARB_VARS:
+                    raise ValueError(f"Unbekannte Farbe '{name}'. Moeglich: {', '.join(FARB_VARS)}")
+                if farbe in (None, ""):
+                    continue
+                if not _HEX.match(str(farbe)):
+                    raise ValueError(f"{name} bitte als Hex-Farbe, z.B. #22c55e")
+                farben[name] = str(farbe).lower()
+            clean[key] = farben or None
+        elif key == "schriftart":
+            if value not in SCHRIFTEN:
+                raise ValueError(f"schriftart: moeglich sind {', '.join(SCHRIFTEN)}")
+            clean[key] = None if value == "standard" else value
+        elif key == "calminium":
+            clean[key] = calminium_werte(value)
         elif key == "begruessung":
             clean[key] = str(value)[:300]
         elif key == "beispiele":
@@ -126,6 +181,35 @@ def validate(changes: dict) -> dict:
         else:
             raise ValueError(f"Unbekannte Einstellung '{key}'")
     return clean
+
+
+def calminium_werte(value) -> dict | None:
+    """Calminium-Einstellung pruefen: aus (False/"aus") -> None, an (True/"an") -> Standard, sonst
+    {deckkraft 0.2..0.95, unschaerfe 0..40 px}."""
+    if value in (False, "aus", "off", 0):
+        return None
+    if value in (True, "an", "ein", "on", 1):
+        return dict(CALMINIUM_STANDARD)
+    if not isinstance(value, dict):
+        raise ValueError("calminium: an, aus oder {deckkraft 0.2-0.95, unschaerfe 0-40}")
+    try:
+        deck = float(value.get("deckkraft", CALMINIUM_STANDARD["deckkraft"]))
+        blur = int(round(float(value.get("unschaerfe", CALMINIUM_STANDARD["unschaerfe"]))))
+    except (TypeError, ValueError):
+        raise ValueError("calminium: deckkraft und unschaerfe bitte als Zahlen") from None
+    return {"deckkraft": round(min(0.95, max(0.2, deck)), 2), "unschaerfe": min(40, max(0, blur))}
+
+
+def farben_mischen(root: Path, aenderungen: dict) -> dict:
+    """Einzelne Grundfarben aendern ("" = diese zuruecksetzen) - die uebrigen eigenen Farben bleiben."""
+    alt = load(root).get("farben")
+    neu = dict(alt) if isinstance(alt, dict) else {}
+    for k, v in (aenderungen or {}).items():
+        if v in (None, ""):
+            neu.pop(k, None)
+        else:
+            neu[k] = v
+    return neu
 
 
 def save(root: Path, changes: dict) -> dict:
@@ -138,6 +222,12 @@ def save(root: Path, changes: dict) -> dict:
     _dir(root).mkdir(parents=True, exist_ok=True)
     (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
     return current
+
+
+def schreiben(root: Path, data: dict) -> None:
+    """Die ganzen Einstellungen auf einmal schreiben (fuer Designs, die alles auf einmal ersetzen)."""
+    _dir(root).mkdir(parents=True, exist_ok=True)
+    (_dir(root) / JSON_FILE).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def clean_css(text: str) -> str:
@@ -173,10 +263,11 @@ def set_thema(root: Path, name: str) -> dict:
     name = str(name or "").strip().lower()
     current = load(root)
     if name in _THEMA_AUS:
-        for key in ("thema", "akzentfarbe", "sphaere_farbe"):
+        for key in ("thema", "akzentfarbe", "sphaere_farbe", "farben"):
             current.pop(key, None)
     elif name in THEMES:
         th = THEMES[name]
+        current.pop("farben", None)   # eigene Grundfarben wuerden die Vorlage sonst verdecken
         current["thema"] = name
         current["akzentfarbe"] = th["akzent"]
         current["sphaere_farbe"] = th["sphaere"]
@@ -316,11 +407,75 @@ def _blasen_css(root: Path) -> str:
     return "".join(regeln)
 
 
+# -- Eigene Grundfarben, Schriftart, Calminium -----------------------------------------
+def _farben_css(data: dict) -> str:
+    """Selbst gewaehlte Grundfarben - gleiche Regeln wie eine Vorlage, kommen aber danach (gewinnen)."""
+    farben = data.get("farben")
+    if not isinstance(farben, dict):
+        return ""
+    paare = [f"--{k}:{v}" for k, v in farben.items() if k in FARB_VARS and isinstance(v, str) and _HEX.match(v)]
+    if not paare:
+        return ""
+    block = ";".join(paare)
+    # --input-bg/--code-bg folgen den Flaechen, sonst blieben Eingabefelder im alten Ton stehen
+    if "surface" in farben and _HEX.match(str(farben["surface"])):
+        block += f";--input-bg:{farben['surface']}"
+    if "surface-2" in farben and _HEX.match(str(farben["surface-2"])):
+        block += f";--code-bg:{farben['surface-2']}"
+    return (f':root,:root[data-theme="light"],:root[data-theme="dark"]{{{block}}}'
+            f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{block}}}}}')
+
+
+def _schrift_css(data: dict) -> str:
+    eintrag = SCHRIFTEN.get(str(data.get("schriftart") or ""))
+    if not eintrag or not eintrag[1]:
+        return ""
+    return f":root{{--font:{eintrag[1]}}}body{{font-family:{eintrag[1]} !important}}"
+
+
+def _calminium_css(data: dict) -> str:
+    werte = data.get("calminium")
+    if not isinstance(werte, dict):
+        return ""
+    try:
+        werte = calminium_werte(werte) or CALMINIUM_STANDARD
+    except ValueError:
+        werte = CALMINIUM_STANDARD
+    prozent = int(round(werte["deckkraft"] * 100))
+    blur = werte["unschaerfe"]
+    glas = (f"background-color:color-mix(in srgb,var(--surface) {prozent}%,transparent) !important;"
+            f"backdrop-filter:blur({blur}px) saturate(1.35);-webkit-backdrop-filter:blur({blur}px) saturate(1.35)")
+    leiste = (f"background-color:color-mix(in srgb,var(--bg-sidebar) {prozent}%,transparent) !important;"
+              f"backdrop-filter:blur({blur}px) saturate(1.35);-webkit-backdrop-filter:blur({blur}px) saturate(1.35)")
+    teile = [
+        ":root{--calminium:1}",
+        # Ruhiger Verlauf aus Akzent- und Sphaerenfarbe - steht still (keine Animation, schont den PC)
+        "body{background-color:var(--bg) !important;background-image:"
+        "radial-gradient(70vmax 70vmax at 12% 8%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 62%),"
+        "radial-gradient(60vmax 60vmax at 88% 92%,color-mix(in srgb,var(--grad-b) 28%,transparent),transparent 60%),"
+        "radial-gradient(45vmax 45vmax at 78% 18%,color-mix(in srgb,var(--orb-a) 20%,transparent),transparent 58%)"
+        " !important;background-attachment:fixed !important}",
+        "#app,.app,.main,.chat-scroll,#messages,.composer-wrap{background:transparent !important}",
+        f".sidebar{{{leiste}}}",
+        f".topbar,.werkzeug,.composer{{{glas}}}",
+        # Blasen nur durchscheinend, ohne Weichzeichner - bei vielen Nachrichten waere das zu teuer
+        f".msg.ai .bubble{{background-color:color-mix(in srgb,var(--surface) {min(100, prozent + 12)}%,transparent) !important}}",
+        ".topbar{border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}",
+        "@media (prefers-reduced-transparency: reduce){.sidebar,.topbar,.werkzeug,.composer"
+        "{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}",
+    ]
+    return "".join(teile)
+
+
 def generated_css(root: Path) -> str:
-    """Von Nova erzeugtes CSS (Design-Vorlage + Hintergrundbild + Nachrichten-Farben). Kommt VOR dem
-    eigenen CSS des Nutzers, damit sein handgeschriebenes CSS gewinnt."""
-    thema = str(load(root).get("thema") or "")
-    return "\n".join(t for t in (_thema_css(thema), _hintergrund_css(root), _blasen_css(root)) if t)
+    """Von Nova erzeugtes CSS (Vorlage, eigene Farben, Schrift, Calminium, Hintergrundbild, Nachrichten-
+    Farben - in dieser Reihenfolge, das Spaetere gewinnt). Kommt VOR dem eigenen CSS des Nutzers, damit
+    sein handgeschriebenes CSS gewinnt."""
+    data = load(root)
+    thema = str(data.get("thema") or "")
+    teile = (_thema_css(thema), _farben_css(data), _schrift_css(data), _calminium_css(data),
+             _hintergrund_css(root), _blasen_css(root))
+    return "\n".join(t for t in teile if t)
 
 
 def describe(root: Path) -> str:
@@ -331,7 +486,12 @@ def describe(root: Path) -> str:
         parts.append(f"Design-Vorlage: {THEMES[data['thema']]['name']}")
     if isinstance(data.get("hintergrund"), dict):
         parts.append("Hintergrundbild: gesetzt")
-    parts += [f"{k} = {v}" for k, v in data.items() if k not in ("thema", "hintergrund")]
+    if isinstance(data.get("calminium"), dict):
+        c = data["calminium"]
+        parts.append(f"Calminium (Glas-Modus): an - Deckkraft {c.get('deckkraft')}, Unschaerfe {c.get('unschaerfe')} px")
+    if isinstance(data.get("farben"), dict):
+        parts.append("eigene Grundfarben: " + ", ".join(f"{k} {v}" for k, v in data["farben"].items()))
+    parts += [f"{k} = {v}" for k, v in data.items() if k not in ("thema", "hintergrund", "calminium", "farben")]
     if not parts:
         parts.append("(keine Einstellungen - Original-Aussehen)")
     parts.append(f"eigenes CSS: {len(custom)} Zeichen" if custom else "eigenes CSS: keins")

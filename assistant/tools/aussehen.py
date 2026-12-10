@@ -14,8 +14,8 @@ class AppAnpassenTool(Tool):
         "Passt das Aussehen der App an die Wuensche deines Menschen an - Aenderungen erscheinen "
         "sofort im App-Fenster. Alles bleibt bei Updates erhalten (ein Update aendert das Design nie). "
         "aktion: 'anzeigen' (aktuellen Stand zeigen), 'vorlage' (fertige Design-Vorlage - vorlage: "
-        "hacker | mitternacht | dracula | retro | pastell | sonne, oder 'aus' = wieder Standard; "
-        "setzt den ganzen Look inkl. Farben um), 'hintergrund' (ein Hintergrundbild setzen - "
+        "hacker | mitternacht | dracula | retro | fjord | wald | papier | pastell | sonne, oder 'aus' = wieder "
+        "Standard; setzt den ganzen Look inkl. Farben um), 'hintergrund' (ein Hintergrundbild setzen - "
         "datei = Pfad zu einem Bild PNG/JPG/WebP/GIF, z.B. ein selbst erzeugtes Bild aus bilder/; "
         "deckkraft 0..0.9 = wie stark das Bild abgedunkelt wird, damit Text lesbar bleibt), "
         "'hintergrund_aus' (Hintergrundbild entfernen), 'setzen' (einfache Einstellungen: akzentfarbe "
@@ -24,7 +24,16 @@ class AppAnpassenTool(Tool):
         "avatar sphaere|buchstabe (dein Gesicht in der App), sphaere_farbe als Hex, bewegung "
         "ruhig|normal|lebhaft, stil cockpit|neon|einfach|klassisch = der ganze Stil der App: cockpit = "
         "serioes mit Systemstatus, neon = dunkel/cool mit Leuchten, einfach = ganz reduziert, klassisch = "
-        "Chat-Blasen), 'css_ersetzen' / 'css_anhaengen' (eigenes CSS fuer alles, was die "
+        "Chat-Blasen, farben = einzelne Grundfarben als Objekt Name -> Hex (bg, bg-sidebar, surface, "
+        "surface-2, surface-3, border, border-strong, text, text-2, text-3), schriftart standard|modern|"
+        "technisch|serif|mono|handschrift, calminium an|aus = ruhiger Glas-Modus (durchscheinende, "
+        "weichgezeichnete Flaechen ueber einem ruhigen Farbverlauf oder dem Hintergrundbild; glas_deckkraft "
+        "0.2-0.95, glas_unschaerfe 0-40 px)), 'design_import' (quelle = ein Nova-Design-Code, ein Theme als "
+        "Text oder eine https-Adresse zu einer Theme-Datei: VS-Code-Theme, Windows-Terminal-Schema, Base16; "
+        "wird erst auf Lesbarkeit geprueft, dann uebernommen - nur Farben/Werte, nie CSS), 'design_teilen' "
+        "(name, optional autor/beschreibung: prueft das aktuelle Design streng und gibt einen Teilen-Code "
+        "'NOVA-DESIGN-1:...', den andere bei sich einfuegen koennen), 'css_ersetzen' / 'css_anhaengen' "
+        "(eigenes CSS fuer alles, was die "
         "Vorlagen nicht abdecken; die App nutzt CSS-Variablen wie --accent, --bg, --surface, --text, "
         "--radius, --font-scale), 'zuruecksetzen' (Original-Aussehen, loescht auch Hintergrundbild). "
         "Leerer Wert bei 'setzen' = diese Einstellung zuruecksetzen."
@@ -33,7 +42,8 @@ class AppAnpassenTool(Tool):
         "type": "object",
         "properties": {
             "aktion": {"type": "string", "enum": ["anzeigen", "vorlage", "hintergrund", "hintergrund_aus",
-                                                  "setzen", "css_ersetzen", "css_anhaengen", "zuruecksetzen"]},
+                                                  "setzen", "design_import", "design_teilen",
+                                                  "css_ersetzen", "css_anhaengen", "zuruecksetzen"]},
             "vorlage": {"type": "string"},
             "datei": {"type": "string"},
             "deckkraft": {"type": "number"},
@@ -47,17 +57,51 @@ class AppAnpassenTool(Tool):
             "sphaere_farbe": {"type": "string"},
             "bewegung": {"type": "string"},
             "stil": {"type": "string", "enum": ["cockpit", "neon", "einfach", "klassisch"]},
+            "farben": {"type": "object", "additionalProperties": {"type": "string"}},
+            "schriftart": {"type": "string", "enum": ["standard", "modern", "technisch", "serif", "mono",
+                                                      "handschrift"]},
+            "calminium": {"type": "string", "enum": ["an", "aus"]},
+            "glas_deckkraft": {"type": "number"},
+            "glas_unschaerfe": {"type": "number"},
+            "quelle": {"type": "string"},
+            "name": {"type": "string"},
+            "autor": {"type": "string"},
+            "beschreibung": {"type": "string"},
             "css": {"type": "string"},
         },
         "required": ["aktion"],
     }
 
     def run(self, ctx: ToolContext, aktion: str, css: str = "", vorlage: str = "", datei: str = "",
-            deckkraft: float = 0.35, **settings) -> str:
+            deckkraft: float = 0.35, quelle: str = "", name: str = "", autor: str = "",
+            beschreibung: str = "", glas_deckkraft: float | None = None, glas_unschaerfe: float | None = None,
+            **settings) -> str:
         root = Path(ctx.extra.get("app_root") or ctx.permissions.app_root or ".")
         if aktion == "anzeigen":
             return aussehen.describe(root)
+        if aktion == "design_teilen":   # liest nur und erzeugt einen Code - aendert nichts
+            from .. import design
+
+            erg = design.teilen(root, name, autor, beschreibung)
+            if not erg["ok"]:
+                return "Nicht teilbar: " + " ".join(erg["pruefung"]["fehler"])
+            hinweise = erg["pruefung"]["hinweise"]
+            return ("Geprueft und bereit zum Teilen. Dieser Code enthaelt nur Farben und Einstellungen:\n"
+                    + erg["code"] + ("\nHinweise: " + " ".join(hinweise) if hinweise else ""))
         ctx.permissions.require(Risk.MODERATE, f"Aussehen der App aendern ({aktion})")
+        if "calminium" in settings or glas_deckkraft is not None or glas_unschaerfe is not None:
+            settings["calminium"] = self._calminium(root, settings.get("calminium", "an"), glas_deckkraft,
+                                                    glas_unschaerfe)
+        if aktion == "design_import":
+            fehler = self._import(root, quelle)
+            if fehler.startswith("Nicht"):
+                return fehler
+            notify = ctx.extra.get("on_appearance")
+            if notify:
+                notify()
+            return fehler + "\n" + aussehen.describe(root)
+        if isinstance(settings.get("farben"), dict):
+            settings["farben"] = aussehen.farben_mischen(root, settings["farben"])
         if aktion == "setzen":
             if not settings:
                 return "Nichts angegeben - z.B. akzentfarbe='#22c55e' oder schriftgroesse=115."
@@ -87,6 +131,46 @@ class AppAnpassenTool(Tool):
             notify()
             return "Erledigt - das App-Fenster zeigt es schon an.\n" + aussehen.describe(root)
         return "Gespeichert - sichtbar beim naechsten Start der App.\n" + aussehen.describe(root)
+
+    @staticmethod
+    def _calminium(root: Path, wert, deckkraft, unschaerfe):
+        """Calminium-Wunsch des Modells robust deuten: "an"/"aus", eine Zahl (= Deckkraft), ein Objekt,
+        oder nur glas_deckkraft/glas_unschaerfe (= an). Nicht genannte Werte bleiben wie bisher."""
+        if isinstance(wert, dict):
+            deckkraft = wert.get("deckkraft", deckkraft)
+            unschaerfe = wert.get("unschaerfe", unschaerfe)
+            wert = "an"
+        text = str(wert).strip().lower()
+        if text in ("aus", "false", "0", "off", "nein", ""):
+            return False
+        try:
+            zahl = float(text.rstrip("%"))
+            if deckkraft is None:
+                deckkraft = zahl / 100 if zahl > 1 else zahl
+        except ValueError:
+            pass
+        bisher = aussehen.load(root).get("calminium")
+        basis = bisher if isinstance(bisher, dict) else aussehen.CALMINIUM_STANDARD
+        return {"deckkraft": basis.get("deckkraft", 0.62) if deckkraft is None else deckkraft,
+                "unschaerfe": basis.get("unschaerfe", 18) if unschaerfe is None else unschaerfe}
+
+    @staticmethod
+    def _import(root: Path, quelle: str) -> str:
+        """Design aus Code/Text/Adresse pruefen und uebernehmen -> Ergebnis-Text ("Nicht ..." = Fehler)."""
+        from .. import design
+
+        quelle = str(quelle or "").strip()
+        try:
+            if quelle.lower().startswith(("https://", "http://")):
+                neu, art, _ = design.aus_dem_web(quelle)
+            else:
+                neu, art = design.umwandeln(quelle)
+            erg = design.anwenden(root, neu)
+        except ValueError as exc:
+            return f"Nicht uebernommen: {exc}"
+        hinweise = erg["hinweise"]
+        return (f"{art} '{erg['design'].get('name', 'ohne Namen')}' geprueft und uebernommen."
+                + (" Hinweise: " + " ".join(hinweise) if hinweise else ""))
 
     def _set_hintergrund(self, ctx: ToolContext, root: Path, datei: str, deckkraft: float) -> str:
         """Liest das Bild und setzt es als Hintergrund. Gibt "" zurueck (ok) oder eine Fehlermeldung."""
