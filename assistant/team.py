@@ -267,8 +267,10 @@ def entwickler_aufteilungs_prompt(task: str, mitglieder: list[str], rollen: list
         "Teilaufgabe auf eine andere derselben Phase warten: phase 1 = planen/entwerfen (z.B. planner, "
         "architect); phase 2 = umsetzen (bekommt die Ergebnisse aus Phase 1 automatisch mit; fuer das eigentliche "
         "Schreiben 'rolle' leer lassen oder eine passende Fach-Rolle); phase 3 = pruefen (Code-/Sicherheits-/"
-        "Sprach-Pruefer, Tests - bekommt alles davor). Kleine Aufgaben brauchen nicht alle Phasen. Passe "
-        "Sprach-Spezialisten an die Technik an (z.B. python-reviewer bei Python).\n\n"
+        "Sprach-Pruefer, Tests - bekommt alles davor). Soll etwas gebaut, geschrieben oder geaendert werden, "
+        "gibt es IMMER mindestens eine Umsetzungs-Teilaufgabe in phase 2 - Planer liefern keinen fertigen Code, "
+        "Pruefer pruefen nur, was in phase 2 entstanden ist. Reine Pruef- oder Beratungsaufgaben brauchen keine "
+        "Umsetzung. Passe Sprach-Spezialisten an die Technik an (z.B. python-reviewer bei Python).\n\n"
         f"Verfuegbare Gehirne:\n{liste}\n\n"
         f"Rollen-Katalog (name: wofuer):\n{ecc.katalog_text(rollen)}\n\n"
         f"Aufgabe:\n{task}\n\n"
@@ -353,8 +355,30 @@ def _melde(on_event: Callable[[str], None] | None, text: str) -> None:
         pass
 
 
+def _schritt(on_schritt: Callable[[dict], None] | None, daten: dict) -> None:
+    """Strukturierte Fortschritts-Meldung (fuer den Reiter 'Entwickler-Team'); Fehler der Anzeige stoppen nichts."""
+    if on_schritt is None:
+        return
+    try:
+        on_schritt(daten)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _nutzung(on_nutzung, prov) -> None:
+    """Verbrauch eines Team-Gehirns melden (zaehlt zur Sitzung, damit die Kosten-Anzeige stimmt)."""
+    if on_nutzung is None:
+        return
+    try:
+        u = getattr(prov, "usage", None)
+        if u is not None:
+            on_nutzung(u)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False, rollen=None,
-                   max_teile: int | None = None):
+                   max_teile: int | None = None, on_nutzung=None):
     """Baut einen Aufteiler, der den Lead (aktives Gehirn) nach den Teilaufgaben fragt."""
 
     def split(task: str, mitglieder: list[str]) -> list[Teilaufgabe]:
@@ -366,12 +390,15 @@ def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False, 
         else:
             prompt = aufteilungs_prompt(task, mitglieder, mit_art=mit_art)
         lead = factory(config, prompt, registry, tool_ctx, client=None)
-        roh = lead.respond(
-            "Zerlege die Aufgabe jetzt wie beschrieben und antworte nur mit dem JSON-Array.",
-            max_tool_rounds=1,
-            announce_limit=False,
-            allow_tools=False,
-        )
+        try:
+            roh = lead.respond(
+                "Zerlege die Aufgabe jetzt wie beschrieben und antworte nur mit dem JSON-Array.",
+                max_tool_rounds=1,
+                announce_limit=False,
+                allow_tools=False,
+            )
+        finally:
+            _nutzung(on_nutzung, lead)
         roh = roh or getattr(lead, "last_text", "") or ""
         namen = {r.name for r in rollen} if rollen else None
         return plan_aus_json(roh, mitglieder, rollen_namen=namen, max_teile=max_teile)
@@ -382,8 +409,9 @@ def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False, 
 def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provider_factory,
                          agent_runden: int, cancel_event=None, wait_fn=None,
                          allow_tools: bool = False, mit_werkzeugen: bool = False, rolle=None,
-                         kontext: str = "") -> Teilergebnis:
+                         kontext: str = "", on_nutzung=None) -> Teilergebnis:
     start = time.monotonic()
+    prov = None
     try:
         from .providers import build_provider
 
@@ -411,6 +439,8 @@ def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provi
         return Teilergebnis(nr=aufgabe.nr, gehirn=aufgabe.gehirn, auftrag=aufgabe.auftrag,
                            fehler=f"{type(exc).__name__}: {exc}", sekunden=time.monotonic() - start,
                            art=aufgabe.art, rolle=aufgabe.rolle, phase=aufgabe.phase)
+    finally:
+        _nutzung(on_nutzung, prov)
 
 
 MAX_KONTEXT = 40_000   # Zeichen aus den vorigen Phasen, die eine spaetere Phase mitbekommt
@@ -443,17 +473,41 @@ def _mitglieder_registry(registry, werkzeug_modus: str):
     return registry
 
 
+def umsetzung_ergaenzen(teilaufgaben: list[Teilaufgabe], task: str, mitglieder: list[str],
+                        max_teile: int | None) -> list[Teilaufgabe]:
+    """Sicherheitsnetz fuers Entwickler-Team: Plant der Lead (Phase 1) und laesst pruefen (Phase 3), vergisst
+    aber das Umsetzen (Phase 2), pruefen die Pruefer etwas, das es nicht gibt. Dann kommt eine Umsetzungs-
+    Teilaufgabe dazu; passt sie nicht mehr unter die Grenze, faellt eine aus der groessten Phase weg."""
+    phasen = {a.phase for a in teilaufgaben}
+    if not (1 in phasen and 3 in phasen) or 2 in phasen or not mitglieder:
+        return teilaufgaben
+    aus = list(teilaufgaben)
+    if max_teile and len(aus) >= max_teile:
+        zaehl = {p: sum(1 for a in aus if a.phase == p) for p in (1, 3)}
+        weg_phase = 3 if zaehl[3] > zaehl[1] else 1
+        weg = max((a for a in aus if a.phase == weg_phase), key=lambda a: a.nr)
+        aus.remove(weg)
+    nr = max((a.nr for a in aus), default=0) + 1
+    aus.append(Teilaufgabe(nr=nr, gehirn=mitglieder[0], phase=2, art="code",
+                           auftrag=("Setze die Aufgabe nach dem Plan aus Phase 1 vollstaendig um (fertiger Code bzw. "
+                                    f"fertiges Ergebnis, nicht nur Skizzen):\n{task}")))
+    return sorted(aus, key=lambda a: (a.phase, a.nr))
+
+
 def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[str] | None = None,
                     splitter=None, provider_factory=None, agent_runden: int = STANDARD_RUNDEN,
                     max_parallel: int = MAX_PARALLEL, cancel_event=None, wait_fn=None,
                     routing: bool = False, werkzeug_modus: str = "aus",
                     on_event: Callable[[str], None] | None = None, rollen: list | None = None,
-                    max_teilaufgaben: int | None = None) -> TeamLauf:
+                    max_teilaufgaben: int | None = None,
+                    on_schritt: Callable[[dict], None] | None = None, on_nutzung=None) -> TeamLauf:
     """Fuehrt das Team aus: aufteilen (Lead), ggf. Routing aufs staerkste Gehirn, parallel (oder bei
     vollen Werkzeugen nacheinander) bearbeiten, zusammenfuehren.
 
     splitter/provider_factory sind fuer Tests einspeisbar. Ein Fehler eines einzelnen Gehirns wird
-    aufgefangen und als Teil des Berichts ausgewiesen."""
+    aufgefangen und als Teil des Berichts ausgewiesen. on_schritt bekommt strukturierte Meldungen
+    (art = aufteilen / plan / phase / start / fertig) fuer eine Live-Anzeige; on_nutzung(usage) bekommt den
+    Verbrauch jedes beteiligten Gehirns (Lead + Mitglieder), damit er zur Sitzung zaehlt."""
     task = (task or "").strip()
     if not task:
         return TeamLauf(task=task, mitglieder=[], hinweis="Keine Aufgabe angegeben.")
@@ -482,9 +536,10 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
     max_teile = max(1, min(int(max_teilaufgaben or 8), 60)) if rollen else None
 
     # 1) Aufteilen (Lead). Bei leerer/kaputter Aufteilung: Gleichverteilung (Entwickler-Team: Kern-Rollen).
+    _schritt(on_schritt, {"art": "aufteilen", "mitglieder": list(mitglieder)})
     if splitter is None:
         splitter = _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=routing,
-                                  rollen=rollen or None, max_teile=max_teile)
+                                  rollen=rollen or None, max_teile=max_teile, on_nutzung=on_nutzung)
     try:
         teilaufgaben = list(splitter(task, mitglieder) or [])
     except Exception:  # noqa: BLE001
@@ -503,6 +558,8 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
         teilaufgaben = gleichverteilung(task, mitglieder)
         zusatz = "(Aufteilung automatisch: jedes Gehirn bearbeitet die ganze Aufgabe.)"
         lauf.hinweis = (lauf.hinweis + " " + zusatz).strip() if lauf.hinweis else zusatz
+    if rollen:
+        teilaufgaben = umsetzung_ergaenzen(teilaufgaben, task, mitglieder, max_teile)
     if rollen:   # Art aus der Rolle, wenn der Lead keine angegeben hat (fuers Routing)
         teilaufgaben = [Teilaufgabe(nr=a.nr, gehirn=a.gehirn, auftrag=a.auftrag, rolle=a.rolle, phase=a.phase,
                                     art=(rollen_nach_name[a.rolle].art if a.art == "allgemein" and a.rolle
@@ -512,6 +569,9 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
     if routing:
         teilaufgaben = route(teilaufgaben, mitglieder)
     lauf.teilaufgaben = teilaufgaben
+    _schritt(on_schritt, {"art": "plan", "hinweis": lauf.hinweis, "teilaufgaben": [
+        {"nr": a.nr, "gehirn": a.gehirn, "rolle": a.rolle, "phase": a.phase, "art": a.art, "auftrag": a.auftrag}
+        for a in teilaufgaben]})
 
     # 3) Werkzeuge der Mitglieder + Parallelitaet festlegen.
     m_registry = _mitglieder_registry(registry, modus)
@@ -524,15 +584,19 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
                      f"{rollen_text} (Werkzeuge: {modus}{', Routing' if routing else ''}).")
 
     def arbeit(a: Teilaufgabe, kontext: str = "") -> Teilergebnis:
+        _schritt(on_schritt, {"art": "start", "nr": a.nr})
         rolle = rollen_nach_name.get(a.rolle)
         reg = lese_registry if (rolle is not None and rolle.nur_lesen) else m_registry
         return _fuehre_mitglied_aus(config, reg, tool_ctx, a, provider_factory, agent_runden,
                                     cancel_event, wait_fn, allow_tools=allow_tools,
-                                    mit_werkzeugen=mit_werkzeugen, rolle=rolle, kontext=kontext)
+                                    mit_werkzeugen=mit_werkzeugen, rolle=rolle, kontext=kontext,
+                                    on_nutzung=on_nutzung)
 
     def melde_fertig(erg: Teilergebnis) -> None:
         wer = gehirn_label(erg.gehirn) + (f" ({erg.rolle})" if erg.rolle else "")
         _melde(on_event, f"[{erg.nr}] {wer} {'Fehler' if erg.fehler else 'fertig'} ({erg.sekunden:.1f}s).")
+        _schritt(on_schritt, {"art": "fertig", "nr": erg.nr, "sekunden": round(erg.sekunden, 1),
+                              "fehler": erg.fehler, "text": erg.text})
 
     def runde(aufgaben: list[Teilaufgabe], kontext: str = "") -> list[Teilergebnis]:
         aus: list[Teilergebnis] = []
@@ -559,6 +623,7 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
         if cancel_event is not None and cancel_event.is_set():
             break
         aufgaben = [a for a in teilaufgaben if a.phase == p]
+        _schritt(on_schritt, {"art": "phase", "phase": p, "anzahl": len(aufgaben)})
         if ergebnisse:
             _melde(on_event, f"Phase {p}: {len(aufgaben)} Teilaufgabe(n) mit den Ergebnissen davor.")
         ergebnisse += runde(aufgaben, vorige_kontext(ergebnisse) if ergebnisse else "")

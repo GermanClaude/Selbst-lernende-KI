@@ -32,7 +32,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   planner (Spezifikation) -> Umsetzung hielt sich nachweislich an die Spezifikation -> python-reviewer rechnete
   alle Tests nach und fand einen echten MEDIUM-Fehler (Laufzeit-Versprechen vs. Code); 176 s gesamt. Erster Lauf
   (zwei Phasen) zeigte: Umsetzer in derselben Phase wie der Planer bekommt den Plan nicht -> drei Phasen.
-  Entwurf + Abweichungen: `docs/ECC-DEVELOPER-MODE-ENTWURF.md`. Offen: eigener UI-Reiter. Test: `tests/test_ecc.py` (15).
+  Entwurf + Abweichungen: `docs/ECC-DEVELOPER-MODE-ENTWURF.md`. Test: `tests/test_ecc.py` (17).
+- **Reiter „Entwickler-Team“ (10.12.2026, Owner: „Ja, Reiter bauen“):** Seitenleiste → Modi; `assistant/entwicklerteam.py`
+  (Klasse `EntwicklerTeam`, im Controller `_entwicklerteam()`, Routen GET/POST `/api/entwicklerteam`, Ereignis
+  `entwicklerteam`). Rollen laden (Klick = Zustimmung, Fortschritt live), Aufgabe + Teamgröße (1–60) + was das Team
+  darf (nur denken / lesen / selbst umsetzen), optional eigene Rollen-Auswahl im durchsuchbaren Katalog, Live-Ansicht
+  je Phase mit Karten (wartet/arbeitet/fertig, Gehirn, Zeit, Ergebnis als Markdown), Stoppen, „An Nova übergeben“
+  (`send` mit kurzer Anzeige + vollem Bericht als KI-Text → Nova führt zusammen), „Bericht kopieren“; jeder fertige
+  Lauf landet als Markdown in `<Arbeitsordner>/Entwickler-Team/`. Entwurf, Auswahl und offene Ergebnisse überleben
+  ein Neuzeichnen (`etMerk`). Ereignisse während des Laufs ohne Texte (klein), jeder Text einzeln mit `teil`.
+  `team.team_ausfuehren(on_schritt=…)` liefert dafür strukturierte Schritte (aufteilen/plan/phase/start/fertig).
+  **Sicherheitsnetz** `team.umsetzung_ergaenzen`: plant der Lead Phase 1 + 3 ohne Phase 2 (echter Lauf: Planer +
+  Prüfer, kein Umsetzer), kommt eine Umsetzungs-Aufgabe dazu (Grenze bleibt). **Kosten:** Lead und Mitglieder
+  melden ihren Verbrauch über `on_nutzung` → `Brain.nutzung_dazu` (tool_ctx `nutzung_dazu`) – gilt auch fürs
+  KI-Team im Chat, vorher zählte die Kosten-Karte Team-Anfragen gar nicht. Echt geprüft in einer Testkopie
+  (eigener Datenordner, Premium nur dort simuliert): 3 Phasen in 34 s, Übergabe → Nova führte zusammen und
+  arbeitete den Prüfer-Hinweis ein; Kosten-Karte nach Lauf 10.572 Token statt 0. Test: `tests/test_entwicklerteam.py`.
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

@@ -198,8 +198,8 @@ def test_rueckfall_ohne_plan_nimmt_kernrollen_und_grenze():
     lauf = team.team_ausfuehren(None, None, None, "Baue X", mitglieder=["claude", "deepseek"],
                                 splitter=lambda t, m: [], provider_factory=_fabrik(prompts, auftraege),
                                 rollen=_rollen(), max_teilaufgaben=8)
-    assert [(a.rolle, a.phase) for a in lauf.teilaufgaben] == [("planner", 1), ("security-reviewer", 3)]
-    assert [a.gehirn for a in lauf.teilaufgaben] == ["claude", "deepseek"]
+    assert [(a.rolle, a.phase) for a in lauf.teilaufgaben] == [("planner", 1), ("", 2), ("security-reviewer", 3)]
+    assert [a.gehirn for a in lauf.teilaufgaben] == ["claude", "claude", "deepseek"]   # Umsetzung: erstes Gehirn
     assert "automatisch zusammengestellt" in lauf.hinweis
     viele = [team.Teilaufgabe(i, "claude", f"T{i}", rolle="planner") for i in range(1, 80)]
     lauf = team.team_ausfuehren(None, None, None, "Gross", mitglieder=["claude"], splitter=lambda t, m: viele,
@@ -270,3 +270,28 @@ def test_premium_max_nennt_das_entwickler_team():
 
     assert any("Entwickler-Team" in f for f in premium.FUNKTIONEN["max"])
     assert any("Entwickler-Team" in f for f in premium.FUNKTIONEN["allrounder"])
+
+
+def test_vergessene_umsetzung_wird_ergaenzt():
+    T = team.Teilaufgabe
+    plan = [T(1, "claude", "Plane", rolle="planner"), T(2, "deepseek", "Pruefe", rolle="python-reviewer", phase=3)]
+    neu = team.umsetzung_ergaenzen(plan, "Baue X", ["deepseek", "claude"], 8)
+    assert [(a.nr, a.phase, a.rolle, a.gehirn) for a in neu] == [(1, 1, "planner", "claude"), (3, 2, "", "deepseek"),
+                                                                 (2, 3, "python-reviewer", "deepseek")]
+    assert "Baue X" in neu[1].auftrag and "vollstaendig um" in neu[1].auftrag
+    # an der Grenze faellt eine aus der groessten Phase weg (Gleichstand: der Planer)
+    knapp = team.umsetzung_ergaenzen(plan, "Baue X", ["claude"], 2)
+    assert [(a.phase, a.rolle) for a in knapp] == [(2, ""), (3, "python-reviewer")]
+    viele_pruefer = plan + [T(3, "claude", "Sicherheit", rolle="security-reviewer", phase=3)]
+    assert [a.rolle for a in team.umsetzung_ergaenzen(viele_pruefer, "X", ["claude"], 3)] == ["planner", "",
+                                                                                             "python-reviewer"]
+    # mit Umsetzung, reine Pruefung oder ohne Planung: nichts aendern
+    mit = plan + [T(3, "claude", "Baue", phase=2)]
+    assert team.umsetzung_ergaenzen(mit, "X", ["claude"], 8) == mit
+    nur_pruefen = [T(1, "claude", "Pruefe", rolle="python-reviewer", phase=3)]
+    assert team.umsetzung_ergaenzen(nur_pruefen, "X", ["claude"], 8) == nur_pruefen
+
+
+def test_lead_prompt_verlangt_umsetzung():
+    p = team.entwickler_aufteilungs_prompt("Baue eine App", ["claude"], _rollen(), 8)
+    assert "IMMER mindestens eine Umsetzungs-Teilaufgabe in phase 2" in p

@@ -144,6 +144,7 @@
     folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     terminal: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
+    code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
     globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
     search: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/>',
     bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
@@ -2574,6 +2575,370 @@
       laden();
     }
 
+    // Entwickler-Team (assistant/entwicklerteam.py + ecc.py): Experten-Rollen als Team – alles nur per Klick.
+    // etMerk liegt AUSSERHALB, damit ein Neuzeichnen (neuer App-Stand) Entwurf, Auswahl und offene Ergebnisse behält.
+    let entwicklerteamRef = null;
+    const etMerk = { aufgabe: '', teile: 0, werkzeuge: 'aus', auswahl: new Set(), offen: new Set(), suche: '', lauf: null };
+    function renderEntwicklerteam(body) {
+      entwicklerteamRef = null;
+      const PHASE = { 1: 'Planen', 2: 'Umsetzen', 3: 'Prüfen' };
+      const STATUS = { wartet: 'wartet', arbeitet: 'arbeitet …', fertig: 'fertig', fehler: 'Fehler', uebersprungen: 'übersprungen' };
+      const MODELL = { opus: 'denkt gründlich', haiku: 'schnell' };
+
+      const kopfSek = sektion(body, 'Entwickler-Team');
+      absatz(kopfSek, 'Für Programmier-Aufgaben stellt Nova aus 72 Experten-Rollen ein Team zusammen – Planer, Architekt, '
+        + 'Code- und Sicherheits-Prüfer, Test-Helfer, Spezialisten für Python, TypeScript, Rust, Go … '
+        + 'Erst wird geplant, dann nach dem Plan umgesetzt, dann prüfen die Prüfer alles.');
+      const kopf = h('div', 'et-kopf'); kopfSek.appendChild(kopf);
+      const info = h('div', 'et-info'); kopfSek.appendChild(info);
+
+      const rollenSek = sektion(body, 'Experten-Rollen');
+      const rollenBox = h('div', 'et-rollen'); rollenSek.appendChild(rollenBox);
+
+      const startSek = sektion(body, 'Aufgabe fürs Team'); startSek.hidden = true;
+      const ta = h('textarea', 'input et-aufgabe'); ta.rows = 5; ta.maxLength = 20000;
+      ta.placeholder = 'Was soll das Team bauen oder prüfen? Zum Beispiel: „Schreibe ein Python-Modul, das die Stärke '
+        + 'von Passwörtern bewertet – mit Tests.“';
+      ta.value = etMerk.aufgabe;
+      ta.addEventListener('input', () => { etMerk.aufgabe = ta.value; });
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); starten(); } });
+      startSek.appendChild(ta);
+      const optionen = h('div', 'et-optionen'); startSek.appendChild(optionen);
+      const groesseL = h('label', 'et-feld'); optionen.appendChild(groesseL);
+      groesseL.appendChild(h('span', 'et-feld-titel', 'Teamgröße'));
+      const groesse = h('input', 'input et-zahl'); groesse.type = 'number'; groesse.min = '1'; groesse.max = '60'; groesse.step = '1';
+      groesse.addEventListener('input', () => { etMerk.teile = Number(groesse.value) || 0; });
+      groesseL.appendChild(groesse);
+      groesseL.appendChild(h('span', 'et-klein', 'Aufgaben (Standard 8, bis 60)'));
+      const wzL = h('label', 'et-feld'); optionen.appendChild(wzL);
+      wzL.appendChild(h('span', 'et-feld-titel', 'Das Team darf'));
+      const wzSel = h('select', 'input et-wahl');
+      for (const [wert, text] of [['aus', 'nur denken – Ergebnis als Text (sicher)'], ['lesen', 'zusätzlich Dateien lesen'],
+        ['voll', 'selbst umsetzen – Dateien schreiben, mit Rückfragen']]) {
+        const o = h('option', null, text); o.value = wert; wzSel.appendChild(o);
+      }
+      wzSel.value = etMerk.werkzeuge;
+      wzSel.addEventListener('change', () => { etMerk.werkzeuge = wzSel.value; });
+      wzL.appendChild(wzSel);
+      const auswahlZeile = h('div', 'et-auswahl'); startSek.appendChild(auswahlZeile);
+      const startZeile = h('div', 'et-start'); startSek.appendChild(startZeile);
+      const startKnopf = knopf(startZeile, 'Team starten', 'primary', 'play', () => starten());
+      startZeile.appendChild(h('span', 'et-klein', 'oder Strg + Enter'));
+
+      const laufSek = sektion(body, 'Team bei der Arbeit'); laufSek.hidden = true;
+      const laufKopf = h('div', 'et-laufkopf'); laufSek.appendChild(laufKopf);
+      const laufText = h('div', 'et-lauftext'); laufKopf.appendChild(laufText);
+      const laufKnoepfe = h('div', 'et-laufknoepfe'); laufKopf.appendChild(laufKnoepfe);
+      const laufAufgabe = h('div', 'et-laufaufgabe'); laufSek.appendChild(laufAufgabe);
+      const laufHinweis = h('div', 'et-hinweis'); laufSek.appendChild(laufHinweis);
+      const phasenBox = h('div', 'et-phasen'); laufSek.appendChild(phasenBox);
+
+      const ergSek = sektion(body, 'Ergebnis'); ergSek.hidden = true;
+      const ergBox = h('div', 'et-ergebnis'); ergSek.appendChild(ergBox);
+
+      const katSek = sektion(body, ''); katSek.hidden = true;
+      const kat = h('details', 'et-katalog'); katSek.appendChild(kat);
+      const katSum = h('summary', null, 'Alle Rollen ansehen – und auf Wunsch selbst auswählen'); kat.appendChild(katSum);
+      const suche = h('input', 'input et-suche'); suche.type = 'search'; suche.value = etMerk.suche;
+      suche.placeholder = 'Rolle suchen, z. B. python, security, test …';
+      suche.addEventListener('input', () => { etMerk.suche = suche.value; katalogFiltern(); });
+      kat.appendChild(suche);
+      const katZahl = h('div', 'et-klein'); kat.appendChild(katZahl);
+      const katListe = h('div', 'et-katliste'); kat.appendChild(katListe);
+
+      notiz(body, 'Die Rollen stammen aus dem freien Projekt ECC (github.com/affaan-m/ECC, MIT-Lizenz) und sind englisch – '
+        + 'das Team antwortet trotzdem in deiner Sprache. Nova lädt genau eine geprüfte Fassung, eine veränderte Datei wird '
+        + 'verworfen. Die Rollen ändern nichts an Novas Regeln: Dateien schreibt das Team nur bei „selbst umsetzen“, '
+        + 'nacheinander und mit den üblichen Rückfragen. Jeder Lauf kostet Anfragen bei allen beteiligten Gehirnen.');
+
+      let z = null;
+      let laeuft = false;
+      const texte = new Map();     // nr -> Ergebnistext (kommt einzeln per Ereignis)
+      const karten = new Map();    // nr -> { el, sig }
+      let planSig = null;
+      let uhrTimer = null;
+      const zahl = (n) => Number(n || 0).toLocaleString('de-DE');
+      function dauer(s) {
+        s = Math.max(0, Math.round(Number(s) || 0));
+        const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+        return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
+      }
+      // Zweistufig: erster Klick fragt nach, zweiter (innerhalb von 4 s) führt aus.
+      function zweiKlick(parent, label, frage, cls, ic, los) {
+        const b = knopf(parent, label, cls, ic, () => {
+          if (!b.dataset.sicher) {
+            b.dataset.sicher = '1'; b.lastChild.textContent = frage;
+            setTimeout(() => { if (b.isConnected && b.dataset.sicher) { delete b.dataset.sicher; b.lastChild.textContent = label; } }, 4000);
+            return;
+          }
+          los(b);
+        });
+        return b;
+      }
+
+      function kopfFuellen() {
+        kopf.replaceChildren();
+        if (!z.freigeschaltet) {
+          statusPille(kopf, false, '', 'Ab Premium Max');
+          info.textContent = 'Das Entwickler-Team gehört zu Premium Max (und Allrounder). Damit stellt Nova für '
+            + 'Programmier-Aufgaben selbst ein Experten-Team zusammen.';
+          return;
+        }
+        statusPille(kopf, laeuft, 'Team arbeitet …', 'Bereit');
+        const g = (z.gehirne || []).map((x) => x.label);
+        info.textContent = !g.length ? 'Kein Gehirn eingerichtet – zuerst unter „Gehirn“ einen Schlüssel hinterlegen.'
+          : 'Gehirne im Team: ' + g.join(', ') + (g.length === 1 ? ' – mit einem zweiten Schlüssel (z. B. Claude oder '
+            + 'Gemini) arbeiten die Rollen auf mehreren Gehirnen gleichzeitig.' : ' – jede Aufgabe geht ans dafür stärkste.');
+      }
+
+      function rollenFuellen() {
+        rollenSek.hidden = !z.freigeschaltet;
+        rollenBox.replaceChildren();
+        if (!z.freigeschaltet) return;
+        const inst = z.installation || {};
+        const kn = h('div', 'et-r-knoepfe');
+        if (z.geladen) {
+          const st = z.stand || {};
+          const zeile = h('div', 'et-r-zeile'); rollenBox.appendChild(zeile);
+          zeile.appendChild(h('span', 'et-chip ok', zahl(st.anzahl || (z.rollen || []).length) + ' Rollen geladen'));
+          zeile.appendChild(h('span', 'et-klein', 'feste, geprüfte Fassung ' + String(st.commit || '').slice(0, 7)
+            + (st.geladen ? ' · geladen am ' + new Date(st.geladen * 1000).toLocaleDateString('de-DE') : '')));
+          rollenBox.appendChild(kn);
+          zweiKlick(kn, 'Rollen entfernen', 'Wirklich entfernen?', 'secondary small', 'trash',
+            (b) => tu(b, { aktion: 'entfernen' })).disabled = laeuft;
+          if (z.lizenz) {
+            const d = h('details', 'et-lizenz'); d.appendChild(h('summary', null, 'Lizenz der Rollen (MIT)'));
+            d.appendChild(h('pre', null, z.lizenz)); rollenBox.appendChild(d);
+          }
+        } else {
+          absatz(rollenBox, 'Die Rollen sind noch nicht auf deinem PC. Nova lädt sie einmalig von GitHub (ca. 480 KB, '
+            + 'MIT-Lizenz) und prüft jede Datei, bevor sie benutzt wird.');
+          rollenBox.appendChild(kn);
+          knopf(kn, inst.laeuft ? 'Lädt …' : 'Rollen laden', 'primary', 'download',
+            (ev) => tu(ev.currentTarget, { aktion: 'installieren' })).disabled = !!inst.laeuft;
+        }
+        const meldung = inst.fehler || inst.text;
+        if (meldung) rollenBox.appendChild(h('div', 'et-r-meldung' + (inst.fehler ? ' fehler' : ''), meldung));
+      }
+
+      function formFuellen() {
+        startSek.hidden = !(z.freigeschaltet && z.geladen);
+        if (startSek.hidden) return;
+        if (document.activeElement !== groesse) groesse.value = String(etMerk.teile || z.standard_teile || 8);
+        startKnopf.disabled = laeuft || !(z.gehirne || []).length;
+        const namen = new Set((z.rollen || []).map((r) => r.name));
+        for (const n of [...etMerk.auswahl]) if (!namen.has(n)) etMerk.auswahl.delete(n);
+        auswahlZeile.replaceChildren();
+        const n = etMerk.auswahl.size;
+        auswahlZeile.appendChild(h('span', null, n
+          ? 'Rollen: ' + n + ' selbst ausgewählt – nur aus diesen stellt Nova das Team zusammen.'
+          : 'Rollen: Nova wählt passend aus allen ' + zahl(namen.size) + '.'));
+        if (n) {
+          knopf(auswahlZeile, 'Auswahl leeren', 'secondary small', null, () => {
+            etMerk.auswahl.clear(); formFuellen(); katalogFuellen();
+          });
+        } else {
+          knopf(auswahlZeile, 'Selbst auswählen', 'secondary small', null, () => {
+            kat.open = true; kat.scrollIntoView({ block: 'start', behavior: 'smooth' }); suche.focus();
+          });
+        }
+      }
+
+      function katalogFuellen() {
+        katSek.hidden = !(z.freigeschaltet && z.geladen);
+        katListe.replaceChildren();
+        if (katSek.hidden) return;
+        for (const r of z.rollen || []) {
+          const zeile = h('label', 'et-rolle');
+          const cb = h('input'); cb.type = 'checkbox'; cb.checked = etMerk.auswahl.has(r.name);
+          cb.addEventListener('change', () => {
+            if (cb.checked) etMerk.auswahl.add(r.name); else etMerk.auswahl.delete(r.name);
+            formFuellen();
+          });
+          zeile.appendChild(cb);
+          const txt = h('span', 'et-r-txt'); zeile.appendChild(txt);
+          const rk = h('span', 'et-r-kopf'); txt.appendChild(rk);
+          rk.appendChild(h('b', null, r.name));
+          if (MODELL[r.modell]) rk.appendChild(h('span', 'et-chip', MODELL[r.modell]));
+          if (r.nur_lesen) rk.appendChild(h('span', 'et-chip', 'liest nur'));
+          txt.appendChild(h('span', 'et-r-beschr', r.beschreibung || ''));
+          zeile.dataset.such = (r.name + ' ' + (r.beschreibung || '')).toLowerCase();
+          katListe.appendChild(zeile);
+        }
+        katalogFiltern();
+      }
+      function katalogFiltern() {
+        const q = etMerk.suche.trim().toLowerCase();
+        let n = 0;
+        for (const zeile of katListe.children) {
+          const an = !q || zeile.dataset.such.includes(q);
+          zeile.hidden = !an; if (an) n++;
+        }
+        katZahl.textContent = q ? n + ' von ' + katListe.children.length + ' Rollen' : katListe.children.length + ' Rollen';
+      }
+
+      function karte(t) {
+        const k = h('div', 'et-karte et-' + t.status);
+        const kk = h('div', 'et-k-kopf'); k.appendChild(kk);
+        kk.appendChild(h('span', 'et-chip et-s-' + t.status, STATUS[t.status] || t.status));
+        kk.appendChild(h('span', 'et-k-rolle', t.rolle || 'Umsetzung'));
+        kk.appendChild(h('span', 'et-k-gehirn', t.label || t.gehirn || ''));
+        if (t.sekunden != null) kk.appendChild(h('span', 'et-k-zeit', dauer(t.sekunden)));
+        const a = h('div', 'et-k-auftrag', t.auftrag || ''); a.title = t.auftrag || ''; k.appendChild(a);
+        if (t.fehler) k.appendChild(h('div', 'et-k-fehler', t.fehler));
+        const text = texte.get(t.nr);
+        if (text) {
+          const d = h('details', 'et-k-text'); d.open = etMerk.offen.has(t.nr);
+          d.appendChild(h('summary', null, 'Ergebnis ansehen (' + zahl(text.length) + ' Zeichen)'));
+          const inhalt = h('div', 'md et-md');
+          const zeigen = () => { if (!inhalt.dataset.da) { inhalt.innerHTML = renderMarkdown(text); inhalt.dataset.da = '1'; } };  // escaped
+          if (d.open) zeigen();
+          d.addEventListener('toggle', () => {
+            if (d.open) { etMerk.offen.add(t.nr); zeigen(); } else etMerk.offen.delete(t.nr);
+          });
+          d.appendChild(inhalt);
+          const kn = h('div', 'et-k-knoepfe'); d.appendChild(kn);
+          knopf(kn, 'Kopieren', 'secondary small', 'copy', (ev) => copyText(text, ev.currentTarget));
+          k.appendChild(d);
+        }
+        return k;
+      }
+
+      function laufTextSetzen(l) {
+        const teile = l.teilaufgaben || [];
+        const fertig = teile.filter((t) => t.status === 'fertig' || t.status === 'fehler').length;
+        const phasen = Math.max(1, ...teile.map((t) => t.phase || 1));
+        const vergangen = l.dauer != null ? l.dauer : (Date.now() / 1000 - (l.start || 0));
+        let t;
+        if (l.status === 'aufteilen') t = 'Das Team wird zusammengestellt …';
+        else if (l.status === 'arbeitet') t = 'Phase ' + (l.phase || 1) + ' von ' + phasen + ' (' + (PHASE[l.phase || 1] || '') + ') – '
+          + fertig + ' von ' + teile.length + ' Aufgaben fertig';
+        else if (l.status === 'stoppt') t = 'Wird gestoppt – laufende Rollen machen ihren Schritt noch fertig …';
+        else if (l.status === 'fertig') t = 'Fertig – ' + fertig + ' von ' + teile.length + ' Aufgaben erledigt';
+        else if (l.status === 'abgebrochen') t = 'Gestoppt – ' + fertig + ' von ' + teile.length + ' Aufgaben erledigt';
+        else t = 'Ausgefallen';
+        laufText.replaceChildren(h('span', 'et-l-status', t), h('span', 'et-l-zeit', dauer(vergangen)));
+      }
+      function uhrStellen() {
+        if (uhrTimer) { clearInterval(uhrTimer); uhrTimer = null; }
+        if (!laeuft) return;
+        uhrTimer = setInterval(() => {
+          if (!body.isConnected || !laeuft) { clearInterval(uhrTimer); uhrTimer = null; return; }
+          if (z && z.lauf) laufTextSetzen(z.lauf);
+        }, 1000);
+      }
+
+      function laufFuellen() {
+        const l = z.lauf;
+        if (!l || !z.freigeschaltet) { laufSek.hidden = true; ergSek.hidden = true; return; }
+        if (etMerk.lauf !== l.id) { etMerk.lauf = l.id; etMerk.offen.clear(); texte.clear(); }
+        laufSek.hidden = false;
+        laufAufgabe.textContent = l.aufgabe || '';
+        laufHinweis.textContent = l.hinweis || ''; laufHinweis.hidden = !l.hinweis;
+        laufKnoepfe.replaceChildren();
+        if (laeuft) {
+          knopf(laufKnoepfe, l.status === 'stoppt' ? 'Wird gestoppt …' : 'Stoppen', 'secondary small', 'x',
+            (ev) => tu(ev.currentTarget, { aktion: 'stopp' })).disabled = l.status === 'stoppt';
+        }
+        laufTextSetzen(l);
+        uhrStellen();
+        const teile = l.teilaufgaben || [];
+        const sig = l.id + '#' + teile.map((t) => t.nr + ':' + t.phase).join(',');
+        if (sig !== planSig) {
+          planSig = sig; phasenBox.replaceChildren(); karten.clear();
+          if (!teile.length) phasenBox.appendChild(h('div', 'et-leer', laeuft ? 'Der Lead verteilt gerade die Aufgaben auf die Rollen …' : 'Keine Aufgaben.'));
+          for (const p of [...new Set(teile.map((t) => t.phase || 1))].sort((a, b) => a - b)) {
+            const box = h('div', 'et-phase'); box.dataset.phase = String(p);
+            box.appendChild(h('div', 'et-phase-titel', 'Phase ' + p + ' · ' + (PHASE[p] || '')));
+            const liste = h('div', 'et-karten'); box.appendChild(liste);
+            for (const t of teile.filter((x) => (x.phase || 1) === p)) {
+              const platz = h('div'); liste.appendChild(platz); karten.set(t.nr, { el: platz, sig: '' });
+            }
+            phasenBox.appendChild(box);
+          }
+        }
+        for (const t of teile) {
+          if (t.text) texte.set(t.nr, t.text);
+          const e = karten.get(t.nr); if (!e) continue;
+          const s = t.status + '|' + (t.sekunden == null ? '' : t.sekunden) + '|' + (texte.has(t.nr) ? 1 : 0) + '|' + (t.fehler || '');
+          if (s === e.sig) continue;
+          const neu = karte(t); e.el.replaceWith(neu); e.el = neu; e.sig = s;
+        }
+        for (const box of phasenBox.querySelectorAll('.et-phase')) {
+          box.classList.toggle('aktiv', laeuft && Number(box.dataset.phase) === (l.phase || 1));
+        }
+        ergebnisFuellen(l);
+      }
+
+      function ergebnisFuellen(l) {
+        ergBox.replaceChildren();
+        if (l.status === 'fehler') {
+          ergSek.hidden = false; ergBox.appendChild(h('div', 'et-k-fehler', l.fehler || 'Das Team ist ausgefallen.')); return;
+        }
+        const da = !laeuft && (l.status === 'fertig' || l.status === 'abgebrochen') && !!l.bericht;
+        ergSek.hidden = !da;
+        if (!da) return;
+        absatz(ergBox, 'Nova führt die Teilergebnisse zu einem Ganzen zusammen, arbeitet die Hinweise der Prüfer ein und '
+          + 'setzt es auf deinen Wunsch um.');
+        const kn = h('div', 'et-erg-knoepfe'); ergBox.appendChild(kn);
+        knopf(kn, 'An Nova übergeben', 'primary', 'send', async (ev) => {
+          const r = await tu(ev.currentTarget, { aktion: 'uebergeben' });
+          if (r && r.ok) close();
+        });
+        knopf(kn, 'Bericht kopieren', 'secondary', 'copy', (ev) => copyText(l.bericht, ev.currentTarget));
+        if (l.datei) {
+          const d = h('div', 'et-datei'); d.appendChild(document.createTextNode('Bericht gespeichert: '));
+          d.appendChild(h('code', null, l.datei)); ergBox.appendChild(d);
+        }
+      }
+
+      function fuellen(mitKatalog) {
+        kopfFuellen(); rollenFuellen(); formFuellen(); laufFuellen();
+        if (mitKatalog) katalogFuellen();
+      }
+      async function laden() {
+        const r = await getJson('/api/entwicklerteam');
+        if (!body.isConnected) return;
+        if (!r || !r.ok) { kopf.replaceChildren(); info.textContent = 'Konnte das Entwickler-Team nicht laden.'; return; }
+        z = r; laeuft = !!r.laeuft;
+        fuellen(true);
+      }
+      async function aktion(payload) {
+        const r = await post('/api/entwicklerteam', payload);
+        if (r && r.ok === false && r.error) toast(r.error, 'error');
+        else if (r && r.text) toast(r.text, 'ok');
+        if (r && r.ok !== false && payload.aktion !== 'uebergeben' && body.isConnected) laden();
+        return r;
+      }
+      async function tu(btn, payload) {
+        if (btn) btn.disabled = true;
+        const r = await aktion(payload);
+        if (btn && btn.isConnected) btn.disabled = false;
+        return r;
+      }
+      async function starten() {
+        const aufgabe = ta.value.trim();
+        if (!aufgabe) { ta.focus(); return; }
+        if (laeuft || startKnopf.disabled) return;
+        const teile = Math.max(1, Math.min(60, Math.round(Number(groesse.value) || 8)));
+        startKnopf.disabled = true;
+        const r = await aktion({ aktion: 'start', aufgabe, teilaufgaben: teile, werkzeuge: wzSel.value, rollen: [...etMerk.auswahl] });
+        if (!(r && r.ok) && startKnopf.isConnected) startKnopf.disabled = false;
+        else if (laufSek.isConnected) laufSek.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+
+      entwicklerteamRef = (ev) => {
+        if (!ev) { laden(); return; }
+        if (!z || ev.neu_laden || ev.ende) { laden(); return; }
+        laeuft = !!ev.laeuft; z.laeuft = laeuft;
+        if (ev.installation) z.installation = ev.installation;
+        if (ev.teil && ev.teil.text) texte.set(ev.teil.nr, ev.teil.text);
+        if (ev.lauf) z.lauf = ev.lauf;
+        fuellen(false);
+      };
+      laden();
+    }
+
     // Blanke KI: oeffnet ein EIGENES Programmfenster (siehe Seitenleisten-Knopf #sb-blank unten),
     // nicht als Seitenreiter. Eigene, schlanke Seite /blank mit eigenem Modell/Schlüssel.
 
@@ -3038,6 +3403,7 @@
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
       virenscan: { icon: 'bug', titel: 'Virenscanner', sub: 'Live prüfen – mit Empfehlung und Quarantäne', render: renderVirenscan },
+      entwicklerteam: { icon: 'code', titel: 'Entwickler-Team', sub: 'Experten-Rollen planen, bauen und prüfen gemeinsam', render: renderEntwicklerteam },
       dauer: { icon: 'refresh', titel: 'Dauer-Aktiv', sub: 'Nova bleibt dran und reagiert sofort', render: renderDauer },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
       proben: { icon: 'users', titel: 'Proben-Modus', sub: 'Schwierige Gespräche gefahrlos üben', render: renderProben },
@@ -3078,7 +3444,11 @@
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
     function virenscanLive(ev) { if (aktiv === 'virenscan' && virenscanRef) virenscanRef(ev); }
-    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive };
+    function entwicklerteamLive(ev) {   // true = der offene Reiter hat es angezeigt
+      if (aktiv === 'entwicklerteam' && entwicklerteamRef) { entwicklerteamRef(ev); return true; }
+      return false;
+    }
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -12869,6 +13239,11 @@
         break;
       case 'virenscan': case 'virenscan_fund': // Virenscanner: Fortschritt / neuer Fund -> offenen Reiter live nachführen
         Werkzeug.virenscanLive(ev);
+        break;
+      case 'entwicklerteam': // Entwickler-Team: Fortschritt live; fertig bei geschlossenem Reiter -> kurzer Hinweis
+        if (!Werkzeug.entwicklerteamLive(ev) && ev.ende) {
+          toast('Das Entwickler-Team ist fertig – das Ergebnis steht im Reiter „Entwickler-Team“.', 'ok');
+        }
         break;
       case 'blank_msg': case 'blank_chunk': case 'blank_done': // Blanke KI laeuft im eigenen Fenster (/blank)
         break;

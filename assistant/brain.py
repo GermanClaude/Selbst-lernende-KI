@@ -8,6 +8,7 @@ und das Speichern von Episoden ins Gedaechtnis.
 """
 from __future__ import annotations
 
+import threading
 from typing import Any, Callable
 
 from .bilder import Bild
@@ -63,6 +64,20 @@ class Brain:
         tool_ctx.extra["config"] = config
         tool_ctx.extra["registry"] = registry   # fuer das Werkzeug "faehigkeiten" (Selbstvorstellung)
         tool_ctx.extra.setdefault("on_model", self.model_changed)
+        tool_ctx.extra["nutzung_dazu"] = self.nutzung_dazu   # KI-Team/Entwickler-Team: Kosten zaehlen mit
+        self._nutzung_lock = threading.Lock()
+
+    def nutzung_dazu(self, usage) -> None:
+        """Verbrauch eines Neben-Gehirns (z.B. Team-Mitglied) zur Sitzung zaehlen - fuer eine ehrliche
+        Kosten-Anzeige. Thread-sicher, weil Team-Mitglieder gleichzeitig fertig werden."""
+        if usage is None:
+            return
+        try:
+            with self._nutzung_lock:
+                self.provider.usage.add(input_full=usage.input_full_tokens, cache_hit=usage.cache_hit_tokens,
+                                        output=usage.output_tokens, usd=usage.usd, bepreist=usage.bepreist)
+        except Exception:  # noqa: BLE001
+            pass
 
     def model_changed(self) -> None:
         """Modell/Denk-Tiefe wurde umgestellt - gilt ab der naechsten Anfrage."""

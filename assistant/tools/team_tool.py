@@ -154,6 +154,7 @@ class KiTeamTool(Tool):
             on_event=melde,
             rollen=rollen,
             max_teilaufgaben=teile if rollen else None,
+            on_nutzung=ctx.extra.get("nutzung_dazu"),
         )
         return vorweg + lauf.text
 

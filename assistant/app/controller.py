@@ -4123,6 +4123,36 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return vs.aktion(akt, str(b.get("id") or ""))
         return {"ok": False, "error": "Unbekannte Aktion."}
 
+    # -- Entwickler-Team (assistant/entwicklerteam.py) - eigener Reiter, Aktionen nur per Klick --------
+    def _entwicklerteam(self):
+        et = self.__dict__.get("_entwickler_team")
+        if et is None:
+            from ..entwicklerteam import EntwicklerTeam
+
+            def melde(ev: dict) -> None:
+                self._event(ev)
+                if ev.get("ende"):
+                    self._state_changed()   # Kosten-Karte zeigt den Verbrauch des Teams gleich mit
+
+            et = EntwicklerTeam(self.config, self.registry, self.tool_ctx, melde, text=schoen)
+            self._entwickler_team = et
+        return et
+
+    def entwicklerteam_zustand(self) -> dict:
+        return self._entwicklerteam().zustand()
+
+    def entwicklerteam_aktion(self, body: dict) -> dict:
+        b = body if isinstance(body, dict) else {}
+        if str(b.get("aktion") or "") == "uebergeben":   # Ergebnis an Nova: sie fuehrt es im Chat zusammen
+            u = self._entwicklerteam().uebergabe()
+            if u is None:
+                return {"ok": False, "error": schoen("Es gibt noch kein fertiges Team-Ergebnis.")}
+            ok, err = self.send(u[0], model_text=u[1])
+            if not ok:
+                return {"ok": False, "error": err}
+            return {"ok": True, "text": schoen("An Nova uebergeben - sie fuehrt es im Chat zusammen.")}
+        return self._entwicklerteam().aktion(b)
+
     def _scan_command(self, args: str) -> None:
         """In der App: /scan oeffnet den Virenscanner-Reiter und startet dort live (statt nur eines Textberichts).
         /scan datei <pfad>, /scan letzter, /scan ignorieren laufen wie bisher (Terminal-Variante)."""

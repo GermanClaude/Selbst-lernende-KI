@@ -1,6 +1,7 @@
 # W) ECC → „Developer-Mode" (Premium Max) — Entwurf / Plan
 
-> **Status 2026-12-10: GEBAUT (Katalog, Team-Dispatch, Premium-Max-Gating). Offen: eigener UI-Reiter.**
+> **Status 2026-12-10: GEBAUT – Katalog, Team-Dispatch, Premium-Max-Gating und eigener Reiter „Entwickler-Team“**
+> (`assistant/entwicklerteam.py`, Seitenleiste → Modi).
 > Repo: github.com/affaan-m/ECC (MIT), Freigabe vom Owner am 10.12.2026 („Ja, bauen“).
 > Code: `assistant/ecc.py`, `assistant/ecc_pruefliste.py`, `assistant/team.py`, Werkzeuge `ki_team ecc=true`
 > und `ecc_rollen` (`assistant/tools/team_tool.py`). Tests: `tests/test_ecc.py`.
