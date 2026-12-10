@@ -32,7 +32,9 @@ from typing import Callable
 logger = logging.getLogger(__name__)
 
 _API = "https://api.telegram.org/bot{token}/{method}"
+_DATEI_URL = "https://api.telegram.org/file/bot{token}/{pfad}"
 MAX_LEN = 3900  # Telegram erlaubt 4096 Zeichen je Nachricht - mit etwas Reserve.
+MAX_DATEI = 20 * 1024 * 1024  # Bot-API: getFile liefert hoechstens 20 MB (Sprachnachricht ~ 80 Minuten)
 
 # Antworten auf eine Rueckfrage ("Darf ich ...?").
 _JA = {"ja", "j", "jo", "jep", "jupp", "yes", "y", "ok", "okay", "klar", "mach", "machs",
@@ -55,6 +57,22 @@ class Nachricht:
     text: str
     von: str = ""        # Vorname des Absenders (nur fuer die Begruessung)
     zeit: int = 0        # wann geschrieben (Unix-Zeit von Telegram)
+    bild_id: str = ""    # Foto (groesste Fassung) - Telegram-file_id, "" = keins
+    sprach_id: str = ""  # Sprachnachricht/Audio - Telegram-file_id, "" = keine
+    sprach_sekunden: int = 0
+
+    @property
+    def anzeige(self) -> str:
+        """Fuer Anzeige/Rueckstand: Text plus Hinweis auf Foto/Sprachnachricht."""
+        teile = []
+        if self.sprach_id:
+            m, s = divmod(int(self.sprach_sekunden or 0), 60)
+            teile.append(f"[Sprachnachricht {m}:{s:02d}]")
+        if self.bild_id:
+            teile.append("[Foto]")
+        if self.text:
+            teile.append(self.text)
+        return " ".join(teile)
 
 
 def ist_ja(text: str) -> bool:
@@ -67,6 +85,18 @@ def ist_nein(text: str) -> bool:
 
 def ist_stopp(text: str) -> bool:
     return (text or "").strip().lower().rstrip("!.") in _STOP
+
+
+def _urllib_laden(url: str, timeout: float, max_bytes: int) -> bytes:
+    """Datei von Telegram herunterladen (Foto, Sprachnachricht) - hoechstens max_bytes."""
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            daten = resp.read(max_bytes + 1)
+    except (urllib.error.URLError, OSError) as exc:
+        raise TelegramFehler(f"Datei liess sich nicht laden ({type(exc).__name__}). Internet da?") from exc
+    if len(daten) > max_bytes:
+        raise TelegramFehler("Die Datei ist zu gross (Telegram-Bots duerfen hoechstens 20 MB laden).")
+    return daten
 
 
 def _urllib_transport(token: str, method: str, params: dict, timeout: float) -> dict:
@@ -108,9 +138,20 @@ class HandyRelay:
     transport: Callable[..., object] = _urllib_transport
     offset: int = 0                     # letzte verarbeitete update_id + 1
     bot_name: str = ""
+    laden: Callable[[str, float, int], bytes] = _urllib_laden   # Datei-Download (fuer Tests austauschbar)
 
     def _call(self, method: str, params: dict | None = None, timeout: float = 35.0):
         return self.transport(self.token, method, params or {}, timeout)
+
+    def datei_holen(self, file_id: str) -> bytes:
+        """Laedt ein Foto / eine Sprachnachricht herunter (getFile -> Download). Wirft TelegramFehler."""
+        info = self._call("getFile", {"file_id": file_id}, timeout=20.0) or {}
+        pfad = info.get("file_path") if isinstance(info, dict) else None
+        if not pfad:
+            raise TelegramFehler("Telegram gibt die Datei nicht heraus (zu gross oder abgelaufen).")
+        if int(info.get("file_size") or 0) > MAX_DATEI:
+            raise TelegramFehler("Die Datei ist zu gross (Telegram-Bots duerfen hoechstens 20 MB laden).")
+        return self.laden(_DATEI_URL.format(token=self.token, pfad=pfad), 60.0, MAX_DATEI)
 
     def pruefe(self) -> str:
         """Prueft den Token und merkt sich den Bot-Namen. Wirft TelegramFehler, wenn er nicht geht."""
@@ -154,10 +195,19 @@ class HandyRelay:
                 continue
             self.offset = uid + 1
             msg = update.get("message") or {}
-            text = msg.get("text")
+            text = msg.get("text") or msg.get("caption") or ""
             chat = msg.get("chat") or {}
             cid = chat.get("id")
-            if not text or cid is None:
+            # Fotos (groesste Fassung) und Sprachnachrichten/Audios kommen mit - nicht mehr still verworfen.
+            fotos = [f for f in (msg.get("photo") or []) if isinstance(f, dict) and f.get("file_id")]
+            bild_id = max(fotos, key=lambda f: int(f.get("width") or 0) * int(f.get("height") or 0)
+                          )["file_id"] if fotos else ""
+            if not bild_id and isinstance(msg.get("document"), dict) and \
+                    str(msg["document"].get("mime_type") or "").startswith("image/"):
+                bild_id = msg["document"].get("file_id") or ""     # als Datei geschicktes Foto
+            ton = msg.get("voice") or msg.get("audio") or msg.get("video_note") or {}
+            sprach_id = ton.get("file_id", "") if isinstance(ton, dict) else ""
+            if (not text and not bild_id and not sprach_id) or cid is None:
                 continue
             if self.chat_id is not None and int(cid) != int(self.chat_id):
                 logger.info("Handy: Nachricht von fremder Chat-ID %s ignoriert", cid)
@@ -166,8 +216,13 @@ class HandyRelay:
                 zeit = int(msg.get("date") or 0)
             except (TypeError, ValueError):
                 zeit = 0
+            try:
+                sekunden = int(ton.get("duration") or 0) if isinstance(ton, dict) else 0
+            except (TypeError, ValueError):
+                sekunden = 0
             nachrichten.append(Nachricht(update_id=uid, chat_id=int(cid), text=text,
-                                         von=chat.get("first_name") or chat.get("username") or "", zeit=zeit))
+                                         von=chat.get("first_name") or chat.get("username") or "", zeit=zeit,
+                                         bild_id=bild_id, sprach_id=sprach_id, sprach_sekunden=sekunden))
         return nachrichten
 
     def naechste(self, timeout: float = 30.0) -> Nachricht | None:
@@ -298,8 +353,8 @@ def offen_laden(root) -> list[dict]:
 
 def offen_hinzufuegen(root, nachrichten: list[Nachricht]) -> int:
     """Haengt neue Nachrichten an die gespeicherte Liste (Stopwoerter nicht). Gibt die Anzahl neuer zurueck."""
-    neu = [{"text": n.text.strip()[:MAX_OFFEN_TEXT], "zeit": int(n.zeit or 0)}
-           for n in nachrichten if n.text and n.text.strip() and not ist_stopp(n.text)]
+    neu = [{"text": n.anzeige.strip()[:MAX_OFFEN_TEXT], "zeit": int(n.zeit or 0)}
+           for n in nachrichten if n.anzeige.strip() and (n.bild_id or n.sprach_id or not ist_stopp(n.text))]
     if not neu:
         return 0
     liste = (offen_laden(root) + neu)[-MAX_OFFEN:]
@@ -382,7 +437,8 @@ def _stuecke(text: str, grenze: int) -> list[str]:
 
 
 BEGRUESSUNG = (
-    "Hallo! Ich bin {name} und hoere jetzt auf dein Handy. Schreib mir, was ich am PC tun soll.\n"
+    "Hallo! Ich bin {name} und hoere jetzt auf dein Handy. Schreib mir, was ich am PC tun soll - "
+    "du kannst mir auch Sprachnachrichten und Fotos schicken.\n"
     "Zum Beenden: schreib \"stop\" (oder am PC Strg+C)."
 )
 
@@ -398,17 +454,58 @@ HILFE = (
 )
 
 
+_SPRACH_HINWEIS = "[Sprachnachricht vom Handy, per Spracherkennung - kann Hoerfehler haben]: "
+
+
+def medien_beantworten(relay: HandyRelay, msg: Nachricht, beantworte: Callable[[str], str],
+                       hoeren: Callable[[bytes], str] | None = None,
+                       bild_antwort: Callable[[str, list[bytes]], str] | None = None) -> str:
+    """Eine Handy-Nachricht beantworten - auch Sprachnachrichten (erst in Text umwandeln) und Fotos
+    (an das Gehirn mitgeben). Ohne passenden Helfer eine freundliche Erklaerung statt Stille."""
+    text = (msg.text or "").strip()
+    gehoert = ""
+    if msg.sprach_id:
+        if hoeren is None:
+            return "Sprachnachrichten kann ich hier noch nicht anhoeren - schreib es mir bitte kurz."
+        try:
+            gehoert = (hoeren(relay.datei_holen(msg.sprach_id)) or "").strip()
+        except Exception as exc:  # noqa: BLE001 - lieber erklaeren als schweigen
+            logger.warning("Handy: Sprachnachricht nicht verstanden: %s", exc)
+            return f"Deine Sprachnachricht konnte ich nicht anhoeren ({exc}). Schreib es mir bitte."
+        if not gehoert:
+            return "In deiner Sprachnachricht habe ich nichts verstanden - sprich sie nochmal oder schreib es mir."
+        text = (text + "\n" if text else "") + _SPRACH_HINWEIS + gehoert
+    if msg.bild_id:
+        if bild_antwort is None:
+            return "Fotos kann ich hier noch nicht ansehen - beschreib mir bitte, was drauf ist."
+        try:
+            bild = relay.datei_holen(msg.bild_id)
+        except TelegramFehler as exc:
+            return f"Das Foto konnte ich nicht laden ({exc})."
+        antwort = bild_antwort(text or "Schau dir das Foto an und sag mir kurz, was du siehst.", [bild])
+    else:
+        antwort = beantworte(text)
+    if gehoert:   # zur Kontrolle: was Nova verstanden hat (Hoerfehler fallen so sofort auf)
+        kurz = gehoert if len(gehoert) <= 300 else gehoert[:300] + " …"
+        antwort = f"\U0001F3A4 Verstanden: \u201e{kurz}\u201c\n\n{(antwort or '').strip()}"
+    return antwort
+
+
 def relais_schleife(relay: HandyRelay,
                     beantworte: Callable[[str], str],
                     stop_event,
                     melde: Callable[[str, str], None] | None = None,
-                    poll_timeout: float = 30.0) -> str:
+                    poll_timeout: float = 30.0,
+                    hoeren: Callable[[bytes], str] | None = None,
+                    bild_antwort: Callable[[str, list[bytes]], str] | None = None) -> str:
     """Die eigentliche Fernzugriffs-Schleife (fuer Terminal UND App gleich).
 
     beantworte(text) -> Antworttext (ruft die KI auf). Rueckfragen vor heiklen Aktionen laufen
         NICHT hier, sondern ueber den beim Start gesetzten confirm_fn des Berechtigungssystems.
     stop_event: threading.Event - gesetzt = aufhoeren.
     melde(richtung, text): optionale Anzeige am PC ('rein' = vom Handy, 'raus' = Antwort).
+    hoeren(audio-bytes) -> Text: Sprachnachrichten anhoeren (None = freundlich ablehnen).
+    bild_antwort(text, [bild-bytes]) -> Antworttext: Fotos ansehen (None = freundlich ablehnen).
     Gibt den Grund der Rueckkehr zurueck ('handy', 'pc', 'fehler')."""
     def _melde(richtung: str, text: str) -> None:
         if melde:
@@ -428,13 +525,13 @@ def relais_schleife(relay: HandyRelay,
                 continue
             if msg is None:
                 continue
-            if ist_stopp(msg.text):
+            if not msg.sprach_id and not msg.bild_id and ist_stopp(msg.text):
                 relay.sende("Alles klar, ich hoere auf dein Handy jetzt nicht mehr. Bis spaeter!")
                 return "handy"
-            _melde("rein", msg.text)
+            _melde("rein", msg.anzeige)
             relay.tippt()
             try:
-                antwort = beantworte(msg.text)
+                antwort = medien_beantworten(relay, msg, beantworte, hoeren, bild_antwort)
             except Exception as exc:  # noqa: BLE001 - ein Fehler darf den Fernzugriff nicht beenden
                 logger.exception("Handy: Fehler bei der Antwort")
                 relay.sende(f"Da ist etwas schiefgegangen: {exc}. Versuch es nochmal.")

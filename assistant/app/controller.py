@@ -1905,7 +1905,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                         relay.sende(BEGRUESSUNG.format(name=self.config.ki.name))
                 except TelegramFehler:
                     pass
-                relais_schleife(relay, self._handy_antwort, stop_event)
+                relais_schleife(relay, self._handy_antwort, stop_event,
+                                hoeren=self._handy_sprachnachricht, bild_antwort=self._handy_foto_antwort)
             finally:
                 self._notice("Handy-Fernzugriff beendet.", "afk")
                 self._handy_stop = None
@@ -1933,7 +1934,31 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return False
         return True
 
-    def _handy_antwort(self, text: str) -> str:
+    def _handy_sprachnachricht(self, daten: bytes) -> str:
+        """Telegram-Sprachnachricht -> Text (eingestellte Spracherkennung, ohne Mikrofon)."""
+        from .. import voice as voicemod
+
+        return voicemod.datei_transkribieren(daten, self.config.voice, root=self.config.project_root)
+
+    def _handy_foto_antwort(self, text: str, fotos: list[bytes]) -> str:
+        """Telegram-Foto: wie ein in die App gezogenes Bild an das Gehirn geben (sieht es keine Bilder,
+        beschreibt der Anbieter es vorher bzw. sagt ehrlich, dass er es nicht sieht)."""
+        from .. import bilder as bildmod
+
+        bilder, anzeige = [], []
+        for i, daten in enumerate(fotos, 1):
+            try:
+                bild = bildmod.vorbereiten(daten, f"handy-foto-{i}.jpg")
+            except Exception as exc:  # noqa: BLE001 - z.B. kein Bild/kaputt
+                return f"Das Foto konnte ich nicht oeffnen ({exc})."
+            bilder.append(bild)
+            try:
+                anzeige.append({"url": bild.data_url(), "name": bild.name})
+            except Exception:  # noqa: BLE001 - Anzeige ist nur Komfort
+                pass
+        return self._handy_antwort(text, bilder=bilder, images=anzeige or None)
+
+    def _handy_antwort(self, text: str, bilder: list | None = None, images: list | None = None) -> str:
         """Beantwortet eine Handy-Nachricht - seriell mit der App (busy-Sperre), damit das Gespraech
         nicht durcheinander kommt. Rueckfragen vor heiklen Aktionen gehen ans Handy."""
         relay = getattr(self, "_handy_relay", None)
@@ -1965,7 +1990,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.permissions.confirm_fn = self._handy_bestaetigung(relay)
         self._last_answer = ""
         try:
-            self._answer(f"\U0001F4F1 {text}", model_text=text, as_notice=True, notice_level="afk")
+            self._answer(f"\U0001F4F1 {text}", model_text=text, as_notice=True, notice_level="afk",
+                         bilder=bilder, images=images)
             return self._last_answer or "(am PC angehalten)"
         finally:
             self.permissions.confirm_fn = alt
@@ -4093,7 +4119,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return vs.stoppen()
         if akt == "datenbank":
             return vs.datenbank_aktualisieren()
-        if akt in ("quarantaene", "loeschen", "ignorieren", "wiederherstellen", "endgueltig"):
+        if akt in ("quarantaene", "loeschen", "ignorieren", "wiederherstellen", "endgueltig", "pruefen"):
             return vs.aktion(akt, str(b.get("id") or ""))
         return {"ok": False, "error": "Unbekannte Aktion."}
 

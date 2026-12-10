@@ -617,3 +617,61 @@ def test_hinweis_wenn_spur_frueh_aufhoert():
         {"name": "Beat", "schlagzeug": {"kick": "x..........."}, "wiederholen": 12}]})
     hinweise = ts.muster_hinweise(song)
     assert len(hinweise) == 1 and "Beat: kick" in hinweise[0] and "Takt 12" in hinweise[0] and "40" in hinweise[0]
+
+
+# -- Effekte je Spur (Hall, Echo, Breite, warm) -------------------------------------------------
+def test_effekte_parsen_formen_aliase_und_staerke():
+    assert ts.effekte_parsen(None) == {} and ts.effekte_parsen("") == {}
+    assert ts.effekte_parsen("hall") == {"hall": 35}
+    assert ts.effekte_parsen("Hall:60, Delay") == {"hall": 60, "echo": 30}
+    assert ts.effekte_parsen(["reverb=20", "stereo"]) == {"hall": 20, "breit": 50}
+    assert ts.effekte_parsen({"warm": 150, "echo": 0}) == {"warm": 100}     # begrenzt, 0 = aus
+    with pytest.raises(ts.StudioFehler) as fehler:
+        ts.effekte_parsen("verzerrer")
+    assert "hall" in str(fehler.value) and "echo" in str(fehler.value)
+
+
+def test_effektkette_im_projekt(tmp_path):
+    d = _daten(tmp_path)
+    song = ts.song_aus_dict({"titel": "x", "tempo": 100, "spuren": [
+        {"name": "Klavier", "instrument": "klavier", "noten": "C4/4", "effekte": "hall:40, echo, warm, breit"},
+        {"name": "Bass", "instrument": "bass", "noten": "C2/4"},
+        {"name": "Beat", "schlagzeug": {"kick": "x...", "snare": "..x."}, "effekte": "hall:10"}]})
+    assert song.spuren[2].effekte == song.spuren[3].effekte == {"hall": 10}
+    assert song.spuren[2].effekte is not song.spuren[3].effekte
+    spuren = _xml(song, d).findall("./song/trackcontainer[@type='song']/track")
+    kette = spuren[0].find("instrumenttrack/fxchain")
+    assert kette.get("enabled") == "1" and kette.get("numofeffects") == "4"
+    # Reihenfolge wie im Studio: Klang -> Breite -> Echo -> Hall (Hall zuletzt)
+    assert [e.get("name") for e in kette.findall("effect")] == ["dualfilter", "stereoenhancer", "delay",
+                                                                 "reverbsc"]
+    hall = kette.find("effect[@name='reverbsc']")
+    assert hall.get("autoquit") == "8000" and 0.2 < float(hall.get("wet")) < 0.4
+    assert hall.find("ReverbSCControls") is not None and hall.find("key") is not None
+    echo = kette.find("effect[@name='delay']/Delay")
+    assert echo.get("DelayTimeSamples") == "0.4500"          # punktierte Achtel bei 100 BPM
+    filt = kette.find("effect[@name='dualfilter']/DualFilterControls")
+    assert filt.get("filter1") == "0" and filt.get("mix") == "-1" and int(filt.get("cut1")) == 5500
+    # Bass ohne Effekte bleibt unberuehrt
+    bass = spuren[1].find("instrumenttrack/fxchain")
+    assert bass.get("enabled") == "0" and not bass.findall("effect")
+
+
+def test_effekte_werden_gespeichert_und_alte_songs_laden_ohne(tmp_path):
+    song = ts.song_aus_dict({"titel": "x", "spuren": [
+        {"instrument": "klavier", "noten": "C4/4", "effekte": "hall:50"}]})
+    zurueck = ts.song_aus_gespeichert(ts.song_als_dict(song))
+    assert zurueck.spuren[0].effekte == {"hall": 50}
+    alt = {"titel": "alt", "spuren": [{"name": "K", "instrument": "klavier", "noten": "C4/4"}]}
+    assert ts.song_aus_gespeichert(alt).spuren[0].effekte == {}
+    kaputt = {"titel": "k", "spuren": [{"name": "K", "instrument": "klavier", "noten": "C4/4",
+                                        "effekte": {"unbekannt": 3}}]}
+    assert ts.song_aus_gespeichert(kaputt).spuren[0].effekte == {}
+
+
+def test_werkzeug_kennt_effekte():
+    from assistant.tools.tonstudio_tool import TonstudioTool
+
+    feld = TonstudioTool.input_schema["properties"]["spuren"]["items"]["properties"]["effekte"]
+    assert "hall" in feld["description"] and "echo" in feld["description"]
+    assert "effekte" in TonstudioTool.description

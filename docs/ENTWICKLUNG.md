@@ -16,6 +16,36 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
+  Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
+  Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`
+  (voice/audio/video_note) und `sprach_sekunden`; Bildunterschrift (`caption`) wird zum Text.
+  `HandyRelay.datei_holen` lädt per `getFile` (Bot-API-Grenze 20 MB ≈ 80 Min. Sprachnachricht, `laden`
+  austauschbar für Tests). `handy.medien_beantworten`: Sprachnachricht -> `voice.datei_transkribieren`
+  (`audio_zu_pcm16`: PyAV, sonst ffmpeg -> PCM16 mono 16 kHz, dann die eingestellte Erkennung Google/Whisper
+  in Stücken) -> Antwort beginnt mit „🎤 Verstanden: …“ (Hörfehler fallen sofort auf); Foto -> wie ein in
+  die App gezogenes Bild (`controller._handy_foto_antwort` -> `_handy_antwort(bilder=…)`; Gehirne ohne Augen
+  bekommen es vorher beschrieben). Ohne Helfer/Decoder: klare Antwort statt Stille. Terminal (`cli.py`)
+  ebenso. Rückstand („liegengeblieben“) merkt sich Medien als „[Foto] …“/„[Sprachnachricht 1:15]“.
+  WhatsApp-Kanal gibt es weiterhin nicht. Test: `tests/test_handy_medien.py` (10, inkl. echter OGG/Opus-Datei).
+- **Musikstudio: Effekte je Spur (10.12.2026, Backlog „Hall/Effekte je Spur“):** `Spur.effekte`
+  (`{'hall': 35, …}`, Werkzeug-Feld `effekte` z.B. „hall:50, echo:20“) -> `tonstudio.effektkette_setzen`
+  schreibt LMMS-eigene Effekt-Geräte in die `fxchain` der Spur, Reihenfolge warm (dualfilter-Tiefpass) ->
+  breit (stereoenhancer) -> echo (delay, punktierte Achtel im Song-Tempo) -> hall (reverbsc). `autoquit=8000`,
+  sonst schneidet LMMS den Ausklang ab. XML-Namen aus den LMMS-Demo-Projekten bzw. Plugin-DLLs belegt.
+  Gemessen mit echtem LMMS-Rendering: Ausklang nach der Note mit Hall ~300×, mit Echo ~250× stärker als
+  trocken; breit vervierfacht den L-R-Unterschied; warm senkt den Anteil über 4 kHz von 0,058 % auf 0,005 %.
+  Abmischen misst die Spuren mit Effekt (Pegel passen). Alte Songs ohne `effekte` laden weiter.
+  Test: `tests/test_tonstudio.py` (+4). Gesang ist weiter offen.
+- **Virenscanner-Karten: „Datei prüfen“ (10.12.2026, Backlog „Sicherheits-Check bequemer“):** Knopf in der
+  Seitenleiste + Fund-Karten mit Ignorieren gab es schon (Virenscanner-Reiter, enthält auch die System-Bereiche
+  des Sicherheits-Checks). Neu: Knopf „Datei prüfen“ auf Karten mit Datei (datei/prozess/autostart/aufgabe) ->
+  `Virenscanner.aktion('pruefen')` -> `sicherheit.datei_pruefen` im Hintergrund-Thread (nur lesen: Defender-
+  Einzelscan `-DisableRemediation`, Signatur, SHA256/VirusTotal-Link), Ergebnis live per `virenscan_fund` als
+  aufklappbarer Kasten in der Karte (rot bei „BEDROHUNG GEFUNDEN“); Doppelklick startet nichts doppelt.
+  Kein neuer Server-Weg (läuft über `/api/virenscan`). Nebenbei: Signatur-Status „UnknownError“ verständlich,
+  und `capitalize()` machte Herstellernamen klein („microsoft corporation“). Im Browser mit echtem Server
+  geprüft. Test: `tests/test_virenscan.py` (+3).
 - **Tempo + Denk-Tiefe (10.12.2026, Owner: „viel schneller laden, in 1-3 s reagieren, Live-Übertragung“ und
   „mehr Tiefe, bessere Qualität“):** gemessen mit der echten Nova (Quellcode, DeepSeek), nicht geschätzt.
   (1) **Erste Nachricht** wartete 2,3-4,2 s, bevor die Anfrage überhaupt rausging: `_work` -> `state()` ->

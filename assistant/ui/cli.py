@@ -1537,6 +1537,18 @@ class CLI:
             self.brain.provider.cancel_event.clear()
             return self.brain.respond(text)
 
+        def hoeren(daten: bytes) -> str:   # Sprachnachricht vom Handy -> Text
+            from .. import voice as voicemod
+
+            return voicemod.datei_transkribieren(daten, self.config.voice, root=self.config.project_root)
+
+        def bild_antwort(text: str, fotos: list[bytes]) -> str:   # Foto vom Handy -> ans Gehirn
+            from .. import bilder as bildmod
+
+            self.brain.provider.cancel_event.clear()
+            return self.brain.respond(text, bilder=[bildmod.vorbereiten(d, f"handy-foto-{i}.jpg")
+                                                    for i, d in enumerate(fotos, 1)])
+
         def melde(richtung: str, text: str) -> None:
             if richtung == "rein":
                 print(_c(f"\n[Handy] {text}", BOLD))
@@ -1548,7 +1560,8 @@ class CLI:
         print(_c("[Fernzugriff aktiv - ich hoere auf dein Handy. Strg+C = zurueck zum PC.]\n", BOLD))
         self._handy_relay_aktiv = True
         try:
-            relais_schleife(relay, beantworte, threading.Event(), melde=melde)
+            relais_schleife(relay, beantworte, threading.Event(), melde=melde,
+                            hoeren=hoeren, bild_antwort=bild_antwort)
         except KeyboardInterrupt:
             pass
         finally:

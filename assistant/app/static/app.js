@@ -2492,9 +2492,23 @@
             sicherKnopf(kn, 'Löschen', 'Wirklich endgültig löschen?', 'secondary' + (f.empfehlung === 'loeschen' ? ' vs-gefahr' : ''),
               'trash', (b) => tu(b, { aktion: 'loeschen', id: f.id }));
           }
+          if (f.pfad && ['datei', 'prozess', 'autostart', 'aufgabe'].includes(f.art)) {
+            const pk = knopf(kn, f.prueft ? 'Prüfe …' : 'Datei prüfen', 'secondary', 'search',
+              (ev) => tu(ev.currentTarget, { aktion: 'pruefen', id: f.id }));
+            pk.title = 'Nur nachsehen, nichts verändern: Windows Defender prüft genau diese Datei, dazu Signatur und Prüfsumme';
+            if (f.prueft) pk.disabled = true;
+          }
           knopf(kn, 'Ignorieren', 'secondary', 'x', (ev) => tu(ev.currentTarget, { aktion: 'ignorieren', id: f.id }));
         } else if (f.ergebnis) {
           k.appendChild(h('div', 'vs-f-ergebnis' + (f.status === 'fehler' ? ' fehler' : ''), f.ergebnis));
+        }
+        if (f.pruefung) {
+          const bedrohung = /BEDROHUNG GEFUNDEN/.test(f.pruefung);
+          const p = h('details', 'vs-f-pruefung' + (bedrohung ? ' fehler' : ''));
+          p.open = true;
+          p.appendChild(h('summary', null, bedrohung ? 'Datei geprüft: Bedrohung gefunden' : 'Datei geprüft'));
+          p.appendChild(h('pre', null, f.pruefung));
+          k.appendChild(p);
         }
         return k;
       }

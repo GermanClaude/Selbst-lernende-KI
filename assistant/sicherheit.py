@@ -194,7 +194,12 @@ def _signatur_text(sig: dict | None) -> str:
     if status == "Valid":
         return f"digital signiert von {sig.get('signer') or 'unbekannt'}"
     return {"NotSigned": "nicht digital signiert", "HashMismatch": "Signatur passt nicht zur Datei (veraendert!)",
-            "NotTrusted": "Signatur nicht vertrauenswuerdig"}.get(status, f"Signatur: {status}")
+            "NotTrusted": "Signatur nicht vertrauenswuerdig",
+            # Windows kann bei dieser Datei gar keine Signatur lesen (z.B. Text/PDF/kaputter Programm-Kopf)
+            "UnknownError": "Signatur nicht pruefbar (Dateiart kann keine Signatur tragen oder ist beschaedigt)",
+            "NotSupportedFileFormat": "Signatur nicht pruefbar (Dateiart kann keine Signatur tragen)",
+            "Incompatible": "Signatur nicht pruefbar (Dateiart kann keine Signatur tragen)",
+            }.get(status, f"Signatur: {status}")
 
 
 # ---------------------------------------------------------------------------
@@ -1027,7 +1032,8 @@ def datei_pruefen(pfad: str) -> str:
               f"Bei VirusTotal nachschlagen (von Hand im Browser): https://www.virustotal.com/gui/file/{hash_}"]
     sig = signaturen([str(datei)]).get(str(datei).lower()) if sys.platform == "win32" else None
     if sig:
-        zeilen.append(_signatur_text(sig).capitalize())
+        text_ = _signatur_text(sig)
+        zeilen.append(text_[:1].upper() + text_[1:])   # nicht capitalize(): das macht "Microsoft" klein
     stufe, gruende = _datei_regeln(str(datei), Orte.aus_umgebung(), sig)
     if gruende:
         zeilen.append(f"Faustregeln ({stufe or 'info'}): " + "; ".join(gruende))

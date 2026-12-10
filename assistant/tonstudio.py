@@ -344,6 +344,7 @@ class Spur:
     ab_takt: int = 1           # 1 = gleich am Anfang
     lautstaerke: int = 100     # 0..200
     panorama: int = 0          # -100 (links) .. 100 (rechts)
+    effekte: dict = field(default_factory=dict)   # {'hall': 35, 'echo': 30} - Staerke 0..100
 
 
 @dataclass
@@ -362,6 +363,54 @@ def _ganzzahl(wert, standard: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, n))
 
 
+# Effekte je Spur - die eingebauten Effekt-Geraete von LMMS (wie im echten Studio im Kanalzug).
+# name -> (Beschreibung, Standard-Staerke 0..100). Reihenfolge = Reihenfolge in der Effektkette.
+EFFEKTE = {
+    "warm": ("warmer, weicher Klang (nimmt scharfe Hoehen weg)", 50),
+    "breit": ("Stereo-Breite (Spur klingt raeumlich breiter)", 50),
+    "echo": ("Echo im Takt des Songs (punktierte Achtel)", 30),
+    "hall": ("Hall/Raum (Konzertsaal-Gefuehl)", 35),
+}
+_EFFEKT_ALIASE = {"reverb": "hall", "raum": "hall", "raumhall": "hall", "halle": "hall", "nachhall": "hall",
+                  "delay": "echo", "verzoegerung": "echo", "stereo": "breit", "weit": "breit",
+                  "stereobreite": "breit", "weich": "warm", "dumpf": "warm", "tiefpass": "warm",
+                  "lowpass": "warm"}
+
+
+def effekte_parsen(roh) -> dict[str, int]:
+    """'hall' / 'hall:60, echo' / ['hall', 'echo:20'] / {'hall': 60} -> {'hall': 60, 'echo': 30}.
+    Staerke 0..100 (0 = aus). Unbekanntes -> StudioFehler mit den moeglichen Effekten."""
+    if not roh:
+        return {}
+    eintraege: list[tuple[str, object]] = []
+    if isinstance(roh, dict):
+        eintraege = list(roh.items())
+    else:
+        teile = re.split(r"[,;]+", roh) if isinstance(roh, str) else list(roh)
+        for teil in teile:
+            if isinstance(teil, dict):
+                eintraege.extend(teil.items())
+                continue
+            text = str(teil or "").strip()
+            if not text:
+                continue
+            name, _, wert = text.partition(":")
+            if not wert and "=" in name:
+                name, _, wert = name.partition("=")
+            eintraege.append((name, wert.strip() or None))
+    aus: dict[str, int] = {}
+    for name, wert in eintraege:
+        k = _schluessel(str(name))
+        k = _EFFEKT_ALIASE.get(k, k)
+        if k not in EFFEKTE:
+            raise StudioFehler(f"Effekt '{name}' kenne ich nicht - moeglich: {', '.join(EFFEKTE)} "
+                               "(Staerke optional, z.B. 'hall:40').")
+        staerke = EFFEKTE[k][1] if wert in (None, "", True) else _ganzzahl(wert, EFFEKTE[k][1], 0, 100)
+        if staerke > 0:
+            aus[k] = staerke
+    return aus
+
+
 def _spur_aus_dict(d: dict, nummer: int) -> list[Spur]:
     if not isinstance(d, dict):
         raise StudioFehler(f"Spur {nummer} ist kein Objekt (erwartet z.B. {{'instrument': 'klavier', 'noten': '...'}}).")
@@ -371,6 +420,7 @@ def _spur_aus_dict(d: dict, nummer: int) -> list[Spur]:
         lautstaerke=_ganzzahl(d.get("lautstaerke", 100), 100, 0, 200),
         panorama=_ganzzahl(d.get("panorama", 0), 0, -100, 100),
     )
+    effekte = effekte_parsen(d.get("effekte"))
     name = str(d.get("name") or "").strip()
     kit = d.get("schlagzeug")
     if isinstance(kit, dict) and kit:
@@ -378,7 +428,7 @@ def _spur_aus_dict(d: dict, nummer: int) -> list[Spur]:
         spuren = []
         for klang, muster in kit.items():
             spuren.append(Spur(name=f"{name or 'Beat'}: {klang}", instrument=str(klang),
-                               schlag=str(muster or ""), **gemeinsam))
+                               schlag=str(muster or ""), effekte=dict(effekte), **gemeinsam))
         return spuren
     instrument = str(d.get("instrument") or "").strip()
     noten = str(d.get("noten") or "").strip()
@@ -386,7 +436,7 @@ def _spur_aus_dict(d: dict, nummer: int) -> list[Spur]:
     if not noten and not schlag:
         raise StudioFehler(f"Spur {nummer} ({name or instrument or '?'}) hat weder 'noten' noch 'schlag'.")
     return [Spur(name=name or instrument or f"Spur {nummer}", instrument=instrument,
-                 noten=noten, schlag=schlag, **gemeinsam)]
+                 noten=noten, schlag=schlag, effekte=effekte, **gemeinsam)]
 
 
 def song_aus_dict(d: dict) -> Song:
@@ -432,6 +482,11 @@ def song_als_dict(song: Song) -> dict:
 def song_aus_gespeichert(d: dict) -> Song:
     """Laedt einen mit `song_als_dict` gespeicherten Song (Spuren sind schon aufgeloest)."""
     spuren = [Spur(**{k: v for k, v in s.items() if k in Spur.__dataclass_fields__}) for s in d.get("spuren", [])]
+    for spur in spuren:
+        try:
+            spur.effekte = effekte_parsen(spur.effekte)
+        except StudioFehler:
+            spur.effekte = {}
     return Song(titel=d.get("titel") or "Stueck", tempo=int(d.get("tempo") or 120),
                 takt=int(d.get("takt") or 4), spuren=spuren)
 
@@ -707,6 +762,60 @@ def instrumenttrack(quelle: str, daten: Path | None, faktor: float = 1.0, panora
     return it
 
 
+def _effekt_element(art: str, staerke: int, tempo: int) -> ET.Element:
+    """Ein LMMS-Effekt-Geraet als <effect>. autoquit 8000 ms: Hall/Echo duerfen ausklingen, statt
+    abgeschnitten zu werden, sobald die Spur still ist."""
+    s = max(0, min(100, int(staerke))) / 100.0
+    attr = {"name": "", "on": "1", "wet": "1", "gate": "0", "autoquit": "8000", "autoquit_numerator": "4",
+            "autoquit_denominator": "4", "syncmode": "0"}
+    if art == "hall":
+        # Ausgang = (1-wet) * trocken + wet * Hall -> wet ist der Hall-Anteil.
+        attr.update(name="reverbsc", wet=f"{0.08 + 0.5 * s:.3f}")
+        el = ET.Element("effect", attr)
+        ET.SubElement(el, "ReverbSCControls", {"input_gain": "0", "size": f"{0.72 + 0.22 * s:.3f}",
+                                               "color": "10000", "output_gain": "0"})
+    elif art == "echo":
+        zeit = 60.0 / max(20, int(tempo or 120)) * 0.75          # punktierte Achtel - klingt im Takt
+        attr.update(name="delay", wet=f"{0.08 + 0.4 * s:.3f}")
+        el = ET.Element("effect", attr)
+        ET.SubElement(el, "Delay", {
+            "DelayTimeSamples": f"{zeit:.4f}", "DelayTimeSamples_numerator": "4",
+            "DelayTimeSamples_denominator": "4", "FeebackAmount": f"{0.15 + 0.45 * s:.3f}",
+            "LfoFrequency": "2", "LfoFrequency_numerator": "4", "LfoFrequency_denominator": "4",
+            "LfoAmount": "0", "LfoAmount_numerator": "4", "LfoAmount_denominator": "4",
+            "OutGain": "0", "syncmode": "0"})
+    elif art == "breit":
+        attr.update(name="stereoenhancer")
+        el = ET.Element("effect", attr)
+        ET.SubElement(el, "stereoenhancercontrols", {"width": str(round(40 + 140 * s))})
+    elif art == "warm":
+        attr.update(name="dualfilter")
+        el = ET.Element("effect", attr)
+        ET.SubElement(el, "DualFilterControls", {      # Filter 1 = Tiefpass, nur Filter 1 hoerbar (mix -1)
+            "filter1": "0", "cut1": str(round(9000 - 7000 * s)), "res1": "0.5", "gain1": "100",
+            "enabled1": "1", "filter2": "0", "cut2": "7000", "res2": "0.5", "gain2": "100",
+            "enabled2": "0", "mix": "-1"})
+    else:
+        raise StudioFehler(f"Effekt '{art}' kenne ich nicht.")
+    ET.SubElement(el, "key")
+    return el
+
+
+def effektkette_setzen(it: ET.Element, effekte: dict[str, int], tempo: int) -> None:
+    """Haengt die Effekte (Reihenfolge wie im Studio: Klang -> Breite -> Echo -> Hall) an die
+    Effektkette der Instrument-Spur - vorhandene Effekte eines Presets bleiben davor erhalten."""
+    if not effekte:
+        return
+    kette = it.find("fxchain")
+    if kette is None:
+        kette = ET.SubElement(it, "fxchain", {"numofeffects": "0", "enabled": "0"})
+    for art in EFFEKTE:
+        if effekte.get(art):
+            kette.append(_effekt_element(art, effekte[art], tempo))
+    kette.set("numofeffects", str(len(kette.findall("effect"))))
+    kette.set("enabled", "1")
+
+
 def _lebendig(noten: list, spur: Spur, takt: int, angeschlagen: bool) -> list:
     """Macht gespielte Noten menschlicher: Betonung nach Taktschwerpunkt (Eins am staerksten, Nachschlaege
     leiser), kleine Schwankung im Anschlag und - bei Saiteninstrumenten - Akkorde wie mit der Hand
@@ -753,6 +862,7 @@ def projekt_xml(song: Song, daten: Path | None = None, pegel: list[float] | None
         _anzeige, quelle = instrument_finden(spur.instrument, daten, sf2)
         faktor = spur.lautstaerke / 100.0 * (pegel[index] if pegel and index < len(pegel) else 1.0)
         it = instrumenttrack(quelle, daten, faktor, spur.panorama, tonal=not spur.schlag, sf2=sf2)
+        effektkette_setzen(it, spur.effekte, song.tempo)
         track = ET.SubElement(tc, "track", {"type": "0", "name": spur.name[:60], "muted": "0", "solo": "0"})
         track.append(it)
         noten, roh = spur_noten(spur)

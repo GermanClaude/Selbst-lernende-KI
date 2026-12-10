@@ -38,6 +38,11 @@ _SPUR = {
         "lautstaerke": {"type": "integer",
                         "description": "100 = normal (Nova mischt automatisch ab), 50 = leiser, 150 = lauter"},
         "panorama": {"type": "integer", "description": "-100 links .. 0 Mitte .. 100 rechts"},
+        "effekte": {"type": "string",
+                    "description": "Effekte im Kanalzug, mit Komma, Staerke optional 0-100: hall (Raum), echo "
+                                   "(im Takt), breit (Stereo), warm (weiche Hoehen). Z.B. 'hall' oder "
+                                   "'hall:50, echo:20'. Typisch: Klavier/Streicher/Gesangsmelodie 'hall', "
+                                   "Lead-Gitarre 'echo, hall', Flaechen 'breit, hall'; Bass und Kick ohne Hall."},
     },
 }
 
@@ -63,6 +68,8 @@ class TonstudioTool(Tool):
         "hihat, ...: Muster} in Sechzehnteln, x = Schlag - 1 Takt = takt x 4 Zeichen (4/4: 16, 3/4: 12). "
         "'wiederholen' wiederholt ein Muster, 'ab_takt' setzt Spuren spaeter ein (Aufbau: Intro, Strophe, "
         "Refrain). Jedes Muster sollte volle Takte dauern (Noten-Dauern zusammen = Vielfaches von takt). "
+        "Fuer Studio-Klang je Spur 'effekte' setzen (hall/echo/breit/warm) - etwas Hall auf Melodie und "
+        "Begleitung macht es lebendig, Bass und Kick bleiben trocken. "
         "Beispiel spuren: [{\"name\": \"Klavier\", \"instrument\": \"klavier\", \"noten\": \"C4+E4+G4/4 "
         "A3+C4+E4/4 F3+A3+C4/4 G3+B3+D4/4\", \"wiederholen\": 2}, {\"name\": \"Bass\", \"instrument\": "
         "\"bass\", \"noten\": \"C2/4 A1/4 F1/4 G1/4\", \"wiederholen\": 2}, {\"name\": \"Beat\", "

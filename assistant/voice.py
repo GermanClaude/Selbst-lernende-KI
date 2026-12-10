@@ -333,6 +333,63 @@ class VoiceCapture:
         return text
 
 
+def audio_zu_pcm16(daten: bytes, timeout: float = 300.0) -> bytes:
+    """Beliebige Audiodatei (z.B. Telegram-Sprachnachricht OGG/Opus, MP3, M4A) -> PCM16 mono 16 kHz,
+    wie es die Spracherkennung braucht. Erst PyAV (steckt mit faster-whisper in der .exe), sonst ffmpeg.
+    Wirft VoiceError, wenn kein Decoder da ist oder die Datei nicht lesbar ist."""
+    import io
+
+    if not daten:
+        raise VoiceError("Die Audiodatei ist leer.")
+    if _importable("av") and _importable("numpy"):
+        try:
+            import av  # type: ignore
+
+            ausgabe = bytearray()
+            with av.open(io.BytesIO(daten)) as behaelter:
+                stroeme = [s for s in behaelter.streams if s.type == "audio"]
+                if not stroeme:
+                    raise VoiceError("In der Datei ist keine Tonspur.")
+                umrechner = av.AudioResampler(format="s16", layout="mono", rate=_SAMPLE_RATE)
+                for rahmen in behaelter.decode(stroeme[0]):
+                    for teil in umrechner.resample(rahmen):
+                        ausgabe += teil.to_ndarray().tobytes()
+                for teil in umrechner.resample(None):
+                    ausgabe += teil.to_ndarray().tobytes()
+            return bytes(ausgabe)
+        except VoiceError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - dann ffmpeg versuchen
+            logger.info("Audio per PyAV nicht lesbar (%s) - versuche ffmpeg", type(exc).__name__)
+    from .medien import finde_ffmpeg
+
+    ffmpeg = finde_ffmpeg()
+    if not ffmpeg:
+        raise VoiceError("Zum Anhoeren fehlt ein Audio-Decoder (ffmpeg/PyAV) auf diesem Computer.")
+    import subprocess
+
+    try:
+        proc = subprocess.run([ffmpeg, "-v", "error", "-i", "pipe:0", "-f", "s16le", "-ac", "1",
+                               "-ar", str(_SAMPLE_RATE), "pipe:1"], input=daten, capture_output=True,
+                              timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise VoiceError(f"Die Audiodatei liess sich nicht umwandeln ({type(exc).__name__}).") from exc
+    if proc.returncode != 0 or not proc.stdout:
+        raise VoiceError("Die Audiodatei liess sich nicht lesen (kaputt oder unbekanntes Format).")
+    return proc.stdout
+
+
+def datei_transkribieren(daten: bytes, settings, root=None) -> str:
+    """Audiodatei -> Text mit der eingestellten Erkennung (Google oder Whisper) - ohne Mikrofon."""
+    capture = VoiceCapture(settings, root=root)
+    if capture.backend() is None:
+        raise VoiceError("Keine Spracherkennung verfuegbar (SpeechRecognition oder faster-whisper fehlt).")
+    pcm = audio_zu_pcm16(daten)
+    if len(pcm) < 2 * _SAMPLE_RATE // 3:
+        return ""
+    return capture.transcribe(pcm)
+
+
 def split_audio(pcm: bytes, max_seconds: int = _CHUNK_SECONDS) -> list[bytes]:
     """Teilt lange Aufnahmen in Stuecke - moeglichst an leisen Stellen (Sprechpausen)."""
     from array import array

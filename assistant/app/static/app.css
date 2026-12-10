@@ -4658,6 +4658,11 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .vs-f-empf b { color: var(--text); }
 .vs-f-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .vs-f-ergebnis { margin-top: 6px; font-size: calc(12px * var(--font-scale)); color: var(--ok); }
+.vs-f-pruefung { margin-top: 8px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); }
+.vs-f-pruefung > summary { cursor: pointer; font-weight: 600; }
+.vs-f-pruefung.fehler > summary { color: var(--danger); }
+.vs-f-pruefung pre { white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; font-size: calc(12px * var(--font-scale)); }
+
 .vs-f-ergebnis.fehler { color: var(--danger); }
 .btn.vs-gefahr { background: var(--danger); border-color: var(--danger); color: #fff; }
 .vs-q { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0;

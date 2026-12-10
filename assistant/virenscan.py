@@ -100,10 +100,13 @@ class Befund:
     empfehlung_text: str = ""
     status: str = "offen"       # offen | quarantaene | entfernt | ignoriert | fehler
     ergebnis: str = ""
+    pruefung: str = ""          # Ergebnis von "Datei pruefen" (Defender-Einzelscan, Signatur, SHA256)
+    prueft: bool = False        # "Datei pruefen" laeuft gerade
 
     def als_dict(self, text: Callable[[str], str] = lambda t: t) -> dict:
         d = asdict(self)
         d["titel"], d["empfehlung_text"], d["ergebnis"] = text(self.titel), text(self.empfehlung_text), text(self.ergebnis)
+        d["pruefung"] = text(self.pruefung)
         d["gruende"] = [text(g) for g in self.gruende]
         return d
 
@@ -1172,8 +1175,10 @@ class Virenscanner:
     def __init__(self, root, melden: Callable[[dict], None], *, text: Callable[[str], str] = lambda t: t,
                  eigene: tuple = (), job_fabrik: Callable[..., ScanJob] = ScanJob,
                  behandeln_fn: Callable[..., dict] = behandeln, holen: Callable[[str], str] | None = None,
-                 defender_update: Callable[[], str] | None = defender_signaturen_aktualisieren):
+                 defender_update: Callable[[], str] | None = defender_signaturen_aktualisieren,
+                 pruefen_fn: Callable[[str], str] = S.datei_pruefen):
         self.root = Path(root)
+        self.pruefen_fn = pruefen_fn
         self.defender_update = defender_update
         self.melden = melden
         self.text = text
@@ -1258,6 +1263,8 @@ class Virenscanner:
             except OSError:
                 pass
             return {"ok": True, "text": "Wird nicht mehr gemeldet.", "zustand": self.zustand()}
+        if aktion == "pruefen":
+            return self._datei_pruefen(b)
         if aktion not in ("quarantaene", "loeschen"):
             return {"ok": False, "error": "Unbekannte Aktion."}
         if self.job is not None and self.job.zustand().get("laeuft"):
@@ -1267,6 +1274,31 @@ class Virenscanner:
         b.ergebnis = r.get("text") or r.get("error") or ""
         self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
         return {**r, "zustand": self.zustand()}
+
+    def _datei_pruefen(self, b: Befund) -> dict:
+        """'Datei pruefen' auf einer Fund-Karte: nur lesen (Defender-Einzelscan ohne Behandlung, Signatur,
+        SHA256 fuer VirusTotal) - im Hintergrund, das Ergebnis kommt live in die Karte."""
+        if not b.pfad or not os.path.isfile(S._env_pfad(b.pfad)):
+            return {"ok": False, "error": "Zu diesem Fund gibt es keine Datei, die ich pruefen koennte."}
+        with self._lock:
+            if b.prueft:
+                return {"ok": False, "error": "Die Pruefung laeuft schon."}
+            b.prueft = True
+            b.pruefung = ""
+
+        def los() -> None:
+            try:
+                ergebnis = self.pruefen_fn(b.pfad)
+            except Exception as exc:  # noqa: BLE001 - Ergebnis statt Absturz in die Karte
+                ergebnis = f"Pruefung nicht moeglich: {exc}"
+            with self._lock:
+                b.pruefung = (ergebnis or "").strip() or "Keine Angaben."
+                b.prueft = False
+            self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
+
+        threading.Thread(target=los, daemon=True, name="virenscan-datei-pruefen").start()
+        self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
+        return {"ok": True, "text": "Ich pruefe die Datei ...", "zustand": self.zustand()}
 
     def datenbank_aktualisieren(self) -> dict:
         if self._db_laeuft:

@@ -536,3 +536,43 @@ def test_zentrale_texte_und_datenbank(tmp_path):
         time.sleep(0.02)
     assert vs.zustand()["datenbank"]["anzahl"] == 1 and "Malware-Datenbank: 1 neue" in vs._db_meldung
     assert "Defender (Test) aktualisiert" in vs._db_meldung
+
+
+def test_datei_pruefen_auf_der_karte_nur_lesend_und_live(tmp_path):
+    geprueft = []
+    freigabe = threading.Event()
+
+    def pruefen_fake(pfad):
+        geprueft.append(pfad)
+        freigabe.wait(5)
+        return "Windows Defender: nichts gefunden.\nSHA256: abc"
+
+    vs, ordner, ereignisse = _scanner(tmp_path, pruefen_fn=pruefen_fake)
+    vs.starten("ordner", str(ordner))
+    _warten(vs)
+    fund = {b["titel"]: b for b in vs.zustand()["befunde"]}["nimm.py"]
+    r = vs.aktion("pruefen", fund["id"])
+    assert r["ok"] and "pruefe" in r["text"]
+    assert not vs.aktion("pruefen", fund["id"])["ok"]                     # laeuft schon - kein Doppelstart
+    assert ereignisse[-1]["type"] == "virenscan_fund" and ereignisse[-1]["fund"]["prueft"] is True
+    freigabe.set()
+    ende = time.monotonic() + 5
+    while time.monotonic() < ende and not vs.befunde[fund["id"]].pruefung:
+        time.sleep(0.02)
+    karte = ereignisse[-1]["fund"]
+    assert karte["prueft"] is False and "nichts gefunden" in karte["pruefung"]
+    assert geprueft == [fund["pfad"]] and karte["status"] == "offen"     # nur gelesen, nichts behandelt
+    assert Path(fund["pfad"]).exists()
+
+
+def test_datei_pruefen_ohne_datei_gibt_klare_meldung(tmp_path):
+    vs, _ordner, _ = _scanner(tmp_path, pruefen_fn=lambda p: "x")
+    b = V.Befund(id="h1", art="hosts", stufe="niedrig", titel="hosts-Eintrag")
+    vs.befunde[b.id] = b
+    r = vs.aktion("pruefen", "h1")
+    assert not r["ok"] and "keine Datei" in r["error"]
+
+
+def test_signatur_text_verstaendlich_und_herstellername_bleibt():
+    assert "nicht pruefbar" in S._signatur_text({"status": "UnknownError"})
+    assert S._signatur_text({"status": "Valid", "signer": "Microsoft Corporation"}).endswith("Microsoft Corporation")
