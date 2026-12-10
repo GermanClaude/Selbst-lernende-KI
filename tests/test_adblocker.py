@@ -67,7 +67,8 @@ def test_erlaubnisliste_laesst_echte_angebote_durch(tmp_path):
                       erlaubt=["shop.example"])
     text = hosts.read_text(encoding="utf-8")
     assert "0.0.0.0 ads.example" in text and "0.0.0.0 track.example" in text
-    assert "shop.example" not in text                    # auf der Erlaubnisliste -> nicht geblockt
+    assert "0.0.0.0 shop.example" not in text            # auf der Erlaubnisliste -> nicht geblockt
+    assert "# erlaubt: shop.example" in text             # ... aber vermerkt: kommt beim Entfernen zurueck
     assert r["anzahl"] == 2
 
 

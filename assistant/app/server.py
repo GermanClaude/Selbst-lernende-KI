@@ -458,6 +458,10 @@ class AppServer:
                     return self._json(ctl.virenscan_zustand())
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team-Reiter: Rollen, Gehirne, laufendes Team
                     return self._json(ctl.entwicklerteam_zustand())
+                if url.path == "/api/webcrawler":      # Webcrawler-Reiter: laufender Crawl live, Funde
+                    return self._json(ctl.webcrawler_zustand())
+                if url.path == "/api/adblocker":       # Adblocker-Reiter: an/aus, Anzahl, Erlaubnisliste
+                    return self._json(ctl.adblocker_zustand())
                 if url.path == "/api/dauer":           # Dauer-Aktiv-Reiter: Kanaele, Runden, Protokoll
                     return self._json(ctl.dauer_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
@@ -778,6 +782,10 @@ class AppServer:
                     return self._json(ctl.virenscan_aktion(body or {}))
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team: Rollen laden, starten, stoppen, uebergeben
                     return self._json(ctl.entwicklerteam_aktion(body or {}))
+                if url.path == "/api/webcrawler":      # Webcrawler: starten/stoppen/an Nova geben (nur per Klick)
+                    return self._json(ctl.webcrawler_aktion(body or {}))
+                if url.path == "/api/adblocker":       # Adblocker: an/aus/Liste/erlauben/sperren (Klick), pruefen/test
+                    return self._json(ctl.adblocker_aktion(body or {}))
                 if url.path == "/api/dauer":           # Dauer-Aktiv: start/stopp/weiter
                     return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
@@ -832,6 +840,8 @@ class AppServer:
                     if akt == "senden":    # NUR nach Bestaetigung im Fenster
                         return self._json(ctl.mail_senden(b.get("id"), b.get("an", ""), b.get("betreff", ""),
                                                           b.get("text", ""), b.get("cc", "")))
+                    if akt in ("ordner_anlegen", "ordner_umbenennen", "ordner_loeschen"):   # Loeschen nur bestaetigt
+                        return self._json(ctl.mail_ordner_aktion(b))
                     if akt == "aufraeumen":   # als Werbung erkannte Mails in den Papierkorb (nach Bestaetigung)
                         return self._json(ctl.mail_aufraeumen(b.get("id"), b.get("uids") or [],
                                                               b.get("ordner", "INBOX"), b.get("ziel")))

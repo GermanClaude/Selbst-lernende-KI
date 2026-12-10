@@ -51,10 +51,12 @@ class AdblockerTool(Tool):
             if not (wert or "").strip():
                 return "Bitte eine Domain angeben (wert), z.B. shop.example."
             erlaubt = adblocker.erlaubt_setzen(root, wert, an=(aktion == "erlauben"))
-            # Wenn der Adblocker aktiv ist, gleich neu anwenden, damit die Aenderung sofort greift.
+            # Wenn der Adblocker aktiv ist, gleich neu anwenden, damit die Aenderung sofort greift - mit der
+            # GERADE aktiven Liste (eine geladene grosse Liste bleibt gross, Erlaubtes kommt beim Sperren zurueck).
             if adblocker.status(hosts).get("aktiv"):
                 ctx.permissions.require(Risk.DANGEROUS, f"Adblocker-Erlaubnisliste anwenden ({aktion} {wert})")
-                adblocker.einschalten(hosts, erlaubt=erlaubt)
+                adblocker.neu_anwenden(hosts, erlaubt)
+                _geaendert(ctx)
             tat = "durchgelassen" if aktion == "erlauben" else "wieder gesperrt"
             return f"'{wert.strip().lower()}' wird jetzt {tat}. Erlaubnisliste: {', '.join(erlaubt) or '(leer)'}."
         if aktion not in ("an", "aus", "aktualisieren"):
@@ -64,13 +66,26 @@ class AdblockerTool(Tool):
             r = adblocker.ausschalten(hosts)
             if not r.get("ok"):
                 return r.get("error", "Ging nicht.")
+            _geaendert(ctx)
             return "Adblocker ausgeschaltet - der hosts-Block wurde entfernt."
-        r = (adblocker.aktualisieren(hosts, erlaubt=erlaubt) if aktion == "aktualisieren"
-             else adblocker.einschalten(hosts, erlaubt=erlaubt))
+        eigene = adblocker.gesperrt_laden(root) if root else []   # selbst geblockte Domains (Reiter)
+        r = (adblocker.aktualisieren(hosts, erlaubt=erlaubt, dazu=eigene) if aktion == "aktualisieren"
+             else adblocker.einschalten(hosts, erlaubt=erlaubt, dazu=eigene))
         if not r.get("ok"):
             return r.get("error", "Ging nicht.")
+        _geaendert(ctx)
         return (f"Adblocker aktiv - {r.get('anzahl', 0)} Domains werden systemweit geblockt. "
                 "(Laufende Browser ggf. neu starten, damit es ueberall greift.)")
+
+
+def _geaendert(ctx: ToolContext) -> None:
+    """Der Reiter "Adblocker" (falls offen) zeigt den neuen Stand gleich an."""
+    fn = ctx.extra.get("adblocker_geaendert")
+    if callable(fn):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def register(registry) -> None:

@@ -111,6 +111,36 @@ def erlaubt_setzen(root, domain: str, an: bool = True) -> list[str]:
     return liste
 
 
+def _gesperrt_pfad(root) -> Path:
+    return Path(root) / "data" / "adblocker_gesperrt.json"
+
+
+def gesperrt_laden(root) -> list[str]:
+    """Die eigene Sperrliste: Domains, die du selbst geblockt haben willst (zusaetzlich zur Liste)."""
+    try:
+        d = json.loads(_gesperrt_pfad(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return _gueltige_domains(d) if isinstance(d, list) else []
+
+
+def gesperrt_setzen(root, domain: str, an: bool = True) -> list[str]:
+    """Eine Domain auf die eigene Sperrliste setzen (an=True) oder davon nehmen. Gibt die Liste zurueck."""
+    liste = gesperrt_laden(root)
+    dom = str(domain or "").strip().lower().rstrip(".")
+    if an and dom and dom not in liste and _gueltige_domains([dom]):
+        liste.append(dom)
+    elif not an:
+        liste = [x for x in liste if x != dom]
+    p = _gesperrt_pfad(root)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(liste, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return liste
+
+
 def standard_hosts() -> Path:
     if sys.platform == "win32":
         return Path(r"C:\Windows\System32\drivers\etc\hosts")
@@ -131,8 +161,12 @@ def _gueltige_domains(domains) -> list[str]:
     return raus
 
 
-def _block(domains: list[str]) -> str:
-    zeilen = [_MARK_START] + [f"0.0.0.0 {d}" for d in domains] + [_MARK_END]
+_DURCH = "# erlaubt: "   # Kommentarzeile im Block: stand auf der Liste, ist aber auf deiner Erlaubnisliste
+
+
+def _block(domains: list[str], durchgelassen=()) -> str:
+    zeilen = ([_MARK_START] + [f"0.0.0.0 {d}" for d in domains] + [_DURCH + d for d in durchgelassen]
+              + [_MARK_END])
     return "\n".join(zeilen) + "\n"
 
 
@@ -170,12 +204,16 @@ def _schreiben(hosts: Path, text: str) -> dict:
     return {"ok": True}
 
 
-def einschalten(hosts: Path, domains=None, erlaubt=None) -> dict:
+def einschalten(hosts: Path, domains=None, erlaubt=None, dazu=None) -> dict:
     """Adblocker einschalten: den Nova-Block mit den (gesaeuberten) Domains in die hosts-Datei schreiben.
-    erlaubt = Domains, die NIE geblockt werden (Erlaubnisliste - "echte Angebote durchlassen")."""
+    erlaubt = Domains, die NIE geblockt werden (Erlaubnisliste - "echte Angebote durchlassen"); sie bleiben
+    als Kommentar im Block vermerkt, damit sie beim Entfernen von der Erlaubnisliste zurueckkommen.
+    dazu = zusaetzlich zu blockende Domains (eigene Sperrliste)."""
     hosts = Path(hosts)
     frei = set(_gueltige_domains(erlaubt or ()))
-    liste = [d for d in _gueltige_domains(domains if domains is not None else STANDARD_DOMAINS) if d not in frei]
+    alle = _gueltige_domains(list(domains if domains is not None else STANDARD_DOMAINS) + list(dazu or ()))
+    liste = [d for d in alle if d not in frei]
+    durchgelassen = [d for d in alle if d in frei]
     if not liste:
         return {"ok": False, "error": "Keine gueltigen Domains zum Blocken (alles auf der Erlaubnisliste?)."}
     try:
@@ -189,7 +227,7 @@ def einschalten(hosts: Path, domains=None, erlaubt=None) -> dict:
             bak.write_text(basis, encoding="utf-8")
         except OSError:
             pass
-    neu = (basis.rstrip("\n") + "\n\n" if basis.strip() else "") + _block(liste)
+    neu = (basis.rstrip("\n") + "\n\n" if basis.strip() else "") + _block(liste, durchgelassen)
     r = _schreiben(hosts, neu)
     if not r["ok"]:
         return r
@@ -209,7 +247,7 @@ def ausschalten(hosts: Path) -> dict:
     return r if not r["ok"] else {"ok": True, "anzahl": 0}
 
 
-def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=None) -> dict:
+def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=None, dazu=None) -> dict:
     """Eine groessere Blockliste aus einer bekannten Quelle holen (hosts-Format), saeubern und einschalten.
     Standardquelle deckt Werbung UND Betrug/Phishing/Malware ab. http(url)->bytes ist fuer Tests
     ersetzbar; erlaubt = Erlaubnisliste. Faellt bei Problemen auf die Standard-Liste zurueck."""
@@ -226,7 +264,7 @@ def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=Non
         if isinstance(roh, bytes):
             roh = roh.decode("utf-8", "replace")
     except Exception:  # noqa: BLE001 - offline o.ae.: Standard-Liste nutzen
-        return einschalten(hosts, STANDARD_DOMAINS, erlaubt) | {"quelle": "standard"}
+        return einschalten(hosts, STANDARD_DOMAINS, erlaubt, dazu) | {"quelle": "standard"}
     domains = []
     for zeile in roh.splitlines():
         z = zeile.split("#", 1)[0].strip()
@@ -236,5 +274,122 @@ def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=Non
         if len(teile) >= 2 and teile[0] in ("0.0.0.0", "127.0.0.1"):
             domains.append(teile[1])
     if not domains:
-        return einschalten(hosts, STANDARD_DOMAINS, erlaubt) | {"quelle": "standard"}
-    return einschalten(hosts, domains, erlaubt) | {"quelle": url}
+        return einschalten(hosts, STANDARD_DOMAINS, erlaubt, dazu) | {"quelle": "standard"}
+    return einschalten(hosts, domains, erlaubt, dazu) | {"quelle": url}
+
+
+# -------------------------------------------------- Reiter "Adblocker": Stand, Domain-Check, Wirkt-es-Test --
+# Ein paar sichere Kandidaten aus der Standard-Liste: loest einer davon NICHT auf 0.0.0.0 auf, greift der
+# Block nicht (Nova nicht als Admin, DNS-over-HTTPS im Browser, eigener DNS-Dienst ...).
+TEST_DOMAINS = ("doubleclick.net", "googleadservices.com", "adnxs.com")
+_NULL_ADRESSEN = {"0.0.0.0", "::", "127.0.0.1", "::1"}
+
+
+def _block_lesen(hosts: Path) -> tuple[set[str], set[str]] | None:
+    """(geblockt, durchgelassen) aus Novas Block - None, wenn aus oder nicht lesbar."""
+    try:
+        text = Path(hosts).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    m = re.search(re.escape(_MARK_START) + r"(.*?)" + re.escape(_MARK_END), text, re.DOTALL)
+    if not m:
+        return None
+    geblockt: set[str] = set()
+    durch: set[str] = set()
+    for zeile in m.group(1).splitlines():
+        z = zeile.strip()
+        if z.startswith(_DURCH):
+            durch.add(z[len(_DURCH):].strip().lower())
+            continue
+        teile = z.split()
+        if len(teile) >= 2 and teile[0] == "0.0.0.0":
+            geblockt.add(teile[1].lower())
+    return geblockt, durch
+
+
+def block_domains(hosts: Path) -> set[str]:
+    """Die Domains, die gerade in Novas Block stehen (leer, wenn aus oder nicht lesbar)."""
+    b = _block_lesen(hosts)
+    return b[0] if b else set()
+
+
+def neu_anwenden(hosts: Path, erlaubt=None, dazu=None, weg=None) -> dict:
+    """Den laufenden Block mit geaenderter Erlaubnis-/Sperrliste neu schreiben - OHNE die Liste zu tauschen
+    (eine geladene grosse Liste bleibt gross). Was frueher wegen der Erlaubnisliste durchgelassen wurde, kommt
+    zurueck, sobald es nicht mehr erlaubt ist. dazu = zusaetzlich blocken, weg = nicht mehr blocken."""
+    b = _block_lesen(hosts)
+    if b is None:
+        return {"ok": True, "anzahl": 0, "hinweis": "Der Adblocker ist aus - das gilt beim naechsten Einschalten."}
+    geblockt, durch = b
+    weg_set = set(_gueltige_domains(weg or ()))
+    domains = sorted((geblockt | durch | set(_gueltige_domains(dazu or ()))) - weg_set)
+    if not domains:
+        return ausschalten(hosts)
+    return einschalten(hosts, domains, erlaubt)
+
+
+def domain_info(hosts: Path, root, domain: str) -> dict:
+    """Urteil zu einer Domain + ob sie gerade geblockt wird + ob sie auf Erlaubnis-/eigener Sperrliste steht."""
+    u = urteil(domain)
+    if u["kategorie"] == "ungueltig":
+        return {**u, "geblockt": False, "erlaubt": False, "eigen": False}
+    return {**u, "geblockt": u["domain"] in block_domains(hosts),
+            "erlaubt": u["domain"] in (erlaubt_laden(root) if root else []),
+            "eigen": u["domain"] in (gesperrt_laden(root) if root else [])}
+
+
+def _aufloesen(domain: str, timeout: float = 3.0) -> list[str] | None:
+    """IP-Adressen zu einer Domain (None = keine Antwort in der Zeit / nicht aufloesbar)."""
+    import socket
+    import threading
+
+    ergebnis: dict = {}
+
+    def arbeite():
+        try:
+            ergebnis["ips"] = sorted({a[4][0] for a in socket.getaddrinfo(domain, 443)})
+        except OSError:
+            ergebnis["ips"] = None
+
+    t = threading.Thread(target=arbeite, name="adblock-test", daemon=True)
+    t.start()
+    t.join(timeout)
+    return ergebnis.get("ips")
+
+
+def test_kandidaten(hosts: Path, n: int = 3) -> tuple[str, ...]:
+    """Welche Domains der Wirkt-es-Test fragt: nur solche, die gerade WIRKLICH im Block stehen (eine erlaubte
+    doubleclick.net wuerde sonst faelschlich "wirkt nicht" melden). Ist der Blocker aus: die Standard-Kandidaten."""
+    block = block_domains(hosts)
+    if not block:
+        return TEST_DOMAINS
+    wahl = [d for d in TEST_DOMAINS if d in block]
+    for d in sorted(block):
+        if len(wahl) >= n:
+            break
+        if d not in wahl:
+            wahl.append(d)
+    return tuple(wahl[:n])
+
+
+def wirkt_test(aufloesen=None, domains=TEST_DOMAINS) -> dict:
+    """Prueft echt, ob bekannte Werbe-Domains auf dem PC ins Leere laufen. aufloesen(domain)->[IPs]|None ist
+    fuer Tests ersetzbar. Ergebnis je Domain: 'geblockt' (0.0.0.0), 'offen' (echte Adresse) oder 'unklar'
+    (keine Antwort - z.B. offline; das ist KEIN Beweis, dass der Blocker wirkt)."""
+    fn = aufloesen or _aufloesen
+    geprueft = []
+    for d in domains:
+        try:
+            ips = fn(d)
+        except Exception:  # noqa: BLE001
+            ips = None
+        if not ips:
+            erg = "unklar"
+        elif all(ip in _NULL_ADRESSEN for ip in ips):
+            erg = "geblockt"
+        else:
+            erg = "offen"
+        geprueft.append({"domain": d, "ergebnis": erg, "adressen": list(ips or [])[:3]})
+    ergebnisse = {g["ergebnis"] for g in geprueft}
+    wirkt = "ja" if ergebnisse == {"geblockt"} else ("nein" if "offen" in ergebnisse else "unklar")
+    return {"wirkt": wirkt, "geprueft": geprueft}

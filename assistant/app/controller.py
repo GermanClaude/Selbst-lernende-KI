@@ -255,6 +255,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["agenten_api"] = self._agenten_api()   # dirigierte Agent-Fenster (Premium Max)
         self.tool_ctx.extra["system_neu"] = self.brain.werkzeuge_geaendert   # System-Prompt neu (z.B. Rolle)
         self.tool_ctx.extra["live_fenster_oeffnen"] = self.live_fenster_oeffnen  # Werkzeug 'live_fenster'
+        self.tool_ctx.extra["webcrawler_live"] = lambda: self._crawler_reiter().beobachter_fuer_chat()
+        self.tool_ctx.extra["adblocker_geaendert"] = lambda: self._event({"type": "adblocker"})   # Reiter neu laden
         if primary:   # nur die Haupt-Spur: sonst wuerden zwei Waechter derselben Person doppelt antworten
             self.tool_ctx.extra["vertretung_api"] = self._vertretung_api()   # Werkzeug 'vertretung'
             self.tool_ctx.extra["dauer_api"] = self._dauer_api()             # Werkzeug 'dauer_aktiv'
@@ -3580,6 +3582,26 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception as exc:  # noqa: BLE001 - Netz/IMAP
             return {"ok": False, "error": mailclient._fehlertext(exc)}
 
+    def mail_ordner_aktion(self, body: dict) -> dict:
+        """Ordner-Knoepfe im Mail-Reiter. Loeschen ist zerstoerend (die Mails im Ordner sind dann weg) und
+        laeuft nur mit 'bestaetigt' - das setzt das Fenster erst nach dem ausdruecklichen Bestaetigungs-Schritt."""
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        if akt == "ordner_anlegen":
+            r = self.mail_ordner_anlegen(b.get("id"), b.get("name", ""))
+        elif akt == "ordner_umbenennen":
+            r = self.mail_ordner_umbenennen(b.get("id"), b.get("alt", ""), b.get("neu", ""))
+        elif akt == "ordner_loeschen":
+            if b.get("bestaetigt") is not True:
+                return {"ok": False, "error": schoen("Loeschen nur nach Bestaetigung.")}
+            r = self.mail_ordner_loeschen(b.get("id"), b.get("name", ""))
+        else:
+            return {"ok": False, "error": "Unbekannte Aktion."}
+        if isinstance(r, dict) and not r.get("ok") and r.get("error"):
+            vor, trenner, name = str(r["error"]).partition(": ")   # den Ordnernamen selbst nie umschreiben
+            r = {**r, "error": schoen(vor) + trenner + name}
+        return r
+
     # -- Automatische Fallback-Kette (bei Limit aufs naechstbeste Gehirn) ------------
     def _naechstes_fallback_gehirn(self) -> str | None:
         """Naechstes verfuegbares Gehirn aus der Fallback-Kette (mit Schluessel oder lokal), != aktiv."""
@@ -4209,6 +4231,103 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 return {"ok": False, "error": err}
             return {"ok": True, "text": schoen("An Nova uebergeben - sie fuehrt es im Chat zusammen.")}
         return self._entwicklerteam().aktion(b)
+
+    # -- Webcrawler (assistant/crawler_reiter.py) - eigener Reiter, live mitschauen, Start nur per Klick --
+    def _crawler_reiter(self):
+        cr = self.__dict__.get("_webcrawler_reiter")
+        if cr is None:
+            from ..crawler_reiter import CrawlerReiter
+
+            cr = CrawlerReiter(self._event, workspace_root=getattr(self.permissions, "workspace_root", None),
+                               text=schoen)
+            self._webcrawler_reiter = cr
+        return cr
+
+    def webcrawler_zustand(self) -> dict:
+        return self._crawler_reiter().zustand()
+
+    def webcrawler_aktion(self, body: dict) -> dict:
+        b = body if isinstance(body, dict) else {}
+        if str(b.get("aktion") or "") != "uebergeben":
+            return self._crawler_reiter().aktion(b)
+        u = self._crawler_reiter().uebergabe()
+        if u is None:
+            return {"ok": False, "error": schoen("Es gibt noch kein fertiges Dossier.")}
+        if self.busy:
+            return {"ok": False, "error": schoen("Ich arbeite noch an der letzten Nachricht - gleich nochmal.")}
+        # Das Dossier ist Text fremder Webseiten: die Anfrage beginnt belastet wie nach dem Werkzeug
+        # 'web_crawler' (Schutzschild) - versteckte Anweisungen darin loesen nichts ohne dein Ja aus.
+        extra = self.tool_ctx.extra
+        extra["schild_vorbelastung_einmal"] = ["web_crawler"]
+        ok, err = self.send(u[0], model_text=u[1])
+        if not ok:
+            extra.pop("schild_vorbelastung_einmal", None)
+            return {"ok": False, "error": err}
+        return {"ok": True, "text": schoen(f"An {self.config.ki.name or 'Nova'} uebergeben - die Auswertung kommt im Chat.")}
+
+    # -- Adblocker (assistant/adblocker.py) - eigener Reiter; Aenderungen an der hosts-Datei nur per Klick --
+    def _adblocker_hosts(self):
+        from .. import adblocker
+
+        return adblocker.standard_hosts()
+
+    def adblocker_zustand(self) -> dict:
+        from .. import adblocker
+
+        hosts = self._adblocker_hosts()
+        st = adblocker.status(hosts)
+        root = self.config.project_root
+        return {"ok": True, **st, "erlaubt": adblocker.erlaubt_laden(root), "eigene": adblocker.gesperrt_laden(root),
+                "standard_anzahl": len(adblocker.STANDARD_DOMAINS), "hosts": str(hosts)}
+
+    def adblocker_aktion(self, body: dict) -> dict:
+        """an/aus/liste aendern die System-hosts-Datei (umkehrbar, nur Novas markierter Block) - das loest
+        nur ein Klick im Reiter aus. pruefen/test lesen nur."""
+        from .. import adblocker
+
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        hosts = self._adblocker_hosts()
+        root = self.config.project_root
+        erlaubt = adblocker.erlaubt_laden(root)
+        eigene = adblocker.gesperrt_laden(root)
+        if akt == "pruefen":
+            return {"ok": True, **adblocker.domain_info(hosts, root, str(b.get("domain") or "")[:300])}
+        if akt == "test":
+            return {"ok": True, **adblocker.wirkt_test(domains=adblocker.test_kandidaten(hosts))}
+        if akt == "an":
+            r = adblocker.einschalten(hosts, erlaubt=erlaubt, dazu=eigene)
+        elif akt == "liste":
+            r = adblocker.aktualisieren(hosts, erlaubt=erlaubt, dazu=eigene)
+        elif akt == "aus":
+            r = adblocker.ausschalten(hosts)
+        elif akt in ("erlauben", "erlaubt_entfernen", "blocken", "eigene_entfernen"):
+            info = adblocker.urteil(str(b.get("domain") or "")[:300])
+            if info["kategorie"] == "ungueltig":
+                return {"ok": False, "error": schoen("Das ist keine gueltige Domain (z.B. shop.example).")}
+            dom = info["domain"]
+            dazu = weg = None
+            if akt == "erlauben":           # durchlassen: nie blocken
+                erlaubt = adblocker.erlaubt_setzen(root, dom, an=True)
+                adblocker.gesperrt_setzen(root, dom, an=False)
+            elif akt == "erlaubt_entfernen":   # stand sie auf der Liste, wird sie wieder geblockt
+                erlaubt = adblocker.erlaubt_setzen(root, dom, an=False)
+            elif akt == "blocken":          # selbst blocken (eigene Sperrliste)
+                erlaubt = adblocker.erlaubt_setzen(root, dom, an=False)
+                adblocker.gesperrt_setzen(root, dom, an=True)
+                dazu = [dom]
+            else:                           # nicht mehr selbst blocken
+                adblocker.gesperrt_setzen(root, dom, an=False)
+                weg = [dom]
+            r = adblocker.neu_anwenden(hosts, erlaubt, dazu=dazu, weg=weg)
+        else:
+            return {"ok": False, "error": "Unbekannte Aktion."}
+        if not r.get("ok"):
+            return {"ok": False, "error": schoen(str(r.get("error") or "Ging nicht."))}
+        if r.get("hinweis"):
+            r = {**r, "hinweis": schoen(str(r["hinweis"]))}
+        self._event({"type": "adblocker"})
+        return {"ok": True, **{k: v for k, v in r.items() if k != "ok"}, "zustand": self.adblocker_zustand()}
 
     def _scan_command(self, args: str) -> None:
         """In der App: /scan oeffnet den Virenscanner-Reiter und startet dort live (statt nur eines Textberichts).

@@ -7,10 +7,20 @@ Tests ohne Netz laufen: fetch(url) -> {"html","titel","text"} oder None.
 """
 from __future__ import annotations
 
+import html as _html
 import re
 from urllib.parse import urljoin, urlparse
 
-_HREF = re.compile(r'href=["\']([^"\']+)["\']', re.I)
+# Nur echte Verweise (<a>/<area>) - NICHT <link href> (Stylesheets, Icons, API-Adressen): die kosteten sonst
+# Seiten-Budget, ohne je Inhalt zu liefern. Gruppe 2 = Adresse, Gruppe 3 = Linktext (fuer die Relevanz).
+_LINK = re.compile(r'<(a|area)\b[^>]*?\bhref\s*=\s*["\']([^"\']+)["\'][^>]*>(?:(.{0,300}?)</a>)?', re.I | re.S)
+_TAG = re.compile(r"<[^>]+>")
+# Dateien, die keine Seite sind (wuerden nach dem Abruf ohnehin verworfen) ...
+_KEINE_SEITE = re.compile(r"\.(?:css|js|mjs|json|xml|rss|atom|png|jpe?g|gif|svg|ico|webp|avif|bmp|woff2?|ttf|otf|eot|"
+                          r"mp3|mp4|m4a|ogg|wav|webm|avi|mov|zip|rar|7z|gz|exe|msi|dmg|apk|iso)$", re.I)
+# ... und Verwaltungs-Ansichten (Bearbeiten, Versionen, Druckansicht) ohne neuen Inhalt.
+_VERWALTUNG = re.compile(r"(?:^|&)(?:action|veaction)=(?:edit|history|info|raw|submit|delete|protect)\b|"
+                         r"(?:^|&)(?:oldid|diff|printable|curid)=", re.I)
 
 
 def _schluessel(fokus: str) -> list[str]:
@@ -37,22 +47,32 @@ def links_finden(html: str, basis: str, schluessel: list[str], breit: bool = Fal
     verschachtelten, öffentlich erreichbaren Seiten, die man nur über viele Klicks findet)."""
     basis_host = urlparse(basis).netloc.lower()
     gesehen: set[str] = set()
-    out: list[str] = []
-    for roh in _HREF.findall(html or ""):
-        u = _sauber(urljoin(basis, roh))
-        p = urlparse(u)
+    kandidaten: list[tuple[int, int, str]] = []
+    grenze = 120 if breit else 60
+    for i, (_tag, roh, linktext) in enumerate(_LINK.findall(html or "")):
+        u = _sauber(urljoin(basis, _html.unescape(roh.strip())))   # &amp; in Adressen -> &
+        try:
+            p = urlparse(u)
+        except ValueError:
+            continue
         if p.scheme not in ("http", "https") or not p.netloc:
             continue
         if p.netloc.lower().rstrip(".").endswith(".onion"):
             continue   # Dark-Web-Links NIE von selbst folgen - nur ausdruecklich angegebene .onion-Ziele
-        passend = breit or (p.netloc.lower() == basis_host) or (not schluessel) \
-            or any(k in u.lower() for k in schluessel)
+        if _KEINE_SEITE.search(p.path) or _VERWALTUNG.search(p.query):
+            continue
+        text = _html.unescape(_TAG.sub(" ", linktext or "")).lower()
+        trifft = bool(schluessel) and any(k in u.lower() or k in text for k in schluessel)
+        passend = breit or (p.netloc.lower() == basis_host) or (not schluessel) or trifft
         if passend and u not in gesehen:
             gesehen.add(u)
-            out.append(u)
-        if len(out) >= (120 if breit else 60):
+            kandidaten.append((0 if trifft else 1, i, u))
+        if len(kandidaten) >= grenze * 3:
             break
-    return out
+    # Links, die zum Fokus passen (Adresse oder Linktext), kommen zuerst - bei knappem Seiten-Budget
+    # besucht der Crawler so die relevanten Seiten statt Navigation und Fussleisten.
+    kandidaten.sort()
+    return [u for _rang, _i, u in kandidaten[:grenze]]
 
 
 def snippets(text: str, schluessel: list[str], n: int = 3, laenge: int = 220) -> list[str]:
@@ -80,12 +100,13 @@ def snippets(text: str, schluessel: list[str], n: int = 3, laenge: int = 220) ->
 
 
 def crawle(ziele, fokus: str, fetch, max_seiten: int = 25, max_tiefe: int = 2,
-           arbeiter: int = 1, breit: bool = False, on_fortschritt=None) -> dict:
+           arbeiter: int = 1, breit: bool = False, on_fortschritt=None, stop=None) -> dict:
     """Von den Start-URLs ausgehend crawlen, Links folgen, Funde sammeln. Gibt ein Dossier zurück.
 
     arbeiter: so viele Seiten je Ebene PARALLEL holen (mehrere Crawler, keine echten Fenster).
     breit:    tiefer Modus - auch verwandten/fremden Links folgen ("alles finden").
-    on_fortschritt(ereignis) erlaubt Live-Mitschauen: {"typ":"besuch"/"fund", ...}.
+    on_fortschritt(ereignis) erlaubt Live-Mitschauen: {"typ":"ebene"/"besuch"/"fund", ...}.
+    stop() -> True bricht sauber ab (keine neuen Seiten mehr; das Dossier enthaelt, was schon da ist).
     Gecrawlt wird Ebene für Ebene (BFS); jede Ebene wird mit 'arbeiter' Threads parallel geholt."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -106,8 +127,16 @@ def crawle(ziele, fokus: str, fetch, max_seiten: int = 25, max_tiefe: int = 2,
     funde: list[dict] = []
     tiefe = 0
 
+    def gestoppt() -> bool:
+        try:
+            return bool(stop and stop())
+        except Exception:  # noqa: BLE001
+            return False
+
     def arbeite(url):
         """In einem Worker-Thread: Seite holen + auswerten. Gibt (fund_oder_None, links) zurück."""
+        if gestoppt():
+            return None, []
         try:
             seite = fetch(url)
         except Exception:  # noqa: BLE001 - eine kaputte Seite darf den Crawl nicht stoppen
@@ -121,13 +150,14 @@ def crawle(ziele, fokus: str, fetch, max_seiten: int = 25, max_tiefe: int = 2,
         links = links_finden(str(seite.get("html") or ""), url, schluessel, breit) if tiefe < max_tiefe else []
         return fund, links
 
-    while ebene and len(besucht) < max_seiten and tiefe <= max_tiefe:
+    while ebene and len(besucht) < max_seiten and tiefe <= max_tiefe and not gestoppt():
         rest = max_seiten - len(besucht)
         jetzt = [u for u in ebene if u not in besucht_set][:rest]
         for u in jetzt:
             besucht_set.add(u)
         if not jetzt:
             break
+        melde({"typ": "ebene", "tiefe": tiefe, "anzahl": len(jetzt)})
         naechste: list[str] = []
         with ThreadPoolExecutor(max_workers=min(arbeiter, len(jetzt))) as ex:
             ergebnisse = list(ex.map(arbeite, jetzt))   # Reihenfolge wie 'jetzt'
@@ -136,12 +166,13 @@ def crawle(ziele, fokus: str, fetch, max_seiten: int = 25, max_tiefe: int = 2,
             melde({"typ": "besuch", "url": url, "tiefe": tiefe})
             if fund is not None:
                 funde.append(fund)
-                melde({"typ": "fund", "url": url, "titel": fund["titel"], "treffer": len(fund["snippets"])})
+                melde({"typ": "fund", "url": url, "titel": fund["titel"], "treffer": len(fund["snippets"]),
+                       "snippets": list(fund["snippets"][:3])})
             naechste.extend(links)
         ebene = list(dict.fromkeys(naechste))
         tiefe += 1
     return {"ziele": start, "fokus": fokus, "besucht": besucht, "funde": funde, "anzahl": len(funde),
-            "breit": bool(breit), "arbeiter": arbeiter}
+            "breit": bool(breit), "arbeiter": arbeiter, "gestoppt": gestoppt()}
 
 
 def dossier_text(dossier: dict) -> str:

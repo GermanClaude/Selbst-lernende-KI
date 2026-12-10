@@ -82,7 +82,36 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   fertig oder Fenster bewusst geschlossen -> weg. Startet `_restart` neu (Update, Premium-Wechsel) oder stürzt Nova
   ab, bleibt sie liegen; `startup()` -> `_unterbrechung_anbieten()` holt sie einmalig ab (höchstens 7 Tage alt) und
   zeigt nach dem wiederhergestellten Faden eine Karte mit Knopf „Weitermachen“ („Ein Update hat mich …“, wenn sich
-  die Version geändert hat). Von selbst läuft nichts. Test: `tests/test_unterbrechung.py` (11).
+  die Version geändert hat). Von selbst läuft nichts. Der Merker „Neustart läuft“ ist prozessweit
+  (`unterbrechung.neustart_markieren`), weil das Update auch aus einer Neben-Spur kommen kann; ein gescheiterter
+  Neustart räumt ihn wieder weg. Test: `tests/test_unterbrechung.py` (12).
+- **Reiter „Webcrawler“ mit Live-Mitschauen (10.12.2026, Backlog „Webcrawler Stufe 2“):** `assistant/crawler_reiter.py`
+  (`CrawlerReiter`) + `webcrawler_tool.crawl_ausfuehren` (der ganze Crawl, aus dem Werkzeug herausgelöst, mit
+  `on_fortschritt`/`stop`). Ereignisse `{"type":"webcrawler","typ":start|ebene|besuch|fund|ende}`; die aktuelle Adresse
+  „tippt“ sich im Reiter ein (Geister-Tippen, bei „weniger Bewegung“ sofort). Crawlt Nova im Chat, holt sich das
+  Werkzeug über `ctx.extra["webcrawler_live"]` einen Beobachter – derselbe Reiter zeigt es live, und sein Stopp-Knopf
+  hält auch diesen Crawl an. „An Nova geben“ schickt das Dossier (≤ 12 000 Zeichen, als Fremdinhalt markiert) in den
+  Chat und belastet die Anfrage im Schutzschild wie ein `web_crawler`-Ergebnis (`schild_vorbelastung_einmal`, gilt nur
+  für die nächste Anfrage, in `brain._schild_neue_anfrage`). Routen `GET/POST /api/webcrawler`. Zusätzlich folgt
+  `webcrawler.links_finden` jetzt nur echten Verweisen (`<a>`/`<area>`, nicht `<link>`), entschlüsselt `&amp;`, lässt
+  Dateien (CSS/Bilder/…) und Verwaltungs-Ansichten (Bearbeiten, alte Versionen) weg und stellt fokus-passende Links
+  (Adresse oder Linktext) nach vorn. Test: `tests/test_webcrawler_reiter.py` (11).
+- **Mail-Reiter: Ordner-Knöpfe (10.12.2026):** Konto-Karte und Postfach haben „Ordner“: Liste (Posteingang zuerst),
+  jeden Ordner öffnen (`postfach(c, k, ordner)`, Lesen merkt sich den Ordner), anlegen, umbenennen (inline), löschen
+  nur über einen eigenen Bestätigungs-Schritt („Alle Mails darin werden mit gelöscht“). Server leitet
+  `ordner_anlegen/_umbenennen/_loeschen` an `controller.mail_ordner_aktion`; Löschen geht nur mit `bestaetigt: true`.
+  Posteingang/Papierkorb zeigt der Reiter als geschützt (Server schützt zusätzlich). Fehlertexte über `schoen`, der
+  Ordnername selbst bleibt unverändert. Test: `tests/test_mail_ordner_knoepfe.py` (5).
+- **Reiter „Adblocker“ (10.12.2026, Backlog „Adblocker Stufe 2/3“):** an/aus/große Liste per Klick, Stand live (das
+  Werkzeug meldet Änderungen über `ctx.extra["adblocker_geaendert"]`), „Wirkt es?“-Test (`adblocker.wirkt_test`:
+  löst bekannte Werbe-Adressen auf – 0.0.0.0 = geblockt, keine Antwort = „unklar“, nie „wirkt“; geprüft werden nur
+  Domains, die gerade wirklich im Block stehen, `test_kandidaten`), Domain prüfen beim Tippen (`domain_info`: Urteil +
+  geblockt/erlaubt/eigen), Erlaubnisliste und neu eine eigene Sperrliste (`data/adblocker_gesperrt.json`, kommt bei
+  an/aktualisieren mit). Wichtige Korrektur: Erlauben/Sperren bei aktivem Blocker schrieb bisher die kleine
+  Standard-Liste neu (eine geladene große Liste schrumpfte auf 53) – jetzt `neu_anwenden` mit der GERADE aktiven Liste;
+  Erlaubtes steht als `# erlaubt: domain` im Block und kommt beim Entfernen von der Erlaubnisliste zurück. Routen
+  `GET/POST /api/adblocker`. Einen „Hintergrund-Prozess“ gibt es beim hosts-Weg nicht – darum kein Mitschauen einzelner
+  Anfragen. Test: `tests/test_adblocker_reiter.py` (7), `test_adblocker.py` angepasst.
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

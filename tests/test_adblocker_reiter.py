@@ -1,0 +1,117 @@
+"""Reiter "Adblocker": Stand, Domain pruefen, Wirkt-es-Test, Erlaubnis-/eigene Sperrliste. Eine geladene
+grosse Liste bleibt beim Aendern der Erlaubnisliste gross. Nur mit einer hosts-Datei im tmp-Ordner - die echte
+System-hosts-Datei wird nie angefasst, und der Test loest keine Namen im Netz auf."""
+from assistant import adblocker as A
+from assistant.app.controller import AppController
+from assistant.config import load_config
+
+
+def _ctl(tmp_path, monkeypatch, events=None):
+    cfg = load_config(tmp_path)
+    cfg.update.modus = "aus"
+    ctl = AppController(cfg, (events.append if events is not None else (lambda *_: None)))
+    hosts = tmp_path / "hosts"
+    hosts.write_text("127.0.0.1 localhost\n", encoding="utf-8")
+    monkeypatch.setattr(ctl, "_adblocker_hosts", lambda: hosts)
+    return ctl, hosts
+
+
+def test_erlauben_behaelt_die_grosse_liste_und_entfernen_bringt_zurueck(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("127.0.0.1 localhost\n", encoding="utf-8")
+    gross = [f"werbung{i}.example" for i in range(500)]
+    A.einschalten(hosts, gross)
+    r = A.neu_anwenden(hosts, erlaubt=["werbung7.example"])
+    assert r["ok"] and r["anzahl"] == 499                   # NICHT auf die kleine Standard-Liste geschrumpft
+    assert "werbung7.example" not in A.block_domains(hosts)
+    r = A.neu_anwenden(hosts, erlaubt=[])                   # von der Erlaubnisliste genommen ...
+    assert r["anzahl"] == 500 and "werbung7.example" in A.block_domains(hosts)   # ... wieder geblockt
+    assert "127.0.0.1 localhost" in hosts.read_text(encoding="utf-8")            # Rest der Datei bleibt
+
+
+def test_neu_anwenden_dazu_weg_und_aus(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    assert A.neu_anwenden(hosts, [])["hinweis"]             # aus -> nichts geschrieben
+    assert hosts.read_text(encoding="utf-8") == ""
+    A.einschalten(hosts, ["a.example"])
+    A.neu_anwenden(hosts, [], dazu=["b.example"])
+    assert A.block_domains(hosts) == {"a.example", "b.example"}
+    A.neu_anwenden(hosts, [], weg=["b.example"])
+    assert A.block_domains(hosts) == {"a.example"}
+
+
+def test_wirkt_test_ohne_netz():
+    alle_null = A.wirkt_test(lambda d: ["0.0.0.0"])
+    assert alle_null["wirkt"] == "ja" and {g["ergebnis"] for g in alle_null["geprueft"]} == {"geblockt"}
+    offen = A.wirkt_test(lambda d: ["142.250.1.1"] if d == "doubleclick.net" else ["0.0.0.0"])
+    assert offen["wirkt"] == "nein"
+    assert A.wirkt_test(lambda d: None)["wirkt"] == "unklar"     # offline ist KEIN Beweis
+    assert A.wirkt_test(lambda d: 1 / 0)["wirkt"] == "unklar"
+
+
+def test_wirkt_test_fragt_nur_wirklich_geblockte(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    assert A.test_kandidaten(hosts) == A.TEST_DOMAINS                  # aus -> Standard-Kandidaten
+    A.einschalten(hosts, erlaubt=["doubleclick.net"])
+    k = A.test_kandidaten(hosts)
+    assert len(k) == 3 and "doubleclick.net" not in k and all(d in A.block_domains(hosts) for d in k)
+    A.einschalten(hosts, ["nur.example"])
+    assert A.test_kandidaten(hosts) == ("nur.example",)
+
+
+def test_domain_info(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    A.einschalten(hosts, ["ads.example"])
+    A.erlaubt_setzen(tmp_path, "shop.example")
+    A.gesperrt_setzen(tmp_path, "nervig.example")
+    i = A.domain_info(hosts, tmp_path, "https://ads.example/pfad")
+    assert i["domain"] == "ads.example" and i["geblockt"] and i["kategorie"] == "werbung"
+    assert A.domain_info(hosts, tmp_path, "shop.example")["erlaubt"] is True
+    assert A.domain_info(hosts, tmp_path, "nervig.example")["eigen"] is True
+    assert A.domain_info(hosts, tmp_path, "kein domain")["kategorie"] == "ungueltig"
+    assert A.gesperrt_setzen(tmp_path, "<script>") == ["nervig.example"]   # Muell kommt nie auf die Liste
+
+
+def test_reiter_ablauf(tmp_path, monkeypatch):
+    events = []
+    ctl, hosts = _ctl(tmp_path, monkeypatch, events)
+    z = ctl.adblocker_zustand()
+    assert z["ok"] and z["aktiv"] is False and z["standard_anzahl"] == len(A.STANDARD_DOMAINS)
+    r = ctl.adblocker_aktion({"aktion": "an"})
+    assert r["ok"] and r["zustand"]["aktiv"] and r["zustand"]["anzahl"] == len(A.STANDARD_DOMAINS)
+    assert {"type": "adblocker"} in events
+    # selbst blocken -> sofort im Block und auf der eigenen Liste
+    r = ctl.adblocker_aktion({"aktion": "blocken", "domain": "nervig.example"})
+    assert "nervig.example" in A.block_domains(hosts) and r["zustand"]["eigene"] == ["nervig.example"]
+    # durchlassen -> raus aus dem Block, auf die Erlaubnisliste, nicht mehr "eigen"
+    r = ctl.adblocker_aktion({"aktion": "erlauben", "domain": "doubleclick.net"})
+    assert "doubleclick.net" not in A.block_domains(hosts) and r["zustand"]["erlaubt"] == ["doubleclick.net"]
+    r = ctl.adblocker_aktion({"aktion": "erlaubt_entfernen", "domain": "doubleclick.net"})
+    assert "doubleclick.net" in A.block_domains(hosts) and r["zustand"]["erlaubt"] == []
+    ctl.adblocker_aktion({"aktion": "eigene_entfernen", "domain": "nervig.example"})
+    assert "nervig.example" not in A.block_domains(hosts)
+    # einschalten nimmt die eigene Sperrliste mit
+    A.gesperrt_setzen(tmp_path, "nochwas.example")
+    ctl.adblocker_aktion({"aktion": "an"})
+    assert "nochwas.example" in A.block_domains(hosts)
+    assert ctl.adblocker_aktion({"aktion": "aus"})["zustand"]["aktiv"] is False
+    assert hosts.read_text(encoding="utf-8").strip() == "127.0.0.1 localhost"
+
+
+def test_reiter_pruefen_test_und_fehler(tmp_path, monkeypatch):
+    ctl, hosts = _ctl(tmp_path, monkeypatch)
+    monkeypatch.setattr(A, "_aufloesen", lambda d, timeout=3.0: ["0.0.0.0"])
+    assert ctl.adblocker_aktion({"aktion": "test"})["wirkt"] == "ja"
+    r = ctl.adblocker_aktion({"aktion": "pruefen", "domain": "pixel.tracker.example"})
+    assert r["ok"] and r["kategorie"] == "tracker" and r["geblockt"] is False
+    assert ctl.adblocker_aktion({"aktion": "blocken", "domain": "kein domain"})["ok"] is False
+    assert ctl.adblocker_aktion({"aktion": "quatsch"})["ok"] is False
+
+    def verboten(*a, **k):
+        raise PermissionError
+    monkeypatch.setattr(type(hosts), "write_text", verboten)
+    r = ctl.adblocker_aktion({"aktion": "an"})
+    assert r["ok"] is False and "Administrator" in r["error"]

@@ -166,7 +166,9 @@ class Brain:
                 ctx.extra.pop("schild_quellen", None)
             # Vorbelastung durch den Aufrufer (z.B. Dauer-Aktiv-Runde mit einer fremden Telegram-Nachricht im
             # Prompt): die steht schon VOR dem ersten Werkzeug im Kontext - also gleich belastet beginnen.
-            vorab = [q for q in (ctx.extra.get("schild_vorbelastung") or ()) if q]
+            # "..._einmal" gilt nur fuer die naechste Anfrage (z.B. ein Webcrawler-Dossier per Klick an Nova).
+            einmal = list(ctx.extra.pop("schild_vorbelastung_einmal", None) or ())
+            vorab = [q for q in list(ctx.extra.get("schild_vorbelastung") or ()) + einmal if q]
             if vorab:
                 quellen = ctx.extra.setdefault("schild_quellen", [])
                 quellen.extend(q for q in vorab if q not in quellen)

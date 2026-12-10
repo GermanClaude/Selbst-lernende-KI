@@ -2623,6 +2623,323 @@
       laden();
     }
 
+    // Adblocker (assistant/adblocker.py): PC-weit über die hosts-Datei. Stand live, „Wirkt es?“-Test,
+    // Domain prüfen, Erlaubnisliste. Die hosts-Datei ändert sich nur per Klick (umkehrbar, nur Novas Block).
+    let adblockerRef = null;
+    function renderAdblocker(body) {
+      adblockerRef = null;
+      const KAT = { werbung: 'Wahrscheinlich Werbung', tracker: 'Wahrscheinlich Tracking', unbekannt: 'Unauffällig', ungueltig: 'Keine gültige Domain' };
+      const kopfSek = sektion(body, 'Adblocker');
+      absatz(kopfSek, 'Blockt Werbe- und Tracker-Adressen für den ganzen PC – jedes Programm, nicht nur den Browser. '
+        + kiName() + ' schreibt dafür einen klar markierten Block in die hosts-Datei von Windows; „Ausschalten“ nimmt genau '
+        + 'diesen Block wieder heraus.');
+      const stand = h('div', 'ab-stand'); kopfSek.appendChild(stand);
+      const knoepfe = h('div', 'ab-knoepfe'); kopfSek.appendChild(knoepfe);
+      const anKnopf = knopf(knoepfe, 'Einschalten', 'primary', 'shield', () => tu(anKnopf, { aktion: 'an' }));
+      const listeKnopf = knopf(knoepfe, 'Große Liste laden', 'secondary', 'download', () => tu(listeKnopf, { aktion: 'liste' }, 'Lade die große Liste …'));
+      const ausKnopf = knopf(knoepfe, 'Ausschalten', 'secondary', 'power', () => tu(ausKnopf, { aktion: 'aus' }));
+      const status = h('div', 'ab-status'); kopfSek.appendChild(status);
+
+      const testSek = sektion(body, 'Wirkt es?');
+      absatz(testSek, 'Fragt bei deinem PC nach, wohin bekannte Werbe-Adressen gerade führen. Landen sie im Leeren (0.0.0.0), wirkt der Blocker.');
+      const testZeile = h('div', 'ab-knoepfe'); testSek.appendChild(testZeile);
+      const testKnopf = knopf(testZeile, 'Jetzt testen', 'secondary', 'activity', async () => {
+        testKnopf.disabled = true; testBox.replaceChildren(); testBox.textContent = 'Teste …';
+        const r = await post('/api/adblocker', { aktion: 'test' });
+        testKnopf.disabled = false; testBox.replaceChildren();
+        if (!r || !r.ok) { testBox.textContent = (r && r.error) || 'Der Test ging nicht.'; return; }
+        const fazit = { ja: '✓ Der Blocker wirkt.', nein: '✗ Der Blocker wirkt gerade nicht.', unklar: 'Keine klare Antwort – bist du offline?' };
+        testBox.appendChild(h('div', 'ab-fazit ab-' + r.wirkt, fazit[r.wirkt] || ''));
+        for (const g of (r.geprueft || [])) {
+          const z = h('div', 'ab-testzeile');
+          z.appendChild(h('span', 'ab-dom', g.domain));
+          z.appendChild(h('span', 'ab-erg ab-' + g.ergebnis, g.ergebnis === 'geblockt' ? 'geblockt'
+            : g.ergebnis === 'offen' ? 'erreichbar' + (g.adressen && g.adressen[0] ? ' (' + g.adressen[0] + ')' : '') : 'keine Antwort'));
+          testBox.appendChild(z);
+        }
+        if (r.wirkt === 'nein') {
+          testBox.appendChild(h('p', 'wz-note', 'Mögliche Gründe: der Blocker ist aus, Windows hat die Änderung noch nicht übernommen '
+            + '(Browser neu starten hilft oft), oder Browser/Router fragen einen eigenen DNS-Dienst (DNS-over-HTTPS) – der umgeht die hosts-Datei.'));
+        }
+      });
+      const testBox = h('div', 'ab-test'); testSek.appendChild(testBox);
+
+      const pruefSek = sektion(body, 'Domain prüfen');
+      const pruefZeile = h('div', 'ab-pruef'); pruefSek.appendChild(pruefZeile);
+      const feld = h('input', 'input'); feld.type = 'text'; feld.maxLength = 300;
+      feld.placeholder = 'z. B. ads.example.com oder shop.example';
+      pruefZeile.appendChild(feld);
+      const urteil = h('div', 'ab-urteil'); pruefSek.appendChild(urteil);
+      let pruefTimer = 0; let pruefNr = 0;
+      feld.addEventListener('input', () => { clearTimeout(pruefTimer); pruefTimer = setTimeout(pruefen, 300); });
+      feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(pruefTimer); pruefen(); } });
+      async function pruefen() {
+        const d = feld.value.trim(); const nr = ++pruefNr;
+        if (!d) { urteil.replaceChildren(); return; }
+        const r = await post('/api/adblocker', { aktion: 'pruefen', domain: d });
+        if (nr !== pruefNr || !urteil.isConnected) return;   // inzwischen weitergetippt
+        urteil.replaceChildren();
+        if (!r || !r.ok) { urteil.textContent = (r && r.error) || 'Ging nicht.'; return; }
+        const kopf = h('div', 'ab-ukopf ab-k-' + r.kategorie);
+        kopf.appendChild(h('strong', null, r.domain || d)); kopf.appendChild(document.createTextNode(' – ' + (KAT[r.kategorie] || r.kategorie)));
+        urteil.appendChild(kopf);
+        if (r.kategorie === 'ungueltig') return;
+        urteil.appendChild(h('div', 'ab-klein', r.grund ? 'Grund: ' + r.grund + ' (nur ein Hinweis, kein sicheres Urteil)' : ''));
+        urteil.appendChild(h('div', 'ab-klein', r.erlaubt ? 'Steht auf deiner Erlaubnisliste – wird durchgelassen.'
+          : r.geblockt ? (r.eigen ? 'Wird geblockt – du hast sie selbst gesperrt.' : 'Wird gerade geblockt.')
+            : 'Wird gerade nicht geblockt.'));
+        const akt = h('div', 'ab-knoepfe'); urteil.appendChild(akt);
+        const nachher = () => pruefen();
+        if (r.erlaubt) {
+          const k = knopf(akt, 'Nicht mehr durchlassen', 'secondary', 'x', () => tu(k, { aktion: 'erlaubt_entfernen', domain: r.domain }).then(nachher));
+        } else if (r.geblockt) {
+          const k = knopf(akt, 'Durchlassen', 'secondary', 'check', () => tu(k, { aktion: 'erlauben', domain: r.domain }).then(nachher));
+        } else if (laeuftAn) {
+          const k = knopf(akt, 'Selbst blocken', 'secondary', 'shield', () => tu(k, { aktion: 'blocken', domain: r.domain }).then(nachher));
+        }
+      }
+
+      const erlaubtSek = sektion(body, 'Erlaubnisliste');
+      absatz(erlaubtSek, 'Diese Adressen lässt der Blocker immer durch – praktisch, wenn eine Seite ohne sie nicht mehr richtig funktioniert.');
+      const erlaubtListe = h('div', 'ab-erlaubt'); erlaubtSek.appendChild(erlaubtListe);
+      const eigeneSek = sektion(body, 'Selbst geblockt'); eigeneSek.hidden = true;
+      const eigeneListe = h('div', 'ab-erlaubt'); eigeneSek.appendChild(eigeneListe);
+      notiz(body, 'Grenzen: Zum Ändern braucht ' + kiName() + ' Administratorrechte. Werbung, die von derselben Adresse wie der '
+        + 'Inhalt kommt (z. B. bei YouTube), lässt sich so nicht blocken. Nutzt dein Browser „sicheres DNS“ (DNS-over-HTTPS), '
+        + 'kann er die hosts-Datei umgehen.');
+
+      let laeuftAn = false;
+      async function tu(btn, payload, warteText) {
+        if (btn) btn.disabled = true;
+        if (warteText) status.textContent = warteText;
+        const r = await post('/api/adblocker', payload);
+        if (btn && btn.isConnected) btn.disabled = false;
+        if (!r || r.ok === false) { status.textContent = ''; toast((r && r.error) || 'Das ging nicht.', 'error'); return r; }
+        status.textContent = '';
+        if (r.hinweis) toast(r.hinweis, 'ok');
+        if (r.zustand) fuellen(r.zustand);
+        return r;
+      }
+      function fuellen(r) {
+        laeuftAn = !!r.aktiv;
+        stand.replaceChildren();
+        statusPille(stand, r.aktiv, 'An', 'Aus');
+        stand.appendChild(h('span', 'ab-zahl', !r.lesbar ? 'Die hosts-Datei ist nicht lesbar.'
+          : r.aktiv ? (Number(r.anzahl) || 0).toLocaleString('de-DE') + ' Adressen werden PC-weit geblockt.'
+            : 'Standard-Liste: ' + (r.standard_anzahl || 0) + ' bekannte Werbe- und Tracker-Adressen – oder die große Liste mit Betrug/Phishing.'));
+        anKnopf.hidden = !!r.aktiv; ausKnopf.hidden = !r.aktiv;
+        listeKnopf.lastChild.textContent = r.aktiv && Number(r.anzahl) > 1000 ? 'Große Liste aktualisieren' : 'Große Liste laden';
+        erlaubtListe.replaceChildren();
+        const liste = r.erlaubt || [];
+        if (!liste.length) erlaubtListe.appendChild(h('div', 'ab-klein', 'Noch leer.'));
+        for (const d of liste) {
+          const z = h('div', 'ab-ezeile'); z.appendChild(h('span', 'ab-dom', d));
+          const k = knopf(z, 'Entfernen', 'secondary', 'x', () => tu(k, { aktion: 'erlaubt_entfernen', domain: d }));
+          erlaubtListe.appendChild(z);
+        }
+        eigeneListe.replaceChildren();
+        const eigene = r.eigene || [];
+        eigeneSek.hidden = !eigene.length;
+        for (const d of eigene) {
+          const z = h('div', 'ab-ezeile'); z.appendChild(h('span', 'ab-dom', d));
+          const k = knopf(z, 'Nicht mehr blocken', 'secondary', 'x', () => tu(k, { aktion: 'eigene_entfernen', domain: d }));
+          eigeneListe.appendChild(z);
+        }
+      }
+      async function laden() {
+        const r = await getJson('/api/adblocker');
+        if (!r || !r.ok) { stand.textContent = 'Konnte den Adblocker-Stand nicht laden.'; return; }
+        fuellen(r);
+      }
+      adblockerRef = () => { laden(); if (feld.value.trim()) pruefen(); };
+      laden();
+    }
+
+    // Webcrawler (assistant/crawler_reiter.py): Crawl per Klick starten und LIVE mitschauen – auch, wenn Nova im Chat
+    // crawlt. Die aktuelle Adresse "tippt" sich ein (Geister-Tippen). wcMerk liegt AUSSERHALB, damit ein Neuzeichnen
+    // (neuer App-Stand) die Eingaben behält.
+    let webcrawlerRef = null;
+    const wcMerk = { ziele: '', fokus: '', modus: 'normal', anzahl: '', seiten: '' };
+    function renderWebcrawler(body) {
+      webcrawlerRef = null;
+      const ruhig = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const kopfSek = sektion(body, 'Webcrawler');
+      absatz(kopfSek, 'Der Crawler durchsucht Webseiten zu einem Thema, folgt Links mit mehreren parallelen Crawlern und '
+        + 'sammelt die passenden Stellen in einem Dossier. Hier siehst du jede Seite in dem Moment, in dem er sie besucht – '
+        + 'auch wenn ' + kiName() + ' im Chat für dich crawlt.');
+
+      const startSek = sektion(body, 'Neuer Crawl');
+      const zieleFeld = h('textarea', 'input wc-ziele'); zieleFeld.rows = 2; zieleFeld.maxLength = 2000;
+      zieleFeld.placeholder = 'Adressen oder Suchbegriffe, durch Komma oder Zeilen getrennt – z. B. https://example.org, Solarförderung 2027';
+      zieleFeld.value = wcMerk.ziele;
+      zieleFeld.addEventListener('input', () => { wcMerk.ziele = zieleFeld.value; });
+      startSek.appendChild(zieleFeld);
+      const fokusFeld = h('input', 'input wc-fokus'); fokusFeld.type = 'text'; fokusFeld.maxLength = 300;
+      fokusFeld.placeholder = 'Wonach soll er filtern? (optional) – z. B. Förderhöhe, Antragsfrist';
+      fokusFeld.value = wcMerk.fokus;
+      fokusFeld.addEventListener('input', () => { wcMerk.fokus = fokusFeld.value; });
+      startSek.appendChild(fokusFeld);
+      const optionen = h('div', 'wc-optionen'); startSek.appendChild(optionen);
+      const modusL = h('label', 'wc-feld'); optionen.appendChild(modusL);
+      modusL.appendChild(h('span', 'wc-feld-titel', 'Gründlichkeit'));
+      const modusSel = h('select', 'input');
+      for (const [wert, text] of [['normal', 'normal – beim Thema bleiben'], ['tief', 'tief – auch verwandten Links folgen']]) {
+        const o = h('option', null, text); o.value = wert; modusSel.appendChild(o);
+      }
+      modusSel.value = wcMerk.modus;
+      modusSel.addEventListener('change', () => { wcMerk.modus = modusSel.value; });
+      modusL.appendChild(modusSel);
+      function zahlFeld(titel, merkKey, max, hinweis) {
+        const l = h('label', 'wc-feld'); optionen.appendChild(l);
+        l.appendChild(h('span', 'wc-feld-titel', titel));
+        const f = h('input', 'input wc-zahl'); f.type = 'number'; f.min = '1'; f.max = String(max); f.step = '1';
+        f.placeholder = hinweis; f.value = wcMerk[merkKey];
+        f.addEventListener('input', () => { wcMerk[merkKey] = f.value; });
+        l.appendChild(f);
+        return f;
+      }
+      const anzahlFeld = zahlFeld('Crawler parallel', 'anzahl', 30, 'auto');
+      const seitenFeld = zahlFeld('Höchstens Seiten', 'seiten', 200, 'auto');
+      const startZeile = h('div', 'wc-start'); startSek.appendChild(startZeile);
+      const startKnopf = knopf(startZeile, 'Crawl starten', 'primary', 'search', () => starten());
+      startZeile.appendChild(h('span', 'wc-klein', 'oder Strg + Enter'));
+      for (const f of [zieleFeld, fokusFeld]) {
+        f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); starten(); } });
+      }
+
+      const liveSek = sektion(body, 'Live'); liveSek.hidden = true;
+      const liveKopf = h('div', 'wc-livekopf'); liveSek.appendChild(liveKopf);
+      const liveText = h('div', 'wc-livetext'); liveKopf.appendChild(liveText);
+      const liveKnoepfe = h('div', 'wc-liveknoepfe'); liveKopf.appendChild(liveKnoepfe);
+      const stoppKnopf = knopf(liveKnoepfe, 'Stopp', 'secondary', 'stop', async () => {
+        stoppKnopf.disabled = true;
+        const r = await post('/api/webcrawler', { aktion: 'stopp' });
+        if (r && r.ok === false && r.error) { toast(r.error, 'error'); stoppKnopf.disabled = false; }
+        else if (r && r.text) toast(r.text, 'ok');
+      });
+      const gebenKnopf = knopf(liveKnoepfe, 'An ' + kiName() + ' geben', 'primary', 'send', async () => {
+        gebenKnopf.disabled = true;
+        const r = await post('/api/webcrawler', { aktion: 'uebergeben' });
+        if (r && r.ok === false) { toast(r.error || 'Das ging nicht.', 'error'); gebenKnopf.disabled = false; return; }
+        if (r && r.text) toast(r.text, 'ok');
+      });
+      const zielZeile = h('div', 'wc-zielzeile'); liveSek.appendChild(zielZeile);
+      const aktuellZeile = h('div', 'wc-aktuell'); liveSek.appendChild(aktuellZeile);
+      aktuellZeile.appendChild(icon('globe'));
+      const aktuellText = h('span', 'wc-tippen'); aktuellZeile.appendChild(aktuellText);
+      const protokoll = h('ol', 'wc-protokoll'); liveSek.appendChild(protokoll);
+
+      const fundSek = sektion(body, 'Funde'); fundSek.hidden = true;
+      const fundListe = h('div', 'wc-funde'); fundSek.appendChild(fundListe);
+
+      notiz(body, 'Der Crawler liest nur öffentlich erreichbare Seiten (kein Login) und nie Adressen in deinem Heimnetz. '
+        + 'Das Dossier landet als Datei im Arbeitsordner. „An ' + kiName() + ' geben“ reicht es in den Chat – weil der Text '
+        + 'von fremden Seiten stammt, fragt ' + kiName() + ' vor jeder Aktion, die daraus folgen würde, erst nach.');
+
+      let lauf = null; let laeuft = false;
+      // Geister-Tippen: die aktuelle Adresse erscheint Zeichen für Zeichen (bei "weniger Bewegung" sofort).
+      let tippZiel = ''; let tippTimer = 0;
+      function tippen(text) {
+        tippZiel = String(text || '');
+        clearInterval(tippTimer); tippTimer = 0;
+        if (ruhig || !tippZiel) { aktuellText.textContent = tippZiel; return; }
+        let i = 0; aktuellText.textContent = '';
+        const schritt = Math.max(1, Math.ceil(tippZiel.length / 24));   // höchstens ~24 Takte je Adresse
+        tippTimer = setInterval(() => {
+          if (!aktuellText.isConnected) { clearInterval(tippTimer); return; }
+          i = Math.min(tippZiel.length, i + schritt);
+          aktuellText.textContent = tippZiel.slice(0, i);
+          if (i >= tippZiel.length) { clearInterval(tippTimer); tippTimer = 0; }
+        }, 16);
+      }
+      function sicherLink(url) {   // nur http(s) als Link – alles andere bleibt Text
+        const u = String(url || '');
+        if (!/^https?:\/\//i.test(u)) return h('span', 'wc-url', u);
+        const a = h('a', 'wc-url', u); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        return a;
+      }
+      function protokollZeile(z) {
+        const li = h('li', 'wc-zeile');
+        li.appendChild(h('span', 'wc-tiefe', 'Ebene ' + ((Number(z.tiefe) || 0) + 1)));
+        li.appendChild(sicherLink(z.url));
+        protokoll.prepend(li);
+        while (protokoll.childElementCount > 150) protokoll.lastElementChild.remove();
+      }
+      function fundKarte(f) {
+        const k = h('div', 'wc-fund');
+        const t = h('div', 'wc-fund-titel'); t.appendChild(sicherLink(f.url)); t.firstChild.textContent = f.titel || f.url;
+        k.appendChild(t);
+        k.appendChild(h('div', 'wc-fund-url', f.url || ''));
+        for (const s of (f.snippets || [])) k.appendChild(h('div', 'wc-snippet', '„' + s + '“'));
+        fundListe.prepend(k);
+        while (fundListe.childElementCount > 100) fundListe.lastElementChild.remove();
+        fundSek.hidden = false;
+      }
+      function kopfFuellen() {
+        if (!lauf) { liveSek.hidden = true; return; }
+        liveSek.hidden = false;
+        const von = lauf.quelle === 'chat' ? kiName() + ' crawlt im Chat' : 'Dein Crawl';
+        const ziel = (lauf.fokus ? '„' + lauf.fokus + '“' : '') + (lauf.ziele && lauf.ziele.length
+          ? (lauf.fokus ? ' – ' : '') + lauf.ziele.length + (lauf.ziele.length === 1 ? ' Startseite' : ' Startseiten') : '');
+        zielZeile.textContent = ziel;
+        const zahl = (lauf.besucht || 0) + (lauf.max_seiten ? ' von höchstens ' + lauf.max_seiten : '') + ' Seiten · '
+          + (lauf.funde || 0) + (lauf.funde === 1 ? ' Fund' : ' Funde');
+        if (laeuft) {
+          liveText.textContent = von + ' · Ebene ' + ((lauf.tiefe || 0) + 1) + ' · ' + zahl
+            + (lauf.arbeiter ? ' · ' + lauf.arbeiter + ' Crawler' : '');
+        } else if (lauf.fehler) {
+          liveText.textContent = lauf.fehler;
+        } else {
+          liveText.textContent = (lauf.gestoppt ? 'Gestoppt' : 'Fertig') + ' · ' + zahl
+            + (lauf.pfad ? ' · Dossier: ' + lauf.pfad : '');
+        }
+        liveSek.classList.toggle('wc-laeuft', laeuft);
+        stoppKnopf.hidden = !laeuft; stoppKnopf.disabled = false;
+        aktuellZeile.hidden = !laeuft;
+        if (!laeuft) tippen('');
+        startKnopf.disabled = laeuft;
+      }
+      function fuellen(r) {
+        lauf = r.lauf || null; laeuft = !!r.laeuft;
+        protokoll.replaceChildren(); fundListe.replaceChildren(); fundSek.hidden = true;
+        for (const z of (r.protokoll || [])) protokollZeile(z);
+        for (const f of (r.funde || [])) fundKarte(f);
+        gebenKnopf.hidden = !r.uebergabe; gebenKnopf.disabled = false;
+        if (laeuft && lauf && lauf.aktuell) tippen(lauf.aktuell);
+        kopfFuellen();
+      }
+      async function laden() {
+        const r = await getJson('/api/webcrawler');
+        if (!r || !r.ok) { liveSek.hidden = false; liveText.textContent = 'Konnte den Webcrawler nicht laden.'; return; }
+        fuellen(r);
+      }
+      async function starten() {
+        if (laeuft) return;
+        if (!zieleFeld.value.trim()) { zieleFeld.focus(); toast('Gib mindestens ein Ziel an – eine Adresse oder einen Suchbegriff.', 'error'); return; }
+        startKnopf.disabled = true;
+        const r = await post('/api/webcrawler', { aktion: 'start', ziele: zieleFeld.value, fokus: fokusFeld.value,
+          modus: modusSel.value, anzahl: Number(anzahlFeld.value) || 0, max_seiten: Number(seitenFeld.value) || 0 });
+        if (r && r.ok === false) { toast(r.error || 'Der Crawl ging nicht.', 'error'); startKnopf.disabled = laeuft; return; }
+        laden();
+      }
+      webcrawlerRef = (ev) => {
+        if (!ev || ev.typ === 'start' || ev.typ === 'ende' || !lauf || ev.lauf !== lauf.id) {
+          if (ev && ev.typ === 'start' && ev.lauf_daten) {   // neuer Lauf: Ansicht leeren, dann live füllen
+            fuellen({ lauf: ev.lauf_daten, laeuft: true, protokoll: [], funde: [], uebergabe: false });
+            return;
+          }
+          laden(); return;
+        }
+        if (ev.typ === 'ebene') { lauf.tiefe = ev.tiefe; kopfFuellen(); return; }
+        if (ev.typ === 'besuch' && ev.zeile) {
+          lauf.besucht = ev.besucht; lauf.aktuell = ev.zeile.url;
+          protokollZeile(ev.zeile); tippen(ev.zeile.url); kopfFuellen(); return;
+        }
+        if (ev.typ === 'fund' && ev.fund) { lauf.funde = ev.funde; fundKarte(ev.fund); kopfFuellen(); }
+      };
+      laden();
+    }
+
     // Entwickler-Team (assistant/entwicklerteam.py + ecc.py): Experten-Rollen als Team – alles nur per Klick.
     // etMerk liegt AUSSERHALB, damit ein Neuzeichnen (neuer App-Stand) Entwurf, Auswahl und offene Ergebnisse behält.
     let entwicklerteamRef = null;
@@ -3037,8 +3354,8 @@
 
     function renderMail(body) {
       const s = sektion(body, 'Mail-Client');
-      absatz(s, 'Lies deine echten Postfächer direkt in Nova – mehrere Konten, per App-Passwort. In dieser '
-        + 'Stufe wird nur gelesen: nichts wird gelöscht, verschoben, als gelesen markiert oder gesendet. '
+      absatz(s, 'Lies deine echten Postfächer direkt in Nova – mehrere Konten, per App-Passwort. Gesendet, '
+        + 'verschoben oder gelöscht wird nur, wenn du es selbst anklickst und bestätigst. '
         + 'Nova warnt dich automatisch, wenn eine Mail nach Betrug oder Phishing aussieht – nur ein Hinweis, '
         + 'keine Garantie.');
       const box = h('div', 'mc-box'); box.textContent = 'Lade …'; s.appendChild(box);
@@ -3092,6 +3409,7 @@
         const akt = h('div', 'mc-kakt');
         knopf(akt, 'Postfach öffnen', 'primary', 'mail', () => postfach(c, k));
         knopf(akt, 'Verfassen', 'secondary', 'mail', () => verfassen(c, k));
+        knopf(akt, 'Ordner', 'secondary', 'folder', () => ordnerAnsicht(c, k));
         knopf(akt, 'Test', 'secondary', 'check', async () => {
           const st = h('span', 'mc-test'); st.textContent = ' …'; akt.appendChild(st);
           const t = await post('/api/mail', { aktion: 'test', id: k.id });
@@ -3103,19 +3421,25 @@
         c.appendChild(h('div', 'mc-liste'));
         parent.appendChild(c);
       }
-      async function postfach(c, k) {
+      async function postfach(c, k, ordner) {
+        const o = ordner || 'INBOX';
         const ziel = c.querySelector('.mc-liste');
-        ziel.replaceChildren(); ziel.textContent = 'Lade Postfach …';
-        const r = await post('/api/mail', { aktion: 'nachrichten', id: k.id, ordner: 'INBOX', anzahl: 25 });
+        ziel.replaceChildren(); ziel.textContent = o === 'INBOX' ? 'Lade Postfach …' : 'Lade „' + o + '“ …';
+        const r = await post('/api/mail', { aktion: 'nachrichten', id: k.id, ordner: o, anzahl: 25 });
         ziel.replaceChildren();
+        if (o !== 'INBOX') {
+          knopf(ziel, 'Zurück zu den Ordnern', 'secondary', 'chevronLeft', () => ordnerAnsicht(c, k));
+          ziel.appendChild(h('div', 'mc-flabel', 'Ordner „' + o + '“'));
+        }
         if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
         const ms = r.nachrichten || [];
-        const werbung = ms.filter(m => m.werbung && m.uid);
+        const werbung = o === 'INBOX' ? ms.filter(m => m.werbung && m.uid) : [];   // Aufräumen nur im Posteingang
         const kopfleiste = h('div', 'mc-kakt');
         knopf(kopfleiste, 'Verfassen', 'secondary', 'mail', () => verfassen(c, k));
+        if (o === 'INBOX') knopf(kopfleiste, 'Ordner', 'secondary', 'folder', () => ordnerAnsicht(c, k));
         if (werbung.length) knopf(kopfleiste, 'Werbung aufräumen (' + werbung.length + ')', 'secondary', 'trash', () => aufraeumen(c, k, werbung));
         ziel.appendChild(kopfleiste);
-        if (!ms.length) { absatz(ziel, 'Keine Nachrichten im Posteingang.'); return; }
+        if (!ms.length) { absatz(ziel, o === 'INBOX' ? 'Keine Nachrichten im Posteingang.' : 'Keine Nachrichten in diesem Ordner.'); return; }
         for (const m of ms) {
           let cls = 'mc-mail' + (m.gelesen ? '' : ' neu');
           if (m.scam === 'warnung') cls += ' scam-warnung';
@@ -3135,9 +3459,98 @@
           if (m.otp) { const chip = h('span', 'mc-otp'); chip.textContent = 'Code ' + m.otp; chips.appendChild(chip); }
           if (chips.childElementCount) rr.appendChild(chips);
           row.appendChild(rr);
-          row.addEventListener('click', () => lesen(c, k, m));
+          row.addEventListener('click', () => lesen(c, k, m, o));
           ziel.appendChild(row);
         }
+      }
+      // Ordner verwalten: öffnen, anlegen, umbenennen – Löschen erst nach einem eigenen Bestätigungs-Schritt.
+      // Posteingang und Papierkorb schützt der Server zusätzlich.
+      const PAPIERKORB = /trash|papierkorb|deleted|gel(ö|oe)scht|\bbin\b/i;
+      async function ordnerAnsicht(c, k) {
+        const ziel = c.querySelector('.mc-liste');
+        ziel.replaceChildren(); ziel.textContent = 'Lade Ordner …';
+        const r = await post('/api/mail', { aktion: 'ordner', id: k.id });
+        ziel.replaceChildren();
+        knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+        if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
+        const status = h('div', 'mc-fstatus');
+        const neuZeile = h('div', 'mc-ordner-neu');
+        const neuFeld = mcInput('Neuer Ordner, z. B. Rechnungen'); neuFeld.maxLength = 100;
+        neuZeile.appendChild(neuFeld);
+        const anlegen = async () => {
+          const name = neuFeld.value.trim();
+          if (!name) { neuFeld.focus(); return; }
+          status.textContent = 'Lege an …';
+          const a = await post('/api/mail', { aktion: 'ordner_anlegen', id: k.id, name });
+          if (!a.ok) { status.textContent = a.error || 'Ging nicht.'; return; }
+          await ordnerAnsicht(c, k);
+          const st = c.querySelector('.mc-fstatus');
+          if (st) st.textContent = a.schon_da ? 'Den Ordner „' + name + '“ gibt es schon.' : '✓ Ordner „' + name + '“ angelegt.';
+        };
+        neuFeld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); anlegen(); } });
+        knopf(neuZeile, 'Anlegen', 'secondary', 'plus', anlegen);
+        ziel.appendChild(neuZeile);
+        ziel.appendChild(status);
+        const liste = h('div', 'mc-ordnerliste'); ziel.appendChild(liste);
+        const namen = (r.ordner || []).slice().sort((a, b) => (a === 'INBOX' ? -1 : b === 'INBOX' ? 1 : a.localeCompare(b, 'de')));
+        if (!namen.length) absatz(liste, 'Keine Ordner gefunden.');
+        for (const name of namen) liste.appendChild(ordnerZeile(c, k, name, status));
+      }
+      function ordnerZeile(c, k, name, status) {
+        const row = h('div', 'mc-ordner');
+        const geschuetzt = name.toUpperCase() === 'INBOX' || PAPIERKORB.test(name);
+        function normal() {
+          row.replaceChildren();
+          const n = h('button', 'mc-oname'); n.type = 'button';
+          n.appendChild(icon('folder')); n.appendChild(document.createTextNode(' ' + (name.toUpperCase() === 'INBOX' ? 'Posteingang' : name)));
+          n.addEventListener('click', () => postfach(c, k, name));
+          row.appendChild(n);
+          const akt = h('div', 'mc-oakt'); row.appendChild(akt);
+          if (geschuetzt) { akt.appendChild(h('span', 'mc-oklein', 'geschützt')); return; }
+          knopf(akt, 'Umbenennen', 'secondary', 'pencil', umbenennen);
+          knopf(akt, 'Löschen', 'secondary danger', 'trash', loeschenFragen);
+        }
+        function umbenennen() {
+          row.replaceChildren();
+          const f = mcInput('Neuer Name'); f.value = name; f.maxLength = 100;
+          row.appendChild(f);
+          const akt = h('div', 'mc-oakt'); row.appendChild(akt);
+          const speichern = async () => {
+            const neu = f.value.trim();
+            if (!neu || neu === name) { normal(); return; }
+            status.textContent = 'Benenne um …';
+            const r = await post('/api/mail', { aktion: 'ordner_umbenennen', id: k.id, alt: name, neu });
+            if (!r.ok) { status.textContent = r.error || 'Ging nicht.'; return; }
+            await ordnerAnsicht(c, k);
+            const st = c.querySelector('.mc-fstatus'); if (st) st.textContent = '✓ „' + name + '“ heißt jetzt „' + neu + '“.';
+          };
+          f.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); speichern(); } else if (e.key === 'Escape') { e.preventDefault(); normal(); }
+          });
+          knopf(akt, 'Speichern', 'primary', 'check', speichern);
+          knopf(akt, 'Abbrechen', 'secondary', 'x', normal);
+          f.focus(); f.select();
+        }
+        function loeschenFragen() {   // eigener Bestätigungs-Schritt: endgültig, die Mails darin sind dann weg
+          row.replaceChildren();
+          const frage = h('div', 'mc-ofrage');
+          frage.appendChild(h('strong', null, 'Ordner „' + name + '“ endgültig löschen?'));
+          frage.appendChild(h('div', 'mc-oklein', 'Alle Mails darin werden mit gelöscht – das lässt sich nicht rückgängig machen. '
+            + 'Verschiebe sie vorher, wenn du sie behalten willst.'));
+          row.appendChild(frage);
+          const akt = h('div', 'mc-oakt'); row.appendChild(akt);
+          knopf(akt, 'Endgültig löschen', 'secondary danger', 'trash', async (ev) => {
+            const b = ev && ev.currentTarget; if (b) b.disabled = true;
+            status.textContent = 'Lösche …';
+            const r = await post('/api/mail', { aktion: 'ordner_loeschen', id: k.id, name, bestaetigt: true });
+            if (!r.ok) { status.textContent = r.error || 'Ging nicht.'; if (b) b.disabled = false; return; }
+            await ordnerAnsicht(c, k);
+            const st = c.querySelector('.mc-fstatus'); if (st) st.textContent = '✓ Ordner „' + name + '“ gelöscht.';
+          });
+          knopf(akt, 'Abbrechen', 'secondary', 'x', normal);
+        }
+        normal();
+        return row;
       }
       // Verfassen: Formular -> Entwurf prüfen -> ausdrücklich bestätigen -> senden. Nie von selbst.
       function verfassen(c, k) {
@@ -3205,12 +3618,13 @@
         ziel.appendChild(status);
         notiz(ziel, 'Nur verschoben (Papierkorb), nicht endgültig gelöscht.');
       }
-      async function lesen(c, k, m) {
+      async function lesen(c, k, m, ordner) {
+        const o = ordner || 'INBOX';
         const ziel = c.querySelector('.mc-liste');
         ziel.replaceChildren(); ziel.textContent = 'Lade Nachricht …';
-        const r = await post('/api/mail', { aktion: 'nachricht', id: k.id, uid: m.uid, ordner: 'INBOX' });
+        const r = await post('/api/mail', { aktion: 'nachricht', id: k.id, uid: m.uid, ordner: o });
         ziel.replaceChildren();
-        knopf(ziel, 'Zurück zum Postfach', 'secondary', 'chevronLeft', () => postfach(c, k));
+        knopf(ziel, o === 'INBOX' ? 'Zurück zum Postfach' : 'Zurück zu „' + o + '“', 'secondary', 'chevronLeft', () => postfach(c, k, o));
         if (!r.ok) { const e = h('div', 'mc-fehler'); e.textContent = r.error || 'Fehler'; ziel.appendChild(e); return; }
         if (r.scam) scamBanner(ziel, r);
         const kopf = h('div', 'mc-vkopf');
@@ -3451,6 +3865,8 @@
       zugaenge: { icon: 'shield', titel: 'Geteilte Werkzeuge', sub: 'Welche Apps Zugriff über Nova haben', render: renderZugaenge },
       waechter: { icon: 'bell', titel: 'Wächter', sub: 'Nova meldet sich bei deinen Auslösern', render: renderWaechter },
       virenscan: { icon: 'bug', titel: 'Virenscanner', sub: 'Live prüfen – mit Empfehlung und Quarantäne', render: renderVirenscan },
+      webcrawler: { icon: 'globe', titel: 'Webcrawler', sub: 'Webseiten durchsuchen – live mitschauen', render: renderWebcrawler },
+      adblocker: { icon: 'shield', titel: 'Adblocker', sub: 'Werbung & Tracker PC-weit blocken', render: renderAdblocker },
       entwicklerteam: { icon: 'code', titel: 'Entwickler-Team', sub: 'Experten-Rollen planen, bauen und prüfen gemeinsam', render: renderEntwicklerteam },
       dauer: { icon: 'refresh', titel: 'Dauer-Aktiv', sub: 'Nova bleibt dran und reagiert sofort', render: renderDauer },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
@@ -3492,11 +3908,18 @@
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
     function virenscanLive(ev) { if (aktiv === 'virenscan' && virenscanRef) virenscanRef(ev); }
+    function adblockerLive() { if (aktiv === 'adblocker' && adblockerRef) adblockerRef(); }
+    function webcrawlerLive(ev) {   // offener Reiter: live nachführen; sonst nur den Knopf in der Seitenleiste markieren
+      const b = document.querySelector('[data-werkzeug="webcrawler"]');
+      if (b && ev && (ev.typ === 'start' || ev.typ === 'ende')) b.classList.toggle('wc-aktiv', ev.typ === 'start');
+      if (aktiv === 'webcrawler' && webcrawlerRef) webcrawlerRef(ev);
+    }
     function entwicklerteamLive(ev) {   // true = der offene Reiter hat es angezeigt
       if (aktiv === 'entwicklerteam' && entwicklerteamRef) { entwicklerteamRef(ev); return true; }
       return false;
     }
-    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive };
+    return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
+      webcrawlerLive, adblockerLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -13305,6 +13728,12 @@
         break;
       case 'virenscan': case 'virenscan_fund': // Virenscanner: Fortschritt / neuer Fund -> offenen Reiter live nachführen
         Werkzeug.virenscanLive(ev);
+        break;
+      case 'webcrawler': // Webcrawler: besuchte Seite / Fund / Start / Ende -> offenen Reiter live nachführen
+        Werkzeug.webcrawlerLive(ev);
+        break;
+      case 'adblocker': // Adblocker an/aus/Liste geändert (Reiter oder Nova im Chat) -> offenen Reiter neu laden
+        Werkzeug.adblockerLive();
         break;
       case 'entwicklerteam': // Entwickler-Team: Fortschritt live; fertig bei geschlossenem Reiter -> kurzer Hinweis
         if (!Werkzeug.entwicklerteamLive(ev) && ev.ende) {
