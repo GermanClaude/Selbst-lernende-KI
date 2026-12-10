@@ -311,12 +311,21 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception:  # noqa: BLE001
             pass
 
-    def _notice(self, text: str, level: str = "info") -> None:
+    def _notice(self, text: str, level: str = "info", knopf: dict | None = None) -> None:
+        """Hinweis-Karte im Chat. knopf = {"label", "nachricht"}: die Karte bekommt einen Knopf, der
+        'nachricht' als ganz normale Chat-Nachricht schickt (Waechter-Vorschlag, Weitermachen nach einem
+        Update) - ausgefuehrt wird erst auf diesen Klick, mit den ueblichen Rueckfragen."""
         if not text.strip():
             return
         text = schoen(text)
-        self.history.append({"role": "notice", "text": text, "level": level})
-        self._event({"type": "notice", "level": level, "text": text})
+        eintrag = {"role": "notice", "text": text, "level": level}
+        if knopf and str(knopf.get("nachricht") or "").strip():
+            # Die Nachricht bereitet der Aufrufer fertig vor (feste Teile schon mit Umlauten) - Worte des
+            # Menschen darin bleiben unveraendert.
+            eintrag["knopf"] = {"label": schoen(str(knopf.get("label") or "Ausfuehren"))[:40],
+                                "nachricht": str(knopf["nachricht"]).strip()[:1500]}
+        self.history.append(eintrag)
+        self._event({"type": "notice", **{k: v for k, v in eintrag.items() if k != "role"}})
 
     def _i18n_block(self) -> dict:
         """Oberflaechen-Sprache fuers Fenster: Code, Schreibrichtung (rtl) und der fertig aufgeloeste
@@ -1780,7 +1789,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     self._user_message(text, images, client_id)
                     self._notice(KEY_HINT.replace("\n  ", "\n- "), "warn")
                 else:
-                    self._answer(text, model_text, bilder=bilder, images=images, client_id=client_id)
+                    # Marke "Aufgabe laeuft": bleibt sie liegen (Update-Neustart, Absturz), bietet Nova
+                    # beim naechsten Start das Weitermachen an. Nur die Haupt-Spur, nur echte Auftraege.
+                    marke = self._aufgabe_beginnt(text)
+                    try:
+                        self._answer(text, model_text, bilder=bilder, images=images, client_id=client_id)
+                    finally:
+                        if marke:
+                            self._aufgabe_endet()
         except Exception as exc:  # noqa: BLE001 - die App darf daran nicht sterben
             logger.exception("Fehler in der App")
             from ..schluessel import friendly_error
@@ -1807,6 +1823,47 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             self.on_quit(quit_code)
         elif job is not None:
             self._start_job(job)
+
+    # -- Unterbrochene Aufgabe (Update-Neustart) -----------------------------------------------
+    def _aufgabe_beginnt(self, text: str) -> bool:
+        if not self.primary:
+            return False
+        try:
+            from .. import __version__, unterbrechung
+
+            unterbrechung.beginnen(self.config.project_root, text, __version__,
+                                   gespraech=self.__dict__.get("_gespraech_aktiv"))
+            return True
+        except Exception:  # noqa: BLE001 - die Marke darf keine Aufgabe stoeren
+            return False
+
+    def _aufgabe_endet(self) -> None:
+        try:
+            from .. import unterbrechung
+
+            if unterbrechung.neustart_laeuft():
+                return        # Update-Neustart mitten in der Aufgabe: Marke fuer den naechsten Start behalten
+            unterbrechung.beenden(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _unterbrechung_anbieten(self) -> None:
+        """Beim Start: wurde die letzte Aufgabe durch ein Update/einen Absturz unterbrochen? Dann eine Karte
+        mit Knopf "Weitermachen" zeigen. Nichts laeuft von selbst weiter."""
+        if not self.primary:
+            return
+        try:
+            from .. import __version__, unterbrechung
+
+            self._gespraech_id()      # erst den gesicherten Faden zurueckholen, dann die Karte dahinter
+            info = unterbrechung.abholen(self.config.project_root, __version__)
+        except Exception:  # noqa: BLE001
+            logger.info("Unterbrochene Aufgabe nicht pruefbar", exc_info=True)
+            return
+        if not info:
+            return
+        self._notice(unterbrechung.kartentext(info), "info",
+                     knopf={"label": "Weitermachen", "nachricht": unterbrechung.nachricht(info, schoen)})
 
     def _user_message(self, text: str, images: list | None, client_id: str | None) -> dict:
         """Deine Nachricht in den Verlauf und ins Fenster (Bilder nur als URL, nie Base64)."""
@@ -4580,6 +4637,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._waechter_starten()  # Waechter/Ausloeser (CZ): meldet sich bei selbst gesetzten Bedingungen
         self._vertretung_fortsetzen()   # Antwort-Vertretung (Telegram) nach Neustart weiterlaufen lassen
         self._dauer_fortsetzen()        # Dauer-Aktiv-Modus nach Neustart weiterlaufen lassen
+        self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)
@@ -4695,6 +4753,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     def _restart(self, kind: str) -> bool:
         """Nach Update/Zurueck: die App mit der neuen Version neu oeffnen."""
+        # Laeuft gerade (auch in einer anderen Spur) eine Aufgabe, bleibt ihre Marke liegen -> nach dem Start
+        # bietet Nova das Weitermachen an (siehe _unterbrechung_anbieten). Prozessweit, nicht je Spur.
+        from .. import unterbrechung
+
+        unterbrechung.neustart_markieren()
         if kind == "exe":
             from ..updater import UpdateError
 
@@ -4703,6 +4766,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 print("Starte die neue Version …")
             except UpdateError as exc:  # z.B. neue Version vom Virenscanner entfernt: weiterlaufen
                 print(str(exc))
+                unterbrechung.neustart_markieren(False)   # kein Neustart -> normal weiter
                 return False
             except Exception as exc:  # noqa: BLE001
                 print(f"Bitte starte die App jetzt neu ({exc}).")
@@ -4723,6 +4787,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     def shutdown(self) -> None:
         self._closing = True
+        if self.primary:
+            # Fenster bewusst geschlossen: kein "Weitermachen?"-Angebot beim naechsten Start (bei einem
+            # Update-Neustart behaelt _aufgabe_endet die Marke).
+            self._aufgabe_endet()
         try:
             self.sehen.aus()  # Fenster zu: sofort wegschauen
         except Exception:  # noqa: BLE001

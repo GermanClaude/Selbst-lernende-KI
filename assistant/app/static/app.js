@@ -1769,8 +1769,45 @@
           }
           zeile.appendChild(feld);
           liste.appendChild(zeile);
+          if (e.section === 'oberflaeche' && e.key === 'sprache') {
+            const stand = h('div', 'einst-sprache');
+            liste.appendChild(stand);
+            spracheStand(stand, r.sprache_stand);
+            feld.addEventListener('change', async () => {
+              // Nach dem Umstellen den Übersetzungsstand der neuen Sprache holen
+              await new Promise((ok) => setTimeout(ok, 250));
+              const neu = await getJson('/api/einstellungen');
+              spracheStand(stand, neu && neu.sprache_stand);
+            });
+          }
         }
       });
+    }
+
+    // Übersetzungsstand der gewählten Oberflächen-Sprache + Knopf, der Nova den Auftrag gibt, den Rest
+    // selbst zu übersetzen (Werkzeug „oberflaeche_sprache“). Bei 100 % (oder Deutsch/Englisch) kein Knopf.
+    function spracheStand(box, st) {
+      box.replaceChildren();
+      if (!st || !st.code || !st.gesamt) return;
+      const fehlen = Number(st.fehlen) || 0;
+      const name = String(st.name || st.code);
+      if (!fehlen) {
+        box.appendChild(h('span', 'einst-sprache-text', name + ': Oberfläche vollständig übersetzt.'));
+        return;
+      }
+      box.appendChild(h('span', 'einst-sprache-text', name + ': ' + (Number(st.prozent) || 0) + ' % übersetzt – '
+        + fehlen + (fehlen === 1 ? ' Text fehlt' : ' Texte fehlen') + ' noch.'));
+      const b = h('button', 'btn small primary', 'Jetzt übersetzen');
+      b.type = 'button';
+      b.title = kiName() + ' übersetzt die fehlenden Texte selbst und speichert sie – das kostet ein paar Anfragen.';
+      b.addEventListener('click', () => {
+        b.disabled = true; b.textContent = 'Auftrag übergeben';
+        send('Bitte übersetze deine Oberfläche jetzt fertig ins ' + name + ' (Sprachcode ' + st.code + '). '
+          + 'Hol dir mit dem Werkzeug oberflaeche_sprache die fehlenden Texte (aktion fehlend), übersetze sie '
+          + 'und trag sie ein (aktion eintragen) – so lange, bis nichts mehr fehlt. Danach lade ich die App neu.');
+        toast('Auftrag an ' + kiName() + ' übergeben – der Fortschritt steht im Chat.', 'ok');
+      });
+      box.appendChild(b);
     }
 
     const AKT_TYPEN = [
@@ -2353,6 +2390,17 @@
           const az = h('div', 'wch-alarm');
           az.appendChild(h('span', 'wch-a-zeit', new Date((a.zeit || 0) * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
           az.appendChild(h('span', 'wch-a-text', a.text || ''));
+          if (a.aktion) {
+            // Vorschlag dieses Auslösers mit einem Klick an Nova geben (als normale Chat-Nachricht)
+            const gb = h('button', 'btn small secondary wch-a-geben', 'An ' + kiName() + ' geben');
+            gb.type = 'button';
+            gb.title = 'Schickt „' + a.aktion + '“ als Nachricht – ' + kiName() + ' fragt vor jeder Änderung nach.';
+            gb.addEventListener('click', () => {
+              gb.disabled = true; gb.textContent = 'Übergeben';
+              send('Der Wächter hat ausgelöst. Bitte setz den vorgeschlagenen Schritt um: „' + String(a.aktion).slice(0, 200) + '“');
+            });
+            az.appendChild(gb);
+          }
           alarme.appendChild(az);
         }
       }
@@ -5285,6 +5333,24 @@
         body.append(columnsBlock(part));
       }
     }
+  }
+
+  // Hinweis-Karte mit Knopf (Wächter-Vorschlag, „Weitermachen“ nach einem Update): der Knopf schickt den
+  // vom Server vorbereiteten Text als ganz normale Chat-Nachricht – Nova fragt dann wie immer nach, bevor sie
+  // etwas verändert. Nie automatisch, nur auf diesen Klick.
+  function karteKnopf(k) {
+    const nachricht = k && typeof k === 'object' ? String(k.nachricht || '').trim() : '';
+    if (!nachricht) return undefined;
+    return {
+      button: {
+        label: String(k.label || 'Ausführen').slice(0, 40),
+        onClick: (e) => {
+          const b = e && e.currentTarget;
+          if (b) { b.disabled = true; b.textContent = 'Übergeben'; }
+          send(nachricht.slice(0, 1500));
+        },
+      },
+    };
   }
 
   function addCard(level, mdText, opts) {
@@ -9445,7 +9511,7 @@
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.className = 'custom-css';
-    link.href = '/custom.css?v=' + Date.now();
+    link.href = '/custom.css?v=' + Date.now() + '&t=' + encodeURIComponent(TOKEN);   // nur mit Schlüssel
     const done = () => {
       if (gen < look.cssLoaded) { link.remove(); return; } // ein neueres ist schon da
       look.cssLoaded = gen;
@@ -13084,7 +13150,7 @@
       if (m.level === 'afk') addAfkNotice(text); // AFK-Schritt (Trennzeile) oder Bericht (Karte)
       else if (m.level === 'sehen') addSehenNotice(text);
       else if (m.level === 'spiel' && window.NovaSpiel && Array.isArray(m.bilder)) window.NovaSpiel.bericht(text, m.bilder);
-      else addCard(m.level, text);
+      else addCard(m.level, text, karteKnopf(m.knopf));
     } else if (m.role === 'error') addError(text);
   }
 
@@ -13338,7 +13404,7 @@
         if (/Live-Mitschrift/i.test(String(ev.text || '')) && jv.live === false) jvSetupInfo(String(ev.text), ev.level);
         if (ev.level === 'afk') addAfkNotice(String(ev.text || ''));
         else if (ev.level === 'sehen') addSehenNotice(String(ev.text || ''));
-        else addCard(ev.level, String(ev.text || ''));
+        else addCard(ev.level, String(ev.text || ''), karteKnopf(ev.knopf));
         break;
       case 'afk_report':
         onAfkReport(ev);

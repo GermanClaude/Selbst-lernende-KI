@@ -1433,6 +1433,9 @@ body.show-an { scroll-padding-top: 120px; }
 .wch-alarm { display: flex; gap: 8px; font-size: calc(12px * var(--font-scale)); }
 .wch-a-zeit { color: var(--text-3); white-space: nowrap; }
 .wch-a-text { color: var(--text); overflow-wrap: anywhere; }
+.wch-alarm { align-items: baseline; }
+.wch-a-geben { margin-left: auto; flex: none; }
+.einst-sprache { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -2px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-2); }
 
 /* Themen-Modi-Reiter (Experten-Rollen) */
 .modi-box { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }

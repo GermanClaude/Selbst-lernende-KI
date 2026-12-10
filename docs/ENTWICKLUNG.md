@@ -48,6 +48,41 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   KI-Team im Chat, vorher zählte die Kosten-Karte Team-Anfragen gar nicht. Echt geprüft in einer Testkopie
   (eigener Datenordner, Premium nur dort simuliert): 3 Phasen in 34 s, Übergabe → Nova führte zusammen und
   arbeitete den Prüfer-Hinweis ein; Kosten-Karte nach Lauf 10.572 Token statt 0. Test: `tests/test_entwicklerteam.py`.
+- **Fachmodi wirklich benutzbar – Werkzeug `fachmodus` (10.12.2026, Owner: „mehr Tiefe, bessere Qualität“):**
+  Die tiefen Themen-Modi (`assistant/modi/`, von Nova gebaut) hatten Rechenkern + eigenen Speicher, aber das Modell
+  konnte beides nicht aufrufen – „Python rechnet, du nicht“ stand nur im Prompt. `assistant/tools/fachmodus_tool.py`:
+  `uebersicht` (Funktionen mit Parametern, Listen, Felder, Stand), `rechnen` (Funktion + Werte als JSON; Parameter,
+  die wie eine Liste/Einstellung des Modus heißen, kommen aus dem Speicher; `id` setzt einen gespeicherten Eintrag ein
+  – ganzer Eintrag bei `rechnung`/`abo`/…, sonst seine Felder; `heute`/`tag` werden aus Text zu echten Daten;
+  `speichern_als` schreibt Text-Ausgaben wie `.ics` über `datei_schreiben`), `anzeigen`, `eintragen`, `aendern`,
+  `entfernen` (fragt nach), `einstellen` (Budgets, Tagesrahmen). Aufrufbar sind nur öffentliche Funktionen, die IM
+  Modul des Modus definiert sind (reine Rechenfunktionen, kein Netz/keine Dateien – geprüft). Ohne `modus` gilt der
+  aktive; andere nur mit freigeschalteten Themen-Modi (wie `_rollen_frei`). Listen/Einstellungen je Modus: Tabelle
+  `LISTEN`/`EINSTELLUNGEN` im Werkzeug, ein Modus kann sie selbst als Klassenattribute `listen`/`einstellungen`
+  angeben (neue Modi von Nova laufen ohne Änderung, Rückfall „posten“). `rollen.prompt_block` hängt bei Modi mit
+  Rechenkern `WERKZEUG_HINWEIS` an. **Echt geprüft** (DeepSeek-flash, Kassenbuch aktiv): „23,40 € Lebensmittel,
+  9,99 € Netflix, gestern 4,50 € Bäcker – eintragen, wie viel diesen Monat?“ -> `uebersicht`, 3× `eintragen`
+  (Ausgaben negativ, Kategorien gesetzt), `rechnen` -> 37,89 € richtig, 10 s. Test: `tests/test_fachmodus_tool.py` (12).
+- **Wächter-Vorschlag per Klick (10.12.2026, OFFENE-PUNKTE „Ein-Klick“):** `controller._notice(text, level, knopf=
+  {label, nachricht})` – Hinweis-Karten können einen Knopf tragen, der `nachricht` als ganz normale Chat-Nachricht
+  schickt (`app.js` `karteKnopf`, auch beim Neuladen aus dem Verlauf). Der Wächter-Tick setzt ihn bei Regeln mit
+  Vorschlag („An Nova geben“); das Alarm-Protokoll merkt sich `aktion` (`waechter.gefeuert_merken(...,
+  alarm_aktionen=)`), der Wächter-Reiter zeigt dort denselben Knopf. Ausgeführt wird weiterhin NIE von selbst – erst
+  der Klick, dann die üblichen Rückfragen. Echt geprüft im Harness. Test: `tests/test_waechter_vorschlag.py` (4).
+- **„Jetzt übersetzen“ in den Einstellungen (10.12.2026):** `einstellungen_lesen` liefert `sprache_stand`
+  (`sprachen.fortschritt` + Name); unter der Sprachwahl steht „Polnisch: 0 % übersetzt – 95 Texte fehlen noch“ und
+  der Knopf, der Nova den Auftrag gibt (Werkzeug `oberflaeche_sprache`, fehlend -> eintragen). Bei 100 % kein Knopf.
+  Test: `tests/test_sprache_jetzt_uebersetzen.py` (3).
+- **Webserver-Feinschliff (10.12.2026):** `/custom.css` nur noch mit Schlüssel (Startseite setzt ihn beim
+  Ausliefern in den `<link>`, `reloadCustomCss` hängt `&t=` an); `Handler.timeout = _SOCKET_TIMEOUT` (60 s) gegen
+  Slowloris – tropfende/untätige Verbindungen werden geschlossen (Ereignisstrom pingt alle 15 s, Handy-Abholen
+  wartet 25 s, beides darunter). X-Forwarded-For war schon erledigt. Test: `tests/test_webserver_feinschliff.py` (5).
+- **Weitermachen nach Update anbieten (10.12.2026):** `assistant/unterbrechung.py` – beginnt in der Haupt-Spur eine
+  echte Aufgabe (kein /Befehl), liegt `data/laufende_aufgabe.json` (Zeit, Version, Auftrag ≤ 1000 Zeichen); normal
+  fertig oder Fenster bewusst geschlossen -> weg. Startet `_restart` neu (Update, Premium-Wechsel) oder stürzt Nova
+  ab, bleibt sie liegen; `startup()` -> `_unterbrechung_anbieten()` holt sie einmalig ab (höchstens 7 Tage alt) und
+  zeigt nach dem wiederhergestellten Faden eine Karte mit Knopf „Weitermachen“ („Ein Update hat mich …“, wenn sich
+  die Version geändert hat). Von selbst läuft nichts. Test: `tests/test_unterbrechung.py` (11).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

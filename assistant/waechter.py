@@ -207,16 +207,24 @@ def pruefen(regeln: list, snapshot: dict, jetzt: float | None = None) -> list[di
     return aus
 
 
-def gefeuert_merken(root, ids: list, jetzt: float | None = None, alarm_texte: list | None = None) -> None:
-    """'letzte' der gefeuerten Regeln setzen + die Meldungen ins Alarm-Protokoll (fuer die UI)."""
+def gefeuert_merken(root, ids: list, jetzt: float | None = None, alarm_texte: list | None = None,
+                    alarm_aktionen: list | None = None) -> None:
+    """'letzte' der gefeuerten Regeln setzen + die Meldungen ins Alarm-Protokoll (fuer die UI).
+    'alarm_aktionen' (parallel zu den Texten): der vorgeschlagene Schritt - die App zeigt dazu einen
+    Knopf, der ihn als normale Chat-Nachricht an Nova gibt (ausgefuehrt wird nie von selbst)."""
     jetzt = jetzt if jetzt is not None else time.time()
     d = laden(root)
     ids = set(ids or [])
     for r in d.get("regeln") or []:
         if r.get("id") in ids:
             r["letzte"] = jetzt
-    for text in (alarm_texte or []):
-        d["alarme"] = (list(d.get("alarme") or []) + [{"zeit": int(jetzt), "text": text}])[-MAX_ALARME:]
+    aktionen = list(alarm_aktionen or [])
+    for i, text in enumerate(alarm_texte or []):
+        eintrag = {"zeit": int(jetzt), "text": text}
+        aktion = str(aktionen[i] if i < len(aktionen) else "").strip()
+        if aktion:
+            eintrag["aktion"] = aktion[:200]
+        d["alarme"] = (list(d.get("alarme") or []) + [eintrag])[-MAX_ALARME:]
     _speichern(root, d)
 
 

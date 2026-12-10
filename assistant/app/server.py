@@ -34,7 +34,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from ..logging_setup import get_logger
 
@@ -45,6 +45,12 @@ _MAX_BODY = 1_000_000
 _MAX_BODY_BILDER = 40 * 1024 * 1024           # /api/send und /api/feedback (Bilder als data:-URL)
 _GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank",
                     "/api/appearance/hintergrund")  # Bilder/Dateien als data:-URL
+# Schutz gegen langsame Verbindungen (Slowloris): jede einzelne Lese-/Schreib-Operation am Socket darf
+# hoechstens so lange haengen. Eine Verbindung, die nur tropfenweise Bytes schickt (oder nach einer Antwort
+# untaetig offen bleibt), wird danach geschlossen - der Browser baut einfach eine neue auf. Der Ereignisstrom
+# (/api/events) schreibt alle 15 s ein Lebenszeichen und das Handy-Abholen wartet hoechstens 25 s - beide
+# bleiben weit darunter.
+_SOCKET_TIMEOUT = 60
 _MAX_VERWERFEN = 64 * 1024 * 1024             # zu grosse Anfrage bis hierhin noch lesen (sauberes 413)
 _MAX_BILD_DATEI = 30 * 1024 * 1024            # groesser liefert /api/bild nichts aus
 _BILD_ARTEN = ("h", "e", "s")                 # hochgeladen | erstellt | Spielbericht
@@ -310,6 +316,7 @@ class AppServer:
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            timeout = _SOCKET_TIMEOUT      # StreamRequestHandler.setup -> connection.settimeout (Slowloris)
 
             def log_message(self, fmt, *args):  # nichts auf die (evtl. fehlende) Konsole
                 logger.debug("app: " + fmt, *args)
@@ -410,7 +417,9 @@ class AppServer:
                 if url.path in ("/", "/index.html"):
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
-                    return self._static("index.html")
+                    # /custom.css braucht den Schluessel - die (schon gepruefte) Seite bekommt ihn in den Link.
+                    return self._static("index.html", ersetzen=(
+                        b'href="/custom.css"', b'href="/custom.css?t=' + quote(server.token, safe="").encode() + b'"'))
                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -421,10 +430,10 @@ class AppServer:
                     return self._static("live.html")
                 if url.path.startswith("/static/"):
                     return self._static(url.path[len("/static/"):])
-                if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat
-                    return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
                 if not self._token_ok(query):
                     return self._deny()
+                if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat - nur mit Schluessel
+                    return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
                 ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
                 if url.path == "/api/events":
                     return self._events()
@@ -919,7 +928,7 @@ class AppServer:
                     return self._json(ctl.ollama_starten())
                 return self._deny(404)
 
-            def _static(self, name: str) -> None:
+            def _static(self, name: str, ersetzen: tuple[bytes, bytes] | None = None) -> None:
                 path = (STATIC_DIR / name).resolve()
                 if STATIC_DIR not in path.parents or not path.is_file():
                     return self._deny(404)
@@ -929,7 +938,10 @@ class AppServer:
                 csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
                        "frame-ancestors 'none'")
-                self._send(200, path.read_bytes(), ctype, {"Content-Security-Policy": csp})
+                daten = path.read_bytes()
+                if ersetzen:
+                    daten = daten.replace(*ersetzen)
+                self._send(200, daten, ctype, {"Content-Security-Policy": csp})
 
             def _events(self) -> None:
                 q = server.hub.subscribe()

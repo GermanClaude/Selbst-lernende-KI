@@ -522,9 +522,13 @@ def test_custom_css_and_appearance_api(app, tmp_path):
     server = app([])
     aussehen.save(tmp_path, {"akzentfarbe": "#16a34a"})
     aussehen.set_css(tmp_path, ".bubble{border-radius:2px}")
-    req = urllib.request.Request(f"http://127.0.0.1:{server.port}/custom.css")
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}/custom.css?t={server.token}")
     with urllib.request.urlopen(req, timeout=5) as resp:
         assert resp.read().decode() == ".bubble{border-radius:2px}" and "text/css" in resp.headers["Content-Type"]
+    # Ohne Schluessel gibt es das eigene Aussehen nicht (Webserver-Feinschliff).
+    with pytest.raises(urllib.error.HTTPError) as fehler:
+        urllib.request.urlopen(f"http://127.0.0.1:{server.port}/custom.css", timeout=5)
+    assert fehler.value.code == 403
     assert _req(server, "/api/appearance")[1]["settings"] == {"akzentfarbe": "#16a34a"}
     state = _req(server, "/api/state")[1]
     assert state["stuetzraeder"] in ("an", "aus", "teilweise") and state["tutorial_done"] is False

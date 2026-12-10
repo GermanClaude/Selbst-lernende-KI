@@ -233,7 +233,20 @@ class OberflaecheMixin:
     # -- Einstellungen-Panel ------------------------------------------------------
     def einstellungen_lesen(self) -> dict:
         from .. import einstellungen
-        return {"ok": True, "einstellungen": einstellungen.lesen(self.config)}
+        return {"ok": True, "einstellungen": einstellungen.lesen(self.config), "sprache_stand": self._sprache_stand()}
+
+    def _sprache_stand(self) -> dict:
+        """Wie weit ist die gewaehlte Oberflaechen-Sprache uebersetzt? Fuer den Knopf "Jetzt uebersetzen"
+        im Einstellungen-Panel (der Nova den Auftrag gibt; uebersetzt wird mit dem Werkzeug
+        'oberflaeche_sprache')."""
+        try:
+            from .. import sprachen
+
+            code = sprachen.aktuelle_sprache(self.config)
+            return {**sprachen.fortschritt(code), "name": sprachen.name_de(code) or code,
+                    "nativ": sprachen.name_nativ(code) or code}
+        except Exception:  # noqa: BLE001 - ohne Stand zeigt das Panel einfach keinen Knopf
+            return {}
 
     def einstellungen_setzen(self, body: dict) -> dict:
         from .. import einstellungen

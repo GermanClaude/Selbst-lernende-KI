@@ -589,6 +589,14 @@ def aus(root) -> None:
         pass
 
 
+WERKZEUG_HINWEIS = ("SO BENUTZT DU DEN RECHENKERN UND DEN SPEICHER: Werkzeug 'fachmodus' - aktion 'uebersicht' "
+                    "(Funktionen mit Parametern, Felder), 'rechnen' (funktion + werte als JSON; gespeicherte "
+                    "Eintraege setzt es selbst ein), 'eintragen'/'aendern'/'entfernen'/'anzeigen' fuer den Speicher, "
+                    "'einstellen' fuer Budgets/Tagesrahmen. Was dein Mensch dir an Fristen, Ausgaben, Rechnungen, "
+                    "Terminen oder Zielen nennt, traegst du ein (kurz sagen, dass du es dir gemerkt hast) - so weisst "
+                    "du es beim naechsten Mal noch.")
+
+
 def prompt_block(root) -> str:
     r = aktive(root)
     if not r:
@@ -603,7 +611,9 @@ def prompt_block(root) -> str:
     except Exception:  # noqa: BLE001 - ein defekter Modus darf das Gespraech nicht kippen
         tief = ""
     if tief:
-        return tief
+        # Ohne Werkzeug bliebe 'Python rechnet, du nicht' ein frommer Wunsch: 'fachmodus' ruft den Rechenkern
+        # wirklich auf und pflegt den eigenen Speicher des Modus.
+        return tief.rstrip("\n") + "\n" + WERKZEUG_HINWEIS + "\n\n"
     punkte = e.get("zusatzpunkte") or []
     bonus = ("Zusatzpunkte, die du dabei mit abdeckst:\n" + "\n".join(f"- {p}" for p in punkte) + "\n") if punkte else ""
     return (f"=== DEINE AKTUELLE ROLLE: {e['name']} ===\n{e['prompt']}\n{bonus}"

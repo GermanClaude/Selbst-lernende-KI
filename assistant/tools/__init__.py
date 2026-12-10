@@ -14,7 +14,8 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
-               lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool)
+               lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
+               fachmodus_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -86,6 +87,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     dauer_tool.register(registry)       # Dauer-Aktiv-Modus: bei jedem neuen Ereignis wieder aufwachen
     discord_tool.register(registry)     # Discord ueber den Nova-Bot (lesen; senden mit Nachfrage)
     tonstudio_tool.register(registry)   # echtes Musikstudio (LMMS): Spuren/Noten direkt, automatisch abgemischt
+    fachmodus_tool.register(registry)   # Themen-Modi: Rechenkern + eigener Speicher wirklich aufrufbar
     return registry
 
 

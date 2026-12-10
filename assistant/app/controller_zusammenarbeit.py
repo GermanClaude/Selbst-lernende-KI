@@ -320,7 +320,7 @@ class ZusammenarbeitMixin:
         gefeuert = waechter.pruefen(d["regeln"], snap)
         if not gefeuert:
             return
-        texte = []
+        texte, aktionen = [], []
         for g in gefeuert:
             text = schoen(g["text"])
             aktion = (g.get("aktion") or "").strip()
@@ -329,7 +329,13 @@ class ZusammenarbeitMixin:
                 text += (f" Vorgeschlagene Aktion: »{schoen(aktion)}« – sag mir, ob ich das "
                          "tun soll; ich mache es erst auf dein Wort.")
             texte.append(text)
-            self._notice("\U0001F514 Waechter – " + text, "warn")
+            aktionen.append(schoen(aktion) if aktion else "")
+            # Mit Vorschlag bekommt die Karte einen Knopf "An Nova geben" - der schickt den Schritt als
+            # normale Chat-Nachricht; Nova fragt dann wie immer nach, bevor sie etwas veraendert.
+            knopf = ({"label": f"An {self.config.ki.name or 'Nova'} geben",
+                      "nachricht": schoen("Der Waechter hat sich gemeldet. Bitte setz den vorgeschlagenen "
+                                          "Schritt um:") + f" \"{aktionen[-1]}\""} if aktion else None)
+            self._notice("\U0001F514 Waechter – " + text, "warn", knopf=knopf)
         self._event({"type": "waechter"})
-        waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=texte)
+        waechter.gefeuert_merken(root, [g["id"] for g in gefeuert], alarm_texte=texte, alarm_aktionen=aktionen)
 
