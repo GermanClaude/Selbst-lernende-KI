@@ -15,7 +15,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
                lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
-               fachmodus_tool)
+               fachmodus_tool, zusatzrollen_tool)
 from .base import Tool, ToolContext, ToolRegistry
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -88,6 +88,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     discord_tool.register(registry)     # Discord ueber den Nova-Bot (lesen; senden mit Nachfrage)
     tonstudio_tool.register(registry)   # echtes Musikstudio (LMMS): Spuren/Noten direkt, automatisch abgemischt
     fachmodus_tool.register(registry)   # Themen-Modi: Rechenkern + eigener Speicher wirklich aufrufbar
+    zusatzrollen_tool.register(registry)  # kombinierbare Zusatz-Charaktere (Fach-Rollen) an/aus
     return registry
 
 

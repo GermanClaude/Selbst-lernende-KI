@@ -373,6 +373,21 @@ class CLI:
                 print(f"  {ch.key:<11} {ch.name} - {ch.description}{mark}")
             if current == "eigen":
                 print(_c("  (Gerade aktiv: deine eigene Persoenlichkeit aus config/persona.md)", GREY))
+            self._zusatz_liste()
+            return
+        if args[0][:1] in "+-" and len(args[0]) > 1:
+            # /charakter +sicherheit  bzw.  /charakter -sicherheit : Zusatz-Charakter an/aus (kombinierbar)
+            from .. import zusatzrollen
+            try:
+                if args[0][0] == "+":
+                    an = zusatzrollen.einschalten(self.config.project_root, args[0][1:])
+                else:
+                    an = zusatzrollen.ausschalten(self.config.project_root, args[0][1:])
+            except ValueError as exc:
+                print(_c(str(exc), YELLOW))
+                return
+            namen = ", ".join(zusatzrollen.rolle(k).name for k in an) or "keiner"
+            print(_c(f"Zusatz-Charaktere: {namen} (gilt ab dem naechsten Gespraech, /neu).", GREEN))
             return
         try:
             chosen = apply_character(self.config, args[0].lower())
@@ -383,6 +398,15 @@ class CLI:
                  "in data/persona-sicherungen/).", GREEN))
         if self._ask_yes("Jetzt ein neues Gespraech beginnen, damit er gleich gilt? [J/n] ", default=True):
             self._new_conversation()
+
+    def _zusatz_liste(self) -> None:
+        from .. import zusatzrollen
+
+        print(_c(f"\nZusatz-Charaktere - kombinierbar, bis zu {zusatzrollen.MAX_AKTIV} "
+                 "(an: /charakter +name, aus: /charakter -name):", BOLD))
+        for z in zusatzrollen.liste(self.config.project_root):
+            mark = "  <- an" if z["aktiv"] else ""
+            print(f"  {z['id']:<12} {z['name']} - {z['beschreibung']}{mark}")
 
     def _style_command(self, args: list[str]) -> None:
         from ..profil import STYLE_OPTIONS, set_style

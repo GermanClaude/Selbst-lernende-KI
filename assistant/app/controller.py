@@ -3136,6 +3136,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     # -- Charakter & Profil (Einstellungen-Fenster der App) --------------------------
     def profile(self) -> dict:
+        from .. import zusatzrollen
         from ..profil import ABOUT_FIELDS, CHARACTERS, STYLE_OPTIONS, active_character
 
         current = active_character(self.config)
@@ -3154,12 +3155,19 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "about_fields": [{"key": k, "label": schoen(label), "placeholder": schoen(ph)}
                              for k, label, ph in ABOUT_FIELDS],
             "values_text": self.config.values_text,
+            "zusatz": [{"id": z["id"], "name": schoen(z["name"]), "description": schoen(z["beschreibung"]),
+                        "active": z["aktiv"]} for z in zusatzrollen.liste(self.config.project_root)],
+            "zusatz_max": zusatzrollen.MAX_AKTIV,
         }
 
     def save_profile(self, data: dict) -> dict:
         """Speichert, was im Einstellungen-Fenster geaendert wurde. Gilt ab /neu."""
         from ..profil import apply_character, save_about, save_persona, save_values, set_style
 
+        if isinstance(data.get("zusatz"), list):
+            # Zuerst: setzen() prueft die ganze Auswahl, bevor es schreibt - ein Fehler aendert dann nichts.
+            from .. import zusatzrollen
+            zusatzrollen.setzen(self.config.project_root, [str(k) for k in data["zusatz"]])
         name = str(data.get("name", "")).strip()
         if name and name != self.config.ki.name:
             if len(name) > 40 or any(c in name for c in '\n"\\'):

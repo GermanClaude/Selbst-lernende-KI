@@ -112,6 +112,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Erlaubtes steht als `# erlaubt: domain` im Block und kommt beim Entfernen von der Erlaubnisliste zurück. Routen
   `GET/POST /api/adblocker`. Einen „Hintergrund-Prozess“ gibt es beim hosts-Weg nicht – darum kein Mitschauen einzelner
   Anfragen. Test: `tests/test_adblocker_reiter.py` (7), `test_adblocker.py` angepasst.
+- **Kombinierbare Zusatz-Charaktere (10.12.2026, Backlog „Neue Charaktere“):** `assistant/zusatzrollen.py`. Der
+  Charakter (`profil.py`) bleibt genau einer; dazu kommen bis zu 4 Fach-Rollen gleichzeitig: Sicherheitsbeauftragter,
+  Modifizierer, Berater, Lehrer, Bot-Ersteller, Gerätemanager, Einkäufer. Jede Rolle hängt einen kurzen Block an den
+  System-Prompt (`personality._zusatz_block`, nach „DEIN STIL“), der auf die schon vorhandenen Werkzeuge verweist
+  (`scam_pruefen`, `entscheidung`, `lernkarten`, `pc_gesundheit`, `preisvergleich` …) – ein Test prüft, dass jedes
+  genannte Werkzeug existiert und im Text steht. Die Rollen geben KEINE Rechte: Rückfragen und Sicherheitsregeln
+  bleiben; der Modifizierer arbeitet nur über offizielle Wege (Einstellungen, Konfig mit Sicherung, Themes/Mods) und
+  umgeht keinen Kopierschutz/Anti-Cheat; der Sicherheitsbeauftragte liest nur, was der Mensch zeigt. Gespeichert in
+  `data/zusatzrollen.json`, gilt ab dem nächsten Gespräch. Wählbar im Profil („Zusatz-Rollen“, Häkchen-Karten,
+  „x von 4 gewählt“), im Terminal mit `/charakter +sicherheit` / `-sicherheit` und per Werkzeug `zusatz_charakter`
+  (nur auf Wunsch). `save_profile` setzt die Auswahl zuerst – eine ungültige Auswahl ändert nichts.
+  Test: `tests/test_zusatzrollen.py` (12).
+- **Wächter Stufe 2: neue Auslöser (10.12.2026):** `prozess_ram` (ein Programm braucht viel Arbeitsspeicher –
+  je Programm-Name zusammengezählt, die 5 größten), `laufzeit` (PC läuft seit X Stunden), `datei_neu` (neue Datei in
+  einem Ordner; leer = Downloads, „Desktop“/„Dokumente“/… = Benutzerordner; halbe Downloads wie `.crdownload`
+  zählen nicht; beim ersten Blick und beim Einschalten nur merken), `internet_weg` / `internet_wieder` (kurzer
+  TCP-Verbindungsaufbau ohne Daten, NUR wenn so eine Regel aktiv ist). Was nur einzelne Regeln brauchen, holt
+  `_waechter_snapshot_extra` im Tick. Einzel-Ereignisse (`datei_neu`, `internet_wieder`) haben 1 Minute Ruhepause
+  statt 30. Unbekannter Ordner wird beim Anlegen abgelehnt. Das Eingabefeld im Reiter richtet sich jetzt nach der
+  „richtung“ des Typs – vorher bekam „Prozess NICHT mehr da“ ein Zahlenfeld und damit nie einen Namen (Fehler
+  behoben). Typ-Namen kommen über `schoen`. Weiter nur beobachten + melden. Test: `tests/test_waechter_stufe2.py` (14).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

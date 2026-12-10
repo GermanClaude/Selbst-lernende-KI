@@ -2313,9 +2313,10 @@
       waechterLadenRef = null;
       const s = sektion(body, 'Wächter');
       absatz(s, 'Nova schaut im Hintergrund auf ein paar Dinge am PC und meldet sich von selbst, wenn ein '
-        + 'von dir gesetzter Auslöser zutrifft (CPU/Arbeitsspeicher zu hoch, Akku niedrig, wenig Speicher, '
-        + 'eine neue .exe in Downloads/Desktop, ein bestimmter Prozess). Sie meldet sich nur – sie ruft '
-        + 'nichts an und sendet nichts. Standardmäßig aus.');
+        + 'von dir gesetzter Auslöser zutrifft (CPU/Arbeitsspeicher zu hoch, ein Programm frisst Speicher, '
+        + 'Akku niedrig/voll, wenig Speicher, eine neue Datei in einem Ordner, eine neue .exe, ein Prozess '
+        + 'startet oder endet, das Internet ist weg oder wieder da, der PC läuft schon sehr lange). Sie '
+        + 'meldet sich nur – sie ruft nichts an und sendet nichts. Standardmäßig aus.');
       const kopf = h('div', 'wch-kopf'); s.appendChild(kopf);
       const regelBox = sektion(body, 'Auslöser');
       const liste = h('div', 'wch-liste'); liste.textContent = 'Lade …'; regelBox.appendChild(liste);
@@ -2336,19 +2337,32 @@
       const alarme = h('div', 'wch-alarme'); alarme.textContent = '–'; alarmBox.appendChild(alarme);
 
       let typen = [];
+      // Welches Eingabefeld ein Auslöser braucht, steht in seiner "richtung" (vom Server).
+      const richtungVon = (t) => ((typen.find((x) => x.typ === t) || {}).richtung || '');
       function feldAnpassen() {
         const t = sel.value;
         const info = typen.find((x) => x.typ === t) || {};
-        if (t === 'prozess') { feld.type = 'text'; feld.placeholder = 'Prozess-Name, z.B. chrome.exe'; feld.value = ''; feld.hidden = false; }
-        else if (t === 'neue_exe') { feld.hidden = true; feld.value = ''; }
-        else { feld.type = 'number'; feld.hidden = false; feld.placeholder = 'Grenze in ' + (info.einheit || ''); feld.value = info.standard != null ? info.standard : ''; }
+        const r = info.richtung || '';
+        feld.value = ''; feld.hidden = false; feld.removeAttribute('max'); feld.step = 'any';
+        if (r === 'text') { feld.type = 'text'; feld.placeholder = 'Prozess-Name, z.B. chrome.exe'; }
+        else if (r === 'ordner') { feld.type = 'text'; feld.placeholder = 'Ordner, z.B. Downloads oder C:\\Pfad (leer = Downloads)'; }
+        else if (r === 'ereignis') { feld.hidden = true; }
+        else {
+          feld.type = 'number'; feld.placeholder = 'Grenze in ' + (info.einheit || '');
+          if (info.einheit === '%') feld.max = '100';
+          feld.value = info.standard != null ? info.standard : '';
+        }
+        feld.setAttribute('aria-label', feld.placeholder || 'Wert');
       }
       sel.addEventListener('change', feldAnpassen);
       addBtn.addEventListener('click', async () => {
         const t = sel.value; if (!t) return;
         const payload = { aktion: 'hinzufuegen', typ: t };
-        if (t === 'prozess') payload.wert = feld.value.trim();
-        else if (t !== 'neue_exe') payload.schwelle = feld.value;
+        const art = richtungVon(t);
+        if (art === 'text' || art === 'ordner') {
+          payload.wert = feld.value.trim();
+          if (art === 'text' && !payload.wert) { toast('Bitte den Prozess-Namen eintragen, z.B. chrome.exe.', 'error'); feld.focus(); return; }
+        } else if (art !== 'ereignis') payload.schwelle = feld.value;
         const auf = aufFeld.value.trim(); if (auf) payload.auftrag = auf;   // optionaler Vorschlag
         const r = await post('/api/waechter', payload);
         if (r && r.ok) { aufFeld.value = ''; fuellen(r); } else toast((r && r.error) || 'Ging nicht.', 'error');
@@ -2371,7 +2385,10 @@
           const z = h('div', 'wch-regel' + (g.aktiv ? '' : ' wch-aus'));
           const t = h('div', 'wch-r-text');
           t.appendChild(h('span', 'wch-r-name', info.name));
-          const detail = g.typ === 'prozess' ? ('„' + (g.wert || '') + '“') : (g.typ === 'neue_exe' ? '' : (Math.round(g.schwelle) + ' ' + (info.einheit || '')));
+          const ri = info.richtung || '';
+          const detail = ri === 'text' ? ('„' + (g.wert || '') + '“')
+            : ri === 'ordner' ? (g.wert || 'Downloads')
+            : ri === 'ereignis' ? '' : ((Math.round(Number(g.schwelle) * 10) / 10) + ' ' + (info.einheit || ''));
           if (detail) t.appendChild(h('span', 'wch-r-wert', detail));
           if (g.aktion) t.appendChild(h('span', 'wch-r-aktion', '→ Vorschlag: ' + g.aktion));
           z.appendChild(t);
@@ -2412,7 +2429,8 @@
       waechterLadenRef = laden;
       laden();
       notiz(body, 'Nur Beobachten + Melden – kein Anrufen oder Senden. Läuft leichtgewichtig im Hintergrund '
-        + '(Prüfung etwa jede Minute, mit Ruhepause je Auslöser).');
+        + '(Prüfung etwa jede Minute, mit Ruhepause je Auslöser). Die Internet-Auslöser bauen dafür jede '
+        + 'Minute kurz eine Verbindung auf, ohne Daten zu senden – nur wenn so ein Auslöser aktiv ist.');
     }
 
     // Virenscanner (assistant/virenscan.py): live prüfen, Funde mit Empfehlung, Quarantäne – Aktionen nur per Klick.
@@ -8728,6 +8746,11 @@
     freundlich: 'smile', sachlich: 'briefcase', butler: 'bowtie', mentor: 'cap',
     kumpel: 'users', kreativ: 'palette', coach: 'flame', filmemacher: 'film', musikmacher: 'music', team: 'users', coder: 'terminal', drucker3d: 'cube', eigen: 'pen',
   };
+  // Kombinierbare Zusatz-Rollen (assistant/zusatzrollen.py)
+  const ZUSATZ_ICONS = {
+    sicherheit: 'shield', modifizierer: 'sliders', berater: 'scale', lehrer: 'book',
+    botbauer: 'bot', geraete: 'cpu', einkaeufer: 'tag',
+  };
   const STYLE_INFO = {
     anrede: ['Anrede', 'Wie sie dich anspricht'],
     laenge: ['Antwortlänge', 'Wie ausführlich ihre Antworten sind'],
@@ -8741,7 +8764,7 @@
   const nl = (v) => str(v).replace(/\r\n?/g, '\n');
 
   let prof = null;                 // Stand vom Server (Original)
-  let pSel = { character: '', style: dict() };
+  let pSel = { character: '', style: dict(), zusatz: [] };
   let profTab = 'charakter';
   let panelState = 'loading';      // loading | error | ready
   let profFocusBack = null;
@@ -8788,6 +8811,10 @@
         .map((f) => ({ key: str(f.key), label: str(f.label || f.key), placeholder: str(f.placeholder) }))
         .filter((f) => f.key),
       values: nl(p.values_text),
+      zusatz: arr(p.zusatz)
+        .map((z) => ({ id: str(z.id), name: str(z.name || z.id), description: str(z.description), active: z.active === true }))
+        .filter((z) => z.id),
+      zusatzMax: Math.max(1, Number(p.zusatz_max) || 4),
     };
   }
 
@@ -8862,12 +8889,13 @@
 
   function fillProfile(data) {
     prof = normProfile(data);
-    pSel = { character: prof.character, style: Object.assign(dict(), prof.style) };
+    pSel = { character: prof.character, style: Object.assign(dict(), prof.style), zusatz: zusatzAktiv() };
     pfName.value = prof.name;
     pfMeaning.value = prof.meaning;
     pfPersona.value = prof.persona;
     pfValues.value = prof.values;
     renderChars();
+    renderZusatz();
     renderStyles();
     renderAbout();
     updateIdentity();
@@ -9005,6 +9033,63 @@
     }
     markChars();
     updatePersona();
+    updateDirty();
+  }
+
+  // ---------- Zusatz-Rollen (kombinierbar, mehrere gleichzeitig) ----------
+  function zusatzAktiv() {
+    return prof ? prof.zusatz.filter((z) => z.active).map((z) => z.id) : [];
+  }
+
+  function renderZusatz() {
+    const grid = byId('zusatz-grid');
+    grid.replaceChildren();
+    byId('zusatz-section').hidden = !prof.zusatz.length;
+    prof.zusatz.forEach((z, k) => {
+      const b = h('button', 'char-card zusatz-card t' + (k % 7));
+      b.type = 'button';
+      b.setAttribute('role', 'checkbox');
+      b.dataset.id = z.id;
+      const ic = h('span', 'cc-ic');
+      ic.append(icon(pick(ZUSATZ_ICONS, z.id) || 'sparkles'));
+      const tx = h('span', 'cc-text');
+      const nm = h('span', 'cc-name');
+      nm.append(h('span', null, z.name));
+      if (z.active) nm.append(h('span', 'cc-now', 'an'));
+      tx.append(nm);
+      if (z.description) tx.append(h('span', 'cc-desc', z.description));
+      const mark = h('span', 'cc-check');
+      mark.append(icon('check'));
+      b.append(ic, tx, mark);
+      b.addEventListener('click', () => toggleZusatz(z.id));
+      grid.append(b);
+    });
+    markZusatz();
+  }
+
+  function markZusatz() {
+    const an = new Set(pSel.zusatz);
+    for (const b of byId('zusatz-grid').children) {
+      const on = an.has(b.dataset.id);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.classList.toggle('selected', on);
+    }
+    const n = pSel.zusatz.length;
+    byId('zusatz-count').textContent = n ? (n + ' von ' + prof.zusatzMax + ' gewählt') : 'keine gewählt';
+  }
+
+  function toggleZusatz(id) {
+    if (!prof) return;
+    if (pSel.zusatz.includes(id)) {
+      pSel.zusatz = pSel.zusatz.filter((x) => x !== id);
+    } else {
+      if (pSel.zusatz.length >= prof.zusatzMax) {
+        toast('Höchstens ' + prof.zusatzMax + ' Zusatz-Rollen gleichzeitig – schalte erst eine aus.');
+        return;
+      }
+      pSel.zusatz = pSel.zusatz.concat([id]);
+    }
+    markZusatz();
     updateDirty();
   }
 
@@ -9197,6 +9282,8 @@
     const about = readAbout();
     if (about) ch.about = about;
     if (pfValues.value !== prof.values) ch.values_text = pfValues.value;
+    const zNeu = pSel.zusatz.slice().sort();
+    if (zNeu.join(',') !== zusatzAktiv().sort().join(',')) ch.zusatz = zNeu;
     return ch;
   }
 
@@ -9212,7 +9299,7 @@
     const ch = profChanges();
     const n = Object.keys(ch).length;
     const td = {
-      charakter: 'name' in ch || 'meaning' in ch || 'character' in ch,
+      charakter: 'name' in ch || 'meaning' in ch || 'character' in ch || 'zusatz' in ch,
       stil: 'style' in ch,
       ueber: 'about' in ch,
       werte: 'values_text' in ch,
@@ -9300,8 +9387,9 @@
   function profFocusKey() {
     const a = document.activeElement;
     if (!a || !panel.contains(a)) return null;
-    const k = { id: a.id || '', charId: '', styleKey: '', styleVal: '', sel: null };
-    if (a.classList.contains('char-card')) k.charId = a.dataset.id || '';
+    const k = { id: a.id || '', charId: '', zusatzId: '', styleKey: '', styleVal: '', sel: null };
+    if (a.classList.contains('zusatz-card')) k.zusatzId = a.dataset.id || '';
+    else if (a.classList.contains('char-card')) k.charId = a.dataset.id || '';
     else if (a.classList.contains('segctl-btn')) { k.styleKey = a.dataset.key || ''; k.styleVal = a.dataset.value || ''; }
     try { if (typeof a.selectionStart === 'number') k.sel = [a.selectionStart, a.selectionEnd]; } catch (_) { k.sel = null; }
     return k;
@@ -9310,6 +9398,7 @@
     if (!k || pmodal.hidden || !pconfirm.hidden) return;
     let el = null;
     if (k.charId) el = [...byId('char-grid').children].find((b) => b.dataset.id === k.charId) || null;
+    else if (k.zusatzId) el = [...byId('zusatz-grid').children].find((b) => b.dataset.id === k.zusatzId) || null;
     else if (k.styleKey) {
       el = [...byId('style-list').querySelectorAll('.segctl-btn')]
         .find((b) => b.dataset.key === k.styleKey && b.dataset.value === k.styleVal) || null;

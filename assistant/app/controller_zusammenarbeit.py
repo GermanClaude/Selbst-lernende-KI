@@ -218,8 +218,11 @@ class ZusammenarbeitMixin:
 
     # -- Waechter / Ausloeser (Roadmap CZ, Stufe 1): beobachten + MELDEN (kein Senden/Anrufen) --------
     def waechter_zustand(self) -> dict:
+        from ..anzeige import schoen
         from .. import waechter
-        return {"ok": True, **waechter.zustand(self.config.project_root)}
+        d = waechter.zustand(self.config.project_root)
+        d["typen"] = [{**t, "name": schoen(t["name"])} for t in d.get("typen") or []]
+        return {"ok": True, **d}
 
     def waechter_aktion(self, body: dict) -> dict:
         from .. import waechter
@@ -228,9 +231,18 @@ class ZusammenarbeitMixin:
         if akt in ("an", "aus"):
             waechter.an_setzen(root, akt == "an")
             if akt == "an":
+                # Ordner/Internet frisch einlesen statt alles zu melden, was in der Pause passiert ist.
+                waechter.ordner_vergessen(root)
+                self.__dict__.pop("_waechter_online_vorher", None)
                 self._waechter_tick()   # gleich einmal schauen (und EXE-Grundstand merken)
             return self.waechter_zustand()
         if akt == "hinzufuegen":
+            typ = str((body or {}).get("typ") or "").strip().lower()
+            if typ == "datei_neu":
+                ordner = waechter.ordner_pfad((body or {}).get("wert"))
+                if not ordner.is_dir():
+                    from ..anzeige import schoen
+                    return {"ok": False, "error": schoen("Diesen Ordner gibt es nicht") + f": {ordner}"}
             # 'auftrag' (nicht 'aktion'!) traegt die optional gekoppelte Aktion - 'aktion' ist hier schon
             # der Name der Operation ('hinzufuegen'/'an'/...), darum ein eigener Schluessel.
             waechter.hinzufuegen(root, str((body or {}).get("typ") or ""),
@@ -246,15 +258,16 @@ class ZusammenarbeitMixin:
         return {"ok": False, "error": "Unbekannte Aktion."}
 
     def _waechter_snapshot(self) -> dict:
-        """Ein harmloser Schnappschuss: CPU/RAM/Akku (systemstatus), freier Speicher, neue .exe in
-        Downloads/Desktop, laufende Prozess-Namen (best effort). Nur lesen, nichts aendern."""
+        """Ein harmloser Schnappschuss: CPU/RAM/Akku/Laufzeit (systemstatus), freier Speicher, neue .exe in
+        Downloads/Desktop, laufende Prozess-Namen (best effort). Nur lesen, nichts aendern.
+        Was nur einzelne Regeln brauchen, ergaenzt _waechter_snapshot_extra (vom Tick aufgerufen)."""
         from .. import waechter
         from ..systemstatus import messen
         snap: dict = {}
         try:
             m = messen()
             snap.update({"cpu": m.get("cpu"), "ram": m.get("ram"), "akku": m.get("akku"),
-                         "am_netz": m.get("am_netz")})
+                         "am_netz": m.get("am_netz"), "laufzeit_h": m.get("laufzeit_h")})
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -284,6 +297,75 @@ class ZusammenarbeitMixin:
         except Exception:  # noqa: BLE001
             snap["prozesse"] = set()
         return snap
+
+    def _waechter_snapshot_extra(self, snap: dict, aktiv: list) -> None:
+        """Nur was aktive Regeln brauchen: RAM je Programm, neue Dateien in einem Ordner, Internet."""
+        from .. import waechter
+        typen = {r.get("typ") for r in aktiv}
+        if "prozess_ram" in typen:
+            try:
+                snap["prozess_ram"] = self._prozess_ram()
+            except Exception:  # noqa: BLE001
+                snap["prozess_ram"] = []
+        if typen & set(waechter.INTERNET_TYPEN):
+            online = self._internet_da()
+            vorher = self.__dict__.get("_waechter_online_vorher")
+            snap["online"] = online
+            snap["online_wieder"] = online is True and vorher is False
+            if online is not None:
+                self._waechter_online_vorher = online
+        # Neue Dateien: je 'datei_neu'-Regel den Ordner auflisten (nur Namen, nicht rekursiv).
+        ordner: dict = {}
+        for r in aktiv:
+            if r.get("typ") != "datei_neu":
+                continue
+            try:
+                with os.scandir(waechter.ordner_pfad(r.get("wert"))) as it:
+                    ordner[waechter.ordner_schluessel(r.get("wert"))] = [e.name for e in it if e.is_file()]
+            except OSError:
+                pass
+        try:
+            snap["neue_dateien"] = waechter.neue_dateien(self.config.project_root, ordner)
+        except Exception:  # noqa: BLE001
+            snap["neue_dateien"] = {}
+
+    @staticmethod
+    def _internet_da() -> bool | None:
+        """Nur ein kurzer Verbindungsaufbau (TCP), es werden keine Daten gesendet. True/False."""
+        import socket
+        for ziel in (("1.1.1.1", 443), ("8.8.8.8", 53), ("www.msftconnecttest.com", 80)):
+            try:
+                with socket.create_connection(ziel, timeout=3):
+                    return True
+            except OSError:
+                continue
+        return False
+
+    @staticmethod
+    def _prozess_ram() -> list:
+        """[(programm, GB)] - Arbeitsspeicher je Programm-Name zusammengezaehlt (Chrome hat viele
+        Prozesse), die fuenf groessten. Best effort: psutil, sonst tasklist."""
+        summe: dict = {}
+        try:
+            import psutil   # type: ignore
+            for p in psutil.process_iter(["name", "memory_info"]):
+                name, mi = p.info.get("name"), p.info.get("memory_info")
+                if name and mi:
+                    summe[name.lower()] = summe.get(name.lower(), 0) + int(mi.rss)
+        except Exception:  # noqa: BLE001
+            summe = {}
+            if sys.platform.startswith("win"):
+                import subprocess
+                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                     timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+                for zeile in out.splitlines():
+                    teile = zeile.strip().strip('"').split('","')
+                    if len(teile) >= 5:
+                        kb = "".join(ch for ch in teile[4] if ch.isdigit())
+                        if kb:
+                            summe[teile[0].lower()] = summe.get(teile[0].lower(), 0) + int(kb) * 1024
+        top = sorted(summe.items(), key=lambda x: -x[1])[:5]
+        return [(name, round(b / (1024 ** 3), 1)) for name, b in top]
 
     @staticmethod
     def _prozess_namen() -> set:
@@ -317,6 +399,7 @@ class ZusammenarbeitMixin:
             self._waechter_snapshot()   # trotzdem den EXE-Grundstand pflegen
             return
         snap = self._waechter_snapshot()
+        self._waechter_snapshot_extra(snap, [r for r in d["regeln"] if r.get("aktiv", True)])
         gefeuert = waechter.pruefen(d["regeln"], snap)
         if not gefeuert:
             return
