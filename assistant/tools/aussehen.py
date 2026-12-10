@@ -28,7 +28,9 @@ class AppAnpassenTool(Tool):
         "surface-2, surface-3, border, border-strong, text, text-2, text-3), schriftart standard|modern|"
         "technisch|serif|mono|handschrift, calminium an|aus = ruhiger Glas-Modus (durchscheinende, "
         "weichgezeichnete Flaechen ueber einem ruhigen Farbverlauf oder dem Hintergrundbild; glas_deckkraft "
-        "0.2-0.95, glas_unschaerfe 0-40 px)), 'design_import' (quelle = ein Nova-Design-Code, ein Theme als "
+        "0.2-0.95, glas_unschaerfe 0-40 px), fensterglas aus|mica|acryl = echtes Windows-11-Glas fuer das "
+        "ganze App-Fenster (mica = ruhiger Schimmer aus dem Desktop-Hintergrund, acryl = milchiges Glas, durch das "
+        "man verschwommen sieht, was dahinter liegt; nur im App-Fenster unter Windows 11)), 'design_import' (quelle = ein Nova-Design-Code, ein Theme als "
         "Text oder eine https-Adresse zu einer Theme-Datei: VS-Code-Theme, Windows-Terminal-Schema, Base16; "
         "wird erst auf Lesbarkeit geprueft, dann uebernommen - nur Farben/Werte, nie CSS), 'design_teilen' "
         "(name, optional autor/beschreibung: prueft das aktuelle Design streng und gibt einen Teilen-Code "
@@ -62,6 +64,7 @@ class AppAnpassenTool(Tool):
                                                       "handschrift"]},
             "calminium": {"type": "string", "enum": ["an", "aus"]},
             "glas_deckkraft": {"type": "number"},
+            "fensterglas": {"type": "string", "enum": ["aus", "mica", "acryl"]},
             "glas_unschaerfe": {"type": "number"},
             "quelle": {"type": "string"},
             "name": {"type": "string"},

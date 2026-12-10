@@ -189,8 +189,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   Calminium bleiben); eigene gesicherte Designs stellen alles wieder her (`anwenden(komplett=True)`). Werkzeug
   `app_anpassen`: neue Aktionen `design_import`/`design_teilen`, `setzen` kennt `farben` (einzeln mischend),
   `schriftart`, `calminium` (+ `glas_deckkraft`/`glas_unschaerfe`, robust gedeutet). Offene Seite folgt Novas
-  Änderungen live (`Werkzeug.designLive`). Echte Fenster-Transparenz bis auf den Desktop (Windows-Mica) ist NICHT
-  gebaut – bräuchte einen Fenstertest auf dem echten Bildschirm. Test: `tests/test_design.py` (40).
+  Änderungen live (`Werkzeug.designLive`). Test: `tests/test_design.py` (40).
+- **Fenster-Glas (10.12.2026):** Echtes Windows-11-Glas fürs ganze App-Fenster, `assistant/app/fensterglas.py`:
+  am laufenden pywebview-Fenster (`window.native` = WinForms-Formular, per `Invoke` im UI-Thread) WebView2-
+  Grundton durchsichtig + Formular schwarz, `DwmExtendFrameIntoClientArea(-1)`, `DWMWA_SYSTEMBACKDROP_TYPE`
+  (mica = 2, acryl = 3, aus = 0) und `DWMWA_USE_IMMERSIVE_DARK_MODE` passend zu Hell/Dunkel. Ab Build 22621.
+  Einstellung `fensterglas` (aus|mica|acryl) in `app-anpassung.json` (gerätebezogen, nicht Teil geteilter
+  Designs). Ablauf seitengesteuert: Die Seite erkennt das App-Fenster an `window.pywebview` und ruft
+  `POST /api/fensterglas` (`sync` beim Start/`pywebviewready`/Hell-Dunkel-Wechsel/`appearance`, `setzen` von der
+  Design-Seite) → `fensterglas_aktion` wendet es über `ctl._window` an. Erst wenn das klappt, setzt die Seite
+  `data-fensterglas` und macht ihre Hintergründe durchsichtig (app.css) – nie ein schwarzes Fenster; bei „aus“
+  zuerst die Seite deckend, dann das Glas weg. Werkzeug `app_anpassen` setzt `fensterglas` mit. Echt geprüft
+  (Build 26300, kurzes Testfenster mit der echten Oberfläche): Mica/Acryl/Aus über die Design-Seite und
+  gespeichertes Mica beim Start. Ist das Fenster nicht aktiv, zeigt Windows eine Vollfarbe (Systemverhalten).
+  Test: `tests/test_fensterglas.py` (8).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

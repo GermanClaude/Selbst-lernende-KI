@@ -5017,3 +5017,17 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .ds-klappe { margin: 14px 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface); }
 .ds-klappe-kopf { cursor: pointer; font-weight: 600; }
 .ds-klappe[open] .ds-klappe-kopf { margin-bottom: 6px; }
+
+/* ---- Fenster-Glas (Windows 11 Mica/Acryl, app/fensterglas.py) – nur wenn das Fenster das Glas wirklich hat ---- */
+:root[data-fensterglas], :root[data-fensterglas] body { background: transparent !important; }
+:root[data-fensterglas] body { background-image: none !important; }
+:root[data-fensterglas] #app, :root[data-fensterglas] .app, :root[data-fensterglas] .main,
+:root[data-fensterglas] .chat-scroll, :root[data-fensterglas] #messages,
+:root[data-fensterglas] .composer-wrap { background: transparent !important; }
+:root[data-fensterglas] .sidebar { background: color-mix(in srgb, var(--bg-sidebar) 45%, transparent) !important; }
+:root[data-fensterglas] .topbar,
+:root[data-fensterglas] .werkzeug { background: color-mix(in srgb, var(--bg) 30%, transparent) !important; }
+:root[data-fensterglas] .composer { background: color-mix(in srgb, var(--surface) 78%, transparent) !important; }
+:root[data-fensterglas] .msg.ai .bubble { background: color-mix(in srgb, var(--surface) 72%, transparent) !important; }
+:root[data-fensterglas] .ds-vorlage, :root[data-fensterglas] .ds-mein, :root[data-fensterglas] .ds-klappe,
+:root[data-fensterglas] .ds-chip:not(.an) { background: color-mix(in srgb, var(--surface) 70%, transparent); }

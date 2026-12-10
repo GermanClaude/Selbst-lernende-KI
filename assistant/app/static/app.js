@@ -2240,6 +2240,24 @@
           s3.appendChild(tipp);
         }
 
+        // 3b) Fenster-Glas (echtes Windows-Glas fürs ganze Fenster)
+        const sG = sektion(body, 'Fenster-Glas (Windows 11)');
+        absatz(sG, 'Echtes Glas fürs ganze App-Fenster – von Windows selbst. Mica: ruhiger Schimmer aus deinem '
+          + 'Desktop-Hintergrund. Acryl: milchiges Glas, durch das du verschwommen siehst, was dahinter liegt.');
+        const gz = r.fensterglas || {};
+        if (!imAppFenster()) notiz(sG, 'Geht nur im App-Fenster von Nova – nicht im Browser oder auf dem Handy.');
+        else if (!gz.unterstuetzt) notiz(sG, 'Braucht Windows 11 ab Version 22H2.');
+        else {
+          dsChips(sG, [['aus', 'Aus'], ['mica', 'Mica'], ['acryl', 'Acryl']], gz.art || 'aus', async (w) => {
+            dsMerk.eigen = Date.now();
+            const res = await fensterGlas(w);
+            if (!res || !res.ok) toast((res && res.error) || 'Ging gerade nicht.', 'error');
+            else if (res.fehler) toast(res.meldung || 'Ging gerade nicht.', 'error');
+          });
+          notiz(sG, 'Ist das Fenster gerade nicht aktiv, zeigt Windows statt Glas eine ruhige Vollfarbe. Fenster-Glas '
+            + 'ersetzt den Hintergrund – auch den Calminium-Verlauf und ein Hintergrundbild.');
+        }
+
         // 4) Farben – jede Grundfarbe einzeln
         const s4 = sektion(body, 'Farben');
         absatz(s4, 'Jede Farbe der App einzeln. Beim Ziehen siehst du es sofort, gespeichert wird beim Loslassen.');
@@ -6421,6 +6439,7 @@
     btn.setAttribute('aria-label', THEME_INFO[t][1] + ', wechseln');
     try { localStorage.setItem('ki-theme', t); } catch (_) { /* egal */ }
     sphere.refresh(); // Sphaere im hellen Thema satter, mit Schatten
+    setTimeout(() => { if (glas.aktiv) fensterGlas(); }, 0);   // Fenster-Glas hell/dunkel nachziehen
   }
   byId('theme-btn').addEventListener('click', () => applyTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]));
   applyTheme(theme);
@@ -11164,6 +11183,45 @@
     if (last) last.after(link); else document.head.append(link);
   }
 
+  // Fenster-Glas (Windows 11, Mica/Acryl): nur im echten App-Fenster (pywebview stellt window.pywebview
+  // bereit). Die Seite wird erst durchsichtig, wenn das Fenster das Glas wirklich hat – sonst bliebe ein
+  // schwarzes Fenster. 'aus' nimmt zuerst die Durchsichtigkeit der Seite weg, dann das Glas.
+  const glas = { aktiv: false, art: 'aus' };
+  function imAppFenster() { return !!window.pywebview; }
+  function istDunkel() {
+    const t = document.documentElement.dataset.theme;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function seitenGrund() {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) return v;
+    const m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+    return m ? '#' + [m[1], m[2], m[3]].map((x) => Math.min(255, Number(x)).toString(16).padStart(2, '0')).join('') : '';
+  }
+  function glasAnzeigen(art, aktiv) {
+    glas.aktiv = !!aktiv;
+    glas.art = art || 'aus';
+    if (glas.aktiv) document.documentElement.dataset.fensterglas = glas.art;
+    else delete document.documentElement.dataset.fensterglas;
+  }
+  /** art = 'aus' | 'mica' | 'acryl' setzt und speichert; ohne art: gespeicherte Art (neu) anwenden. */
+  async function fensterGlas(art) {
+    if (!imAppFenster()) return null;
+    if (art === 'aus') glasAnzeigen('aus', false);
+    const daten = art ? { aktion: 'setzen', art } : { aktion: 'sync', war_aktiv: glas.aktiv };
+    daten.dunkel = istDunkel();
+    daten.grund = seitenGrund();
+    const r = await post('/api/fensterglas', daten);
+    if (r && r.ok) glasAnzeigen(r.art, r.aktiv);
+    return r;
+  }
+  window.addEventListener('pywebviewready', () => { fensterGlas(); });
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (glas.aktiv) fensterGlas(); });
+  }
+
   async function loadAppearance(reloadCss) {
     const gen = ++look.gen;
     if (reloadCss) reloadCustomCss();
@@ -15175,6 +15233,7 @@
       case 'appearance':
         loadAppearance(true);
         Werkzeug.designLive();   // offene Design-Seite nachführen, wenn Nova im Chat etwas ändert
+        fensterGlas();           // Nova kann auch das Fenster-Glas umstellen
         break;
       case 'ollama_pull':
         soOnPull(ev);
@@ -15217,6 +15276,7 @@
     const kd = byId('kdialog'); if (kd) kd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeKonnektoren(); } }); }
   renderSwitches();
   loadAppearance(false);
+  setTimeout(() => { fensterGlas(); }, 400);   // gespeichertes Fenster-Glas ans App-Fenster legen
   connect();
   input.focus();
 })();

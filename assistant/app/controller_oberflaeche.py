@@ -138,6 +138,7 @@ class OberflaecheMixin:
             "calminium_standard": aussehen.CALMINIUM_STANDARD,
             "meine": design.meine_designs(root),
             "css": aussehen.css(root),
+            "fensterglas": self.fensterglas_zustand(),
         }
 
     def design_aktion(self, body: dict) -> dict:
@@ -220,6 +221,49 @@ class OberflaecheMixin:
         self._event({"type": "appearance"})
         zustand = self.design_zustand()
         return {"ok": True, "einstellungen": zustand["einstellungen"], "design": zustand["design"]}
+
+    # -- Fenster-Glas (echtes Windows-11-Glas fuer das App-Fenster) ---------------------
+    def fensterglas_zustand(self) -> dict:
+        from .. import aussehen
+        from . import fensterglas
+
+        art = aussehen.load(self.config.project_root).get("fensterglas") or "aus"
+        return {"ok": True, "art": art if art in fensterglas.ARTEN else "aus",
+                "unterstuetzt": fensterglas.unterstuetzt(), "fenster": getattr(self, "_window", None) is not None}
+
+    def fensterglas_aktion(self, body: dict) -> dict:
+        """'setzen' {art, dunkel, grund}: speichern + am Fenster anwenden. 'sync' {dunkel, grund}: gespeicherte Art
+        (neu) anwenden, z.B. nach dem Laden oder wenn hell/dunkel wechselt. -> {ok, aktiv, art, meldung}"""
+        from .. import aussehen
+        from . import fensterglas
+
+        if not isinstance(body, dict):
+            return {"ok": False, "error": "Keine gueltige Eingabe."}
+        root = self.config.project_root
+        aktion = str(body.get("aktion") or "sync")
+        dunkel = bool(body.get("dunkel", True))
+        grund = str(body.get("grund") or "")
+        grund = grund if re.fullmatch(r"#[0-9a-fA-F]{6}", grund) else "#111318"
+        if aktion == "setzen":
+            art = str(body.get("art") or "")
+            if art not in fensterglas.ARTEN:
+                return {"ok": False, "error": "Moeglich sind aus, mica oder acryl."}
+            if art != "aus" and not fensterglas.unterstuetzt():
+                return {"ok": False, "error": schoen("Fenster-Glas braucht Windows 11 (ab Version 22H2).")}
+            aussehen.save(root, {"fensterglas": None if art == "aus" else art})
+        elif aktion == "sync":
+            art = aussehen.load(root).get("fensterglas") or "aus"
+            if body.get("war_aktiv") is False and art == "aus":
+                return {"ok": True, "aktiv": False, "art": "aus", "meldung": ""}
+        else:
+            return {"ok": False, "error": "Unbekannte Aktion."}
+        win = getattr(self, "_window", None)
+        if win is None:
+            return {"ok": True, "aktiv": False, "art": art,
+                    "meldung": schoen("Gespeichert - sichtbar im App-Fenster (nicht im Browser oder auf dem Handy).")}
+        ok, meldung = fensterglas.anwenden(win, art, dunkel=dunkel, grundfarbe=grund)
+        return {"ok": True, "aktiv": bool(ok and art != "aus"), "art": art, "meldung": schoen(meldung),
+                "fehler": not ok}
 
     # -- Stimme (Auswahl-Liste in der App) ---------------------------------------
     def stimme_zustand(self) -> dict:

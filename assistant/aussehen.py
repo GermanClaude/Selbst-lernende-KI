@@ -27,6 +27,7 @@ CHOICES = {
     "avatar": ("sphaere", "buchstabe"),           # Novas Gesicht: leuchtende Sphaere oder Buchstabe
     "bewegung": ("ruhig", "normal", "lebhaft"),   # wie lebendig die Sphaere sich bewegt
     "stil": ("cockpit", "neon", "einfach", "klassisch", "retro2000", "kali"),   # Gesamt-Stil der App (siehe app.css "STILE")
+    "fensterglas": ("aus", "mica", "acryl"),      # echtes Windows-11-Glas fuers App-Fenster (app/fensterglas.py)
 }
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
 
