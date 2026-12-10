@@ -1699,6 +1699,72 @@
         + 'die Noten komponiert ' + kiName() + ', den Klang macht das Studio.');
     }
 
+    // Gespeicherte Mitschnitte (Auftrag 14: "Aufnahme/Transkription ... speichern"): Liste, ansehen, kopieren,
+    // Ordner zeigen. msMerk liegt AUSSERHALB - der Reiter zeichnet bei jedem neuen App-Stand neu.
+    const msMerk = { offen: '', text: '', gekuerzt: false };
+    function mitschnittListe(body) {
+      const sek = sektion(body, 'Gespeicherte Mitschnitte');
+      const liste = h('div', 'ms-liste'); sek.appendChild(liste);
+      liste.appendChild(h('p', 'wz-note', 'Lade …'));
+      const leser = h('div', 'ms-leser'); sek.appendChild(leser);
+      const zeile = h('div', 'wz-btns'); sek.appendChild(zeile);
+      const ordnerKnopf = knopf(zeile, 'Ordner öffnen', 'secondary', 'folder', async () => {
+        ordnerKnopf.disabled = true;
+        const r = await post('/api/mitschnitte', { aktion: 'ordner' });
+        if (ordnerKnopf.isConnected) ordnerKnopf.disabled = false;
+        if (!r || !r.ok) toast((r && r.error) || 'Das ging nicht.', 'error');
+      });
+      const zeit = (s) => new Date((Number(s) || 0) * 1000).toLocaleString('de-DE',
+        { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const kb = (b) => (Number(b) || 0) < 1024 ? (Number(b) || 0) + ' Byte' : Math.round((Number(b) || 0) / 1024) + ' KB';
+      function zeigeText() {
+        leser.replaceChildren();
+        if (!msMerk.offen) return;
+        const kopf = h('div', 'ms-kopf');
+        kopf.appendChild(h('strong', null, msMerk.offen));
+        const kn = h('div', 'ms-kn');
+        const kopie = knopf(kn, 'Kopieren', 'secondary', 'copy', async () => {
+          try { await navigator.clipboard.writeText(msMerk.text); toast('Mitschnitt kopiert.', 'ok'); }
+          catch (e) { toast('Kopieren ging nicht – markiere den Text und drück Strg+C.', 'error'); }
+          kopie.blur();
+        });
+        knopf(kn, 'Schließen', 'secondary', 'x', () => { msMerk.offen = ''; msMerk.text = ''; laden(); });
+        kopf.appendChild(kn);
+        leser.appendChild(kopf);
+        const pre = h('pre', 'ms-text', msMerk.text || '(noch leer)');
+        pre.tabIndex = 0; pre.setAttribute('aria-label', 'Text des Mitschnitts');
+        leser.appendChild(pre);
+        if (msMerk.gekuerzt) leser.appendChild(h('p', 'wz-note', 'Sehr lang – hier nur der Anfang. Die ganze Datei liegt im Ordner.'));
+      }
+      async function oeffnen(name) {
+        const r = await post('/api/mitschnitte', { aktion: 'lesen', name });
+        if (!r || !r.ok) { toast((r && r.error) || 'Das ging nicht.', 'error'); return; }
+        msMerk.offen = r.name; msMerk.text = r.text || ''; msMerk.gekuerzt = !!r.gekuerzt;
+        laden();
+      }
+      async function laden() {
+        const r = await getJson('/api/mitschnitte');
+        if (!liste.isConnected) return;
+        liste.replaceChildren();
+        if (!r || !r.ok) { liste.appendChild(h('p', 'wz-note', 'Konnte die Liste nicht laden.')); return; }
+        if (!r.dateien.length) liste.appendChild(h('p', 'wz-note', 'Noch keine Mitschnitte gespeichert.'));
+        if (msMerk.offen && !r.dateien.some((d) => d.name === msMerk.offen)) { msMerk.offen = ''; msMerk.text = ''; }
+        for (const d of r.dateien) {
+          const it = h('button', 'wz-item' + (d.name === msMerk.offen ? ' an' : '')); it.type = 'button';
+          it.setAttribute('aria-pressed', String(d.name === msMerk.offen));
+          it.appendChild(icon('file'));
+          const txt = h('div', 'wz-it-text');
+          txt.appendChild(h('div', 'wz-it-title', zeit(d.zeit)));
+          txt.appendChild(h('div', 'wz-it-sub', d.name + ' · ' + kb(d.bytes)));
+          it.appendChild(txt);
+          it.addEventListener('click', () => oeffnen(d.name));
+          liste.appendChild(it);
+        }
+        zeigeText();
+      }
+      laden();
+    }
+
     function renderMitschnitt(body) {
       const st = wz().mitschnitt || {};
       const laeuft = !!st.laeuft;
@@ -1715,6 +1781,11 @@
       }
       s.appendChild(btns);
       if (laeuft && st.letzte) { const l = sektion(body, 'Zuletzt gehört'); absatz(l, '„' + String(st.letzte).slice(0, 180) + '“'); }
+      if (st.datei) {
+        const dateiName = String(st.datei).split(/[\\/]/).pop();
+        notiz(s, (laeuft ? 'Wird laufend gespeichert: ' : 'Gespeichert: ') + dateiName);
+      }
+      mitschnittListe(body);
 
       // Transkriptions-Qualität umschalten (gilt auch für die Spracheingabe). Größer = genauer, aber
       // langsamer + größerer Download. Wirkt ab der nächsten Aufnahme.
@@ -4465,22 +4536,77 @@
       bodyEl.replaceChildren();
       m.render(bodyEl);
     }
+    // Ansicht (Auftrag 14): grosse Werkzeuge oeffnen als GANZE SEITE an Stelle des Chats, kleine als Seitenreiter
+    // daneben. Der Knopf im Kopf schaltet um; die Wahl merkt sich die App je Werkzeug. Schickt eine Seite etwas in
+    // den Chat (oder wechselt man das Gespraech), rueckt sie neben den Chat - man sieht dann die Antwort.
+    const SEITEN_STANDARD = new Set(['werkstatt', 'zugaenge', 'waechter', 'proben', 'musik', 'mitschnitt', 'einstellungen',
+      'aktivitaet', 'virenscan', 'webcrawler', 'adblocker', 'lernen', 'geraete', 'mail', 'entwicklerteam']);
+    const ansichtKnopf = byId('wz-ansicht');
+    const zurueckKnopf = byId('wz-zurueck');
+    const neuEl = byId('wz-neu');
+    let alsSeite = false;
+    let ungelesen = 0;
+    function ansichtGemerkt() {
+      try { return JSON.parse(localStorage.getItem('ki-wz-ansicht') || '{}') || {}; } catch (e) { return {}; }
+    }
+    function willSeite(name) {
+      const g = ansichtGemerkt()[name];
+      return g ? g === 'seite' : SEITEN_STANDARD.has(name);
+    }
+    function ansichtMerken(name, seite) {
+      const g = ansichtGemerkt(); g[name] = seite ? 'seite' : 'reiter';
+      try { localStorage.setItem('ki-wz-ansicht', JSON.stringify(g)); } catch (e) { /* egal */ }
+    }
+    function ansichtZeigen() {
+      app.classList.toggle('wz-seite', !!aktiv && alsSeite);
+      panel.classList.toggle('als-seite', alsSeite);
+      ansichtKnopf.replaceChildren(icon(alsSeite ? 'chat' : 'maximize'));
+      const t = alsSeite ? 'Neben dem Chat zeigen' : 'Als ganze Seite öffnen';
+      ansichtKnopf.title = t; ansichtKnopf.setAttribute('aria-label', t);
+      zurueckKnopf.hidden = !alsSeite;
+      if (!alsSeite) ungelesen = 0;
+      neuEl.hidden = !ungelesen;
+      neuEl.textContent = ungelesen ? String(ungelesen) : '';
+      zurueckKnopf.setAttribute('aria-label', 'Zurück zum Chat' + (ungelesen ? ' – ' + ungelesen + ' neue Antwort' + (ungelesen > 1 ? 'en' : '') : ''));
+    }
     function open(name) {
       const m = MODI[name]; if (!m) return;
       aktiv = name;
+      alsSeite = willSeite(name);
+      ungelesen = 0;
       iconEl.replaceChildren(icon(m.icon));
       titleEl.textContent = m.titel;
       subEl.textContent = m.sub;
       panel.setAttribute('aria-hidden', 'false');
       app.classList.add('wz-auf');
+      ansichtZeigen();
       render();
       requestAnimationFrame(() => { const f = bodyEl.querySelector('button, input, textarea'); if (f) f.focus(); });
     }
     function close() {
       if (!aktiv) return;
       aktiv = '';
-      app.classList.remove('wz-auf');
+      ungelesen = 0;
+      app.classList.remove('wz-auf', 'wz-seite');
       panel.setAttribute('aria-hidden', 'true');
+    }
+    function ansichtUmschalten() {
+      if (!aktiv) return;
+      alsSeite = !alsSeite;
+      ansichtMerken(aktiv, alsSeite);
+      ansichtZeigen();
+    }
+    /** Seite neben den Chat ruecken (nur fuer jetzt, die gemerkte Wahl bleibt) - z.B. wenn etwas gesendet wird. */
+    function nebenChat() {
+      if (!aktiv || !alsSeite) return;
+      alsSeite = false;
+      ansichtZeigen();
+    }
+    /** Eine Antwort kam, waehrend eine ganze Seite den Chat verdeckt: am Zurueck-Knopf zaehlen. */
+    function neueAntwort() {
+      if (!aktiv || !alsSeite) return;
+      ungelesen += 1;
+      ansichtZeigen();
     }
     function toggle(name) { if (aktiv === name) close(); else open(name); }
     function applyState() { if (aktiv) render(); }  // offenes Panel mit dem neuen Stand aktualisieren
@@ -4501,9 +4627,16 @@
       return false;
     }
     return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
-      webcrawlerLive, adblockerLive, lernenLive, geraeteLive };
+      webcrawlerLive, adblockerLive, lernenLive, geraeteLive, ansichtUmschalten, nebenChat, neueAntwort,
+      seite: () => !!aktiv && alsSeite };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
+  byId('wz-zurueck').addEventListener('click', () => Werkzeug.close());
+  byId('wz-ansicht').addEventListener('click', () => Werkzeug.ansichtUmschalten());
+  // Gespraech wechseln / neues Gespraech, waehrend eine ganze Seite offen ist: Seite neben den Chat ruecken
+  byId('sidebar').addEventListener('click', (e) => {
+    if (Werkzeug.seite() && e.target.closest && e.target.closest('#sb-new, .gespr-liste')) Werkzeug.nebenChat();
+  }, true);
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && Werkzeug.offen() && modalsZu()) { e.preventDefault(); Werkzeug.close(); }
@@ -6961,6 +7094,7 @@
     }
     const imgs = tray ? tray.items.slice() : [];
     if (!text && !imgs.length) return false;
+    Werkzeug.nebenChat();   // offene ganze Seite neben den Chat ruecken, damit man die Antwort sieht
     // /sprachmodus (/jarvis), /tutorial und /feedback oeffnen die Ansichten direkt im Fenster (nicht senden)
     const low = text.toLowerCase();
     if (low === '/sprachmodus' || low === '/sprechen' || low === '/jarvis' || low === '/tutorial' || low === '/tour' || low === '/tour2' || low === '/grosse-tour' || low === '/große-tour' || low === '/feedback' || low === '/bewertung' || low === '/show') {
@@ -14473,6 +14607,7 @@
       }
       case 'done':
         endReply('done');
+        Werkzeug.neueAntwort();
         setBusy(false);
         sphere.settle();
         maybeResync();

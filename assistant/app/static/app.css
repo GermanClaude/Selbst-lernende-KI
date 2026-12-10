@@ -4919,3 +4919,42 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .gm-tag.gm-wichtig { background: var(--warn-soft); color: var(--warn); }
 .gm-befehl { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
 .gm-plaene { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+
+/* Werkzeug als ganze Seite (Auftrag 14): an Stelle des Chats, Inhalt mittig in lesbarer Breite */
+.wz-zurueck { position: relative; flex: none; gap: 6px; padding-inline: 10px 12px; }
+.wz-zurueck .ic { width: 16px; height: 16px; }
+.wz-neu { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent);
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.wz-ansicht { flex: none; }
+.app.wz-seite .main { display: none; }
+.app.wz-seite .wz-close { display: none; }          /* "Zum Chat" schliesst die Seite */
+.app.wz-seite .werkzeug { grid-column: auto; border-left: 0; }
+.app.wz-seite .wz-head { height: 64px; padding: 0 16px 0 max(20px, calc((100% - 880px) / 2)); }
+.app.wz-seite .wz-ic { width: 36px; height: 36px; border-radius: 11px; }
+.app.wz-seite .wz-ic .ic { width: 19px; height: 19px; }
+.app.wz-seite .wz-title { font-size: calc(18px * var(--font-scale)); }
+.app.wz-seite .wz-sub { font-size: calc(13px * var(--font-scale)); }
+.app.wz-seite .wz-body { padding: 22px max(20px, calc((100% - 880px) / 2)) 40px; gap: 22px; }
+@media (min-width: 801px) {
+  :root:not([data-stil="einfach"]) .app.wz-auf.wz-seite { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+  /* Stil "Einfach" (Seitenleiste schwebt): der Seitenreiter steht rechts neben dem Chat - vorher drueckte er ihn auf 0 */
+  :root[data-stil="einfach"] .app.wz-auf:not(.wz-seite) { grid-template-columns: minmax(0, 1fr) var(--wz-w); }
+  :root[data-stil="einfach"] .app.wz-auf:not(.wz-seite) .werkzeug { grid-column: 2; }
+}
+@media (max-width: 800px) {
+  .app.wz-seite .werkzeug { width: 100vw; }
+  .wz-ansicht { display: none; }                     /* schmal: Seite und Reiter liegen ohnehin ueber dem Chat */
+  .wz-zurueck-text { display: none; }
+  .app.wz-seite .wz-head { padding-inline: 12px 10px; }
+}
+
+/* Mitschnitt-Seite: gespeicherte Transkripte */
+.ms-liste { display: flex; flex-direction: column; gap: 7px; max-height: 320px; overflow-y: auto; }
+.ms-leser:empty { display: none; }
+.ms-leser { display: flex; flex-direction: column; gap: 8px; }
+.ms-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ms-kopf strong { overflow-wrap: anywhere; }
+.ms-kn { display: flex; gap: 8px; }
+.ms-text { margin: 0; max-height: 460px; overflow: auto; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-family: inherit; font-size: calc(13.5px * var(--font-scale));
+  line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }

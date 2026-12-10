@@ -174,8 +174,9 @@ def test_keine_email_adresse_und_keine_fremden_abrufe(name):
 def test_nur_harmlose_werte_im_browser_speicher():
     keys = set(re.findall(r"(?:local|session)Storage\.setItem\('([^']+)'", APP_JS))
     # "ki-grp-" = auf/zu-Zustand der Seitenleisten-Gruppen (harmlose Oberflaechen-Vorliebe, wie ki-theme).
+    # "ki-wz-ansicht" = je Werkzeug "seite"/"reiter" (Auftrag 14) - nur Werkzeug-Namen, keine Inhalte.
     assert keys <= {"ki-theme", "ki-stimme", "ki-tour-spaeter", "ki-tour-stimme", "ki-stil", "ki-ass-look",
-                    "ki-grp-"}, keys
+                    "ki-grp-", "ki-wz-ansicht"}, keys
 
 
 def test_bild_adressen_nur_ueber_die_pruefung():

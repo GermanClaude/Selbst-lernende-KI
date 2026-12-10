@@ -466,6 +466,8 @@ class AppServer:
                     return self._json(ctl.lernen_zustand())
                 if url.path == "/api/geraete":         # Geraetemanager-Reiter: Zustand, Autostart, Energieplan
                     return self._json(ctl.geraete_zustand())
+                if url.path == "/api/mitschnitte":     # Mitschnitt-Seite: gespeicherte Transkripte
+                    return self._json(ctl.mitschnitte_liste())
                 if url.path == "/api/dauer":           # Dauer-Aktiv-Reiter: Kanaele, Runden, Protokoll
                     return self._json(ctl.dauer_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
@@ -794,6 +796,8 @@ class AppServer:
                     return self._json(ctl.lernen_aktion(body or {}))
                 if url.path == "/api/geraete":         # Geraetemanager: Autostart/Energieplan/TEMP (Klick), rueckgaengig
                     return self._json(ctl.geraete_aktion(body or {}))
+                if url.path == "/api/mitschnitte":     # Mitschnitt-Seite: lesen / Ordner zeigen (Klick)
+                    return self._json(ctl.mitschnitte_aktion(body or {}))
                 if url.path == "/api/dauer":           # Dauer-Aktiv: start/stopp/weiter
                     return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen

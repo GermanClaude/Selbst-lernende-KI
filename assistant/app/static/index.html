@@ -532,7 +532,8 @@
   </main>
 
   <!-- Werkzeug-Seitenreiter: Modi (Automaton, Proben, KI-Rat, Musik, Mitschnitt) bekommen ein eigenes
-       Panel neben dem Chat, statt alles im Chat zu machen. JS fuellt den Koerper je Modus. -->
+       Panel neben dem Chat, statt alles im Chat zu machen. JS fuellt den Koerper je Modus. Grosse Werkzeuge
+       oeffnen als ganze Seite an Stelle des Chats (Klasse wz-seite, umschaltbar im Kopf). -->
   <aside class="werkzeug" id="werkzeug" aria-label="Werkzeug" aria-hidden="true">
     <header class="wz-head">
       <span class="wz-ic" id="wz-icon" aria-hidden="true"></span>
@@ -540,6 +541,8 @@
         <h2 class="wz-title" id="wz-title">Werkzeug</h2>
         <p class="wz-sub" id="wz-sub"></p>
       </div>
+      <button class="btn secondary wz-zurueck" id="wz-zurueck" type="button" title="Zurück zum Chat (Esc)" hidden><span data-icon="chevronLeft"></span><span class="wz-zurueck-text">Zum Chat</span><span class="wz-neu" id="wz-neu" hidden></span></button>
+      <button class="icon-btn wz-ansicht" id="wz-ansicht" type="button" aria-label="Als ganze Seite öffnen" title="Als ganze Seite öffnen" data-icon="maximize"></button>
       <button class="icon-btn wz-close" id="wz-close" type="button" aria-label="Werkzeug schließen" title="Schließen (Esc)" data-icon="x"></button>
     </header>
     <div class="wz-body" id="wz-body"></div>

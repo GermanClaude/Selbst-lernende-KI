@@ -157,6 +157,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   (vorschlaege/verlauf ohne Rückfrage, autostart/energieplan/rueckgaengig MODERATE, temp_aufraeumen DANGEROUS +
   zerstörend). Die Zusatz-Rolle Gerätemanager verweist darauf. Routen `GET/POST /api/geraete`.
   Test: `tests/test_optimierung.py` (16).
+- **Auftrag 14: Werkzeuge als ganze Seiten (10.12.2026):** Der Werkzeug-Reiter (`Werkzeug` in app.js) kann jetzt
+  als GANZE SEITE an Stelle des Chats öffnen (Klasse `wz-seite` am `.app`: `.main` aus, Reiter in der Chat-Spalte,
+  Inhalt mittig bis 880 px). Standard-Seiten (`SEITEN_STANDARD`): die acht aus Auftrag 14 (KI-Werkstatt, Geteilte
+  Werkzeuge, Wächter, Proben, Musik, Mitschnitt, Einstellungen, Aktivität) plus die großen Reiter (Virenscanner,
+  Webcrawler, Adblocker, Lernen, Gerätemanager, Mail, Entwickler-Team); kleine bleiben Seitenreiter. Kopf-Knopf
+  `#wz-ansicht` schaltet um, die Wahl merkt sich `localStorage` `ki-wz-ansicht` je Werkzeug; „Zum Chat“
+  (`#wz-zurueck`) schließt die Seite und zählt Antworten, die währenddessen fertig wurden (`neueAntwort` bei
+  `done`). `send()` ruft `Werkzeug.nebenChat()`: wer aus einer Seite etwas in den Chat schickt (oder das Gespräch
+  wechselt), sieht die Seite danach als Reiter neben dem Chat – die gemerkte Wahl bleibt. Schmal (≤ 800 px) liegt
+  die Seite bildschirmfüllend darüber, ohne Umschalter. Nebenbei behoben: im Stil „Einfach“ drückte der
+  Seitenreiter den Chat auf 0 Breite. Mitschnitt-Seite: „Gespeicherte Mitschnitte“ (`GET/POST /api/mitschnitte`:
+  Liste aus `workspace/mitschnitte/`, ansehen + kopieren, „Ordner öffnen“ nur per Klick; lesen nur Dateien
+  `mitschnitt_*.md` aus diesem Ordner) und der Dateiname des laufenden/letzten Mitschnitts. „blank Ei Düsseldorf“
+  bleibt bewusst offen. Test: `tests/test_vollseiten.py` (10).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

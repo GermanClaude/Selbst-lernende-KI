@@ -4454,6 +4454,61 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             aus["text"] = schoen(str(r["eintrag"].get("text") or ""))
         return {**aus, "zustand": self.geraete_zustand(temp=akt == "temp_aufraeumen")}
 
+    # -- Mitschnitt-Seite: gespeicherte Transkripte ansehen (nur lesen), Ordner per Klick zeigen -------
+    _MITSCHNITT_NAME = re.compile(r"mitschnitt_[0-9A-Za-z_-]{1,60}\.md")
+
+    def _mitschnitt_ordner(self) -> Path:
+        return Path(self.config.workspace_path) / "mitschnitte"
+
+    def mitschnitte_liste(self) -> dict:
+        ordner = self._mitschnitt_ordner()
+        dateien = []
+        try:
+            kandidaten = [p for p in ordner.glob("mitschnitt_*.md") if self._MITSCHNITT_NAME.fullmatch(p.name)]
+        except OSError:
+            kandidaten = []
+        for p in kandidaten:
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            dateien.append({"name": p.name, "zeit": int(st.st_mtime), "bytes": int(st.st_size)})
+        dateien.sort(key=lambda d: d["zeit"], reverse=True)
+        return {"ok": True, "ordner": str(ordner), "dateien": dateien[:60]}
+
+    def mitschnitte_aktion(self, body: dict) -> dict:
+        """lesen: Text eines gespeicherten Mitschnitts (nur Dateien aus dem Mitschnitt-Ordner);
+        ordner: den Ordner im Explorer zeigen (nur per Klick)."""
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        ordner = self._mitschnitt_ordner()
+        if akt == "lesen":
+            name = str(b.get("name") or "")
+            if not self._MITSCHNITT_NAME.fullmatch(name) or not (ordner / name).is_file():
+                return {"ok": False, "error": schoen("Diesen Mitschnitt gibt es nicht.")}
+            try:
+                text = (ordner / name).read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                return {"ok": False, "error": f"Konnte ihn nicht lesen: {exc}"}
+            grenze = 400_000
+            return {"ok": True, "name": name, "text": text[:grenze], "gekuerzt": len(text) > grenze}
+        if akt == "ordner":
+            try:
+                ordner.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                return {"ok": False, "error": f"Ordner nicht anlegbar: {exc}"}
+            self._datei_zeigen(ordner)
+            return {"ok": True, "ordner": str(ordner)}
+        return {"ok": False, "error": "Unbekannte Aktion."}
+
+    def _datei_zeigen(self, pfad) -> None:
+        """Ordner/Datei mit Windows oeffnen (Explorer) - nur auf einen Klick des Menschen hin."""
+        try:
+            if sys.platform.startswith("win") and hasattr(os, "startfile"):
+                os.startfile(str(pfad))   # noqa: S606 - eigener Ordner im Arbeitsbereich
+        except OSError:
+            pass
+
     def _scan_command(self, args: str) -> None:
         """In der App: /scan oeffnet den Virenscanner-Reiter und startet dort live (statt nur eines Textberichts).
         /scan datei <pfad>, /scan letzter, /scan ignorieren laufen wie bisher (Terminal-Variante)."""
