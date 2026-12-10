@@ -1,8 +1,26 @@
 # W) ECC → „Developer-Mode" (Premium Max) — Entwurf / Plan
 
-> **Status: NUR ENTWURF. Nichts gebaut, kein Code geschrieben.** Dieser Plan wartet auf zwei
-> Dinge vom Besitzer: (1) **wo das ECC-Repo liegt** (Link / Pfad / Name) und (2) die Freigabe,
-> es anzugehen. Erstellt in der autonomen Nacht 2026-12-01, damit W startklar ist, sobald du da bist.
+> **Status 2026-12-10: GEBAUT (Katalog, Team-Dispatch, Premium-Max-Gating). Offen: eigener UI-Reiter.**
+> Repo: github.com/affaan-m/ECC (MIT), Freigabe vom Owner am 10.12.2026 („Ja, bauen“).
+> Code: `assistant/ecc.py`, `assistant/ecc_pruefliste.py`, `assistant/team.py`, Werkzeuge `ki_team ecc=true`
+> und `ecc_rollen` (`assistant/tools/team_tool.py`). Tests: `tests/test_ecc.py`.
+>
+> **Bewusste Abweichungen vom Entwurf unten:**
+> - **Nicht mitgeliefert, sondern geprüft nachgeladen:** Statt die 72 Rollen (490 KB Fremdtext) zu übersetzen und
+>   ins Repo/die exe zu legen, liefert Nova nur eine **Prüfliste** (fester ECC-Commit + SHA-256 je Datei). Auf Wunsch
+>   (Rückfrage) lädt sie genau diese Fassung von GitHub und nimmt nur Dateien mit passender Prüfsumme; die
+>   MIT-Lizenz liegt daneben (`%LOCALAPPDATA%\Nova\ecc`). Gleiche Sicherheit wie mitgeliefert (nichts kann
+>   unbemerkt ausgetauscht werden), aber keine fremden Texte im Nova-Code, kleinere exe, keine Übersetzungs-Pflege.
+>   Neue ECC-Fassung = neue Prüfliste per Update (vorher durchsehen). Fassung 4adeee6 wurde durchsucht: keine
+>   versteckten Anweisungen; Treffer nur in Sicherheits-Prüflisten (API-Keys/Passwörter), Beispiel-URLs und
+>   Cache-Löschbefehlen bei Build-Fehlern.
+> - **Englische Rollentexte, deutsche Antworten:** Rollen bleiben im Original (jedes Gehirn versteht sie); der
+>   Vorspann sagt „antworte in der Sprache des Auftrags“ und ordnet die Claude-Werkzeugnamen den echten zu.
+> - **Dispatch über `team.py` (KI-Team) statt `agenten.py`:** Mitglieder laufen unsichtbar im Prozess, mit jedem
+>   Gehirn; drei Phasen (planen -> umsetzen mit dem Plan -> prüfen mit allem davor), innerhalb einer Phase parallel.
+>   Rollen, die laut ECC nur lesen, bekommen auch bei `werkzeuge='voll'` nur Lese-Werkzeuge.
+>
+> Ursprünglicher Entwurf (2026-12-01) zum Nachlesen:
 
 ## Ziel (aus Anfrage 22)
 Die Inhalte des **ECC-Repos** (Multi-Agent-Team, ~60 Agenten + Befehle, ursprünglich für Claude)

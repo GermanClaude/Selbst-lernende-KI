@@ -86,6 +86,8 @@ FUNKTIONEN = {
         "Ordner-Autopilot: sortiert z.B. Downloads automatisch - mit Vorschau und Rueckgaengig",
         "Mehr Anrufe pro Tag (15 statt 5)",
         "Sandbox-Nova unbegrenzt gleichzeitig",
+        "Entwickler-Team: bis zu 60 Experten-Rollen (Planer, Architekt, Code-/Sicherheits-Pruefer, Python-/"
+        "TypeScript-/Rust-Spezialisten ...) bauen und pruefen gemeinsam - mit jedem Gehirn (ki_team ecc)",
     ],
     "dev": [
         "Alles aus Premium Max",

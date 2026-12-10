@@ -12,6 +12,10 @@ Ausbaustufen (alle additiv, Standard = wie bisher):
   * Werkzeuge: `werkzeug_modus` = 'aus' (reines Denken, parallel - Nova setzt den Code danach selbst
     um), 'lesen' (nur-lesende Werkzeuge, parallel) oder 'voll' (volle Werkzeuge, duerfen auf den PC
     schreiben - aus Sicherheit NACHEINANDER und unter den normalen Berechtigungs-Rueckfragen).
+  * Entwickler-Team (ECC-Rollen, Premium Max, assistant/ecc.py): `rollen` = Experten-Rollen. Der Lead
+    stellt daraus das Team zusammen (bis zu 60 Teilaufgaben, mehrere je Gehirn), jede Teilaufgabe bekommt
+    eine Rolle als System-Prompt. Drei Phasen nacheinander (1 planen, 2 umsetzen, 3 pruefen); innerhalb
+    einer Phase parallel, jede spaetere Phase bekommt die Ergebnisse aller vorigen mit.
 
 Die Logik ist in kleine, testbare Funktionen getrennt; Lead-Aufteilung und Provider-Bau sind
 einspeisbar (Tests ohne Netz).
@@ -83,6 +87,7 @@ STAERKEN = {
 
 # Hoechstens so viele Gehirne gleichzeitig (schont Verbindungen/Limits).
 MAX_PARALLEL = 5
+MAX_PHASE = 3      # Entwickler-Team: planen -> umsetzen -> pruefen
 # Standard-Anzahl Denk-/Werkzeug-Schritte je Mitglied.
 STANDARD_RUNDEN = 12
 WERKZEUG_MODI = ("aus", "lesen", "voll")
@@ -140,6 +145,8 @@ class Teilaufgabe:
     gehirn: str   # Provider-Schluessel
     auftrag: str
     art: str = "allgemein"
+    rolle: str = ""   # Entwickler-Team: ECC-Rolle (z.B. 'python-reviewer'), "" = keine
+    phase: int = 1    # Entwickler-Team: 1 = planen, 2 = umsetzen, 3 = pruefen (spaetere sehen die frueheren)
 
 
 @dataclass
@@ -151,6 +158,8 @@ class Teilergebnis:
     fehler: str = ""
     sekunden: float = 0.0
     art: str = "allgemein"
+    rolle: str = ""
+    phase: int = 1
 
 
 @dataclass
@@ -180,11 +189,13 @@ def _json_block(roh: str) -> str:
     return roh
 
 
-def plan_aus_json(roh: str, mitglieder: list[str]) -> list[Teilaufgabe]:
+def plan_aus_json(roh: str, mitglieder: list[str], rollen_namen: set[str] | None = None,
+                  max_teile: int | None = None) -> list[Teilaufgabe]:
     """Macht aus der Lead-Antwort eine Liste von Teilaufgaben.
 
-    Erwartet ein JSON-Array {"gehirn", "auftrag", "art"(optional)}. Unbekannte Gehirne werden der
-    Reihe nach verteilt; unbekannte Arten -> 'allgemein'. Kaputtes JSON -> leere Liste (Rueckfall)."""
+    Erwartet ein JSON-Array {"gehirn", "auftrag", "art"(optional), "rolle"/"phase" (Entwickler-Team)}.
+    Unbekannte Gehirne werden der Reihe nach verteilt; unbekannte Arten -> 'allgemein'; unbekannte Rollen
+    fallen weg (rollen_namen = erlaubte Rollen). Kaputtes JSON -> leere Liste (Rueckfall)."""
     namen = [m.strip().lower() for m in mitglieder if m and m.strip()]
     if not namen:
         return []
@@ -207,7 +218,18 @@ def plan_aus_json(roh: str, mitglieder: list[str]) -> list[Teilaufgabe]:
         art = str(eintrag.get("art") or eintrag.get("typ") or "allgemein").strip().lower()
         if art not in ARTEN:
             art = "allgemein"
-        aufgaben.append(Teilaufgabe(nr=len(aufgaben) + 1, gehirn=gehirn, auftrag=auftrag, art=art))
+        rolle = ""
+        if rollen_namen:
+            rolle = str(eintrag.get("rolle") or eintrag.get("role") or eintrag.get("agent") or "").strip().lower()
+            rolle = rolle.removesuffix(".md") if rolle.removesuffix(".md") in rollen_namen else ""
+        try:
+            phase = max(1, min(int(eintrag.get("phase") or 1), MAX_PHASE))
+        except (TypeError, ValueError):
+            phase = 1
+        aufgaben.append(Teilaufgabe(nr=len(aufgaben) + 1, gehirn=gehirn, auftrag=auftrag, art=art,
+                                    rolle=rolle, phase=phase))
+        if max_teile and len(aufgaben) >= max_teile:
+            break
     return aufgaben
 
 
@@ -225,8 +247,35 @@ def route(teilaufgaben: list[Teilaufgabe], mitglieder: list[str]) -> list[Teilau
     for a in teilaufgaben:
         g = beste_fuer(a.art, mitglieder, belegt) or a.gehirn
         belegt.append(g)
-        neu.append(Teilaufgabe(nr=a.nr, gehirn=g, auftrag=a.auftrag, art=a.art))
+        neu.append(Teilaufgabe(nr=a.nr, gehirn=g, auftrag=a.auftrag, art=a.art, rolle=a.rolle, phase=a.phase))
     return neu
+
+
+def entwickler_aufteilungs_prompt(task: str, mitglieder: list[str], rollen: list, max_teile: int,
+                                 mit_art: bool = False) -> str:
+    """System-Prompt fuer den Lead im Entwickler-Team: Team aus ECC-Rollen zusammenstellen."""
+    from . import ecc
+
+    liste = "\n".join(f"- {gehirn_label(m)} (Schluessel: {m})" for m in mitglieder)
+    art_feld = ', "art": "<' + "|".join(ARTEN) + '>"' if mit_art else ""
+    return (
+        "Du leitest ein Entwickler-Team aus Experten-Rollen (ECC). Stelle fuer die Aufgabe das passende Team "
+        "zusammen: zerlege sie in klar abgegrenzte Teilaufgaben und gib jeder die passende Rolle aus dem "
+        f"Katalog. Hoechstens {max_teile} Teilaufgaben - nur so viele wie die Aufgabe wirklich braucht (kleine "
+        "Aufgabe = kleines Team). Ein Gehirn darf mehrere Teilaufgaben bekommen; verteile sie gleichmaessig.\n"
+        "Drei Phasen laufen NACHEINANDER, innerhalb einer Phase alle Teilaufgaben GLEICHZEITIG - also darf keine "
+        "Teilaufgabe auf eine andere derselben Phase warten: phase 1 = planen/entwerfen (z.B. planner, "
+        "architect); phase 2 = umsetzen (bekommt die Ergebnisse aus Phase 1 automatisch mit; fuer das eigentliche "
+        "Schreiben 'rolle' leer lassen oder eine passende Fach-Rolle); phase 3 = pruefen (Code-/Sicherheits-/"
+        "Sprach-Pruefer, Tests - bekommt alles davor). Kleine Aufgaben brauchen nicht alle Phasen. Passe "
+        "Sprach-Spezialisten an die Technik an (z.B. python-reviewer bei Python).\n\n"
+        f"Verfuegbare Gehirne:\n{liste}\n\n"
+        f"Rollen-Katalog (name: wofuer):\n{ecc.katalog_text(rollen)}\n\n"
+        f"Aufgabe:\n{task}\n\n"
+        "Antworte AUSSCHLIESSLICH mit einem JSON-Array, nichts davor oder danach, im Format:\n"
+        '[{"rolle": "<name aus dem Katalog>", "gehirn": "<schluessel>", "phase": 1, '
+        '"auftrag": "<genaue Teilaufgabe mit allem Noetigen>"' + art_feld + "}]"
+    )
 
 
 def aufteilungs_prompt(task: str, mitglieder: list[str], mit_art: bool = False) -> str:
@@ -249,8 +298,17 @@ def aufteilungs_prompt(task: str, mitglieder: list[str], mit_art: bool = False) 
     )
 
 
-def mitglied_prompt(gehirn: str, mit_werkzeugen: bool = False) -> str:
-    """System-Prompt fuer ein einzelnes Team-Mitglied."""
+def mitglied_prompt(gehirn: str, mit_werkzeugen: bool = False, rolle=None) -> str:
+    """System-Prompt fuer ein einzelnes Team-Mitglied (rolle = ECC-Rolle im Entwickler-Team)."""
+    zusatz = ""
+    if rolle is not None:
+        from . import ecc
+
+        zusatz = ecc.mitglied_rollentext(rolle)
+    return _mitglied_basis(gehirn, mit_werkzeugen) + zusatz
+
+
+def _mitglied_basis(gehirn: str, mit_werkzeugen: bool) -> str:
     basis = (
         f"Du bist '{gehirn_label(gehirn)}', ein Mitglied in einem Team aus mehreren KI-Gehirnen. "
         "Ihr arbeitet gemeinsam an einem Projekt; du hast eine klar umrissene Teilaufgabe bekommen. "
@@ -273,7 +331,9 @@ def bericht(task: str, ergebnisse: list[Teilergebnis]) -> str:
     teile = [kopf]
     for e in sorted(ergebnisse, key=lambda x: x.nr):
         art = f" | {e.art}" if e.art and e.art != "allgemein" else ""
-        titel = f"--- [{e.nr}] {gehirn_label(e.gehirn)}{art} ---"
+        rolle = f" | Rolle: {e.rolle}" if e.rolle else ""
+        phase = f" | Phase {e.phase}" if e.phase >= 2 else ""
+        titel = f"--- [{e.nr}] {gehirn_label(e.gehirn)}{rolle}{phase}{art} ---"
         if e.fehler:
             teile.append(f"{titel}\nTeilaufgabe: {e.auftrag}\n(FEHLER: {e.fehler})")
         else:
@@ -293,15 +353,19 @@ def _melde(on_event: Callable[[str], None] | None, text: str) -> None:
         pass
 
 
-def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False):
+def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False, rollen=None,
+                   max_teile: int | None = None):
     """Baut einen Aufteiler, der den Lead (aktives Gehirn) nach den Teilaufgaben fragt."""
 
     def split(task: str, mitglieder: list[str]) -> list[Teilaufgabe]:
         from .providers import build_provider
 
         factory = provider_factory or build_provider
-        lead = factory(config, aufteilungs_prompt(task, mitglieder, mit_art=mit_art),
-                       registry, tool_ctx, client=None)
+        if rollen:
+            prompt = entwickler_aufteilungs_prompt(task, mitglieder, rollen, max_teile or 8, mit_art=mit_art)
+        else:
+            prompt = aufteilungs_prompt(task, mitglieder, mit_art=mit_art)
+        lead = factory(config, prompt, registry, tool_ctx, client=None)
         roh = lead.respond(
             "Zerlege die Aufgabe jetzt wie beschrieben und antworte nur mit dem JSON-Array.",
             max_tool_rounds=1,
@@ -309,20 +373,22 @@ def _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=False):
             allow_tools=False,
         )
         roh = roh or getattr(lead, "last_text", "") or ""
-        return plan_aus_json(roh, mitglieder)
+        namen = {r.name for r in rollen} if rollen else None
+        return plan_aus_json(roh, mitglieder, rollen_namen=namen, max_teile=max_teile)
 
     return split
 
 
 def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provider_factory,
                          agent_runden: int, cancel_event=None, wait_fn=None,
-                         allow_tools: bool = False, mit_werkzeugen: bool = False) -> Teilergebnis:
+                         allow_tools: bool = False, mit_werkzeugen: bool = False, rolle=None,
+                         kontext: str = "") -> Teilergebnis:
     start = time.monotonic()
     try:
         from .providers import build_provider
 
         factory = provider_factory or build_provider
-        prov = factory(config, mitglied_prompt(aufgabe.gehirn, mit_werkzeugen), registry, tool_ctx,
+        prov = factory(config, mitglied_prompt(aufgabe.gehirn, mit_werkzeugen, rolle), registry, tool_ctx,
                        client=None, provider_name=aufgabe.gehirn)
         if cancel_event is not None:
             try:
@@ -334,15 +400,36 @@ def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provi
                 prov.wait_fn = wait_fn
             except Exception:  # noqa: BLE001
                 pass
-        text = prov.respond(aufgabe.auftrag, max_tool_rounds=agent_runden,
+        auftrag = aufgabe.auftrag + (f"\n\n{kontext}" if kontext else "")
+        text = prov.respond(auftrag, max_tool_rounds=agent_runden,
                             announce_limit=False, allow_tools=allow_tools)
         text = text or getattr(prov, "last_text", "") or ""
         return Teilergebnis(nr=aufgabe.nr, gehirn=aufgabe.gehirn, auftrag=aufgabe.auftrag,
-                           text=text, sekunden=time.monotonic() - start, art=aufgabe.art)
+                           text=text, sekunden=time.monotonic() - start, art=aufgabe.art,
+                           rolle=aufgabe.rolle, phase=aufgabe.phase)
     except Exception as exc:  # noqa: BLE001 - ein Gehirn darf das Team nicht sprengen
         return Teilergebnis(nr=aufgabe.nr, gehirn=aufgabe.gehirn, auftrag=aufgabe.auftrag,
                            fehler=f"{type(exc).__name__}: {exc}", sekunden=time.monotonic() - start,
-                           art=aufgabe.art)
+                           art=aufgabe.art, rolle=aufgabe.rolle, phase=aufgabe.phase)
+
+
+MAX_KONTEXT = 40_000   # Zeichen aus den vorigen Phasen, die eine spaetere Phase mitbekommt
+
+
+def vorige_kontext(ergebnisse: list[Teilergebnis], grenze: int = MAX_KONTEXT) -> str:
+    """Was eine spaetere Phase (umsetzen/pruefen) aus den vorigen mitbekommt - gekuerzt, wenn zu lang."""
+    teile = []
+    for e in sorted(ergebnisse, key=lambda x: x.nr):
+        if e.fehler or not e.text.strip():
+            continue
+        teile.append(f"[{e.nr}] {e.rolle or gehirn_label(e.gehirn)} - Teilaufgabe: {e.auftrag}\n{e.text.strip()}")
+    if not teile:
+        return ""
+    text = "\n\n".join(teile)
+    if len(text) > grenze:
+        text = text[:grenze] + "\n[... gekuerzt]"
+    return ("ERGEBNISSE DES TEAMS AUS DEN VORIGEN PHASEN (darauf baust du auf bzw. das pruefst du):\n"
+            + text)
 
 
 def _mitglieder_registry(registry, werkzeug_modus: str):
@@ -360,7 +447,8 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
                     splitter=None, provider_factory=None, agent_runden: int = STANDARD_RUNDEN,
                     max_parallel: int = MAX_PARALLEL, cancel_event=None, wait_fn=None,
                     routing: bool = False, werkzeug_modus: str = "aus",
-                    on_event: Callable[[str], None] | None = None) -> TeamLauf:
+                    on_event: Callable[[str], None] | None = None, rollen: list | None = None,
+                    max_teilaufgaben: int | None = None) -> TeamLauf:
     """Fuehrt das Team aus: aufteilen (Lead), ggf. Routing aufs staerkste Gehirn, parallel (oder bei
     vollen Werkzeugen nacheinander) bearbeiten, zusammenfuehren.
 
@@ -389,17 +477,36 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
         lauf.hinweis = (f"Nur ein Gehirn verfuegbar ({gehirn_label(mitglieder[0])}). Fuer ein echtes "
                         "Team richte weitere Gehirne ein (z.B. einen zweiten API-Schluessel).")
 
-    # 1) Aufteilen (Lead). Bei leerer/kaputter Aufteilung: Gleichverteilung.
+    rollen = list(rollen or [])
+    rollen_nach_name = {r.name: r for r in rollen}
+    max_teile = max(1, min(int(max_teilaufgaben or 8), 60)) if rollen else None
+
+    # 1) Aufteilen (Lead). Bei leerer/kaputter Aufteilung: Gleichverteilung (Entwickler-Team: Kern-Rollen).
     if splitter is None:
-        splitter = _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=routing)
+        splitter = _lead_splitter(config, registry, tool_ctx, provider_factory, mit_art=routing,
+                                  rollen=rollen or None, max_teile=max_teile)
     try:
         teilaufgaben = list(splitter(task, mitglieder) or [])
     except Exception:  # noqa: BLE001
         teilaufgaben = []
+    if max_teile:
+        teilaufgaben = teilaufgaben[:max_teile]
+    if not teilaufgaben and rollen:
+        from . import ecc
+
+        kern = ecc.rueckfall_plan(rollen)[:max_teile] or rollen[:1]
+        teilaufgaben = [Teilaufgabe(nr=i + 1, gehirn=mitglieder[i % len(mitglieder)], auftrag=task, rolle=r.name,
+                                    phase=ecc.rueckfall_phase(r.name)) for i, r in enumerate(kern)]
+        zusatz = "(Team automatisch zusammengestellt: " + ", ".join(r.name for r in kern) + ".)"
+        lauf.hinweis = (lauf.hinweis + " " + zusatz).strip() if lauf.hinweis else zusatz
     if not teilaufgaben:
         teilaufgaben = gleichverteilung(task, mitglieder)
         zusatz = "(Aufteilung automatisch: jedes Gehirn bearbeitet die ganze Aufgabe.)"
         lauf.hinweis = (lauf.hinweis + " " + zusatz).strip() if lauf.hinweis else zusatz
+    if rollen:   # Art aus der Rolle, wenn der Lead keine angegeben hat (fuers Routing)
+        teilaufgaben = [Teilaufgabe(nr=a.nr, gehirn=a.gehirn, auftrag=a.auftrag, rolle=a.rolle, phase=a.phase,
+                                    art=(rollen_nach_name[a.rolle].art if a.art == "allgemein" and a.rolle
+                                         in rollen_nach_name else a.art)) for a in teilaufgaben]
 
     # 2) Routing aufs staerkste Gehirn je Art (optional).
     if routing:
@@ -408,31 +515,53 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
 
     # 3) Werkzeuge der Mitglieder + Parallelitaet festlegen.
     m_registry = _mitglieder_registry(registry, modus)
+    # Rollen, die laut ECC nur lesen, bekommen auch bei 'voll' nur lesende Werkzeuge.
+    lese_registry = _mitglieder_registry(registry, "lesen") if modus == "voll" else m_registry
     # Volle Werkzeuge = sicher NACHEINANDER (keine gleichzeitigen Schreibzugriffe/Rueckfragen).
     arbeiter = 1 if modus == "voll" else max(1, min(int(max_parallel or 1), len(teilaufgaben)))
-    _melde(on_event, f"Team startet: {len(teilaufgaben)} Teilaufgabe(n) auf {len(mitglieder)} Gehirn(e) "
-                     f"(Werkzeuge: {modus}{', Routing' if routing else ''}).")
+    rollen_text = f", {len({a.rolle for a in teilaufgaben if a.rolle})} Rolle(n)" if rollen else ""
+    _melde(on_event, f"Team startet: {len(teilaufgaben)} Teilaufgabe(n) auf {len(mitglieder)} Gehirn(e)"
+                     f"{rollen_text} (Werkzeuge: {modus}{', Routing' if routing else ''}).")
 
-    def arbeit(a: Teilaufgabe) -> Teilergebnis:
-        return _fuehre_mitglied_aus(config, m_registry, tool_ctx, a, provider_factory, agent_runden,
+    def arbeit(a: Teilaufgabe, kontext: str = "") -> Teilergebnis:
+        rolle = rollen_nach_name.get(a.rolle)
+        reg = lese_registry if (rolle is not None and rolle.nur_lesen) else m_registry
+        return _fuehre_mitglied_aus(config, reg, tool_ctx, a, provider_factory, agent_runden,
                                     cancel_event, wait_fn, allow_tools=allow_tools,
-                                    mit_werkzeugen=mit_werkzeugen)
+                                    mit_werkzeugen=mit_werkzeugen, rolle=rolle, kontext=kontext)
 
+    def melde_fertig(erg: Teilergebnis) -> None:
+        wer = gehirn_label(erg.gehirn) + (f" ({erg.rolle})" if erg.rolle else "")
+        _melde(on_event, f"[{erg.nr}] {wer} {'Fehler' if erg.fehler else 'fertig'} ({erg.sekunden:.1f}s).")
+
+    def runde(aufgaben: list[Teilaufgabe], kontext: str = "") -> list[Teilergebnis]:
+        aus: list[Teilergebnis] = []
+        n = 1 if arbeiter == 1 else max(1, min(arbeiter, len(aufgaben)))
+        if n == 1:
+            for a in aufgaben:
+                if cancel_event is not None and cancel_event.is_set():
+                    break
+                erg = arbeit(a, kontext)
+                aus.append(erg)
+                melde_fertig(erg)
+        else:
+            with ThreadPoolExecutor(max_workers=n) as pool:
+                futures = {pool.submit(arbeit, a, kontext): a for a in aufgaben}
+                for fut in as_completed(futures):
+                    erg = fut.result()
+                    aus.append(erg)
+                    melde_fertig(erg)
+        return aus
+
+    # Phasen nacheinander (ohne Entwickler-Team gibt es nur Phase 1 = wie bisher), jede sieht die vorigen.
     ergebnisse: list[Teilergebnis] = []
-    if arbeiter == 1:
-        for a in teilaufgaben:
-            erg = arbeit(a)
-            ergebnisse.append(erg)
-            _melde(on_event, f"[{erg.nr}] {gehirn_label(erg.gehirn)} "
-                             f"{'Fehler' if erg.fehler else 'fertig'} ({erg.sekunden:.1f}s).")
-    else:
-        with ThreadPoolExecutor(max_workers=arbeiter) as pool:
-            futures = {pool.submit(arbeit, a): a for a in teilaufgaben}
-            for fut in as_completed(futures):
-                erg = fut.result()
-                ergebnisse.append(erg)
-                _melde(on_event, f"[{erg.nr}] {gehirn_label(erg.gehirn)} "
-                                 f"{'Fehler' if erg.fehler else 'fertig'} ({erg.sekunden:.1f}s).")
+    for p in sorted({a.phase for a in teilaufgaben}):
+        if cancel_event is not None and cancel_event.is_set():
+            break
+        aufgaben = [a for a in teilaufgaben if a.phase == p]
+        if ergebnisse:
+            _melde(on_event, f"Phase {p}: {len(aufgaben)} Teilaufgabe(n) mit den Ergebnissen davor.")
+        ergebnisse += runde(aufgaben, vorige_kontext(ergebnisse) if ergebnisse else "")
 
     lauf.ergebnisse = sorted(ergebnisse, key=lambda x: x.nr)
     return lauf

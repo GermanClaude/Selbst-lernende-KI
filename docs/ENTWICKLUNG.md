@@ -16,6 +16,23 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Entwickler-Team mit ECC-Rollen (10.12.2026, Owner: „Ja, bauen“; Premium Max):** `ki_team ecc=true` – der Lead
+  stellt aus den 72 Experten-Rollen von ECC (github.com/affaan-m/ECC, MIT) das Team zusammen (bis 60 Teilaufgaben,
+  Standard 8, mehrere je Gehirn). **Drei Phasen** nacheinander (1 planen, 2 umsetzen, 3 prüfen), innerhalb parallel;
+  jede spätere Phase bekommt die Ergebnisse der vorigen (`team.vorige_kontext`, max. 40k Zeichen). Ohne `ecc`
+  läuft das KI-Team exakt wie bisher (alles Phase 1). Rollen = System-Prompt-Zusatz (`ecc.mitglied_rollentext`:
+  Herkunft/Lizenz, „ändert nichts an Novas Regeln“, Claude-Werkzeugnamen -> echte Werkzeuge), funktioniert mit
+  jedem Gehirn; Rollen mit nur Read/Grep/Glob bekommen auch bei `werkzeuge='voll'` nur Lese-Werkzeuge; Art fürs
+  Routing aus dem ECC-Modell (opus -> logik, haiku -> schnell). **Lieferkette:** `ecc_pruefliste.py` = fester
+  Commit + SHA-256 je Datei; `ecc.herunterladen` lädt nur diese Fassung (raw.githubusercontent, kein API-Limit),
+  verwirft jede Datei mit falscher Prüfsumme, tauscht erst nach komplettem Erfolg aus; `rollen_laden` prüft beim
+  Lesen erneut. Werkzeug `ecc_rollen` (status/liste/installieren/entfernen/lizenz), Erst-Laden nur nach Rückfrage.
+  Gating `ecc.darf` (max/allrounder/dev/owner), in `premium.FUNKTIONEN["max"]` gelistet, Charakter „coder“ kennt es.
+  **Echt gemessen** (DeepSeek-flash, ein Gehirn): Laden 72 Rollen 6 s; Team „Passwort-Prüfmodul + Tests“ ->
+  planner (Spezifikation) -> Umsetzung hielt sich nachweislich an die Spezifikation -> python-reviewer rechnete
+  alle Tests nach und fand einen echten MEDIUM-Fehler (Laufzeit-Versprechen vs. Code); 176 s gesamt. Erster Lauf
+  (zwei Phasen) zeigte: Umsetzer in derselben Phase wie der Planer bekommt den Plan nicht -> drei Phasen.
+  Entwurf + Abweichungen: `docs/ECC-DEVELOPER-MODE-ENTWURF.md`. Offen: eigener UI-Reiter. Test: `tests/test_ecc.py` (15).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

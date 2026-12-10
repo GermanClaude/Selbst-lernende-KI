@@ -7,7 +7,26 @@ Ergebnis kommt gebuendelt je Gehirn zurueck. Die eigentliche Logik steht in assi
 from __future__ import annotations
 
 from .. import team
+from ..permissions import Risk
 from .base import Tool, ToolContext
+
+_ECC_HINWEIS = ("Das Entwickler-Team mit ECC-Rollen gehoert zu Premium Max (auch Allrounder/Entwickler/Owner). "
+                "Ohne Max geht das normale KI-Team (ecc weglassen).")
+
+
+def _ecc_installieren(ctx: ToolContext) -> str:
+    """Laedt die ECC-Rollen nach Rueckfrage (feste, gepruefte Fassung). Gibt eine Meldung zurueck."""
+    from .. import ecc, ecc_pruefliste
+
+    kb = sum(g for _n, g, _s in ecc_pruefliste.ROLLEN) // 1024
+    ctx.permissions.require(Risk.MODERATE,
+                            f"Die {len(ecc_pruefliste.ROLLEN)} Experten-Rollen fuer das Entwickler-Team laden: "
+                            f"Textdateien aus dem offiziellen ECC-Repo auf GitHub (ca. {kb} KB, MIT-Lizenz, "
+                            "feste gepruefte Fassung - jede Datei wird per Pruefsumme kontrolliert)")
+    emit = ctx.extra.get("on_text")
+    info = ecc.herunterladen(melde=(lambda t: emit(f"  [ECC] {t}\n")) if callable(emit) else None)
+    return (f"{info['anzahl']} ECC-Rollen geladen und geprueft (Fassung {info['commit'][:7]}, MIT-Lizenz liegt "
+            f"daneben in {ecc.ordner()}).")
 
 
 class KiTeamTool(Tool):
@@ -21,7 +40,12 @@ class KiTeamTool(Tool):
         "routing=true teilt jede Teilaufgabe dem dafuer STAERKSTEN Gehirn zu (bestes Modell je Aufgabe). "
         "werkzeuge: 'aus' (Standard: reines Denken, parallel - Nova setzt den Code danach selbst um), "
         "'lesen' (nur-lesende Werkzeuge, parallel) oder 'voll' (die Mitglieder duerfen selbst auf den PC "
-        "schreiben - aus Sicherheit NACHEINANDER und mit den normalen Berechtigungs-Rueckfragen)."
+        "schreiben - aus Sicherheit NACHEINANDER und mit den normalen Berechtigungs-Rueckfragen). "
+        "ecc=true = ENTWICKLER-TEAM (Premium Max) fuer Programmier-Aufgaben: der Lead stellt aus 72 "
+        "Experten-Rollen (ECC: planner, architect, code-reviewer, security-reviewer, tdd-guide, python-/"
+        "typescript-/rust-/go-reviewer, build-error-resolver ...) das passende Team zusammen - bis zu 60 "
+        "Teilaufgaben ('teilaufgaben', Standard 8), mehrere je Gehirn; Phase 1 plant/baut, Phase 2 prueft die "
+        "Ergebnisse. Laeuft mit jedem Gehirn. Die Rollen laedt Nova beim ersten Mal (fragt vorher)."
     )
     input_schema = {
         "type": "object",
@@ -48,6 +72,14 @@ class KiTeamTool(Tool):
                 "type": "integer",
                 "description": "Optional: Denk-/Werkzeug-Schritte je Gehirn (Standard 12, 1..40).",
             },
+            "ecc": {
+                "type": "boolean",
+                "description": "Optional: Entwickler-Team mit ECC-Experten-Rollen (Premium Max).",
+            },
+            "teilaufgaben": {
+                "type": "integer",
+                "description": "Optional bei ecc: hoechstens so viele Teilaufgaben/Rollen (Standard 8, 1..60).",
+            },
         },
         "required": ["aufgabe"],
     }
@@ -55,10 +87,24 @@ class KiTeamTool(Tool):
     sparmodus_kuerzen = False
 
     def run(self, ctx: ToolContext, aufgabe: str, gehirne=None, runden: int = 12,
-            routing: bool = False, werkzeuge: str = "aus") -> str:
+            routing: bool = False, werkzeuge: str = "aus", ecc: bool = False, teilaufgaben: int = 8) -> str:
         config = ctx.extra.get("config")
         if config is None:
             return "Der Team-Modus ist hier nicht verfuegbar (keine Konfiguration)."
+
+        rollen = None
+        vorweg = ""
+        if ecc:
+            from .. import ecc as ecc_mod
+
+            if not ecc_mod.darf(config.project_root):
+                return _ECC_HINWEIS
+            if not ecc_mod.ist_geladen():
+                vorweg = _ecc_installieren(ctx) + "\n\n"
+            rollen = ecc_mod.rollen_laden()
+            if not rollen:
+                return ("Die ECC-Rollen sind nicht brauchbar (Dateien veraendert oder unvollstaendig). Mit "
+                        "ecc_rollen aktion='installieren' lade ich sie frisch.")
 
         registry = ctx.extra.get("registry")
         if registry is None:
@@ -93,6 +139,11 @@ class KiTeamTool(Tool):
         if modus not in team.WERKZEUG_MODI:
             modus = "aus"
 
+        try:
+            teile = max(1, min(int(teilaufgaben or 8), 60))
+        except (TypeError, ValueError):
+            teile = 8
+
         lauf = team.team_ausfuehren(
             config, registry, ctx, aufgabe,
             mitglieder=mitglieder,
@@ -101,8 +152,10 @@ class KiTeamTool(Tool):
             werkzeug_modus=modus,
             cancel_event=ctx.extra.get("cancel_event"),
             on_event=melde,
+            rollen=rollen,
+            max_teilaufgaben=teile if rollen else None,
         )
-        return lauf.text
+        return vorweg + lauf.text
 
 
 class KiDiensteTool(Tool):
@@ -166,6 +219,63 @@ class KiDiensteTool(Tool):
         return zeige(ki_dienste.liste(root))
 
 
+class EccRollenTool(Tool):
+    name = "ecc_rollen"
+    description = (
+        "Verwaltet die Experten-Rollen fuer das Entwickler-Team (ECC, Premium Max; benutzt wird es mit "
+        "ki_team ecc=true). Aktionen: 'status' (geladen? welche Fassung?), 'liste' (Rollen mit Kurzbeschreibung, "
+        "optional 'suche'), 'installieren' (laedt die 72 Rollen-Textdateien einmal vom offiziellen GitHub-Repo, "
+        "feste gepruefte Fassung, fragt vorher), 'entfernen' (loescht die geladenen Rollen wieder), 'lizenz' "
+        "(MIT-Lizenztext von ECC)."
+    )
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "aktion": {"type": "string", "enum": ["status", "liste", "installieren", "entfernen", "lizenz"]},
+            "suche": {"type": "string", "description": "Bei 'liste': nur Rollen mit diesem Wort"},
+        },
+        "required": ["aktion"],
+    }
+
+    def run(self, ctx: ToolContext, aktion: str = "status", suche: str = "") -> str:
+        from .. import ecc, ecc_pruefliste
+
+        config = ctx.extra.get("config")
+        root = getattr(config, "project_root", None)
+        aktion = (aktion or "status").strip().lower()
+        if aktion != "status" and not ecc.darf(root):
+            return _ECC_HINWEIS
+        if aktion == "installieren":
+            return _ecc_installieren(ctx)
+        if aktion == "entfernen":
+            if not ecc.ist_geladen():
+                return "Es sind keine ECC-Rollen geladen."
+            ctx.permissions.require(Risk.MODERATE, f"Die geladenen ECC-Rollen loeschen ({ecc.ordner()})")
+            ecc.entfernen()
+            return "Die ECC-Rollen sind entfernt. Mit aktion='installieren' kommen sie wieder."
+        if aktion == "lizenz":
+            text = ecc.lizenz_text()
+            return text.strip() or "Noch nicht geladen - die Lizenz kommt mit aktion='installieren'."
+        rollen = ecc.rollen_laden() if ecc.ist_geladen() else []
+        if aktion == "liste":
+            if not rollen:
+                return "Noch keine Rollen geladen - mit aktion='installieren' lade ich sie (fragt vorher)."
+            s = (suche or "").strip().lower()
+            treffer = [r for r in rollen if not s or s in r.name or s in r.beschreibung.lower()]
+            if not treffer:
+                return f"Keine Rolle passt zu '{suche}'. Es gibt {len(rollen)} Rollen."
+            return f"{len(treffer)} ECC-Rollen:\n" + ecc.katalog_text(treffer, 140)
+        # status
+        freigabe = "freigeschaltet" if ecc.darf(root) else "nicht freigeschaltet (braucht Premium Max)"
+        if not ecc.ist_geladen():
+            return (f"Entwickler-Team: {freigabe}. Die Rollen sind noch nicht geladen "
+                    f"({len(ecc_pruefliste.ROLLEN)} Stueck, mit aktion='installieren').")
+        st = ecc.stand()
+        return (f"Entwickler-Team: {freigabe}. {len(rollen)} von {len(ecc_pruefliste.ROLLEN)} Rollen geladen und "
+                f"geprueft (ECC-Fassung {str(st.get('commit', ''))[:7]}, MIT-Lizenz). Benutzen: ki_team mit ecc=true.")
+
+
 def register(registry) -> None:
     registry.register(KiTeamTool())
     registry.register(KiDiensteTool())
+    registry.register(EccRollenTool())
