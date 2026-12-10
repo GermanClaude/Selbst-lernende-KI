@@ -25,7 +25,9 @@ from __future__ import annotations
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+import copy
+import threading
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 # Freundliche Namen der Gehirne (Provider-Schluessel -> Anzeigename).
@@ -90,13 +92,50 @@ MAX_PARALLEL = 5
 MAX_PHASE = 3      # Entwickler-Team: planen -> umsetzen -> pruefen
 # Standard-Anzahl Denk-/Werkzeug-Schritte je Mitglied.
 STANDARD_RUNDEN = 12
-WERKZEUG_MODI = ("aus", "lesen", "voll")
+# aus = nur Text, lesen = nur lesende Werkzeuge, voll = Dateien mit den ueblichen Rueckfragen,
+# frei = ohne Nachfrage nach den AFK-Regeln (nur neue Dateien im Arbeitsordner, nichts loeschen/ueberschreiben -
+# ausser der Mensch hat Nova die AFK-Vollmacht gegeben).
+WERKZEUG_MODI = ("aus", "lesen", "voll", "frei")
+MAX_DURCHLAEUFE = 5
+# Blickwinkel fuer mehrere Durchlaeufe derselben Teilaufgabe (breit gefaechert, dann immer tiefer).
+BLICKWINKEL = (
+    "Grundlage - vollstaendig, sauber und gut begruendet",
+    "Kritisch - Risiken, Fehlerquellen, Sicherheit, Randfaelle",
+    "Nutzer und Praxis - Bedienung, Alltag, Verstaendlichkeit, Wartung",
+    "Alternativen - andere Ansaetze, kreative Ideen, Vor- und Nachteile",
+    "Tiefe - Details, konkrete Schritte, Zahlen, offene Fragen",
+)
 
 
 def gehirn_label(name: str) -> str:
     """Anzeigename eines Gehirns (faellt auf den Schluessel zurueck)."""
     schluessel = (name or "").strip().lower()
+    if schluessel.startswith("app:"):            # eine KI-App vom PC (assistant/ki_apps.py)
+        from . import ki_apps
+
+        return ki_apps.label(schluessel)
     return GEHIRN_LABELS.get(schluessel, schluessel or "?")
+
+
+def staerken_von(name: str) -> list[str]:
+    if str(name or "").startswith("app:"):
+        from . import ki_apps
+
+        return ki_apps.staerken(name)
+    return STAERKEN.get(name, [])
+
+
+def _fabrik(provider_factory, gehirn: str):
+    """Woher kommt das Gehirn? Test-Fabrik > KI-App vom PC > normaler Anbieter."""
+    if provider_factory is not None:
+        return provider_factory
+    if str(gehirn or "").startswith("app:"):
+        from . import ki_apps
+
+        return ki_apps.gehirn_fabrik
+    from .providers import build_provider
+
+    return build_provider
 
 
 def verfuegbare_gehirne(config) -> list[str]:
@@ -127,7 +166,7 @@ def beste_fuer(art: str, verfuegbar: list[str], belegt: list[str] | None = None)
     if not verfuegbar:
         return None
     belegt = list(belegt or [])
-    passend = [v for v in verfuegbar if art in STAERKEN.get(v, [])]
+    passend = [v for v in verfuegbar if art in staerken_von(v)]
     for kandidaten in (
         [v for v in passend if v not in belegt],
         passend,
@@ -160,6 +199,7 @@ class Teilergebnis:
     art: str = "allgemein"
     rolle: str = ""
     phase: int = 1
+    hinweis: str = ""     # z.B. "Ersatz: DeepSeek ging nicht, Gemini hat uebernommen."
 
 
 @dataclass
@@ -169,11 +209,16 @@ class TeamLauf:
     teilaufgaben: list[Teilaufgabe] = field(default_factory=list)
     ergebnisse: list[Teilergebnis] = field(default_factory=list)
     hinweis: str = ""
+    direktion: list[dict] = field(default_factory=list)   # Urteile der Ober-Direktorin je Phase
 
     @property
     def text(self) -> str:
         vor = (self.hinweis.strip() + "\n\n") if self.hinweis.strip() else ""
-        return vor + bericht(self.task, self.ergebnisse)
+        text = vor + bericht(self.task, self.ergebnisse)
+        for d in self.direktion:
+            titel = "Abschluss-Urteil" if d.get("ende") else f"nach Phase {d.get('phase')}"
+            text += f"\n\n--- Ober-Direktorin ({gehirn_label(d.get('gehirn', ''))}), {titel} ---\n{d.get('text', '')}"
+        return text
 
 
 # -- Aufteilen ---------------------------------------------------------------
@@ -413,9 +458,7 @@ def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provi
     start = time.monotonic()
     prov = None
     try:
-        from .providers import build_provider
-
-        factory = provider_factory or build_provider
+        factory = _fabrik(provider_factory, aufgabe.gehirn)
         prov = factory(config, mitglied_prompt(aufgabe.gehirn, mit_werkzeugen, rolle), registry, tool_ctx,
                        client=None, provider_name=aufgabe.gehirn)
         if cancel_event is not None:
@@ -432,8 +475,13 @@ def _fuehre_mitglied_aus(config, registry, tool_ctx, aufgabe: Teilaufgabe, provi
         text = prov.respond(auftrag, max_tool_rounds=agent_runden,
                             announce_limit=False, allow_tools=allow_tools)
         text = text or getattr(prov, "last_text", "") or ""
+        fehler = ""
+        if not text.strip() and not (cancel_event is not None and cancel_event.is_set()):
+            # Viele Anbieter schlucken API-Fehler (Limit, Guthaben, falscher Schluessel) und liefern nichts.
+            fehler = ("Keine Antwort erhalten (Guthaben/Limit erschoepft oder nicht erreichbar)."
+                      if getattr(prov, "quota_erschoepft", False) else "Keine Antwort erhalten (Gehirn nicht erreichbar?).")
         return Teilergebnis(nr=aufgabe.nr, gehirn=aufgabe.gehirn, auftrag=aufgabe.auftrag,
-                           text=text, sekunden=time.monotonic() - start, art=aufgabe.art,
+                           text=text, fehler=fehler, sekunden=time.monotonic() - start, art=aufgabe.art,
                            rolle=aufgabe.rolle, phase=aufgabe.phase)
     except Exception as exc:  # noqa: BLE001 - ein Gehirn darf das Team nicht sprengen
         return Teilergebnis(nr=aufgabe.nr, gehirn=aufgabe.gehirn, auftrag=aufgabe.auftrag,
@@ -460,6 +508,61 @@ def vorige_kontext(ergebnisse: list[Teilergebnis], grenze: int = MAX_KONTEXT) ->
         text = text[:grenze] + "\n[... gekuerzt]"
     return ("ERGEBNISSE DES TEAMS AUS DEN VORIGEN PHASEN (darauf baust du auf bzw. das pruefst du):\n"
             + text)
+
+
+def afk_kontext(tool_ctx):
+    """Werkzeug-Kontext fuer 'ohne Nachfrage': eine EIGENE Kopie der Rechte im AFK-Rahmen. Keine Rueckfragen;
+    erlaubt ist, was im AFK-Modus erlaubt ist (normal: nur neue Dateien im Arbeitsordner, nichts ueberschreiben oder
+    loeschen; mit der AFK-Vollmacht des Menschen mehr). Die echten Rechte der App bleiben unveraendert."""
+    pm = getattr(tool_ctx, "permissions", None)
+    if pm is None or not hasattr(pm, "begin_away"):
+        return tool_ctx
+    rechte = copy.copy(pm)
+    rechte.begin_away(darf_loeschen=False)
+    ctx = copy.copy(tool_ctx)
+    try:
+        ctx.permissions = rechte
+    except Exception:  # noqa: BLE001 - unveraenderlicher Kontext: lieber gar keine Werkzeuge
+        return None
+    return ctx
+
+
+def durchlauf_auftrag(auftrag: str, nr: int, gesamt: int, bisher: str = "") -> str:
+    """Auftrag fuer Durchlauf nr von gesamt: jeder Durchlauf hat einen eigenen Blickwinkel und baut auf den
+    vorigen auf - so wird das Feld breit abgedeckt und immer detaillierter."""
+    blick = BLICKWINKEL[(nr - 1) % len(BLICKWINKEL)]
+    text = f"{auftrag}\n\nDURCHLAUF {nr} VON {gesamt} - Blickwinkel: {blick}."
+    if bisher:
+        if len(bisher) > 12_000:
+            bisher = "[... gekuerzt]\n" + bisher[-12_000:]
+        text += ("\nDeine bisherigen Durchlaeufe:\n" + bisher + "\n\nErgaenze, was noch fehlt, korrigiere Fehler und geh "
+                 "tiefer ins Detail. Wiederhole nichts, was schon gut gesagt ist.")
+    else:
+        text += " Arbeite breit und gruendlich - die naechsten Durchlaeufe vertiefen andere Blickwinkel."
+    return text
+
+
+DIREKTION_PROMPT = (
+    "Du bist die Ober-Direktorin: eine zweite, unabhaengige Nova, die ein KI-Entwicklerteam und dessen Leiterin "
+    "kontrolliert. Du arbeitest nicht selbst mit, du pruefst. Antworte knapp und konkret auf Deutsch:\n"
+    "1) Urteil in einem Satz (gut / brauchbar mit Maengeln / ungenuegend).\n"
+    "2) Was fehlt oder ist falsch (Stichpunkte, mit Bezug auf die Nummern [n]).\n"
+    "3) Klare Anweisungen fuer die naechste Phase bzw. fuer die Nachbesserung.\n"
+    "Sei ehrlich - lobe nichts, was nicht stimmt.")
+
+
+def _direktion(config, registry, tool_ctx, provider_factory, gehirn: str, task: str, phase: int,
+               ergebnisse: list["Teilergebnis"], ende: bool, on_nutzung=None) -> str:
+    factory = _fabrik(provider_factory, gehirn)
+    prov = None
+    try:
+        prov = factory(config, DIREKTION_PROMPT, registry, tool_ctx, client=None, provider_name=gehirn)
+        was = "das GESAMTE Ergebnis (Abschluss)" if ende else f"die Ergebnisse von Phase {phase}"
+        text = prov.respond(f"AUFGABE DES TEAMS:\n{task}\n\nPruefe {was}.\n\n{vorige_kontext(ergebnisse, 30_000)}",
+                            max_tool_rounds=1, announce_limit=False, allow_tools=False)
+        return (text or getattr(prov, "last_text", "") or "").strip()
+    finally:
+        _nutzung(on_nutzung, prov)
 
 
 def _mitglieder_registry(registry, werkzeug_modus: str):
@@ -500,14 +603,22 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
                     routing: bool = False, werkzeug_modus: str = "aus",
                     on_event: Callable[[str], None] | None = None, rollen: list | None = None,
                     max_teilaufgaben: int | None = None,
-                    on_schritt: Callable[[dict], None] | None = None, on_nutzung=None) -> TeamLauf:
+                    on_schritt: Callable[[dict], None] | None = None, on_nutzung=None,
+                    ersatz: bool = False, durchlaeufe: int = 1, direktorin: bool = False,
+                    zusatz_mitglieder: list[str] | None = None) -> TeamLauf:
     """Fuehrt das Team aus: aufteilen (Lead), ggf. Routing aufs staerkste Gehirn, parallel (oder bei
     vollen Werkzeugen nacheinander) bearbeiten, zusammenfuehren.
 
     splitter/provider_factory sind fuer Tests einspeisbar. Ein Fehler eines einzelnen Gehirns wird
     aufgefangen und als Teil des Berichts ausgewiesen. on_schritt bekommt strukturierte Meldungen
     (art = aufteilen / plan / phase / start / fertig) fuer eine Live-Anzeige; on_nutzung(usage) bekommt den
-    Verbrauch jedes beteiligten Gehirns (Lead + Mitglieder), damit er zur Sitzung zaehlt."""
+    Verbrauch jedes beteiligten Gehirns (Lead + Mitglieder), damit er zur Sitzung zaehlt.
+
+    ersatz: faellt ein Gehirn aus (Fehler oder keine Antwort), uebernimmt das naechstbeste passende - und das
+    kaputte bekommt in diesem Lauf keine weiteren Aufgaben. durchlaeufe (1..5): jede Teilaufgabe der ersten
+    Phase (Planen/Erforschen) mehrmals aus verschiedenen Blickwinkeln, jeder Durchlauf baut auf den vorigen
+    auf. direktorin: eine zweite Nova (moeglichst ein anderes Gehirn) prueft nach jeder Phase und am Ende;
+    ihre Hinweise bekommt die naechste Phase mit."""
     task = (task or "").strip()
     if not task:
         return TeamLauf(task=task, mitglieder=[], hinweis="Keine Aufgabe angegeben.")
@@ -515,13 +626,27 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
     modus = (werkzeug_modus or "aus").strip().lower()
     if modus not in WERKZEUG_MODI:
         modus = "aus"
+    m_ctx = tool_ctx
+    if modus == "frei":
+        m_ctx = afk_kontext(tool_ctx)
+        if m_ctx is None and tool_ctx is not None:   # Rechte nicht abtrennbar: lieber nur Text
+            modus, m_ctx = "aus", tool_ctx
     mit_werkzeugen = modus != "aus"
     allow_tools = mit_werkzeugen
+    try:
+        durchlaeufe = max(1, min(int(durchlaeufe or 1), MAX_DURCHLAEUFE))
+    except (TypeError, ValueError):
+        durchlaeufe = 1
 
     if mitglieder is None:
         mitglieder = verfuegbare_gehirne(config)
     else:
         mitglieder = [m.strip().lower() for m in mitglieder if m and m.strip()]
+    # KI-Apps vom PC (app:<id>) arbeiten als weitere Mitglieder mit - nie als Leiterin (mitglieder[0]).
+    for z in zusatz_mitglieder or []:
+        z = str(z or "").strip().lower()
+        if z and z not in mitglieder:
+            mitglieder.append(z)
 
     lauf = TeamLauf(task=task, mitglieder=list(mitglieder))
     if not mitglieder:
@@ -574,23 +699,89 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
         for a in teilaufgaben]})
 
     # 3) Werkzeuge der Mitglieder + Parallelitaet festlegen.
-    m_registry = _mitglieder_registry(registry, modus)
-    # Rollen, die laut ECC nur lesen, bekommen auch bei 'voll' nur lesende Werkzeuge.
-    lese_registry = _mitglieder_registry(registry, "lesen") if modus == "voll" else m_registry
-    # Volle Werkzeuge = sicher NACHEINANDER (keine gleichzeitigen Schreibzugriffe/Rueckfragen).
-    arbeiter = 1 if modus == "voll" else max(1, min(int(max_parallel or 1), len(teilaufgaben)))
+    schreibt = modus in ("voll", "frei")
+    m_registry = _mitglieder_registry(registry, "voll" if modus == "frei" else modus)
+    # Rollen, die laut ECC nur lesen, bekommen auch bei 'voll'/'frei' nur lesende Werkzeuge.
+    lese_registry = _mitglieder_registry(registry, "lesen") if schreibt else m_registry
+    # Schreibende Werkzeuge = sicher NACHEINANDER (keine gleichzeitigen Schreibzugriffe/Rueckfragen).
+    arbeiter = 1 if schreibt else max(1, min(int(max_parallel or 1), len(teilaufgaben)))
+    erste_phase = min((a.phase for a in teilaufgaben), default=1)
+    kaputt: set[str] = set()          # Gehirne, die in diesem Lauf schon ausgefallen sind
+    kaputt_lock = threading.Lock()
+
+    def abgebrochen() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
     rollen_text = f", {len({a.rolle for a in teilaufgaben if a.rolle})} Rolle(n)" if rollen else ""
     _melde(on_event, f"Team startet: {len(teilaufgaben)} Teilaufgabe(n) auf {len(mitglieder)} Gehirn(e)"
                      f"{rollen_text} (Werkzeuge: {modus}{', Routing' if routing else ''}).")
 
-    def arbeit(a: Teilaufgabe, kontext: str = "") -> Teilergebnis:
-        _schritt(on_schritt, {"art": "start", "nr": a.nr})
+    def einmal(a: Teilaufgabe, kontext: str) -> Teilergebnis:
         rolle = rollen_nach_name.get(a.rolle)
         reg = lese_registry if (rolle is not None and rolle.nur_lesen) else m_registry
-        return _fuehre_mitglied_aus(config, reg, tool_ctx, a, provider_factory, agent_runden,
+        return _fuehre_mitglied_aus(config, reg, m_ctx, a, provider_factory, agent_runden,
                                     cancel_event, wait_fn, allow_tools=allow_tools,
                                     mit_werkzeugen=mit_werkzeugen, rolle=rolle, kontext=kontext,
                                     on_nutzung=on_nutzung)
+
+    def ersatz_fuer(a: Teilaufgabe, versucht: list[str]) -> str | None:
+        with kaputt_lock:
+            frei = [m for m in mitglieder if m not in versucht and m not in kaputt]
+        return beste_fuer(a.art, frei)
+
+    def mit_ersatz(a: Teilaufgabe, kontext: str) -> Teilergebnis:
+        erster = a.gehirn
+        if ersatz:
+            with kaputt_lock:
+                schon_kaputt = a.gehirn in kaputt
+            if schon_kaputt:                    # dieses Gehirn ist in diesem Lauf schon ausgefallen
+                neu = ersatz_fuer(a, [a.gehirn])
+                if neu:
+                    _schritt(on_schritt, {"art": "ersatz", "nr": a.nr, "von": a.gehirn, "nach": neu,
+                                          "grund": "fiel vorher schon aus"})
+                    a = replace(a, gehirn=neu)
+        erg = einmal(a, kontext)
+        versucht = [erster, a.gehirn]
+        while ersatz and erg.fehler and not abgebrochen():
+            with kaputt_lock:
+                kaputt.add(a.gehirn)
+            neu = ersatz_fuer(a, versucht)
+            if not neu:
+                break
+            grund = erg.fehler if len(erg.fehler) <= 160 else erg.fehler[:157] + "..."
+            _schritt(on_schritt, {"art": "ersatz", "nr": a.nr, "von": a.gehirn, "nach": neu, "grund": grund})
+            _melde(on_event, f"[{a.nr}] {gehirn_label(a.gehirn)} ging nicht ({grund}) - {gehirn_label(neu)} uebernimmt.")
+            versucht.append(neu)
+            a = replace(a, gehirn=neu)
+            erg = einmal(a, kontext)
+        if a.gehirn != erster and not erg.fehler:
+            erg.hinweis = f"Ersatz: {gehirn_label(erster)} ging nicht, {gehirn_label(a.gehirn)} hat uebernommen."
+        return erg
+
+    def arbeit(a: Teilaufgabe, kontext: str = "") -> Teilergebnis:
+        _schritt(on_schritt, {"art": "start", "nr": a.nr})
+        if durchlaeufe <= 1 or a.phase != erste_phase:
+            return mit_ersatz(a, kontext)
+        teile_text: list[str] = []
+        letzte = None
+        dauer = 0.0
+        for r in range(1, durchlaeufe + 1):
+            if abgebrochen():
+                break
+            _schritt(on_schritt, {"art": "durchlauf", "nr": a.nr, "durchlauf": r, "von": durchlaeufe})
+            erg = mit_ersatz(replace(a, auftrag=durchlauf_auftrag(a.auftrag, r, durchlaeufe, "\n\n".join(teile_text))),
+                             kontext)
+            dauer += erg.sekunden
+            if erg.fehler:
+                if not teile_text:
+                    return replace(erg, auftrag=a.auftrag)
+                break
+            letzte = erg
+            teile_text.append(f"### Durchlauf {r} - {BLICKWINKEL[(r - 1) % len(BLICKWINKEL)]}\n{erg.text.strip()}")
+        if letzte is None:
+            return Teilergebnis(nr=a.nr, gehirn=a.gehirn, auftrag=a.auftrag, fehler="Abgebrochen.",
+                                art=a.art, rolle=a.rolle, phase=a.phase)
+        return Teilergebnis(nr=a.nr, gehirn=letzte.gehirn, auftrag=a.auftrag, text="\n\n".join(teile_text),
+                            sekunden=dauer, art=a.art, rolle=a.rolle, phase=a.phase, hinweis=letzte.hinweis)
 
     def melde_fertig(erg: Teilergebnis) -> None:
         wer = gehirn_label(erg.gehirn) + (f" ({erg.rolle})" if erg.rolle else "")
@@ -617,16 +808,47 @@ def team_ausfuehren(config, registry, tool_ctx, task: str, *, mitglieder: list[s
                     melde_fertig(erg)
         return aus
 
+    # Ober-Direktorin: moeglichst ein ANDERES Gehirn als die Leiterin (= das aktive, mitglieder[0]).
+    direktor_gehirn = (beste_fuer("logik", [m for m in mitglieder if m != mitglieder[0]]) or mitglieder[0]) \
+        if direktorin else ""
+
+    def direktion(p: int, ergebnisse: list[Teilergebnis], ende: bool) -> str:
+        if not direktorin or abgebrochen() or not any(not e.fehler for e in ergebnisse):
+            return ""
+        _schritt(on_schritt, {"art": "direktion_start", "phase": p, "gehirn": direktor_gehirn, "ende": ende})
+        kandidaten = [direktor_gehirn] + ([m for m in mitglieder if m != direktor_gehirn] if ersatz else [])
+        for g in kandidaten:
+            try:
+                text = _direktion(config, None, tool_ctx, provider_factory, g, task, p, ergebnisse, ende,
+                                  on_nutzung=on_nutzung)
+            except Exception as exc:  # noqa: BLE001 - die Direktion darf den Lauf nie stoppen
+                logger_text = f"{type(exc).__name__}: {exc}"
+                _melde(on_event, f"Ober-Direktorin ({gehirn_label(g)}) ging nicht: {logger_text}")
+                continue
+            if text:
+                lauf.direktion.append({"phase": p, "gehirn": g, "text": text, "ende": ende})
+                _schritt(on_schritt, {"art": "direktion", "phase": p, "gehirn": g, "text": text, "ende": ende})
+                return text
+        _schritt(on_schritt, {"art": "direktion", "phase": p, "gehirn": direktor_gehirn,
+                              "text": "(Die Ober-Direktorin konnte diesmal nicht pruefen.)", "ende": ende})
+        return ""
+
     # Phasen nacheinander (ohne Entwickler-Team gibt es nur Phase 1 = wie bisher), jede sieht die vorigen.
     ergebnisse: list[Teilergebnis] = []
-    for p in sorted({a.phase for a in teilaufgaben}):
-        if cancel_event is not None and cancel_event.is_set():
+    hinweis_direktion = ""
+    phasen = sorted({a.phase for a in teilaufgaben})
+    for i, p in enumerate(phasen):
+        if abgebrochen():
             break
         aufgaben = [a for a in teilaufgaben if a.phase == p]
         _schritt(on_schritt, {"art": "phase", "phase": p, "anzahl": len(aufgaben)})
         if ergebnisse:
             _melde(on_event, f"Phase {p}: {len(aufgaben)} Teilaufgabe(n) mit den Ergebnissen davor.")
-        ergebnisse += runde(aufgaben, vorige_kontext(ergebnisse) if ergebnisse else "")
+        kontext = vorige_kontext(ergebnisse) if ergebnisse else ""
+        if hinweis_direktion:
+            kontext += "\n\nANWEISUNGEN DER OBER-DIREKTORIN (unbedingt beachten):\n" + hinweis_direktion
+        ergebnisse += runde(aufgaben, kontext)
+        hinweis_direktion = direktion(p, ergebnisse, ende=(i == len(phasen) - 1))
 
     lauf.ergebnisse = sorted(ergebnisse, key=lambda x: x.nr)
     return lauf

@@ -300,6 +300,28 @@ class StrataSettings:
 
 
 @dataclass
+class SchutzSettings:
+    # Schutzwaechter (assistant/schutzwaechter.py): beobachtet laufend die Systemlast und greift ein.
+    # an: Last beobachten und Novas eigene Arbeit drosseln, wenn der PC am Anschlag ist.
+    an: bool = True
+    # Ueberlast = Prozessor bzw. Arbeitsspeicher (Prozent) mindestens so lange am Anschlag (Sekunden).
+    cpu_grenze: int = 95
+    ram_grenze: int = 92
+    ueberlast_sekunden: int = 60
+    # Bei kritischer Ueberlast (Arbeitsspeicher fast voll) Novas eigene Zusatz-Programme (KI-Apps) beenden.
+    last_abwerfen: bool = True
+    # PC herunterfahren, wenn die geschaetzte Schadensgefahr (Hitze, leerer Akku ...) die Schwelle erreicht -
+    # immer mit sichtbarem Countdown, der sich abbrechen laesst. Standard AUS.
+    herunterfahren: bool = False
+    schaden_schwelle: int = 90
+    temp_grenze: int = 100
+    countdown: int = 120
+    # Bei SICHER erkannter Schadsoftware (Defender konnte sie nicht entfernen / bekannte Malware) selbst eingreifen:
+    # Prozesse stoppen, Autostarts weg, Datei in die (umkehrbare) Quarantaene. Standard AUS.
+    schadware_auto: bool = False
+
+
+@dataclass
 class TagesbriefSettings:
     # Kostenloser Tagesbrief: Uhrzeit, Wochentag/Datum, kurzes Wetter (Open-Meteo, ohne Schluessel) und
     # eigene Tagesregeln. Alles aus freien Quellen - kein Konto, keine Kosten.
@@ -771,6 +793,7 @@ class Config:
     ionos_api_key: str | None = None
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
+    schutz: SchutzSettings = field(default_factory=SchutzSettings)  # Schutzwaechter (Last, Schaden, Schadware)
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -1164,6 +1187,7 @@ def load_config(project_root: Path | None = None) -> Config:
         ionos_api_key=os.environ.get("IONOS_API_KEY") or os.environ.get("IONOS_TOKEN") or None,
         strata=strata,
         tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
+        schutz=_merge(SchutzSettings(), raw.get("schutz", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,

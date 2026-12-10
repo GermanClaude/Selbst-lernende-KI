@@ -60,6 +60,12 @@ class EntwicklerTeam:
                 k["bericht"] = ""
             return k
 
+    def _apps_zustand_sicher(self) -> dict:
+        try:
+            return self.apps_zustand()
+        except Exception:  # noqa: BLE001
+            return {"gescannt": 0, "apps": []}
+
     def zustand(self) -> dict:
         frei = ecc.darf(self._root())
         geladen = bool(frei and ecc.ist_geladen())
@@ -71,6 +77,7 @@ class EntwicklerTeam:
              "gehirne": [{"name": g, "label": team.gehirn_label(g)} for g in gehirne],
              "installation": dict(self._install), "laeuft": self.laeuft, "lauf": self._lauf_kopie(),
              "standard_teile": ecc.STANDARD_TEILAUFGABEN, "max_teile": ecc.MAX_TEILAUFGABEN,
+             "ki_apps": self._apps_zustand_sicher(),
              "rollen": [], "lizenz": ""}
         if geladen:
             z["rollen"] = [{"name": r.name, "beschreibung": r.kurz(220), "modell": r.modell, "nur_lesen": r.nur_lesen}
@@ -132,7 +139,9 @@ class EntwicklerTeam:
         return {"ok": True, "text": self._text("Rollen entfernt." if weg else "Es waren keine Rollen geladen.")}
 
     # ------------------------------------------------------------------------------ Team-Lauf
-    def starten(self, aufgabe: str, teilaufgaben=None, werkzeuge: str = "aus", auswahl=None) -> dict:
+    def starten(self, aufgabe: str, teilaufgaben=None, werkzeuge: str = "aus", auswahl=None, *,
+                durchlaeufe=1, ersatz: bool = True, direktorin: bool = False, apps: bool = False,
+                apps_sichtbar: bool = False) -> dict:
         aufgabe = str(aufgabe or "").strip()
         if not aufgabe:
             return self._fehler("Beschreibe zuerst, was das Team bauen soll.")
@@ -163,6 +172,23 @@ class EntwicklerTeam:
         modus = str(werkzeuge or "aus").strip().lower()
         if modus not in team.WERKZEUG_MODI:
             modus = "aus"
+        try:
+            durchlaeufe = max(1, min(int(durchlaeufe or 1), team.MAX_DURCHLAEUFE))
+        except (TypeError, ValueError):
+            durchlaeufe = 1
+        zusatz: list[str] = []
+        if apps:
+            from . import ki_apps
+
+            try:
+                zusatz = ki_apps.team_mitglieder(self._root())
+            except Exception:  # noqa: BLE001
+                zusatz = []
+            if not zusatz:
+                return self._fehler("Keine erlaubte KI-App kann selbststaendig mitarbeiten. Suche zuerst nach KI-Apps "
+                                    "und hake die an, die mitmachen duerfen (z.B. Claude, OpenCode, Codex).")
+            ki_apps.sichtbar_setzen(bool(apps_sichtbar))
+        optionen = {"durchlaeufe": durchlaeufe, "ersatz": bool(ersatz), "direktorin": bool(direktorin)}
         with self._lock:
             if self.laeuft:
                 return self._fehler("Das Team arbeitet schon an einer Aufgabe.")
@@ -170,11 +196,13 @@ class EntwicklerTeam:
             self._lauf = {"id": int(time.time() * 1000), "aufgabe": aufgabe, "start": time.time(),
                           "status": "aufteilen", "phase": 0, "teilaufgaben": [], "hinweis": "", "fehler": "",
                           "dauer": None, "werkzeuge": modus, "teile": teile,
-                          "gehirne": [team.gehirn_label(g) for g in gehirne],
-                          "auswahl": [r.name for r in rollen] if namen else [], "bericht": "", "datei": ""}
+                          "gehirne": [team.gehirn_label(g) for g in gehirne + zusatz],
+                          "auswahl": [r.name for r in rollen] if namen else [], "bericht": "", "datei": "",
+                          "direktion": [], **optionen}
             cancel = self._cancel
-        threading.Thread(target=self._arbeite, args=(aufgabe, rollen, teile, modus, len(gehirne) > 1, cancel),
-                         name="entwickler-team", daemon=True).start()
+        threading.Thread(target=self._arbeite, args=(aufgabe, rollen, teile, modus, len(gehirne) + len(zusatz) > 1,
+                                                     cancel),
+                         kwargs={**optionen, "zusatz_mitglieder": zusatz}, name="entwickler-team", daemon=True).start()
         self._sende()
         return {"ok": True}
 
@@ -209,6 +237,27 @@ class EntwicklerTeam:
                     lauf["status"] = "arbeitet"
             elif art == "phase":
                 lauf["phase"] = int(d.get("phase") or 0)
+            elif art == "ersatz":                       # ein Gehirn fiel aus, ein anderes uebernimmt
+                t = self._teil(d.get("nr"))
+                if t is None:
+                    return
+                t["gehirn"], t["label"] = d.get("nach"), team.gehirn_label(d.get("nach") or "")
+                t["ersatz"] = self._text(f"{team.gehirn_label(d.get('von') or '')} ging nicht ({d.get('grund') or ''})"
+                                         f" - {team.gehirn_label(d.get('nach') or '')} uebernimmt.")
+                extra = {"teil": dict(t)}
+            elif art == "durchlauf":
+                t = self._teil(d.get("nr"))
+                if t is None:
+                    return
+                t["durchlauf"] = f"{d.get('durchlauf')}/{d.get('von')}"
+                extra = {"teil": dict(t)}
+            elif art == "direktion_start":
+                lauf["direktion_laeuft"] = team.gehirn_label(d.get("gehirn") or "")
+            elif art == "direktion":
+                lauf["direktion_laeuft"] = ""
+                lauf.setdefault("direktion", []).append({"phase": d.get("phase"), "ende": bool(d.get("ende")),
+                                                         "gehirn": team.gehirn_label(d.get("gehirn") or ""),
+                                                         "text": d.get("text") or ""})
             elif art in ("start", "fertig"):
                 t = self._teil(d.get("nr"))
                 if t is None:
@@ -223,12 +272,15 @@ class EntwicklerTeam:
                 return
         self._sende(**extra)
 
-    def _arbeite(self, aufgabe, rollen, teile, modus, routing, cancel) -> None:
+    def _arbeite(self, aufgabe, rollen, teile, modus, routing, cancel, durchlaeufe=1, ersatz=True,
+                 direktorin=False, zusatz_mitglieder=None) -> None:
         bericht, hinweis, fehler = "", "", ""
         try:
             lauf = self._team_fn(self.config, self.registry, self.tool_ctx, aufgabe, rollen=rollen,
                                  max_teilaufgaben=teile, werkzeug_modus=modus, routing=routing,
                                  cancel_event=cancel, on_schritt=self._schritt,
+                                 durchlaeufe=durchlaeufe, ersatz=ersatz, direktorin=direktorin,
+                                 **({"zusatz_mitglieder": zusatz_mitglieder} if zusatz_mitglieder else {}),
                                  on_nutzung=(getattr(self.tool_ctx, "extra", None) or {}).get("nutzung_dazu"))
             bericht, hinweis = lauf.text, lauf.hinweis
         except Exception as exc:  # noqa: BLE001
@@ -285,6 +337,37 @@ class EntwicklerTeam:
               + f"\n\nAUFGABE:\n{aufgabe}\n\nTEAM-BERICHT:\n{bericht}")
         return anzeige, ki
 
+    def apps_zustand(self) -> dict:
+        from . import ki_apps
+
+        d = ki_apps.laden(self._root())
+        erlaubt = set(d["erlaubt"])
+        return {"gescannt": d["gescannt"], "apps": [{**a, "erlaubt": a["id"] in erlaubt} for a in d["gefunden"]]}
+
+    def apps_aktion(self, akt: str, b: dict) -> dict:
+        """KI-Apps auf dem PC: suchen (nur Liste lesen), erlauben (Haken), oeffnen (nebeneinander)."""
+        from . import ki_apps
+
+        root = self._root()
+        if root is None:
+            return self._fehler("Kein Projektordner.")
+        try:
+            if akt == "apps_suchen":
+                ki_apps.suchen_und_merken(root)
+            elif akt == "apps_erlauben":
+                ids = b.get("ids") if isinstance(b.get("ids"), list) else []
+                ki_apps.erlauben(root, ids)
+            else:
+                ids = b.get("ids") if isinstance(b.get("ids"), list) else None
+                r = ki_apps.oeffnen(root, ids, nebeneinander=b.get("nebeneinander", True) is not False)
+                return {"ok": True, "ki_apps": self.apps_zustand(), "geoeffnet": r}
+        except ki_apps.KiAppsFehler as exc:
+            return self._fehler(str(exc))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("KI-Apps: %s ging nicht", akt, exc_info=True)
+            return self._fehler(f"Ging nicht: {exc}")
+        return {"ok": True, "ki_apps": self.apps_zustand()}
+
     def aktion(self, body: dict) -> dict:
         b = body if isinstance(body, dict) else {}
         akt = str(b.get("aktion") or "")
@@ -295,7 +378,11 @@ class EntwicklerTeam:
         if akt == "start":
             auswahl = b.get("rollen") if isinstance(b.get("rollen"), list) else None
             return self.starten(str(b.get("aufgabe") or ""), b.get("teilaufgaben"), str(b.get("werkzeuge") or "aus"),
-                                auswahl)
+                                auswahl, durchlaeufe=b.get("durchlaeufe") or 1, ersatz=b.get("ersatz", True) is not False,
+                                direktorin=bool(b.get("direktorin")), apps=bool(b.get("apps")),
+                                apps_sichtbar=bool(b.get("apps_sichtbar")))
         if akt == "stopp":
             return self.stoppen()
+        if akt in ("apps_suchen", "apps_erlauben", "apps_oeffnen"):
+            return self.apps_aktion(akt, b)
         return self._fehler("Unbekannte Aktion.")

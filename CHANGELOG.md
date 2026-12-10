@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.165.0 – 2026-12-11
+
+- **Entwickler-Team, wenn eine KI ausfällt:** Geht ein Gehirn nicht (Fehler, Limit, leeres Guthaben, keine Antwort), übernimmt automatisch die nächstbeste passende KI – und die ausgefallene bekommt in diesem Lauf keine Aufgaben mehr. Auf der Karte steht, wer übernommen hat.
+- **Mehrere Durchläufe:** Planer und Architekt können eine Aufgabe 1- bis 5-mal bearbeiten – jedes Mal aus einem anderen Blickwinkel (Grundlage, kritisch, Praxis, Alternativen, Tiefe) und auf den vorigen aufbauend. So wird der Plan breiter und genauer.
+- **Was das Team darf:** nur Text · Dateien lesen · Dateien schreiben mit Erlaubnis · Dateien schreiben ohne Nachfrage (nach den AFK-Regeln: nur neue Dateien im Arbeitsordner, nichts überschreiben oder löschen).
+- **Ober-Direktorin:** Auf Wunsch prüft eine zweite Nova nach jeder Phase die Arbeit, gibt klare Anweisungen für die nächste Phase und am Ende ein ehrliches Urteil.
+- **KI-Apps auf deinem PC arbeiten mit:** Im Entwickler-Team sucht Nova (nur wenn du es willst) nach KI-Apps wie Claude, OpenCode, FreeBuff, Codex oder ChatGPT. Du hakst an, welche sie benutzen darf. Sie öffnet sie auf Wunsch gleich groß nebeneinander, und Apps mit Kommandozeilen-Modus (z. B. Claude, OpenCode) übernehmen Teilaufgaben – jede in einem eigenen, leeren Ordner, ohne Shell und ohne Novas Schlüssel. Die Ergebnisse setzt das Team zusammen; mit „Live zusehen“ läuft je App ein Fenster mit.
+- **Neu: Schutzwächter.** Nova beobachtet laufend deinen PC. Ist er länger am Anschlag, tritt sie kürzer; bei kritisch vollem Arbeitsspeicher beendet sie ihre eigenen Zusatz-Programme. Droht ein Schaden (Hitze, leerer Akku, volles Systemlaufwerk), warnt sie – und fährt den PC auf Wunsch mit sichtbarem, abbrechbarem Countdown herunter. Schadsoftware, die Windows Defender nicht entfernen konnte, oder bekannte Malware in Downloads kann sie selbst stoppen und in die (umkehrbare) Quarantäne legen. Alles in den Einstellungen ein- und ausschaltbar und einstellbar; Herunterfahren und Selbst-Eingreifen sind anfangs aus.
+
 ## 1.164.0 – 2026-12-11
 
 - **Neu: Handy & PC live.** Koppel die Nova am PC mit deinem Handy (Seitenleiste → System & Ansicht → „Handy & PC live“ → „Kopplung starten“, dann den QR-Code mit dem Handy scannen). Auf dem Handy siehst du live, was Nova am PC gerade macht – jede Antwort und jeden Arbeitsschritt – und kannst eingreifen: ihr etwas sagen, sie sofort umlenken („Sofort“) oder stoppen.

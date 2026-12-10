@@ -5079,3 +5079,34 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 /* Bildschirm wird per Live-Kopplung geteilt: dezenter roter Rahmen ums Fenster, solange es laeuft */
 :root[data-bildschirm-geteilt]::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483000;
   border: 3px solid rgba(255, 93, 108, .8); }
+
+/* ---- Entwickler-Team: Ersatz-KI, Durchlaeufe, Ober-Direktorin ---- */
+.et-schalter { display: flex; flex-direction: column; gap: 6px; flex-basis: 100%; }
+.et-haken { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; line-height: 1.4; }
+.et-haken input { margin-top: 3px; accent-color: var(--accent, #7c83ff); }
+.et-k-ersatz { font-size: 12px; padding: 4px 8px; border-radius: 8px; margin-top: 4px;
+  border: 1px dashed rgba(255, 196, 0, .55); }
+.et-direktion { margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--accent, #7c83ff); background: color-mix(in srgb, var(--accent, #7c83ff) 8%, transparent); }
+.et-direktion-titel { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.et-direktion-laeuft { font-size: 13px; opacity: .85; }
+.et-apps { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.et-app .et-chip { margin-left: 8px; }
+
+/* ---- Schutzwaechter ---- */
+.sw-werte { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.sw-kachel { border: 1px solid var(--border, rgba(255,255,255,.12)); border-radius: 12px; padding: 8px 10px; }
+.sw-titel { font-size: 12px; opacity: .75; }
+.sw-wert { font-size: 15px; font-weight: 600; margin-top: 2px; }
+.sw-gruen { border-color: rgba(60, 200, 120, .45); }
+.sw-gelb { border-color: rgba(255, 196, 0, .6); }
+.sw-rot { border-color: rgba(255, 80, 80, .75); background: rgba(255, 80, 80, .08); }
+.sw-gruende { grid-column: 1 / -1; margin: 0; padding-left: 18px; font-size: 13px; }
+.sw-ereignisse { display: flex; flex-direction: column; gap: 6px; }
+.sw-ereignis { display: flex; gap: 10px; font-size: 13px; line-height: 1.4; }
+.sw-zeit { opacity: .6; flex: none; font-variant-numeric: tabular-nums; }
+.sw-e-gefahr, .sw-e-schadware, .sw-e-herunterfahren { color: #ff8a8a; }
+.schutz-banner { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 9999; display: flex;
+  align-items: center; gap: 12px; max-width: min(92vw, 760px); padding: 10px 14px; border-radius: 14px;
+  background: #3a0d12; color: #fff; border: 1px solid #ff5a5a; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 14px; }
+.schutz-banner .schutz-zeit { font-variant-numeric: tabular-nums; font-size: 16px; }

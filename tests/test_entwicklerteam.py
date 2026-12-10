@@ -64,9 +64,10 @@ def _geladen(u, team_fn=None, **kw):
 def _fake_team(gesehen, warten=None):
     """Spielt einen Lauf mit zwei Phasen durch und meldet strukturiert wie team.team_ausfuehren."""
     def fn(config, registry, ctx, aufgabe, *, rollen, max_teilaufgaben, werkzeug_modus, routing, cancel_event,
-           on_schritt, on_nutzung=None):
+           on_schritt, on_nutzung=None, durchlaeufe=1, ersatz=False, direktorin=False, zusatz_mitglieder=None):
         gesehen.update(rollen=[r.name for r in rollen], teile=max_teilaufgaben, modus=werkzeug_modus,
-                       routing=routing, registry=registry, ctx=ctx, on_nutzung=on_nutzung)
+                       routing=routing, registry=registry, ctx=ctx, on_nutzung=on_nutzung,
+                       durchlaeufe=durchlaeufe, ersatz=ersatz, direktorin=direktorin)
         on_schritt({"art": "aufteilen", "mitglieder": ["deepseek"]})
         on_schritt({"art": "plan", "hinweis": "Nur ein Gehirn verfuegbar (DeepSeek).", "teilaufgaben": [
             {"nr": 1, "gehirn": "deepseek", "rolle": "planner", "phase": 1, "art": "logik", "auftrag": "Plane"},

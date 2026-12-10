@@ -202,6 +202,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   zuerst die Seite deckend, dann das Glas weg. Werkzeug `app_anpassen` setzt `fensterglas` mit. Echt geprüft
   (Build 26300, kurzes Testfenster mit der echten Oberfläche): Mica/Acryl/Aus über die Design-Seite und
   gespeichertes Mica beim Start. Ist das Fenster nicht aktiv, zeigt Windows eine Vollfarbe (Systemverhalten).
+  Test: `tests/test_fensterglas.py` (8).
 - **Eigenes Hintergrundbild + Nova malt selbst (10.12.2026, 1.163.0):**
   *Hintergrund:* Design-Seite „Hintergrundbild“ (app.js, vor „Farben“): Ablegefeld (eigener Drop-Handler mit
   `stopPropagation`, sonst greift der globale Datei-Drop des Chats) + „Vom PC wählen …“, Vorschau, Bereich
@@ -247,7 +248,52 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   startet mit der App neu (`AppServer._kopplung_vorbereiten`). Nur WLAN/Heimnetz, http (kein TLS) – darum
   Schlüssel jederzeit erneuerbar. Test: `tests/test_kopplung.py` (nur 127.0.0.1). Echt geprüft in der Testkopie:
   Handy-Seite schickt Auftrag, PC-Nova antwortet live mit Werkzeug-Schritt; Bildschirm-Teilen mit Testbild.
-  Test: `tests/test_fensterglas.py` (8).
+- **Entwickler-Team: Ersatz-KI, Durchläufe, Rechte, Ober-Direktorin (11.12.2026, 1.165.0):** `assistant/team.py`.
+  `team_ausfuehren(..., ersatz, durchlaeufe, direktorin, zusatz_mitglieder)`. **Ersatz:** liefert ein Gehirn einen
+  Fehler oder gar nichts (leere Antwort zählt jetzt als Fehler „Keine Antwort erhalten“), übernimmt
+  `beste_fuer(art, frei)` aus den noch nicht ausgefallenen; ein ausgefallenes Gehirn bekommt im selben Lauf keine
+  Aufgaben mehr (`kaputt`-Menge). Schritt `{"art": "ersatz", nr, von, nach, grund}`, `Teilergebnis.hinweis`.
+  **Durchläufe (1–5):** nur die erste Phase (Planen/Architektur); Durchlauf r bekommt Blickwinkel `BLICKWINKEL[r-1]`
+  und die vorigen Durchläufe (`durchlauf_auftrag`), Ergebnis = alle Durchläufe als ein Teilergebnis. **Rechte:**
+  `WERKZEUG_MODI = aus | lesen | voll | frei`; `frei` = Kopie der Rechte (`afk_kontext`, `copy.copy(pm)` +
+  `begin_away`) → AFK-Regeln ohne Rückfrage (nur neue Dateien im Arbeitsordner, nichts überschreiben/löschen),
+  die echten Rechte der App bleiben unverändert; schreibende Modi arbeiten nacheinander. **Ober-Direktorin:** nach
+  jeder Phase ein Prüf-Aufruf (`DIREKTION_PROMPT`, möglichst anderes Gehirn als die Leiterin, mit Ersatz), ihre
+  Anweisungen gehen in den Kontext der nächsten Phase; `TeamLauf.direktion` + Abschluss-Urteil im Bericht.
+  Oberfläche (Entwickler-Team-Reiter): Auswahl „Das Team darf“ (4 Stufen), „Durchläufe beim Planen“, Haken
+  Ersatz-KI / Ober-Direktorin / KI-Apps / Live zusehen; Karten zeigen „Durchlauf r/n“ und Ersatz-Hinweis.
+  Test: `tests/test_team_erweitert.py`.
+- **KI-Apps auf dem PC (11.12.2026, 1.165.0):** `assistant/ki_apps.py`, Werkzeug `ki_apps` (`tools/ki_apps_tool.py`),
+  Aktionen `apps_suchen | apps_erlauben | apps_oeffnen` in `/api/entwicklerteam`. Suchen nur auf Wunsch:
+  `Get-StartApps` + `shutil.which` gegen `KATALOG` (Claude, OpenCode, Codex, Gemini CLI, FreeBuff, ChatGPT,
+  Cursor, LM Studio, Mammouth, Strata …), unbekannte Namen mit AI/GPT/LLM = „vermutet“; mitgelieferte
+  Kommandozeilen-Programme von Desktop-Apps über `beilagen` (OpenCode: `resources/opencode-cli.exe`). Nur
+  angehakte Apps (`data/ki_apps.json` → `erlaubt`) werden geöffnet/benutzt. **Öffnen:** Start über
+  `shell:AppsFolder\<AppID>` bzw. eigenes PowerShell-Fenster, Fenster per EnumWindows zuordnen (`passt`) und mit
+  `raster()` + SetWindowPos gleich groß nebeneinander. **Mitarbeiten:** Apps mit Kommandozeilen-Modus werden
+  Team-Mitglieder `app:<id>` (`team._fabrik` → `ki_apps.gehirn_fabrik` → `AppGehirn`). Jede bekommt einen eigenen
+  leeren Ordner `data/ki_apps/arbeit/<zeit>/<id>-…`; der Auftrag steht in `AUFTRAG.md`, auf der Kommandozeile
+  nur der feste `AUFTRAG_SATZ` (kein Text aus dem Auftrag → keine Befehls-Einschleusung über .cmd). Umgebung ohne
+  `*_API_KEY/TOKEN/SECRET/PASSWORD` und ohne `PWD` (sonst nimmt OpenCode den Startordner von Nova!), Claude mit
+  `--strict-mcp-config --disallowedTools Bash`, OpenCode mit eigener Konfiguration (`XDG_CONFIG_HOME` im
+  Arbeitsordner: bash/external_directory = deny, keine MCP-Server des Menschen) und `--standalone --archived`
+  (nur wenn `--help` sie kennt). Echt geprüft: Claude und OpenCode liefern, Shell ist bei beiden gesperrt.
+  Höchstens 4 App-Aufträge gleichzeitig, vorher `auf_luft_warten` (Systemlast/Schutzwächter); „Live zusehen“
+  öffnet je App ein Mitlese-Fenster (`Get-Content -Wait` auf `ausgabe.txt`), alle nebeneinander.
+  Test: `tests/test_ki_apps.py`.
+- **Schutzwächter (11.12.2026, 1.165.0):** `assistant/schutzwaechter.py` + `assistant/systemlast.py` (CPU per
+  GetSystemTimes, RAM per GlobalMemoryStatusEx, ohne psutil). Läuft im Server (`AppServer._schutz_vorbereiten`,
+  erste Messung nach 20 s, dann alle 15 s), Einstellungen `[schutz]` (`SchutzSettings`, alle im
+  Einstellungen-Reiter). **Last:** über `cpu_grenze`/`ram_grenze` länger als `ueberlast_sekunden` → `drossel`
+  (`schutzwaechter.gedrosselt()`, KI-Apps warten); RAM ≥ 97 % zweimal → `ki_apps.alle_beenden()`. **Schaden:**
+  `gefahr()` aus Temperatur (Thermalzonen, oft nicht gemeldet), Akku (leer + Akkubetrieb), Systemlaufwerk < 0,5 GB,
+  RAM 99 %; 3× ≥ `schaden_schwelle` und `herunterfahren` an → `shutdown /s /t <countdown>` mit Banner +
+  „Abbrechen“ (`shutdown /a`, `POST /api/schutz {aktion: abbrechen}`). **Schadsoftware:** nur sichere Funde –
+  `Get-MpThreatDetection` mit `ActionSuccess = false` (alte Funde beim ersten Lauf nur merken,
+  `data/schutzwaechter.json`) und neue Downloads mit Fingerabdruck aus der Malware-Liste; mit `schadware_auto`
+  → `virenscan.behandeln(..., endgueltig=False)` (Prozesse, Autostarts, umkehrbare Quarantäne), sonst Meldung.
+  Herunterfahren und Selbst-Eingreifen sind Standard **aus**. Reiter „Schutzwächter“ (Live-Werte, Meldungen).
+  Test: `tests/test_schutzwaechter.py` (alles eingesteckt, nie echtes Herunterfahren).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

@@ -2626,6 +2626,70 @@
       if (aktiv === 'kopplung' && kpRef) kpRef(ev);
     }
     function kopplungZustand(z) { if (aktiv === 'kopplung' && kpZustandRef) kpZustandRef(z); }
+    // ---- Schutzwächter: Last, Schadensgefahr, Schadsoftware (assistant/schutzwaechter.py) ----
+    let schutzRef = null;
+    function renderSchutz(body) {
+      const s = sektion(body, 'Schutzwächter');
+      absatz(s, 'Nova beobachtet laufend deinen PC. Ist er länger am Anschlag, tritt sie kürzer. Droht ein Schaden '
+        + '(Hitze, leerer Akku, volles Systemlaufwerk), warnt sie – und fährt den PC auf Wunsch mit abbrechbarem '
+        + 'Countdown herunter. Sicher erkannte Schadsoftware kann sie selbst stoppen. Alles schaltest und stellst du in '
+        + 'den Einstellungen ein.');
+      const werte = h('div', 'sw-werte'); s.appendChild(werte);
+      const knoepfe = h('div', 'et-erg-knoepfe'); s.appendChild(knoepfe);
+      const evSek = sektion(body, 'Letzte Meldungen');
+      const evBox = h('div', 'sw-ereignisse'); evSek.appendChild(evBox);
+      let z = null;
+      function zahlOder(v, einheit, sonst) { return v == null ? sonst : (Math.round(v * 10) / 10) + einheit; }
+      function kachel(titel, wert, stufe) {
+        const k = h('div', 'sw-kachel' + (stufe ? ' sw-' + stufe : ''));
+        k.append(h('div', 'sw-titel', titel), h('div', 'sw-wert', wert));
+        werte.appendChild(k);
+      }
+      function fuellen() {
+        werte.replaceChildren(); knoepfe.replaceChildren(); evBox.replaceChildren();
+        if (!z) { werte.appendChild(h('div', 'et-leer', 'Lädt …')); return; }
+        if (z.ok === false) { werte.appendChild(h('div', 'et-k-fehler', z.error || 'Nicht verfügbar.')); return; }
+        const st = (v, g) => v == null ? '' : v >= g ? 'rot' : v >= g - 15 ? 'gelb' : 'gruen';
+        kachel('Zustand', !z.an ? 'aus' : z.gedrosselt ? 'gedrosselt' : 'normal', z.gedrosselt ? 'gelb' : z.an ? 'gruen' : '');
+        kachel('Prozessor', zahlOder(z.cpu, ' %', 'misst …'), st(z.cpu, 95));
+        kachel('Arbeitsspeicher', zahlOder(z.ram, ' %', 'misst …') + (z.ram_frei_gb != null ? ' · ' + z.ram_frei_gb + ' GB frei' : ''), st(z.ram, 92));
+        kachel('Systemlaufwerk frei', zahlOder(z.platte_frei_gb, ' GB', '–'), z.platte_frei_gb != null && z.platte_frei_gb < 5 ? 'gelb' : '');
+        kachel('Temperatur', z.temp == null ? 'meldet der PC nicht' : z.temp + ' °C', st(z.temp, 95));
+        kachel('Akku', z.akku ? z.akku.prozent + ' %' + (z.akku.am_strom ? ' · am Strom' : ' · Akkubetrieb') : 'kein Akku', '');
+        kachel('Schadensgefahr', (z.gefahr || 0) + ' %', (z.gefahr || 0) >= (z.schwelle || 90) ? 'rot' : (z.gefahr || 0) >= 50 ? 'gelb' : 'gruen');
+        kachel('Bei Gefahr herunterfahren', z.herunterfahren ? 'an (ab ' + z.schwelle + ' %)' : 'aus', '');
+        kachel('Schadsoftware selbst stoppen', z.schadware_auto ? 'an' : 'aus (nur melden)', '');
+        if ((z.gefahr_gruende || []).length) {
+          const g = h('ul', 'sw-gruende');
+          for (const t of z.gefahr_gruende) g.appendChild(h('li', null, t));
+          werte.appendChild(g);
+        }
+        knopf(knoepfe, 'Jetzt prüfen', 'secondary', 'refresh', async (ev) => {
+          ev.currentTarget.disabled = true;
+          const r = await post('/api/schutz', { aktion: 'pruefen' });
+          if (r) { z = r; fuellen(); }
+        });
+        knopf(knoepfe, 'Einstellungen', 'secondary', 'sliders', () => open('einstellungen'));
+        if (z.countdown_bis) {
+          knopf(knoepfe, 'Herunterfahren abbrechen', 'primary', 'x', () => schutzAbbrechen());
+        }
+        const liste = (z.ereignisse || []).slice().reverse();
+        if (!liste.length) evBox.appendChild(h('div', 'et-leer', 'Noch keine Meldungen – alles ruhig.'));
+        for (const e of liste) {
+          const zeile = h('div', 'sw-ereignis sw-e-' + e.art);
+          zeile.append(h('span', 'sw-zeit', new Date(e.zeit * 1000).toLocaleTimeString()), h('span', null, e.text));
+          evBox.appendChild(zeile);
+        }
+      }
+      async function laden() {
+        z = await getJson('/api/schutz');
+        if (body.isConnected) fuellen();
+      }
+      schutzRef = (ev) => { if (ev && ev.zustand) { z = { ok: true, ...ev.zustand }; fuellen(); } else laden(); };
+      const takt = setInterval(() => { if (!body.isConnected) { clearInterval(takt); return; } laden(); }, 15000);
+      fuellen(); laden();
+    }
+
     function renderKopplung(body) {
       const s = sektion(body, 'Handy & PC live');
       absatz(s, 'Koppelt die Nova am PC mit deinem Handy. Dann siehst du auf dem einen Gerät live, was Nova auf dem '
@@ -4338,7 +4402,8 @@
     // Entwickler-Team (assistant/entwicklerteam.py + ecc.py): Experten-Rollen als Team – alles nur per Klick.
     // etMerk liegt AUSSERHALB, damit ein Neuzeichnen (neuer App-Stand) Entwurf, Auswahl und offene Ergebnisse behält.
     let entwicklerteamRef = null;
-    const etMerk = { aufgabe: '', teile: 0, werkzeuge: 'aus', auswahl: new Set(), offen: new Set(), suche: '', lauf: null };
+    const etMerk = { aufgabe: '', teile: 0, werkzeuge: 'aus', auswahl: new Set(), offen: new Set(), suche: '', lauf: null,
+      durchlaeufe: 1, ersatz: true, direktorin: false, apps: false, appsSichtbar: true };
     function renderEntwicklerteam(body) {
       entwicklerteamRef = null;
       const PHASE = { 1: 'Planen', 2: 'Umsetzen', 3: 'Prüfen' };
@@ -4373,13 +4438,102 @@
       const wzL = h('label', 'et-feld'); optionen.appendChild(wzL);
       wzL.appendChild(h('span', 'et-feld-titel', 'Das Team darf'));
       const wzSel = h('select', 'input et-wahl');
-      for (const [wert, text] of [['aus', 'nur denken – Ergebnis als Text (sicher)'], ['lesen', 'zusätzlich Dateien lesen'],
-        ['voll', 'selbst umsetzen – Dateien schreiben, mit Rückfragen']]) {
+      for (const [wert, text] of [['aus', 'nur Text schreiben (sicher)'], ['lesen', 'zusätzlich Dateien lesen'],
+        ['voll', 'Dateien schreiben – mit Erlaubnis (Rückfragen)'],
+        ['frei', 'Dateien schreiben – ohne Nachfrage (AFK-Regeln)']]) {
         const o = h('option', null, text); o.value = wert; wzSel.appendChild(o);
       }
       wzSel.value = etMerk.werkzeuge;
-      wzSel.addEventListener('change', () => { etMerk.werkzeuge = wzSel.value; });
+      const wzHinweis = h('span', 'et-klein', '');
+      const wzHinweisSetzen = () => {
+        wzHinweis.textContent = wzSel.value === 'frei'
+          ? 'Ohne Rückfragen, aber nach den AFK-Regeln: nur neue Dateien im Arbeitsordner, nichts überschreiben oder löschen.'
+          : '';
+      };
+      wzSel.addEventListener('change', () => { etMerk.werkzeuge = wzSel.value; wzHinweisSetzen(); });
       wzL.appendChild(wzSel);
+      wzL.appendChild(wzHinweis); wzHinweisSetzen();
+      const dlL = h('label', 'et-feld'); optionen.appendChild(dlL);
+      dlL.appendChild(h('span', 'et-feld-titel', 'Durchläufe beim Planen'));
+      const dlSel = h('select', 'input et-wahl');
+      for (const [wert, text] of [[1, '1 – ein Durchlauf'], [2, '2 – zweiter Blickwinkel (kritisch)'],
+        [3, '3 – plus Nutzer & Praxis'], [4, '4 – plus Alternativen'], [5, '5 – so gründlich wie möglich']]) {
+        const o = h('option', null, text); o.value = String(wert); dlSel.appendChild(o);
+      }
+      dlSel.value = String(etMerk.durchlaeufe);
+      dlSel.addEventListener('change', () => { etMerk.durchlaeufe = Number(dlSel.value) || 1; });
+      dlL.appendChild(dlSel);
+      dlL.appendChild(h('span', 'et-klein', 'Planer & Architekt arbeiten mehrmals – jedes Mal aus einem anderen Blickwinkel und tiefer.'));
+      const schalter = h('div', 'et-schalter'); optionen.appendChild(schalter);
+      function hakenFeld(titel, text, schluessel) {
+        const lab = h('label', 'et-haken');
+        const cb = h('input'); cb.type = 'checkbox'; cb.checked = !!etMerk[schluessel];
+        cb.addEventListener('change', () => { etMerk[schluessel] = cb.checked; });
+        lab.appendChild(cb);
+        const t = h('span'); t.appendChild(h('strong', null, titel)); t.appendChild(document.createTextNode(' – ' + text));
+        lab.appendChild(t);
+        schalter.appendChild(lab);
+      }
+      hakenFeld('Ersatz-KI', 'geht ein Gehirn nicht (Fehler, Limit, keine Antwort), übernimmt das nächstbeste passende', 'ersatz');
+      hakenFeld('Ober-Direktorin', 'eine zweite Nova prüft nach jeder Phase und gibt Anweisungen (kostet etwas mehr)', 'direktorin');
+      hakenFeld('KI-Apps mitarbeiten lassen', 'erlaubte Apps vom PC (z. B. Claude, OpenCode, Codex) übernehmen Teilaufgaben – '
+        + 'jede in einem eigenen, leeren Ordner', 'apps');
+      hakenFeld('Live zusehen', 'jede mitarbeitende App zeigt ihre Arbeit in einem eigenen Fenster, alle gleich groß nebeneinander',
+        'appsSichtbar');
+
+      // ---- KI-Apps auf diesem PC: suchen (nur mit Klick), erlauben (Haken), nebeneinander öffnen ----
+      const appsSek = sektion(body, 'KI-Apps auf diesem PC'); appsSek.hidden = true;
+      absatz(appsSek, 'Nova kann andere KI-Apps auf deinem PC mitarbeiten lassen. Sie sucht nur, wenn du es willst, und '
+        + 'öffnet und benutzt nur die Apps, die du hier anhakst. Apps mit Kommandozeilen-Modus arbeiten selbstständig mit; '
+        + 'andere öffnet Nova als Fenster. Novas eigene Schlüssel bekommen die Apps nie.');
+      const appsListe = h('div', 'et-apps'); appsSek.appendChild(appsListe);
+      const appsKnoepfe = h('div', 'et-erg-knoepfe'); appsSek.appendChild(appsKnoepfe);
+      const appsMeldung = h('div', 'et-klein'); appsSek.appendChild(appsMeldung);
+      async function appsTu(btn, payload, text) {
+        if (btn) btn.disabled = true;
+        appsMeldung.textContent = text || '';
+        const r = await post('/api/entwicklerteam', payload);
+        if (btn && btn.isConnected) btn.disabled = false;
+        if (r && r.ok) {
+          if (r.ki_apps && z) { z.ki_apps = r.ki_apps; appsFuellen(); }
+          const g = r.geoeffnet;
+          appsMeldung.textContent = g ? 'Geöffnet: ' + ((g.geoeffnet || []).join(', ') || '–') + ' · nebeneinander: ' + (g.angeordnet || 0)
+            + ((g.ohne_fenster || []).length ? ' · noch kein Fenster: ' + g.ohne_fenster.join(', ') : '')
+            + ((g.fehler || []).length ? ' · ' + g.fehler.join('; ') : '') : '';
+        } else appsMeldung.textContent = (r && r.error) || 'Ging nicht.';
+        return r;
+      }
+      function appsFuellen() {
+        appsSek.hidden = !(z && z.freigeschaltet);
+        if (appsSek.hidden) return;
+        const ka = z.ki_apps || { apps: [], gescannt: 0 };
+        appsListe.replaceChildren(); appsKnoepfe.replaceChildren();
+        if (!ka.gescannt) {
+          appsListe.appendChild(h('div', 'et-leer', 'Noch nicht gesucht.'));
+        } else if (!(ka.apps || []).length) {
+          appsListe.appendChild(h('div', 'et-leer', 'Keine KI-Apps gefunden.'));
+        }
+        for (const a of ka.apps || []) {
+          const lab = h('label', 'et-haken et-app');
+          const cb = h('input'); cb.type = 'checkbox'; cb.checked = !!a.erlaubt; cb.dataset.id = a.id;
+          cb.addEventListener('change', () => {
+            const ids = [...appsListe.querySelectorAll('input[type=checkbox]')].filter((x) => x.checked).map((x) => x.dataset.id);
+            appsTu(null, { aktion: 'apps_erlauben', ids });
+          });
+          lab.appendChild(cb);
+          const t = h('span'); t.appendChild(h('strong', null, a.name));
+          t.appendChild(h('span', 'et-chip', a.kopflos ? 'arbeitet selbstständig mit' : 'als Fenster'));
+          if (a.vermutet) t.appendChild(h('span', 'et-chip', 'vermutlich KI'));
+          lab.appendChild(t);
+          appsListe.appendChild(lab);
+        }
+        knopf(appsKnoepfe, ka.gescannt ? 'Neu suchen' : 'Nach KI-Apps suchen', ka.gescannt ? 'secondary' : 'primary', 'search',
+          (ev) => appsTu(ev.currentTarget, { aktion: 'apps_suchen' }, 'Suche …'));
+        if ((ka.apps || []).some((a) => a.erlaubt)) {
+          knopf(appsKnoepfe, 'Erlaubte nebeneinander öffnen', 'secondary', 'play',
+            (ev) => appsTu(ev.currentTarget, { aktion: 'apps_oeffnen' }, 'Öffne die Apps …'));
+        }
+      }
       const auswahlZeile = h('div', 'et-auswahl'); startSek.appendChild(auswahlZeile);
       const startZeile = h('div', 'et-start'); startSek.appendChild(startZeile);
       const startKnopf = knopf(startZeile, 'Team starten', 'primary', 'play', () => starten());
@@ -4543,8 +4697,10 @@
         kk.appendChild(h('span', 'et-chip et-s-' + t.status, STATUS[t.status] || t.status));
         kk.appendChild(h('span', 'et-k-rolle', t.rolle || 'Umsetzung'));
         kk.appendChild(h('span', 'et-k-gehirn', t.label || t.gehirn || ''));
+        if (t.durchlauf) kk.appendChild(h('span', 'et-chip', 'Durchlauf ' + t.durchlauf));
         if (t.sekunden != null) kk.appendChild(h('span', 'et-k-zeit', dauer(t.sekunden)));
         const a = h('div', 'et-k-auftrag', t.auftrag || ''); a.title = t.auftrag || ''; k.appendChild(a);
+        if (t.ersatz) k.appendChild(h('div', 'et-k-ersatz', t.ersatz));
         if (t.fehler) k.appendChild(h('div', 'et-k-fehler', t.fehler));
         const text = texte.get(t.nr);
         if (text) {
@@ -4620,14 +4776,34 @@
         for (const t of teile) {
           if (t.text) texte.set(t.nr, t.text);
           const e = karten.get(t.nr); if (!e) continue;
-          const s = t.status + '|' + (t.sekunden == null ? '' : t.sekunden) + '|' + (texte.has(t.nr) ? 1 : 0) + '|' + (t.fehler || '');
+          const s = t.status + '|' + (t.sekunden == null ? '' : t.sekunden) + '|' + (texte.has(t.nr) ? 1 : 0) + '|' + (t.fehler || '')
+            + '|' + (t.durchlauf || '') + '|' + (t.ersatz || '') + '|' + (t.label || '');
           if (s === e.sig) continue;
           const neu = karte(t); e.el.replaceWith(neu); e.el = neu; e.sig = s;
         }
         for (const box of phasenBox.querySelectorAll('.et-phase')) {
           box.classList.toggle('aktiv', laeuft && Number(box.dataset.phase) === (l.phase || 1));
         }
+        direktionFuellen(l);
         ergebnisFuellen(l);
+      }
+
+      // Ober-Direktorin: ihre Urteile je Phase als Karten unter der jeweiligen Phase (bzw. am Ende)
+      function direktionFuellen(l) {
+        for (const alt of phasenBox.querySelectorAll('.et-direktion')) alt.remove();
+        const liste = l.direktion || [];
+        for (const d of liste) {
+          const k = h('div', 'et-direktion');
+          k.appendChild(h('div', 'et-direktion-titel', 'Ober-Direktorin (' + (d.gehirn || '') + ') – '
+            + (d.ende ? 'Abschluss-Urteil' : 'nach Phase ' + d.phase)));
+          const inhalt = h('div', 'md et-md'); inhalt.innerHTML = renderMarkdown(d.text || '');  // escaped
+          k.appendChild(inhalt);
+          const box = phasenBox.querySelector('.et-phase[data-phase="' + d.phase + '"]');
+          if (box && !d.ende) box.appendChild(k); else phasenBox.appendChild(k);
+        }
+        if (laeuft && l.direktion_laeuft) {
+          phasenBox.appendChild(h('div', 'et-direktion et-direktion-laeuft', 'Die Ober-Direktorin (' + l.direktion_laeuft + ') prüft gerade …'));
+        }
       }
 
       function ergebnisFuellen(l) {
@@ -4653,7 +4829,7 @@
       }
 
       function fuellen(mitKatalog) {
-        kopfFuellen(); rollenFuellen(); formFuellen(); laufFuellen();
+        kopfFuellen(); rollenFuellen(); formFuellen(); appsFuellen(); laufFuellen();
         if (mitKatalog) katalogFuellen();
       }
       async function laden() {
@@ -4682,7 +4858,9 @@
         if (laeuft || startKnopf.disabled) return;
         const teile = Math.max(1, Math.min(60, Math.round(Number(groesse.value) || 8)));
         startKnopf.disabled = true;
-        const r = await aktion({ aktion: 'start', aufgabe, teilaufgaben: teile, werkzeuge: wzSel.value, rollen: [...etMerk.auswahl] });
+        const r = await aktion({ aktion: 'start', aufgabe, teilaufgaben: teile, werkzeuge: wzSel.value, rollen: [...etMerk.auswahl],
+          durchlaeufe: etMerk.durchlaeufe, ersatz: etMerk.ersatz, direktorin: etMerk.direktorin,
+          apps: etMerk.apps, apps_sichtbar: etMerk.appsSichtbar });
         if (!(r && r.ok) && startKnopf.isConnected) startKnopf.disabled = false;
         else if (laufSek.isConnected) laufSek.scrollIntoView({ block: 'start', behavior: 'smooth' });
       }
@@ -5277,6 +5455,7 @@
       design: { icon: 'sparkles', titel: 'Design', sub: 'Alles am Aussehen – Farben, Glas, Themes, Teilen', render: renderDesign },
       wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
       kopplung: { icon: 'smartphone', titel: 'Handy & PC live', sub: 'Live zusehen und eingreifen – im Heim-WLAN', render: renderKopplung },
+      schutz: { icon: 'shield', titel: 'Schutzwächter', sub: 'Last, Schadensgefahr & Schadsoftware im Blick', render: renderSchutz },
     };
 
     function render() {
@@ -5377,6 +5556,7 @@
     return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
       webcrawlerLive, adblockerLive, lernenLive, geraeteLive, designLive, ansichtUmschalten, nebenChat, neueAntwort,
       kopplungEreignis, kopplungZustand,
+      schutzLive: (ev) => { if (aktiv === 'schutz' && schutzRef) schutzRef(ev); },
       seite: () => !!aktiv && alsSeite };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
@@ -6873,6 +7053,31 @@
   // =====================================================================
   // Meldungen (Toasts)
   // =====================================================================
+  // Schutzwaechter: Balken mit Countdown, solange der PC herunterfaehrt - mit "Abbrechen".
+  let schutzTimer = null;
+  function schutzBanner(text, sekunden) {
+    let b = document.querySelector('.schutz-banner');
+    if (schutzTimer) { clearInterval(schutzTimer); schutzTimer = null; }
+    if (!text) { if (b) b.remove(); return; }
+    if (!b) { b = h('div', 'schutz-banner'); b.id = 'schutz-banner'; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
+    const ende = Date.now() + sekunden * 1000;
+    const zeit = h('strong', 'schutz-zeit', '');
+    const knopfAb = h('button', 'btn primary', 'Herunterfahren abbrechen'); knopfAb.type = 'button';
+    knopfAb.addEventListener('click', () => schutzAbbrechen());
+    b.replaceChildren(icon('shield'), h('span', null, text), zeit, knopfAb);
+    const stellen = () => {
+      const rest = Math.max(0, Math.round((ende - Date.now()) / 1000));
+      zeit.textContent = rest + ' s';
+      if (!rest && schutzTimer) { clearInterval(schutzTimer); schutzTimer = null; }
+    };
+    stellen(); schutzTimer = setInterval(stellen, 1000);
+  }
+  async function schutzAbbrechen() {
+    const r = await post('/api/schutz', { aktion: 'abbrechen' });
+    if (r && r.ok) schutzBanner(null);
+    else toast('Abbrechen ging nicht – in Windows „shutdown /a“ ausführen.', 'error', 9000);
+  }
+
   function toast(text, kind, ms) {
     const t = h('div', 'toast ' + (kind || 'info'));
     t.setAttribute('role', kind === 'error' ? 'alert' : 'status');
@@ -15549,6 +15754,14 @@
         else if (ev.what === 'spiel' && window.NovaSpiel) window.NovaSpiel.oeffnen({ ziel: String(ev.ziel || ''), modus: String(ev.modus || 'normal') });
         else if (ev.what === 'werkzeug' && ev.werkzeug) Werkzeug.open(String(ev.werkzeug)); // z. B. /scan -> Virenscanner-Reiter
         break;
+      case 'schutz': {         // Schutzwaechter: Drosseln, Gefahr, Herunterfahren (Countdown), Schadsoftware
+        if (ev.art === 'herunterfahren') schutzBanner(ev.text, ev.countdown || 120);
+        else if (ev.art === 'abgebrochen') { schutzBanner(null); toast(ev.text, 'ok', 6000); }
+        else toast(ev.text, ev.art === 'ok' ? 'ok' : ev.art === 'gefahr' || ev.art === 'schadware' ? 'error' : 'info',
+          ev.art === 'gefahr' || ev.art === 'schadware' ? 12000 : 7000);
+        Werkzeug.schutzLive(ev);
+        break;
+      }
       case 'partner':          // Live-Kopplung: Ereignis der anderen Nova (Handy/PC)
         Werkzeug.kopplungEreignis(ev);
         break;

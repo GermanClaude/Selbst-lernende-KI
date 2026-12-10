@@ -8,6 +8,7 @@ nutzen kann.
 from __future__ import annotations
 
 from . import malen_tool  # noqa: E402 - Nova malt selbst (Bild-Datei oder live in Windows-Paint)
+from . import ki_apps_tool  # noqa: E402 - andere KI-Apps auf dem PC finden, oeffnen, befragen
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
@@ -86,6 +87,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     lernkarten_tool.register(registry)  # Lehrer: Lernkarten/Quiz mit Wiederholung (Leitner), lokal
     vertretung_tool.register(registry)  # Antwort-Vertretung im eigenen Telegram (Hintergrund, Modell ohne Werkzeuge)
     malen_tool.register(registry)       # Nova malt selbst: Bild aus Formen-Plan, sofort oder live in Windows-Paint
+    ki_apps_tool.register(registry)     # andere KI-Apps (Claude, OpenCode, FreeBuff ...) finden/oeffnen/befragen
     dauer_tool.register(registry)       # Dauer-Aktiv-Modus: bei jedem neuen Ereignis wieder aufwachen
     discord_tool.register(registry)     # Discord ueber den Nova-Bot (lesen; senden mit Nachfrage)
     tonstudio_tool.register(registry)   # echtes Musikstudio (LMMS): Spuren/Noten direkt, automatisch abgemischt

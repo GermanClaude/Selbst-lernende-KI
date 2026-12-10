@@ -244,6 +244,7 @@ class AppServer:
         self.lanes = {"haupt": self.controller}
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
         self._kopplung_vorbereiten()
+        self._schutz_vorbereiten()
 
     # -- Live-Kopplung (Handy <-> PC im Heimnetz) -------------------------------------
     def _kopplung_vorbereiten(self) -> None:
@@ -261,8 +262,34 @@ class AppServer:
         except Exception:  # noqa: BLE001
             logger.warning("Live-Kopplung nicht verfuegbar", exc_info=True)
 
+    def _schutz_vorbereiten(self) -> None:
+        """Schutzwaechter starten (Last, Schadensgefahr, Schadsoftware) - erste Messung erst nach 20 s."""
+        self.schutz = None
+        try:
+            from pathlib import Path as _P
+
+            from .. import ki_apps, schutzwaechter, virenscan
+            ctl = self.controller
+            root = getattr(getattr(ctl, "config", None), "project_root", None)
+            if root is None:
+                return
+            eigene = (str(root), str(_P(__file__).resolve().parents[2]))          # Nova selbst nie anfassen
+            self.schutz = schutzwaechter.Schutzwaechter(
+                root, lambda: ctl.config.schutz, self.hub.broadcast,
+                behandeln_fn=lambda b: virenscan.behandeln(root, b, endgueltig=False, eigene=eigene),
+                hashliste_fn=lambda: virenscan.hashliste_laden(root),
+                last_abwerfen_fn=ki_apps.alle_beenden, eigene=eigene)
+            self.schutz.starten()
+        except Exception:  # noqa: BLE001
+            logger.warning("Schutzwaechter nicht verfuegbar", exc_info=True)
+
     def stop(self) -> None:
         self.stopping.set()
+        if getattr(self, "schutz", None) is not None:
+            try:
+                self.schutz.stoppen()
+            except Exception:  # noqa: BLE001
+                pass
         self.hub.broadcast({"type": "bye"})
         if getattr(self, "kopplung", None) is not None:
             try:
@@ -546,6 +573,10 @@ class AppServer:
                     return self._json(ctl.fensterglas_zustand())
                 if url.path == "/api/design/bilder":       # Novas Bilder (Arbeitsordner/bilder) fuer den Hintergrund
                     return self._json(ctl.design_bilder())
+                if url.path == "/api/schutz":              # Schutzwaechter: Last, Gefahr, letzte Ereignisse
+                    if getattr(server, "schutz", None) is None:
+                        return self._json({"ok": False, "error": "Der Schutzw\u00e4chter l\u00e4uft hier nicht."})
+                    return self._json({"ok": True, **server.schutz.zustand()})
                 if url.path == "/api/kopplung":            # Live-Kopplung Handy <-> PC
                     if getattr(server, "kopplung", None) is None:
                         return self._json({"ok": False, "error": "Live-Kopplung ist hier nicht verf\u00fcgbar."})
@@ -931,6 +962,17 @@ class AppServer:
                     return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/design":          # Design-Seite: Farben, Schrift, Calminium, Import, Teilen
                     return self._json(ctl.design_aktion(body))
+                if url.path == "/api/schutz":          # Schutzwaechter: jetzt pruefen / Herunterfahren abbrechen
+                    w = getattr(server, "schutz", None)
+                    if w is None:
+                        return self._json({"ok": False, "error": "Der Schutzw\u00e4chter l\u00e4uft hier nicht."})
+                    akt = str((body or {}).get("aktion") or "")
+                    if akt == "abbrechen":
+                        return self._json(w.abbrechen())
+                    if akt == "pruefen":
+                        w.pruefen()
+                        return self._json({"ok": True, **w.zustand()})
+                    return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/kopplung":        # Live-Kopplung: koppeln, verbinden, senden, stoppen, Bildschirm
                     if getattr(server, "kopplung", None) is None:
                         return self._json({"ok": False, "error": "Live-Kopplung ist hier nicht verf\u00fcgbar."})

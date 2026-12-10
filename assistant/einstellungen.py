@@ -40,6 +40,16 @@ SCHEMA = [
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
     ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),
     ("tagesbrief", "wetter_an", "Tagesbrief: Wetter anzeigen", "bool", None),
+    ("schutz", "an", "Schutzwächter: Systemlast beobachten und Novas Arbeit bei Überlast drosseln", "bool", None),
+    ("schutz", "cpu_grenze", "Schutzwächter: Überlast ab Prozessor-Auslastung (%)", "int", None),
+    ("schutz", "ram_grenze", "Schutzwächter: Überlast ab Arbeitsspeicher-Belegung (%)", "int", None),
+    ("schutz", "ueberlast_sekunden", "Schutzwächter: so lange am Anschlag, bis gedrosselt wird (Sekunden)", "int", None),
+    ("schutz", "last_abwerfen", "Schutzwächter: bei kritischer Überlast Novas Zusatz-Programme beenden", "bool", None),
+    ("schutz", "herunterfahren", "Schutzwächter: PC herunterfahren, wenn Schaden droht (mit abbrechbarem Countdown)", "bool", None),
+    ("schutz", "schaden_schwelle", "Schutzwächter: herunterfahren ab Schadensgefahr (%)", "int", None),
+    ("schutz", "temp_grenze", "Schutzwächter: kritische Temperatur (°C, falls der PC sie meldet)", "int", None),
+    ("schutz", "countdown", "Schutzwächter: Countdown vor dem Herunterfahren (Sekunden)", "int", None),
+    ("schutz", "schadware_auto", "Schutzwächter: sicher erkannte Schadsoftware selbst stoppen (Quarantäne, umkehrbar)", "bool", None),
 ]
 
 
