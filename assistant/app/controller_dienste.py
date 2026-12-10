@@ -171,7 +171,7 @@ class DiensteMixin:
             self._event({"type": "image", **entry})
         else:  # kann die App nicht anzeigen - wenigstens sagen, wo es liegt
             self._notice(f"Bild gespeichert: {rel}")
-        if self._bild_hinweis_faellig():
+        if not info.get("lokal") and self._bild_hinweis_faellig():   # selbst gemalt: nichts ging nach aussen
             self._notice(BILD_HINWEIS)
 
     def _on_image_progress(self, text: str) -> None:

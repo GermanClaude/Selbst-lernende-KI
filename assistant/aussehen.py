@@ -296,9 +296,37 @@ _BILD_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
               "webp": "image/webp", "gif": "image/gif"}
 
 
-def set_hintergrund(root: Path, daten: bytes, endung: str, deckkraft: float = 0.35) -> dict:
+def hintergrund_vorbereiten(daten: bytes, endung: str, kante: int = 2560,
+                            grenze: int = 2 * 1024 * 1024) -> tuple[bytes, str]:
+    """Grosse Fotos fuer den Hintergrund verkleinern (laengste Seite <= kante, JPEG), damit /custom.css
+    schnell bleibt. Kleine Bilder, GIFs (Animation) und ein fehlendes PIL: unveraendert."""
+    endung = str(endung or "").lstrip(".").lower()
+    if endung == "gif" or not daten:
+        return daten, endung
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(daten)) as bild:
+            if len(daten) <= grenze and max(bild.size) <= kante:
+                return daten, endung
+            bild = bild.convert("RGB")
+            bild.thumbnail((kante, kante))
+            puffer = io.BytesIO()
+            bild.save(puffer, "JPEG", quality=88)
+        return puffer.getvalue(), "jpg"
+    except Exception:  # noqa: BLE001 - dann eben das Original (set_hintergrund prueft die Groesse)
+        return daten, endung
+
+
+HINTERGRUND_BEREICHE = ("app", "chat")   # app = hinter der ganzen App, chat = nur hinter dem Chat-Verlauf
+
+
+def set_hintergrund(root: Path, daten: bytes, endung: str, deckkraft: float = 0.35, bereich: str | None = None) -> dict:
     """Ein Hintergrundbild setzen (Bytes + Endung). Wird als config/app-hintergrund.<endung>
-    gespeichert und in /custom.css als data:-URL eingebettet (ein Update fasst es nie an)."""
+    gespeichert und in /custom.css als data:-URL eingebettet (ein Update fasst es nie an).
+    bereich: 'app' (ganze App) oder 'chat' (nur hinter dem Chat); None = wie bisher eingestellt."""
     endung = str(endung or "").lstrip(".").lower()
     if endung == "jpe":
         endung = "jpg"
@@ -315,7 +343,14 @@ def set_hintergrund(root: Path, daten: bytes, endung: str, deckkraft: float = 0.
         p.unlink(missing_ok=True)
     (_dir(root) / f"{HINTERGRUND_PREFIX}.{endung}").write_bytes(daten)
     current = load(root)
+    alt = current.get("hintergrund") if isinstance(current.get("hintergrund"), dict) else {}
+    if bereich is None:
+        bereich = alt.get("bereich") or "app"
+    if bereich not in HINTERGRUND_BEREICHE:
+        raise ValueError("Bereich: 'app' (ganze App) oder 'chat' (nur hinter dem Chat).")
     current["hintergrund"] = {"datei": f"{HINTERGRUND_PREFIX}.{endung}", "deckkraft": round(deckkraft, 2)}
+    if bereich != "app":
+        current["hintergrund"]["bereich"] = bereich
     (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
     return current
 
@@ -346,6 +381,43 @@ def set_deckkraft(root: Path, deckkraft: float) -> dict:
     return current
 
 
+def set_hintergrund_bereich(root: Path, bereich: str) -> dict:
+    """Nur den Bereich des vorhandenen Hintergrundbilds aendern: 'app' oder 'chat'."""
+    if bereich not in HINTERGRUND_BEREICHE:
+        raise ValueError("Bereich: 'app' (ganze App) oder 'chat' (nur hinter dem Chat).")
+    current = load(root)
+    hg = current.get("hintergrund")
+    if not isinstance(hg, dict):
+        raise ValueError("Kein Hintergrundbild gesetzt.")
+    if bereich == "app":
+        hg.pop("bereich", None)
+    else:
+        hg["bereich"] = bereich
+    _dir(root).mkdir(parents=True, exist_ok=True)
+    (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    return current
+
+
+def hintergrund_vorschau(root: Path, kante: int = 240) -> str:
+    """Kleines Vorschaubild des Hintergrundbilds als data:-URL ('' ohne Bild oder ohne PIL)."""
+    hg = load(root).get("hintergrund")
+    if not isinstance(hg, dict):
+        return ""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(_dir(root) / str(hg.get("datei", ""))) as bild:
+            bild = bild.convert("RGB")
+            bild.thumbnail((kante, kante))
+            puffer = io.BytesIO()
+            bild.save(puffer, "JPEG", quality=80)
+        return "data:image/jpeg;base64," + base64.b64encode(puffer.getvalue()).decode("ascii")
+    except Exception:  # noqa: BLE001 - nur eine Vorschau
+        return ""
+
+
 def _hintergrund_css(root: Path) -> str:
     hg = load(root).get("hintergrund")
     if not isinstance(hg, dict):
@@ -361,6 +433,13 @@ def _hintergrund_css(root: Path) -> str:
     except (TypeError, ValueError):
         deck = 0.35
     b64 = base64.b64encode(raw).decode("ascii")
+    if hg.get("bereich") == "chat":
+        # Nur hinter dem Chat-Verlauf: Bild bleibt stehen, die Nachrichten scrollen darueber.
+        return (f":root{{--nova-bg-schleier:rgba(0,0,0,{deck})}}"
+                "#chat-scroll{background-image:linear-gradient(var(--nova-bg-schleier),var(--nova-bg-schleier)),"
+                f"url(data:{mime};base64,{b64}) !important;background-size:cover !important;"
+                "background-position:center !important;background-attachment:scroll !important;}"
+                "#messages{background:transparent !important}")
     # Bild auf den Hintergrund, mit abdunkelndem Schleier, damit der Text lesbar bleibt.
     return (f":root{{--nova-bg-schleier:rgba(0,0,0,{deck})}}"
             "body{background-image:linear-gradient(var(--nova-bg-schleier),var(--nova-bg-schleier)),"
@@ -486,7 +565,9 @@ def describe(root: Path) -> str:
     if data.get("thema") in THEMES:
         parts.append(f"Design-Vorlage: {THEMES[data['thema']]['name']}")
     if isinstance(data.get("hintergrund"), dict):
-        parts.append("Hintergrundbild: gesetzt")
+        hg = data["hintergrund"]
+        parts.append("Hintergrundbild: gesetzt (" + ("nur hinter dem Chat" if hg.get("bereich") == "chat"
+                                                     else "ganze App") + f", Schleier {hg.get('deckkraft')})")
     if isinstance(data.get("calminium"), dict):
         c = data["calminium"]
         parts.append(f"Calminium (Glas-Modus): an - Deckkraft {c.get('deckkraft')}, Unschaerfe {c.get('unschaerfe')} px")

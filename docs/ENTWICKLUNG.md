@@ -202,6 +202,30 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   zuerst die Seite deckend, dann das Glas weg. Werkzeug `app_anpassen` setzt `fensterglas` mit. Echt geprüft
   (Build 26300, kurzes Testfenster mit der echten Oberfläche): Mica/Acryl/Aus über die Design-Seite und
   gespeichertes Mica beim Start. Ist das Fenster nicht aktiv, zeigt Windows eine Vollfarbe (Systemverhalten).
+- **Eigenes Hintergrundbild + Nova malt selbst (10.12.2026, 1.163.0):**
+  *Hintergrund:* Design-Seite „Hintergrundbild“ (app.js, vor „Farben“): Ablegefeld (eigener Drop-Handler mit
+  `stopPropagation`, sonst greift der globale Datei-Drop des Chats) + „Vom PC wählen …“, Vorschau, Bereich
+  „Hinter der ganzen App“/„Nur hinter dem Chat“, Schleier-Regler, „Bild entfernen“ und Galerie „Bilder von Nova“
+  (`GET /api/design/bilder` = neueste 36 aus `workspace/bilder`, Klick → `design_aktion hg_aus_bild`, Name gegen
+  `DATEINAME_MUSTER` geprüft). `aussehen.hintergrund_vorbereiten` verkleinert große Fotos (Kante 2560, JPEG;
+  GIF bleibt), `hintergrund.bereich` = `chat` legt das Bild auf `#chat-scroll` statt `body`, `hintergrund_vorschau`
+  liefert ein kleines Daten-URL für die Seite. Die Design-Seite behält beim Neuaufbau ihre Scroll-Position.
+  Werkzeug `app_anpassen`: `css_zeigen` (liest das eigene CSS), `bereich`, und in der Beschreibung eine
+  Oberflächen-Karte (Selektoren + CSS-Variablen), damit Nova gezielt die ganze Oberfläche umbauen kann.
+  *Malen:* `assistant/malen.py` = Zeichenplan (JSON: breite/hoehe/hintergrund/elemente mit rechteck, ellipse/kreis,
+  vieleck, linie; Farben als Name/#hex/RGB; Grenzen MAX_SEITE 1600, 300 Elemente) → `als_png` (PIL) und
+  `striche()` (Flächen als Zickzack-Scanlines je Farbe, Linien als parallele Versätze, alles in den 20 Paint-Farben).
+  `assistant/paint_maler.py`: `Maler` malt die Striche live in Windows-Paint (`WindowsPaint`: mspaint mit einer
+  weißen PNG in Zielgröße starten, maximieren, per AttachThreadInput nach vorne, UIA (comtypes) findet Leinwand
+  `AutomationId=image`, `PencilTool`, „Farbe 1“ = obere `RadioButton`, Palette = 20 GridViewItems rechts davon –
+  sprachunabhängig). Sicherheit: vor jeder Bewegung Zeiger-Abgleich (bewegt der Mensch die Maus → sofort Schluss),
+  alle 40 Punkte „Paint noch vorne?“ + Stopp-Knopf + 240 s Höchstdauer, Maustaste wird immer losgelassen,
+  nie auf einem der 8 Größen-Griffe der Leinwand ansetzen (`mal_pfad`: Druck weiter innen, dann zurück), Leinwand
+  muss 1:1 angezeigt sein. Danach Strg+S und Bildschirm-Abgleich (`treffer`, echt 99,7 %). Werkzeug `malen`
+  (`tools/malen_tool.py`): `bild` (sofort als PNG in `bilder/`, keine Rückfrage) oder `paint` (MODERATE-Rückfrage
+  mit Zeitschätzung, nie im AFK), optional `als_hintergrund` + `bereich`. Selbst gemalte Bilder melden `lokal`,
+  darum kein „Bildbeschreibungen gehen an AI Horde“-Hinweis. Test: `tests/test_malen.py` (Paint nachgebaut, keine
+  echte Maus). Echt geprüft: DeepSeek-Chat malt Sonnenuntergang als Chat-Hintergrund und Segelboot live in Paint.
   Test: `tests/test_fensterglas.py` (8).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.

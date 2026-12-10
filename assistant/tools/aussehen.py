@@ -16,8 +16,10 @@ class AppAnpassenTool(Tool):
         "aktion: 'anzeigen' (aktuellen Stand zeigen), 'vorlage' (fertige Design-Vorlage - vorlage: "
         "hacker | mitternacht | dracula | retro | fjord | wald | papier | pastell | sonne, oder 'aus' = wieder "
         "Standard; setzt den ganzen Look inkl. Farben um), 'hintergrund' (ein Hintergrundbild setzen - "
-        "datei = Pfad zu einem Bild PNG/JPG/WebP/GIF, z.B. ein selbst erzeugtes Bild aus bilder/; "
-        "deckkraft 0..0.9 = wie stark das Bild abgedunkelt wird, damit Text lesbar bleibt), "
+        "datei = Pfad zu einem Bild PNG/JPG/WebP/GIF, z.B. ein selbst erzeugtes Bild aus bilder/ (Werkzeug "
+        "'malen' oder 'bild_erstellen'); deckkraft 0..0.9 = wie stark das Bild abgedunkelt wird, damit Text "
+        "lesbar bleibt; bereich app = hinter der ganzen App, chat = nur hinter dem Chat-Verlauf - ohne datei "
+        "aendert bereich nur, wo das vorhandene Bild liegt), "
         "'hintergrund_aus' (Hintergrundbild entfernen), 'setzen' (einfache Einstellungen: akzentfarbe "
         "als Hex wie #22c55e, schriftgroesse 80-140 Prozent, ecken eckig|normal|rund, dichte "
         "kompakt|normal|luftig, begruessung (Text auf dem Startbildschirm), beispiele (Beispiel-Fragen), "
@@ -34,21 +36,28 @@ class AppAnpassenTool(Tool):
         "Text oder eine https-Adresse zu einer Theme-Datei: VS-Code-Theme, Windows-Terminal-Schema, Base16; "
         "wird erst auf Lesbarkeit geprueft, dann uebernommen - nur Farben/Werte, nie CSS), 'design_teilen' "
         "(name, optional autor/beschreibung: prueft das aktuelle Design streng und gibt einen Teilen-Code "
-        "'NOVA-DESIGN-1:...', den andere bei sich einfuegen koennen), 'css_ersetzen' / 'css_anhaengen' "
-        "(eigenes CSS fuer alles, was die "
-        "Vorlagen nicht abdecken; die App nutzt CSS-Variablen wie --accent, --bg, --surface, --text, "
-        "--radius, --font-scale), 'zuruecksetzen' (Original-Aussehen, loescht auch Hintergrundbild). "
+        "'NOVA-DESIGN-1:...', den andere bei sich einfuegen koennen), 'css_zeigen' (dein bisheriges eigenes "
+        "CSS lesen - vor Aenderungen daran), 'css_ersetzen' / 'css_anhaengen' (eigenes CSS: damit kannst du die "
+        "GANZE Oberflaeche umgestalten, alles was die Einstellungen nicht abdecken - Formen, Abstaende, "
+        "Schatten, Rahmen, Verlaeufe, Animationen, Ausblenden. Karte der Oberflaeche: .sidebar (Seitenleiste), "
+        ".sb-btn / .sb-heading (Knoepfe und Ueberschriften dort), .topbar (Kopfzeile), #chat-scroll (Chat-"
+        "Bereich), .msg.user .bubble / .msg.ai .bubble (Nachrichten), .composer (Eingabefeld), .btn / "
+        ".btn.primary (Knoepfe), .werkzeug (geoeffnetes Werkzeug), .wz-sec / .wz-h (Abschnitte darin), "
+        ".dlg-head (Dialoge), #splash (Startbildschirm). CSS-Variablen: --accent, --bg, --bg-sidebar, "
+        "--surface, --text, --text-2, --border, --radius, --font-scale. Nie den Inhalt verstecken, den dein "
+        "Mensch zum Bedienen braucht), 'zuruecksetzen' (Original-Aussehen, loescht auch Hintergrundbild). "
         "Leerer Wert bei 'setzen' = diese Einstellung zuruecksetzen."
     )
     input_schema = {
         "type": "object",
         "properties": {
             "aktion": {"type": "string", "enum": ["anzeigen", "vorlage", "hintergrund", "hintergrund_aus",
-                                                  "setzen", "design_import", "design_teilen",
+                                                  "setzen", "design_import", "design_teilen", "css_zeigen",
                                                   "css_ersetzen", "css_anhaengen", "zuruecksetzen"]},
             "vorlage": {"type": "string"},
             "datei": {"type": "string"},
             "deckkraft": {"type": "number"},
+            "bereich": {"type": "string", "enum": ["app", "chat"]},
             "akzentfarbe": {"type": "string"},
             "schriftgroesse": {"type": "integer"},
             "ecken": {"type": "string"},
@@ -78,10 +87,13 @@ class AppAnpassenTool(Tool):
     def run(self, ctx: ToolContext, aktion: str, css: str = "", vorlage: str = "", datei: str = "",
             deckkraft: float = 0.35, quelle: str = "", name: str = "", autor: str = "",
             beschreibung: str = "", glas_deckkraft: float | None = None, glas_unschaerfe: float | None = None,
-            **settings) -> str:
+            bereich: str = "", **settings) -> str:
         root = Path(ctx.extra.get("app_root") or ctx.permissions.app_root or ".")
         if aktion == "anzeigen":
             return aussehen.describe(root)
+        if aktion == "css_zeigen":     # liest nur
+            text = aussehen.css(root)
+            return ("Dein eigenes CSS:\n" + text) if text else "Noch kein eigenes CSS."
         if aktion == "design_teilen":   # liest nur und erzeugt einen Code - aendert nichts
             from .. import design
 
@@ -118,9 +130,15 @@ class AppAnpassenTool(Tool):
             except ValueError as exc:
                 return f"Nicht geaendert: {exc}"
         elif aktion == "hintergrund":
-            fehler = self._set_hintergrund(ctx, root, datei, deckkraft)
-            if fehler:
-                return fehler
+            if not str(datei).strip() and bereich:
+                try:
+                    aussehen.set_hintergrund_bereich(root, bereich)
+                except ValueError as exc:
+                    return f"Nicht geaendert: {exc}"
+            else:
+                fehler = self._set_hintergrund(ctx, root, datei, deckkraft, bereich or None)
+                if fehler:
+                    return fehler
         elif aktion == "hintergrund_aus":
             aussehen.clear_hintergrund(root)
         elif aktion in ("css_ersetzen", "css_anhaengen"):
@@ -175,7 +193,8 @@ class AppAnpassenTool(Tool):
         return (f"{art} '{erg['design'].get('name', 'ohne Namen')}' geprueft und uebernommen."
                 + (" Hinweise: " + " ".join(hinweise) if hinweise else ""))
 
-    def _set_hintergrund(self, ctx: ToolContext, root: Path, datei: str, deckkraft: float) -> str:
+    def _set_hintergrund(self, ctx: ToolContext, root: Path, datei: str, deckkraft: float,
+                         bereich: str | None = None) -> str:
         """Liest das Bild und setzt es als Hintergrund. Gibt "" zurueck (ok) oder eine Fehlermeldung."""
         if not str(datei).strip():
             return "Fuer 'hintergrund' brauche ich 'datei' - den Pfad zu einem Bild."
@@ -187,8 +206,9 @@ class AppAnpassenTool(Tool):
             daten = p.read_bytes()
         except OSError:
             return f"Das Bild finde ich nicht: {datei}"
+        daten, endung = aussehen.hintergrund_vorbereiten(daten, p.suffix)
         try:
-            aussehen.set_hintergrund(root, daten, p.suffix, deckkraft)
+            aussehen.set_hintergrund(root, daten, endung, deckkraft, bereich=bereich)
         except ValueError as exc:
             return f"Nicht geaendert: {exc}"
         return ""

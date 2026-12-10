@@ -63,7 +63,7 @@ class OberflaecheMixin:
         self._event({"type": "appearance"})   # die App lädt /custom.css + Aussehen neu
         return {"ok": True, "settings": aussehen.load(self.config.project_root)}
 
-    def hintergrundbild_setzen(self, data_url, deckkraft=0.35) -> dict:
+    def hintergrundbild_setzen(self, data_url, deckkraft=0.35, bereich=None) -> dict:
         """Direkte UI-Auswahl eines Hintergrundbilds (als data:-URL vom Datei-Dialog) + Deckkraft des
         Schleiers davor. Wird update-fest als config/app-hintergrund.* gespeichert."""
         import base64
@@ -91,10 +91,12 @@ class OberflaecheMixin:
             dk = min(0.9, max(0.0, float(deckkraft)))
         except (TypeError, ValueError):
             dk = 0.35
+        daten, endung = aussehen.hintergrund_vorbereiten(daten, endung)
+        bereich = bereich if bereich in aussehen.HINTERGRUND_BEREICHE else None
         try:
-            aussehen.set_hintergrund(self.config.project_root, daten, endung, deckkraft=dk)
+            aussehen.set_hintergrund(self.config.project_root, daten, endung, deckkraft=dk, bereich=bereich)
         except (ValueError, OSError) as exc:
-            return {"ok": False, "error": str(exc)}
+            return {"ok": False, "error": schoen(str(exc))}
         self._event({"type": "appearance"})
         return {"ok": True, "settings": aussehen.load(self.config.project_root)}
 
@@ -139,7 +141,22 @@ class OberflaecheMixin:
             "meine": design.meine_designs(root),
             "css": aussehen.css(root),
             "fensterglas": self.fensterglas_zustand(),
+            "hintergrund": data.get("hintergrund") if isinstance(data.get("hintergrund"), dict) else None,
+            "hg_vorschau": aussehen.hintergrund_vorschau(root),
         }
+
+    def design_bilder(self) -> dict:
+        """Bilder, die Nova erstellt oder gemalt hat (Arbeitsordner/bilder) - neueste zuerst, fuer die
+        Auswahl als Hintergrund auf der Design-Seite."""
+        from ..bildgenerator import DATEINAME_MUSTER, bilder_ordner
+
+        ordner = bilder_ordner(self.permissions.workspace_root)
+        try:
+            dateien = [p for p in ordner.iterdir() if p.is_file() and DATEINAME_MUSTER.match(p.name)]
+        except OSError:
+            dateien = []
+        dateien.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        return {"ok": True, "bilder": [{"name": p.name, "url": f"/api/bild/e/{p.name}"} for p in dateien[:36]]}
 
     def design_aktion(self, body: dict) -> dict:
         """Aenderungen von der Design-Seite. Jede wirksame Aenderung -> Ereignis 'appearance'."""
@@ -203,6 +220,22 @@ class OberflaecheMixin:
                 if not design.design_loeschen(root, str(body.get("name") or "")):
                     return {"ok": False, "error": "Dieses Design gibt es nicht mehr."}
                 return {"ok": True, "meine": design.meine_designs(root)}
+            elif aktion == "hg_bereich":               # Hintergrundbild: ganze App oder nur hinter dem Chat
+                aussehen.set_hintergrund_bereich(root, str(body.get("bereich") or ""))
+            elif aktion == "hg_aus_bild":              # ein von Nova erstelltes/gemaltes Bild als Hintergrund
+                from ..bildgenerator import DATEINAME_MUSTER, bilder_ordner
+
+                name = str(body.get("name") or "")
+                if not DATEINAME_MUSTER.match(name):
+                    return {"ok": False, "error": "Dieses Bild gibt es nicht."}
+                try:
+                    daten = (bilder_ordner(self.permissions.workspace_root) / name).read_bytes()
+                except OSError:
+                    return {"ok": False, "error": "Dieses Bild gibt es nicht mehr."}
+                alt = aussehen.load(root).get("hintergrund")
+                deck = alt.get("deckkraft", 0.35) if isinstance(alt, dict) else 0.35
+                daten, endung = aussehen.hintergrund_vorbereiten(daten, name.rsplit(".", 1)[-1])
+                aussehen.set_hintergrund(root, daten, endung, deckkraft=deck)
             elif aktion == "css":                      # eigenes CSS (fuer Fortgeschrittene)
                 text = aussehen.set_css(root, str(body.get("css") or ""))
                 self._event({"type": "appearance"})

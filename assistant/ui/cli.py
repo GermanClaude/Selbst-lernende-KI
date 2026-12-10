@@ -747,7 +747,7 @@ class CLI:
         """Werkzeug bild_erstellen hat ein Bild gespeichert."""
         self._bild_fortschritt = ""
         print(_c(f"\n[Gespeichert: {info.get('pfad')}]", GREEN))
-        if self._bild_hinweis_faellig():
+        if not info.get("lokal") and self._bild_hinweis_faellig():   # selbst gemalt: nichts ging nach aussen
             print(_c(BILD_HINWEIS, GREY))
 
     def _on_image_progress(self, text: str) -> None:

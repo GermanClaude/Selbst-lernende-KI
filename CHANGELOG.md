@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.163.0 – 2026-12-10
+
+- **Dein eigenes Bild als Hintergrund:** Unter Design → „Hintergrundbild“ ziehst du einfach ein Foto vom PC hinein (oder klickst auf „Vom PC wählen …“). Du entscheidest, ob es hinter der ganzen App oder nur hinter dem Chat liegt, und machst es mit dem Schleier-Regler dunkler, damit der Text gut lesbar bleibt. Große Fotos werden automatisch passend verkleinert.
+- **Nova malt selbst:** Sag z. B. „Mal mir einen ruhigen Sonnenuntergang am Meer“ – Nova malt das Bild sofort selbst, ganz ohne Internet, und zeigt es im Chat. Auf Wunsch nimmt sie es direkt als Hintergrund. Alle ihre Bilder findest du auf der Design-Seite unter „Bilder von Nova“ – ein Klick, und es ist dein Hintergrund.
+- **Nova malt live in Paint:** Sag „Mal mir ein Segelboot in Paint“, und Nova öffnet Windows-Paint und malt das Bild vor deinen Augen Strich für Strich – mit Bleistift und den Paint-Farben. Vorher fragt sie kurz nach. Bewegst du währenddessen die Maus oder klickst woanders hin, hört sie sofort auf. Das fertige Bild wird gespeichert, und Paint bleibt offen, falls du weitermalen willst.
+- **Nova kann die ganze Oberfläche umgestalten:** Sie kennt jetzt jeden Teil der App (Seitenleiste, Kopfzeile, Sprechblasen, Eingabefeld, Knöpfe …) und kann ihn auf Wunsch gezielt verändern – z. B. „Mach die Sprechblasen runder“ oder „Gib der Seitenleiste einen Farbverlauf“.
+- **Kleinigkeit:** Die Design-Seite springt nach einer Änderung nicht mehr ganz nach oben.
+
 ## 1.162.0 – 2026-12-10
 
 - **Nova ist viel schneller da:** Der Startbildschirm verschwindet, sobald Nova bereit ist (statt fest 5 Sekunden), und Nova lädt beim Start nichts mehr, was sie erst später braucht.

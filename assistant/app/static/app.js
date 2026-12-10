@@ -2153,10 +2153,17 @@
         if (!r || !r.ok) { if (!still) toast((r && r.error) || 'Ging gerade nicht.', 'error'); return null; }
         return r;
       }
-      function neu() { dsMerk.eigen = Date.now(); body.replaceChildren(); renderDesign(body); }
+      function neu() {   // neu aufbauen, aber an derselben Stelle bleiben (nicht nach oben springen)
+        dsMerk.zurueck = body.scrollTop;
+        dsMerk.eigen = Date.now(); body.replaceChildren(); renderDesign(body);
+      }
       designRef = () => { if (Date.now() - dsMerk.eigen > 2500) neu(); };
+      const ziel = dsMerk.zurueck || 0;
+      dsMerk.zurueck = 0;
 
-      getJson('/api/design').then((r) => {
+      const geladen = getJson('/api/design');
+      geladen.then(() => setTimeout(() => { if (ziel) body.scrollTop = ziel; }, 0));
+      geladen.then((r) => {
         lade.remove();
         if (!r || !r.ok) { absatz(body, 'Das Design konnte nicht geladen werden.'); return; }
         const e = r.einstellungen || {};
@@ -2257,6 +2264,107 @@
           notiz(sG, 'Ist das Fenster gerade nicht aktiv, zeigt Windows statt Glas eine ruhige Vollfarbe. Fenster-Glas '
             + 'ersetzt den Hintergrund – auch den Calminium-Verlauf und ein Hintergrundbild.');
         }
+
+        // 3c) Hintergrundbild – vom PC (auch per Ziehen) oder ein Bild, das Nova erstellt/gemalt hat
+        const sB = sektion(body, 'Hintergrundbild');
+        absatz(sB, 'Dein eigenes Bild – hinter der ganzen App oder nur hinter dem Chat. Ein Update ändert es nie.');
+        const hg = r.hintergrund || null;
+        const bDatei = document.createElement('input');
+        bDatei.type = 'file'; bDatei.accept = 'image/png,image/jpeg,image/webp,image/gif'; bDatei.hidden = true;
+        sB.appendChild(bDatei);
+        const bildHoch = (f) => {
+          if (!f) return;
+          if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type || '')) { toast('Bitte ein Bild (PNG, JPG, WebP oder GIF).', 'error'); return; }
+          if (f.size > 40 * 1024 * 1024) { toast('Das Bild ist zu groß (höchstens 40 MB).', 'error'); return; }
+          const fr = new FileReader();
+          fr.onload = async () => {
+            dsMerk.eigen = Date.now();
+            const res = await post('/api/appearance/hintergrund', {
+              bild: fr.result, deckkraft: hg && typeof hg.deckkraft === 'number' ? hg.deckkraft : 0.35,
+              bereich: (hg && hg.bereich) || 'app' });
+            if (res && res.ok) { toast('Hintergrundbild gesetzt.'); neu(); }
+            else toast((res && res.error) || 'Ging gerade nicht.', 'error');
+          };
+          fr.readAsDataURL(f);
+        };
+        bDatei.addEventListener('change', () => { const f = bDatei.files && bDatei.files[0]; bDatei.value = ''; bildHoch(f); });
+        const drop = h('div', 'ds-drop' + (hg ? ' mit-bild' : ''));
+        drop.id = 'ds-hg-drop';
+        if (r.hg_vorschau) {
+          const vor = h('img', 'ds-hg-vorschau'); vor.src = r.hg_vorschau; vor.alt = 'Aktuelles Hintergrundbild';
+          drop.appendChild(vor);
+        }
+        const dText = h('div', 'ds-drop-text');
+        dText.appendChild(h('span', '', hg ? 'Anderes Bild hierher ziehen oder' : 'Bild hierher ziehen oder'));
+        knopf(dText, 'Vom PC wählen …', 'secondary', null, () => bDatei.click());
+        drop.appendChild(dText);
+        const nurDateien = (ev) => !!(ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files'));
+        drop.addEventListener('dragover', (ev) => {
+          if (!nurDateien(ev)) return;
+          ev.preventDefault(); ev.stopPropagation();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+          drop.classList.add('ueber');
+        });
+        drop.addEventListener('dragleave', () => drop.classList.remove('ueber'));
+        drop.addEventListener('drop', (ev) => {
+          if (!nurDateien(ev)) return;
+          ev.preventDefault(); ev.stopPropagation();
+          drop.classList.remove('ueber');
+          bildHoch(ev.dataTransfer.files && ev.dataTransfer.files[0]);
+        });
+        sB.appendChild(drop);
+        if (hg) {
+          sB.appendChild(h('div', 'ds-label', 'Wo soll das Bild sein?'));
+          dsChips(sB, [['app', 'Hinter der ganzen App'], ['chat', 'Nur hinter dem Chat']], hg.bereich || 'app',
+            async (w) => { await aktion({ aktion: 'hg_bereich', bereich: w }); });
+          const sZ = h('label', 'ds-regler');
+          const schleierText = (x) => 'Schleier (dunkler = Text besser lesbar): ' + Math.round(x * 100) + ' %';
+          const sT = h('span', 'einst-label', schleierText(typeof hg.deckkraft === 'number' ? hg.deckkraft : 0.35));
+          const sR = h('input', 'ds-range'); sR.type = 'range'; sR.min = '0'; sR.max = '0.9'; sR.step = '0.05';
+          sR.value = String(typeof hg.deckkraft === 'number' ? hg.deckkraft : 0.35);
+          sR.id = 'ds-hg-schleier';
+          sR.addEventListener('input', () => { sT.textContent = schleierText(Number(sR.value)); });
+          sR.addEventListener('change', async () => {
+            dsMerk.eigen = Date.now();
+            const res = await post('/api/appearance/hintergrund', { deckkraft: Number(sR.value) });
+            if (!(res && res.ok)) toast((res && res.error) || 'Ging gerade nicht.', 'error');
+          });
+          sZ.append(sT, sR);
+          sB.appendChild(sZ);
+          const wegZeile = h('div', 'ds-zeile');
+          knopf(wegZeile, 'Bild entfernen', 'secondary', null, async () => {
+            dsMerk.eigen = Date.now();
+            const res = await post('/api/appearance/hintergrund-weg', {});
+            if (res && res.ok) neu(); else toast((res && res.error) || 'Ging gerade nicht.', 'error');
+          });
+          sB.appendChild(wegZeile);
+        }
+        sB.appendChild(h('div', 'ds-label', 'Bilder von Nova'));
+        const galerie = h('div', 'ds-galerie');
+        galerie.id = 'ds-galerie';
+        sB.appendChild(galerie);
+        getJson('/api/design/bilder').then((g) => {
+          const liste = (g && g.bilder) || [];
+          if (!liste.length) {
+            galerie.appendChild(h('p', 'wz-note', 'Noch keine. Sag Nova z. B. „Mal mir einen ruhigen Sonnenuntergang '
+              + 'und nimm ihn als Hintergrund“ – sie malt selbst oder lässt ein Bild erstellen.'));
+            return;
+          }
+          for (const b of liste) {
+            const url = HL.bildUrl(b.url, TOKEN);
+            if (!url) continue;
+            const k = h('button', 'ds-gal-bild'); k.type = 'button';
+            k.title = b.name + ' – als Hintergrund nehmen';
+            const img = h('img'); img.src = url; img.alt = b.name; img.loading = 'lazy';
+            k.appendChild(img);
+            k.addEventListener('click', async () => {
+              if (await aktion({ aktion: 'hg_aus_bild', name: b.name })) { toast('Als Hintergrund gesetzt.'); neu(); }
+            });
+            galerie.appendChild(k);
+          }
+        });
+        notiz(sB, 'Nova kann dir Bilder auch selbst malen – sofort als Bild oder live in Windows-Paint, Strich für '
+          + 'Strich. Sag z. B. „Mal mir einen Leuchtturm in Paint“.');
 
         // 4) Farben – jede Grundfarbe einzeln
         const s4 = sektion(body, 'Farben');

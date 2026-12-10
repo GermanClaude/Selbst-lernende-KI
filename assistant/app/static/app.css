@@ -5031,3 +5031,16 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 :root[data-fensterglas] .msg.ai .bubble { background: color-mix(in srgb, var(--surface) 72%, transparent) !important; }
 :root[data-fensterglas] .ds-vorlage, :root[data-fensterglas] .ds-mein, :root[data-fensterglas] .ds-klappe,
 :root[data-fensterglas] .ds-chip:not(.an) { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+
+/* ---- Design-Seite: Hintergrundbild (Ziehen & Ablegen, Vorschau, Bilder von Nova) ---- */
+.ds-drop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; margin: 6px 0 4px;
+  border: 1.5px dashed var(--border-strong); border-radius: 12px; background: var(--surface-2); }
+.ds-drop.ueber { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); }
+.ds-drop-text { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text-2); }
+.ds-hg-vorschau { width: 120px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+.ds-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 6px 0 8px; }
+.ds-gal-bild { padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2);
+  cursor: pointer; aspect-ratio: 4 / 3; }
+.ds-gal-bild:hover { border-color: var(--accent); }
+.ds-gal-bild:focus-visible { outline: none; box-shadow: var(--ring); }
+.ds-gal-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
