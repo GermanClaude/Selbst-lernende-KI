@@ -2773,6 +2773,566 @@
       laden();
     }
 
+    // Lernen (assistant/lernspiele.py): Lernstapel als Spiele – Karteikarte, Multiple Choice, Eintippen, Paare finden
+    // (auf Zeit) und Blitzrunde (60 s). lnMerk liegt AUSSERHALB, damit ein Neuzeichnen Auswahl und halb getippte
+    // Eingaben behält; ein laufendes Spiel wird beim Neuzeichnen samt seinem Bereich wieder eingehängt (nicht abgebrochen).
+    let lernenRef = null;
+    let lernenSpielt = false;
+    let lnLebend = null;
+    const lnMerk = { stapel: '', thema: '', name: '', text: '' };
+    function renderLernen(body) {
+      const kopfSek = sektion(body, 'Lernen');
+      absatz(kopfSek, 'Übe deine Lernstapel als Spiel. Was du weißt, wandert eine Box weiter und kommt seltener dran; '
+        + 'was du nicht weißt, kommt bald wieder. ' + kiName() + ' baut dir Stapel zu jedem Thema.');
+      if (lernenSpielt && lnLebend) {           // Spiel läuft: nicht abbrechen, nur wieder einhängen
+        body.appendChild(lnLebend.ansicht);
+        lernenRef = lnLebend.ref;
+        return;
+      }
+      lernenRef = null; lernenSpielt = false;
+      const MODUS_ICON = { karte: 'book', auswahl: 'check', tippen: 'keyboard', paare: 'copy', blitz: 'zap' };
+      const MODUS_TEXT = {
+        karte: 'Die fälligen Karten – du sagst selbst, ob du es wusstest.',
+        auswahl: 'Vier Antworten, eine stimmt.',
+        tippen: 'Antwort eintippen – kleine Tippfehler zählen.',
+        paare: 'Fragen und Antworten zuordnen, auf Zeit.',
+        blitz: '60 Sekunden: so viele richtige wie möglich.',
+      };
+      let stand = { stapel: [], modi: [] };
+      let uhr = 0;
+      let spielGen = 0;
+      let tastenFn = null;
+      const stopUhr = () => { if (uhr) { clearInterval(uhr); uhr = 0; } };
+      const ansicht = h('div', 'ln-ansicht'); body.appendChild(ansicht);
+      ansicht.addEventListener('keydown', (e) => {
+        if (tastenFn && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) tastenFn(e);
+      });
+      const zahl = (x) => String(x).replace('.', ',');
+      const datum = (iso) => { const t = String(iso || '').split('-'); return t.length === 3 ? t[2] + '.' + t[1] + '.' + t[0] : String(iso || ''); };
+      const fehlerToast = (r) => toast((r && r.error) || 'Das ging nicht.', 'error');
+
+      function zeigeAuswahl() {
+        stopUhr(); lernenSpielt = false; tastenFn = null; spielGen += 1;
+        ansicht.replaceChildren();
+        const stSek = sektion(ansicht, 'Deine Stapel');
+        const liste = h('div', 'ln-stapel'); stSek.appendChild(liste);
+        if (!stand.stapel.length) {
+          stSek.appendChild(h('p', 'wz-note', 'Noch keine Stapel – lass dir unten einen erstellen oder lege selbst einen an.'));
+        }
+        if (lnMerk.stapel && !stand.stapel.some((s) => s.id === lnMerk.stapel)) lnMerk.stapel = '';
+        if (!lnMerk.stapel && stand.stapel.length) lnMerk.stapel = stand.stapel[0].id;
+        for (const s of stand.stapel) {
+          const an = s.id === lnMerk.stapel;
+          const b = h('button', 'ln-st' + (an ? ' an' : '')); b.type = 'button';
+          b.setAttribute('aria-pressed', String(an));
+          b.appendChild(h('strong', null, s.name));
+          b.appendChild(h('span', 'ln-st-info', s.gesamt + ' Karten · ' + (s.faellig ? s.faellig + ' fällig' : 'nichts fällig')
+            + ' · ' + s.gelernt + ' gelernt'));
+          b.addEventListener('click', () => { lnMerk.stapel = s.id; zeigeAuswahl(); });
+          liste.appendChild(b);
+        }
+        const aktuell = stand.stapel.find((s) => s.id === lnMerk.stapel);
+        if (aktuell) {
+          const spSek = sektion(ansicht, 'Spielen: ' + aktuell.name);
+          const grid = h('div', 'ln-modi'); spSek.appendChild(grid);
+          for (const m of stand.modi) {
+            const b = h('button', 'ln-modus'); b.type = 'button';
+            b.appendChild(icon(MODUS_ICON[m.id] || 'play'));
+            const t = h('span', 'ln-modus-t');
+            t.appendChild(h('strong', null, m.name)); t.appendChild(h('span', null, MODUS_TEXT[m.id] || ''));
+            b.appendChild(t);
+            if (m.id === 'karte' && aktuell.faellig) b.appendChild(h('span', 'ln-badge', String(aktuell.faellig)));
+            b.addEventListener('click', () => starten(aktuell.id, m.id, false));
+            grid.appendChild(b);
+          }
+          const unten = h('div', 'ab-knoepfe'); spSek.appendChild(unten);
+          const loesch = knopf(unten, 'Stapel löschen', 'secondary danger', 'trash', async () => {
+            const ja = await confirmDialog({
+              icon: 'trash', title: 'Stapel löschen?',
+              body: '„' + aktuell.name + '“ mit ' + aktuell.gesamt + ' Karten und deinem Lernstand wird gelöscht – '
+                + 'das lässt sich nicht rückgängig machen.',
+              ok: 'Löschen', cancel: 'Behalten', cls: 'risk-dangerous',
+            });
+            if (!ja) return;
+            loesch.disabled = true;
+            const r = await post('/api/lernen', { aktion: 'loeschen', stapel: aktuell.id, bestaetigt: true });
+            if (!r || !r.ok) { if (loesch.isConnected) loesch.disabled = false; fehlerToast(r); return; }
+            toast('Stapel gelöscht.', 'ok');
+            lnMerk.stapel = '';
+            if (r.zustand) { stand = r.zustand; zeigeAuswahl(); }
+          });
+        }
+        const novaSek = sektion(ansicht, 'Neuer Stapel von ' + kiName());
+        const novaZeile = h('div', 'ln-zeile'); novaSek.appendChild(novaZeile);
+        const thema = h('input', 'input'); thema.type = 'text'; thema.maxLength = 200; thema.value = lnMerk.thema;
+        thema.placeholder = 'Thema, z. B. Englisch: unregelmäßige Verben';
+        thema.setAttribute('aria-label', 'Thema für den neuen Stapel');
+        thema.addEventListener('input', () => { lnMerk.thema = thema.value; });
+        novaZeile.appendChild(thema);
+        const machen = () => {
+          const t = thema.value.trim();
+          if (!t) { thema.focus(); return; }
+          lnMerk.thema = ''; thema.value = '';
+          send('Erstelle mir mit dem Lernkarten-Werkzeug einen Lernstapel zum Thema „' + t + '“ – etwa 15 Karten, '
+            + 'kurze Antworten (ein Wort bis ein Satz).');
+          toast(kiName() + ' baut den Stapel im Chat – er erscheint gleich hier.', 'ok');
+        };
+        thema.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); machen(); } });
+        knopf(novaZeile, 'Erstellen lassen', 'primary', 'sparkles', machen);
+
+        const selbstSek = sektion(ansicht, 'Eigenen Stapel anlegen');
+        absatz(selbstSek, 'Eine Karte je Zeile: Frage | Antwort (Tab, = oder :: gehen auch). Mehrere richtige Antworten mit ; trennen.');
+        const name = h('input', 'input ln-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Name des Stapels';
+        name.setAttribute('aria-label', 'Name des Stapels');
+        name.value = lnMerk.name; name.addEventListener('input', () => { lnMerk.name = name.value; });
+        selbstSek.appendChild(name);
+        const text = h('textarea', 'input ln-text'); text.rows = 6; text.maxLength = 200000;
+        text.placeholder = 'Hauptstadt von Frankreich | Paris\nthe dog | der Hund\n7 × 8 | 56';
+        text.setAttribute('aria-label', 'Karten, eine je Zeile');
+        text.value = lnMerk.text; text.addEventListener('input', () => { lnMerk.text = text.value; });
+        selbstSek.appendChild(text);
+        const anlZeile = h('div', 'ab-knoepfe'); selbstSek.appendChild(anlZeile);
+        const anl = knopf(anlZeile, 'Anlegen', 'secondary', 'plus', async () => {
+          if (!name.value.trim()) { name.focus(); toast('Gib dem Stapel einen Namen.', 'error'); return; }
+          anl.disabled = true;
+          const r = await post('/api/lernen', { aktion: 'anlegen', name: name.value.trim(), text: text.value });
+          if (anl.isConnected) anl.disabled = false;
+          if (!r || !r.ok) { fehlerToast(r); return; }
+          const rest = (r.nicht_erkannt || []).length;
+          toast(r.karten_gesamt + ' Karten in „' + r.name + '“' + (r.neu < r.karten_gesamt ? ' (' + r.neu + ' neu)' : '')
+            + (rest ? ' – ' + rest + ' Zeile(n) nicht erkannt' : '') + '.', 'ok');
+          lnMerk.name = ''; lnMerk.text = ''; lnMerk.stapel = r.id;
+          if (r.zustand) { stand = r.zustand; zeigeAuswahl(); }
+        });
+      }
+
+      async function starten(stapel, modus, alle) {
+        const r = await post('/api/lernen', { aktion: 'runde', stapel, modus, alle: !!alle });
+        if (!r || !r.ok) { fehlerToast(r); return; }
+        if (r.nichts_faellig) { nichtsFaellig(r); return; }
+        spiel(r);
+      }
+      function nichtsFaellig(r) {
+        stopUhr(); tastenFn = null;
+        ansicht.replaceChildren();
+        const sek = sektion(ansicht, r.stapel.name);
+        absatz(sek, 'Gerade ist hier nichts fällig – die nächste Karte ist am ' + datum(r.naechste_faellig) + ' dran. '
+          + 'Üben geht trotzdem: dann zählen nur deine Fehler (die Karte kommt bald wieder), nicht die Treffer.');
+        const z = h('div', 'ab-knoepfe'); sek.appendChild(z);
+        knopf(z, 'Trotzdem alle üben', 'primary', 'play', () => starten(r.stapel.id, 'karte', true)).focus();
+        knopf(z, 'Zurück', 'secondary', 'chevronLeft', zeigeAuswahl);
+      }
+
+      function spiel(r) {
+        stopUhr(); tastenFn = null;
+        lernenSpielt = true;
+        const gen = ++spielGen;
+        ansicht.replaceChildren();
+        const sek = sektion(ansicht, null);
+        const kopf = h('div', 'ln-kopf'); sek.appendChild(kopf);
+        kopf.appendChild(h('strong', 'ln-titel', r.stapel.name + ' · ' + r.name));
+        const anzeige = h('span', 'ln-anzeige'); kopf.appendChild(anzeige);
+        knopf(kopf, 'Beenden', 'secondary', 'x', () => ende(true));
+        const buehne = h('div', 'ln-buehne'); sek.appendChild(buehne);
+        const live = h('div', 'sr-only'); live.setAttribute('aria-live', 'polite'); sek.appendChild(live);
+        const st = { punkte: 0, serie: 0, beste: 0, richtig: 0, falsch: 0, i: 0, fertig: false, fehler: [],
+          start: performance.now(), schluss: performance.now() + 60000 };
+        const laufZeit = () => (performance.now() - st.start) / 1000;
+        const restZeit = () => (st.schluss - performance.now()) / 1000;
+        const aktiv = () => gen === spielGen && !st.fertig;
+
+        function zeig() {
+          const teile = [];
+          if (r.modus === 'blitz') teile.push('noch ' + Math.max(0, Math.ceil(restZeit())) + ' s');
+          else if (r.modus === 'paare') teile.push(zahl(laufZeit().toFixed(1)) + ' s');
+          else teile.push(Math.min(st.i + 1, r.items.length) + ' / ' + r.items.length);
+          teile.push(st.punkte + (st.punkte === 1 ? ' Punkt' : ' Punkte'));
+          if (st.serie > 1) teile.push('Serie ' + st.serie);
+          anzeige.textContent = teile.join(' · ');
+        }
+        function werte(it, ok) {
+          if (ok) {
+            st.richtig += 1; st.serie += 1; st.beste = Math.max(st.beste, st.serie);
+            st.punkte += r.modus === 'blitz' ? 1 + Math.min(4, Math.floor(st.serie / 5)) : 1;   // Blitz: Serien-Bonus
+          } else {
+            st.falsch += 1; st.serie = 0; st.fehler.push(it);
+          }
+          zeig();
+          if (r.bucht) post('/api/lernen', { aktion: 'werten', stapel: r.stapel.id, nr: it.nr, richtig: ok });
+        }
+        function weiter() {
+          if (!aktiv()) return;
+          st.i += 1;
+          if (st.i >= r.items.length) { ende(false); return; }
+          zeig(); naechste();
+        }
+        function naechste() {
+          if (r.modus === 'karte') karte();
+          else if (r.modus === 'tippen') tippen();
+          else mc();
+        }
+
+        function karte() {
+          const it = r.items[st.i];
+          buehne.replaceChildren();
+          const k = h('div', 'ln-karte'); buehne.appendChild(k);
+          k.appendChild(h('div', 'ln-frage', it.frage));
+          k.appendChild(h('div', 'ln-box', 'Box ' + it.box));
+          const z = h('div', 'ab-knoepfe ln-mitte'); buehne.appendChild(z);
+          tastenFn = null;
+          const zeigen = knopf(z, 'Antwort zeigen', 'primary', 'eye', () => {
+            k.appendChild(h('div', 'ln-antwort', it.antwort));
+            live.textContent = 'Antwort: ' + it.antwort;
+            z.replaceChildren();
+            const ja = knopf(z, 'Gewusst', 'primary', 'check', () => { werte(it, true); weiter(); });
+            knopf(z, 'Nicht gewusst', 'secondary', 'x', () => { werte(it, false); weiter(); });
+            ja.focus();
+          });
+          zeigen.focus();
+        }
+
+        function mc() {
+          const it = r.items[st.i];
+          buehne.replaceChildren();
+          buehne.appendChild(h('div', 'ln-frage', it.frage));
+          const opt = h('div', 'ln-optionen'); buehne.appendChild(opt);
+          let gewaehlt = false;
+          const knoepfe = it.optionen.map((o, idx) => {
+            const b = h('button', 'ln-opt'); b.type = 'button';
+            b.appendChild(h('span', 'ln-taste', String(idx + 1)));
+            b.appendChild(h('span', null, o));
+            b.addEventListener('click', () => waehlen(idx));
+            opt.appendChild(b);
+            return b;
+          });
+          function waehlen(idx) {
+            if (gewaehlt || !aktiv()) return;
+            gewaehlt = true;
+            const ok = idx === it.richtig_index;
+            knoepfe.forEach((b, j) => {
+              b.disabled = true;
+              if (j === it.richtig_index) b.classList.add('richtig'); else if (j === idx) b.classList.add('falsch');
+            });
+            live.textContent = ok ? 'Richtig.' : 'Falsch – richtig ist: ' + it.antwort;
+            werte(it, ok);
+            if (r.modus === 'blitz') { setTimeout(weiter, ok ? 300 : 800); return; }
+            if (ok) { setTimeout(weiter, 900); return; }
+            const z = h('div', 'ab-knoepfe ln-mitte'); buehne.appendChild(z);
+            knopf(z, 'Weiter', 'primary', 'chevronRight', weiter).focus();
+          }
+          tastenFn = (e) => {
+            const n = parseInt(e.key, 10);
+            if (n >= 1 && n <= knoepfe.length) { e.preventDefault(); waehlen(n - 1); }
+          };
+          if (knoepfe[0]) knoepfe[0].focus();
+        }
+
+        function tippen() {
+          const it = r.items[st.i];
+          buehne.replaceChildren();
+          buehne.appendChild(h('div', 'ln-frage', it.frage));
+          const z = h('div', 'ln-zeile'); buehne.appendChild(z);
+          const feld = h('input', 'input'); feld.type = 'text'; feld.maxLength = 500; feld.placeholder = 'Deine Antwort';
+          feld.autocomplete = 'off'; feld.spellcheck = false; feld.setAttribute('aria-label', 'Deine Antwort');
+          z.appendChild(feld);
+          const erg = h('div', 'ln-erg'); erg.setAttribute('aria-live', 'polite'); buehne.appendChild(erg);
+          let geprueft = false;
+          tastenFn = null;
+          const pruef = knopf(z, 'Prüfen', 'primary', 'check', async () => {
+            if (geprueft) { weiter(); return; }
+            if (!feld.value.trim()) { feld.focus(); return; }
+            pruef.disabled = true;
+            const p = await post('/api/lernen', { aktion: 'pruefen', eingabe: feld.value, antwort: it.antwort });
+            if (!aktiv()) return;
+            pruef.disabled = false;
+            if (!p || !p.ok) { fehlerToast(p); return; }
+            geprueft = true; feld.readOnly = true;
+            erg.className = 'ln-erg ' + (p.richtig ? 'richtig' : 'falsch');
+            erg.textContent = p.richtig ? (p.fast ? '✓ ' + p.hinweis : '✓ Richtig!') : '✗ Richtig wäre: ' + it.antwort;
+            werte(it, !!p.richtig);
+            pruef.lastChild.textContent = 'Weiter';
+            pruef.focus();
+          });
+          feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruef.click(); } });
+          feld.focus();
+        }
+
+        function paare() {
+          buehne.replaceChildren();
+          buehne.appendChild(h('p', 'wz-note', 'Klick eine Frage und dann die passende Antwort.'));
+          const feld = h('div', 'ln-paare'); buehne.appendChild(feld);
+          const links = h('div', 'ln-spalte'); const rechts = h('div', 'ln-spalte');
+          feld.appendChild(links); feld.appendChild(rechts);
+          let wahl = null; let offen = r.paare;
+          const mach = (spalte, e, seite) => {
+            const b = h('button', 'ln-p', e.text); b.type = 'button';
+            b.addEventListener('click', () => klick(b, e.nr, seite));
+            spalte.appendChild(b);
+          };
+          r.fragen.forEach((e) => mach(links, e, 'f'));
+          r.antworten.forEach((e) => mach(rechts, e, 'a'));
+          function klick(b, nr, seite) {
+            if (!aktiv() || b.disabled) return;
+            if (!wahl || wahl.seite === seite) {
+              if (wahl) wahl.b.classList.remove('gewaehlt');
+              wahl = { b, nr, seite }; b.classList.add('gewaehlt');
+              return;
+            }
+            const a = wahl; wahl = null; a.b.classList.remove('gewaehlt');
+            if (a.nr === nr) {
+              [a.b, b].forEach((x) => { x.disabled = true; x.classList.add('richtig'); });
+              st.richtig += 1; st.serie += 1; st.beste = Math.max(st.beste, st.serie); st.punkte += 1;
+              offen -= 1; zeig();
+              live.textContent = 'Passt.';
+              if (!offen) ende(false);
+            } else {
+              st.falsch += 1; st.serie = 0; zeig();
+              live.textContent = 'Passt nicht.';
+              [a.b, b].forEach((x) => { x.classList.add('falsch'); setTimeout(() => x.classList.remove('falsch'), 600); });
+            }
+          }
+          const erster = links.querySelector('button'); if (erster) erster.focus();
+        }
+
+        async function ende(abgebrochen) {
+          if (!aktiv()) return;
+          st.fertig = true; stopUhr(); tastenFn = null; lernenSpielt = false;
+          if (abgebrochen && !st.richtig && !st.falsch) { laden(); return; }
+          buehne.replaceChildren();
+          const box = h('div', 'ln-ende'); buehne.appendChild(box);
+          const gesamt = st.richtig + st.falsch;
+          let haupt;
+          if (r.modus === 'paare') {
+            haupt = abgebrochen ? st.richtig + ' von ' + r.paare + ' Paaren gefunden'
+              : 'Alle ' + r.paare + ' Paare in ' + zahl(laufZeit().toFixed(1)) + ' s'
+                + (st.falsch ? ' (' + st.falsch + ' Fehlgriff' + (st.falsch === 1 ? '' : 'e') + ')' : ' – ohne Fehlgriff!');
+          } else if (r.modus === 'blitz') {
+            haupt = st.punkte + ' Punkte – ' + st.richtig + ' von ' + gesamt + ' richtig';
+          } else {
+            haupt = st.richtig + ' von ' + gesamt + ' richtig';
+          }
+          box.appendChild(h('div', 'ln-ende-haupt', haupt));
+          live.textContent = haupt;
+          if (st.beste > 2) box.appendChild(h('div', 'ab-klein', 'Längste Serie: ' + st.beste));
+          const rekord = h('div', 'ln-rekord'); box.appendChild(rekord);
+          if (r.bucht && st.fehler.length) {
+            box.appendChild(h('div', 'ab-klein', 'Diese Karten kommen bald wieder:'));
+            const ul = h('ul', 'ln-fehler');
+            for (const f of st.fehler.slice(0, 12)) {
+              const li = h('li'); li.appendChild(h('strong', null, f.frage));
+              li.appendChild(document.createTextNode(' – ' + f.antwort)); ul.appendChild(li);
+            }
+            box.appendChild(ul);
+          }
+          const z = h('div', 'ab-knoepfe ln-mitte'); box.appendChild(z);
+          knopf(z, 'Nochmal', 'primary', 'refresh', () => starten(r.stapel.id, r.modus, false)).focus();
+          knopf(z, 'Zurück zu den Stapeln', 'secondary', 'chevronLeft', () => laden());
+          if (!abgebrochen && (r.modus === 'paare' || r.modus === 'blitz')) {
+            const wert = r.modus === 'paare' ? Math.round(laufZeit() * 10) / 10 : st.punkte;
+            const einheit = r.modus === 'paare' ? ' s' : ' Punkte';
+            const b = await post('/api/lernen', { aktion: 'bestwert', stapel: r.stapel.id, modus: r.modus, wert });
+            if (b && b.ok) {
+              rekord.className = 'ln-rekord' + (b.neu && b.vorher != null ? ' neu' : '');
+              rekord.textContent = b.neu ? (b.vorher == null ? 'Erster Bestwert für diesen Stapel.'
+                : 'Neuer Bestwert! Vorher: ' + zahl(b.vorher) + einheit) : 'Dein Bestwert: ' + zahl(b.best) + einheit;
+            }
+          }
+        }
+
+        zeig();
+        if (r.modus === 'paare') {
+          paare();
+          uhr = setInterval(() => { if (aktiv()) zeig(); }, 200);
+        } else {
+          if (r.modus === 'blitz') {
+            uhr = setInterval(() => { if (!aktiv()) return; zeig(); if (restZeit() <= 0) ende(false); }, 200);
+          }
+          naechste();
+        }
+      }
+
+      async function laden() {
+        const r = await getJson('/api/lernen');
+        if (lernenSpielt) return;                  // inzwischen ein Spiel gestartet
+        if (!r || !r.ok) { ansicht.replaceChildren(h('p', 'wz-note', 'Konnte die Lernstapel nicht laden.')); return; }
+        stand = r; zeigeAuswahl();
+      }
+      const ref = () => { if (!lernenSpielt) laden(); };
+      lernenRef = ref;
+      lnLebend = { ansicht, ref };
+      ansicht.appendChild(h('p', 'wz-note', 'Lade …'));
+      laden();
+    }
+
+    // Gerätemanager (assistant/optimierung.py): Zustand + Optimierungen, die NUR ein Klick hier auslöst. Autostart
+    // aus/an und Energieplan sind umkehrbar (Verlauf), alte TEMP-Dateien löschen nicht (eigene Rückfrage).
+    let geraeteRef = null;
+    function renderGeraete(body) {
+      geraeteRef = null;
+      const EINORD = { verzichtbar: 'meist verzichtbar', wichtig: 'besser anlassen', unbekannt: 'unbekannt' };
+      const PLAN_ART = { leistung: 'schnell, braucht mehr Strom', sparen: 'spart Strom, etwas langsamer',
+        ausbalanciert: 'Windows-Standard', eigen: 'eigener Plan' };
+      const kopfSek = sektion(body, 'Gerätemanager');
+      absatz(kopfSek, 'Wie es deinem PC geht – und was ihn schneller oder sparsamer macht. ' + kiName() + ' ändert hier nur '
+        + 'etwas, wenn du klickst. Autostart und Energieplan lassen sich unten im Verlauf rückgängig machen.');
+      const stand = h('div', 'gm-stand'); kopfSek.appendChild(stand);
+      stand.textContent = 'Lade …';
+      const vorSek = sektion(body, 'Vorschläge');
+      const vorBox = h('div', 'gm-liste'); vorSek.appendChild(vorBox);
+      const autoSek = sektion(body, 'Autostart');
+      absatz(autoSek, 'Programme, die mit Windows starten. Ausschalten wirkt wie im Task-Manager: das Programm bleibt '
+        + 'installiert und lässt sich weiter öffnen – es startet nur nicht mehr von selbst.');
+      const autoBox = h('div', 'gm-liste'); autoSek.appendChild(autoBox);
+      const energieSek = sektion(body, 'Energieplan');
+      const energieBox = h('div', 'gm-plaene'); energieSek.appendChild(energieBox);
+      const tempSek = sektion(body, 'Temporäre Dateien');
+      absatz(tempSek, 'Alte Reste im TEMP-Ordner (älter als 7 Tage). Was gerade benutzt wird, bleibt liegen. '
+        + 'Löschen lässt sich nicht rückgängig machen.');
+      const tempInfo = h('div', 'ab-klein'); tempSek.appendChild(tempInfo);
+      const tempZeile = h('div', 'ab-knoepfe'); tempSek.appendChild(tempZeile);
+      const tempPruef = knopf(tempZeile, 'Prüfen', 'secondary', 'search', async () => {
+        tempPruef.disabled = true; tempInfo.textContent = 'Zähle …';
+        const r = await post('/api/geraete', { aktion: 'temp_pruefen' });
+        if (tempPruef.isConnected) tempPruef.disabled = false;
+        if (!r || !r.ok) { tempInfo.textContent = (r && r.error) || 'Das ging nicht.'; return; }
+        fuellen(r);
+      });
+      const tempLoesch = knopf(tempZeile, 'Löschen …', 'secondary danger', 'trash', () => tempAufraeumen(tempLoesch));
+      tempLoesch.hidden = true;
+      const verlaufSek = sektion(body, 'Verlauf');
+      const verlaufBox = h('div', 'gm-liste'); verlaufSek.appendChild(verlaufBox);
+      let letzteTemp = null;
+
+      const groesse = (b) => {
+        const mb = (Number(b) || 0) / 1048576;
+        return mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.round(mb) + ' MB';
+      };
+      const zeit = (s) => new Date((Number(s) || 0) * 1000).toLocaleString('de-DE',
+        { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      async function tu(btn, payload) {
+        if (btn) btn.disabled = true;
+        const r = await post('/api/geraete', payload);
+        if (btn && btn.isConnected) btn.disabled = false;
+        if (!r || r.ok === false) { toast((r && r.error) || 'Das ging nicht.', 'error'); return r; }
+        if (r.text) toast((payload.aktion === 'rueckgaengig' ? 'Rückgängig gemacht: ' : '') + r.text, 'ok');
+        if (r.zustand) fuellen(r.zustand);
+        return r;
+      }
+      async function tempAufraeumen(btn) {
+        const t = letzteTemp;
+        const ja = await confirmDialog({
+          icon: 'trash', title: 'Temporäre Dateien löschen?',
+          body: (t ? t.anzahl + ' Dateien (' + groesse(t.bytes) + ')' : 'Alte Dateien') + ' im TEMP-Ordner, älter als 7 Tage, '
+            + 'werden endgültig gelöscht – das lässt sich nicht rückgängig machen.',
+          ok: 'Löschen', cancel: 'Abbrechen', cls: 'risk-dangerous',
+        });
+        if (!ja) return;
+        const r = await tu(btn, { aktion: 'temp_aufraeumen', bestaetigt: true });
+        if (r && r.ok && r.belegt) toast(r.belegt + ' Dateien waren gerade in Benutzung und bleiben liegen.', 'info');
+      }
+      function fuellen(r) {
+        stand.replaceChildren();
+        const u = r.urteil || {}; const m = r.messung || {};
+        const pille = h('div', 'wz-status gm-' + (u.stufe || 'gut'));
+        pille.appendChild(h('span', 'dot'));
+        pille.appendChild(document.createTextNode(u.stufe === 'kritisch' ? 'Kritisch' : u.stufe === 'achtung' ? 'Achtung' : 'Alles gut'));
+        stand.appendChild(pille);
+        const werte = [];
+        if (m.cpu != null) werte.push('Prozessor ' + Math.round(m.cpu) + ' %');
+        if (m.ram != null) werte.push('Arbeitsspeicher ' + Math.round(m.ram) + ' %');
+        if (m.akku != null) werte.push('Akku ' + Math.round(m.akku) + ' %' + (m.am_netz ? ' (am Netz)' : ''));
+        if (m.laufzeit_h != null) werte.push('an seit ' + Math.round(m.laufzeit_h) + ' h');
+        stand.appendChild(h('span', 'ab-zahl', werte.join(' · ')));
+        if (u.text) stand.appendChild(h('p', 'wz-p gm-urteil', u.text));
+
+        vorBox.replaceChildren();
+        const vor = r.vorschlaege || [];
+        if (!vor.length) vorBox.appendChild(h('div', 'ab-klein', 'Gerade nichts Dringendes.'));
+        for (const v of vor) {
+          const z = h('div', 'gm-zeile');
+          const t = h('div', 'gm-text'); t.appendChild(h('strong', null, v.titel)); t.appendChild(h('span', 'ab-klein', v.grund));
+          z.appendChild(t);
+          const k = knopf(z, v.art === 'temp' ? 'Löschen …' : 'Anwenden', 'secondary', v.art === 'temp' ? 'trash' : 'check', () => {
+            if (v.art === 'autostart') tu(k, { aktion: 'autostart', id: v.id, an: false });
+            else if (v.art === 'energieplan') tu(k, { aktion: 'energieplan', guid: v.guid });
+            else tempAufraeumen(k);
+          });
+          vorBox.appendChild(z);
+        }
+
+        autoBox.replaceChildren();
+        const rang = { verzichtbar: 0, unbekannt: 1, wichtig: 2 };
+        const autos = (r.autostarts || []).slice().sort((x, y) => ((rang[x.einordnung] || 0) - (rang[y.einordnung] || 0))
+          || String(x.name).localeCompare(String(y.name), 'de'));
+        if (!autos.length) autoBox.appendChild(h('div', 'ab-klein', 'Keine Autostart-Einträge gefunden.'));
+        for (const a of autos) {
+          const z = h('div', 'gm-zeile' + (a.an ? '' : ' aus'));
+          const t = h('div', 'gm-text');
+          const kopf = h('div', 'gm-name'); kopf.appendChild(h('strong', null, a.name));
+          kopf.appendChild(h('span', 'gm-tag gm-' + a.einordnung, EINORD[a.einordnung] || a.einordnung));
+          if (!a.an) kopf.appendChild(h('span', 'gm-tag', 'aus'));
+          t.appendChild(kopf);
+          t.appendChild(h('span', 'ab-klein', a.grund + (a.alle_benutzer ? ' Gilt für alle Benutzer – braucht Administratorrechte.' : '')));
+          if (a.befehl) { const bef = h('span', 'gm-befehl', a.befehl); bef.title = a.befehl; t.appendChild(bef); }
+          z.appendChild(t);
+          const k = knopf(z, a.an ? 'Ausschalten' : 'Einschalten', 'secondary', a.an ? 'power' : 'play', async () => {
+            if (a.an && a.einordnung === 'wichtig') {
+              const ja = await confirmDialog({
+                icon: 'alert', title: '„' + a.name + '“ wirklich ausschalten?',
+                body: 'Das sieht nach Sicherheit, Treiber oder Synchronisation aus – ohne Autostart fehlt es nach dem nächsten '
+                  + 'Neustart vielleicht. Im Verlauf kannst du es wieder einschalten.',
+                ok: 'Trotzdem ausschalten', cancel: 'Anlassen', cls: 'risk-moderate',
+              });
+              if (!ja) return;
+            }
+            tu(k, { aktion: 'autostart', id: a.id, an: !a.an });
+          });
+          autoBox.appendChild(z);
+        }
+
+        energieBox.replaceChildren();
+        const e = r.energie || {}; const plaene = e.plaene || [];
+        if (!plaene.length) energieBox.appendChild(h('div', 'ab-klein', 'Die Energiepläne lassen sich hier nicht lesen.'));
+        for (const p of plaene) {
+          const an = p.guid === e.aktiv;
+          const b = h('button', 'gm-plan' + (an ? ' an' : '')); b.type = 'button';
+          b.setAttribute('aria-pressed', String(an));
+          b.appendChild(h('strong', null, p.name));
+          b.appendChild(h('span', 'ab-klein', (an ? 'aktiv · ' : '') + (PLAN_ART[p.art] || '')));
+          b.addEventListener('click', () => { if (!an) tu(b, { aktion: 'energieplan', guid: p.guid }); });
+          energieBox.appendChild(b);
+        }
+
+        if (r.temp) {
+          letzteTemp = r.temp.ok ? r.temp : null;
+          tempInfo.textContent = !r.temp.ok ? (r.temp.error || '')
+            : r.temp.anzahl ? r.temp.anzahl + ' alte Dateien, zusammen ' + groesse(r.temp.bytes) + '.' : 'Nichts Altes zum Aufräumen.';
+          tempLoesch.hidden = !(r.temp.ok && r.temp.anzahl);
+        }
+
+        verlaufBox.replaceChildren();
+        const ver = r.verlauf || [];
+        if (!ver.length) verlaufBox.appendChild(h('div', 'ab-klein', 'Noch nichts geändert.'));
+        for (const v of ver) {
+          const z = h('div', 'gm-zeile');
+          const t = h('div', 'gm-text'); t.appendChild(h('span', null, v.text));
+          t.appendChild(h('span', 'ab-klein', zeit(v.zeit) + (v.rueckgaengig ? ' · rückgängig gemacht' : v.umkehrbar ? '' : ' · nicht umkehrbar')));
+          z.appendChild(t);
+          if (v.umkehrbar && !v.rueckgaengig) {
+            const k = knopf(z, 'Rückgängig', 'secondary', 'history', () => tu(k, { aktion: 'rueckgaengig', id: v.id }));
+          }
+          verlaufBox.appendChild(z);
+        }
+      }
+      async function laden() {
+        const r = await getJson('/api/geraete');
+        if (!r || !r.ok) { stand.textContent = 'Konnte den Stand nicht laden.'; return; }
+        fuellen(r);
+      }
+      geraeteRef = laden;
+      laden();
+    }
+
     // Webcrawler (assistant/crawler_reiter.py): Crawl per Klick starten und LIVE mitschauen – auch, wenn Nova im Chat
     // crawlt. Die aktuelle Adresse "tippt" sich ein (Geister-Tippen). wcMerk liegt AUSSERHALB, damit ein Neuzeichnen
     // (neuer App-Stand) die Eingaben behält.
@@ -3885,6 +4445,8 @@
       virenscan: { icon: 'bug', titel: 'Virenscanner', sub: 'Live prüfen – mit Empfehlung und Quarantäne', render: renderVirenscan },
       webcrawler: { icon: 'globe', titel: 'Webcrawler', sub: 'Webseiten durchsuchen – live mitschauen', render: renderWebcrawler },
       adblocker: { icon: 'shield', titel: 'Adblocker', sub: 'Werbung & Tracker PC-weit blocken', render: renderAdblocker },
+      lernen: { icon: 'cap', titel: 'Lernen', sub: 'Lernstapel als Spiele üben', render: renderLernen },
+      geraete: { icon: 'activity', titel: 'Gerätemanager', sub: 'PC-Zustand & Optimierungen per Klick – umkehrbar', render: renderGeraete },
       entwicklerteam: { icon: 'code', titel: 'Entwickler-Team', sub: 'Experten-Rollen planen, bauen und prüfen gemeinsam', render: renderEntwicklerteam },
       dauer: { icon: 'refresh', titel: 'Dauer-Aktiv', sub: 'Nova bleibt dran und reagiert sofort', render: renderDauer },
       automaton: { icon: 'cpu', titel: 'Automaton-Modus', sub: 'Ein Wirtschafts-Gedankenspiel – reine Simulation', render: renderAutomaton },
@@ -3927,6 +4489,8 @@
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
     function virenscanLive(ev) { if (aktiv === 'virenscan' && virenscanRef) virenscanRef(ev); }
     function adblockerLive() { if (aktiv === 'adblocker' && adblockerRef) adblockerRef(); }
+    function lernenLive() { if (aktiv === 'lernen' && lernenRef) lernenRef(); }
+    function geraeteLive() { if (aktiv === 'geraete' && geraeteRef) geraeteRef(); }
     function webcrawlerLive(ev) {   // offener Reiter: live nachführen; sonst nur den Knopf in der Seitenleiste markieren
       const b = document.querySelector('[data-werkzeug="webcrawler"]');
       if (b && ev && (ev.typ === 'start' || ev.typ === 'ende')) b.classList.toggle('wc-aktiv', ev.typ === 'start');
@@ -3937,7 +4501,7 @@
       return false;
     }
     return { open, close, toggle, applyState, offen: () => !!aktiv, werkstattLive, waechterLive, virenscanLive, entwicklerteamLive,
-      webcrawlerLive, adblockerLive };
+      webcrawlerLive, adblockerLive, lernenLive, geraeteLive };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-scrim').addEventListener('click', () => Werkzeug.close());
@@ -5860,6 +6424,8 @@
     agent_beauftragen: ['bot', 'Agent beauftragen'],
     abwesenheit: ['moon', 'AFK-Modus'],
     bild_erstellen: ['image', 'Erstelle ein Bild …'],
+    pc_optimieren: ['activity', 'PC optimieren'],
+    lernkarten: ['cap', 'Lernkarten'],
   };
   function toolInfo(name) {
     const n = String(name || 'werkzeug');
@@ -13823,6 +14389,12 @@
         break;
       case 'adblocker': // Adblocker an/aus/Liste geändert (Reiter oder Nova im Chat) -> offenen Reiter neu laden
         Werkzeug.adblockerLive();
+        break;
+      case 'lernen': // Lernstapel angelegt/gelöscht/gewertet (Reiter oder Nova im Chat) -> offenen Reiter neu laden
+        Werkzeug.lernenLive();
+        break;
+      case 'geraete': // Optimierung angewendet/rückgängig -> offenen Gerätemanager neu laden
+        Werkzeug.geraeteLive();
         break;
       case 'entwicklerteam': // Entwickler-Team: Fortschritt live; fertig bei geschlossenem Reiter -> kurzer Hinweis
         if (!Werkzeug.entwicklerteamLive(ev) && ev.ende) {

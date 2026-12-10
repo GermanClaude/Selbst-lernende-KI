@@ -11,6 +11,16 @@ from typing import Any
 from .base import Tool, ToolContext
 
 
+def _geaendert(ctx: ToolContext) -> None:
+    """Dem Lernen-Reiter Bescheid geben (laedt dann neu) - ohne App passiert nichts."""
+    melden = (ctx.extra or {}).get("lernen_geaendert")
+    if callable(melden):
+        try:
+            melden()
+        except Exception:  # noqa: BLE001 - die Anzeige darf das Werkzeug nie stoeren
+            pass
+
+
 class LernkartenTool(Tool):
     name = "lernkarten"
     description = (
@@ -19,7 +29,9 @@ class LernkartenTool(Tool):
         "'abfragen' (naechste faellige Karte eines 'stapel' - stell dem Menschen die Frage, zeig die Antwort "
         "erst danach), 'antwort' (verbuchen: 'stapel', 'nr', 'richtig' true/false - plant die Wiederholung), "
         "'stand' (Lernfortschritt eines 'stapel'), 'stapel' (alle Stapel auflisten), 'loeschen' (einen "
-        "'stapel' loeschen - nur nach Bestaetigung). Die Frage/Antwort-Paare lieferst du; es rechnet nur."
+        "'stapel' loeschen - nur nach Bestaetigung). Die Frage/Antwort-Paare lieferst du; es rechnet nur. "
+        "Halte Antworten kurz (ein Wort bis ein Satz) - dein Mensch kann die Stapel im Reiter 'Lernen' auch "
+        "als Spiel ueben (Multiple Choice, Eintippen, Paare finden, Blitzrunde)."
     )
     input_schema = {
         "type": "object",
@@ -58,6 +70,7 @@ class LernkartenTool(Tool):
             r = L.stapel_anlegen(root, name, karten or [])
             if not r.get("ok"):
                 return r.get("error", "Konnte den Stapel nicht anlegen.")
+            _geaendert(ctx)
             return (f"Stapel '{r['name']}' bereit: {r['neu']} Karte(n) hinzugefuegt "
                     f"(gesamt {r['karten_gesamt']}). Ueben mit aktion='abfragen', stapel='{r['id']}'.")
 
@@ -82,6 +95,7 @@ class LernkartenTool(Tool):
             r = L.antwort_werten(root, stapel, int(nr or 0), bool(richtig))
             if not r.get("ok"):
                 return r.get("error", "Konnte die Antwort nicht verbuchen.")
+            _geaendert(ctx)
             wie = "richtig" if r["richtig"] else "falsch"
             ende = " - gelernt! (hoechste Box)" if r.get("gelernt") else ""
             return (f"Karte {r['nr']} als {wie} verbucht (Box {r['box']}), naechste Wiederholung: "
@@ -102,6 +116,8 @@ class LernkartenTool(Tool):
                 from ..permissions import Risk
                 ctx.permissions.require(Risk.MODERATE, f"Lernstapel '{stapel}' loeschen", zerstoerend=True)
             r = L.stapel_loeschen(root, stapel)
+            if r.get("ok"):
+                _geaendert(ctx)
             return f"Stapel '{stapel}' geloescht." if r.get("ok") else r.get("error", "Ging nicht.")
 
         return "Unbekannte Aktion (anlegen, abfragen, antwort, stand, stapel, loeschen)."

@@ -462,6 +462,10 @@ class AppServer:
                     return self._json(ctl.webcrawler_zustand())
                 if url.path == "/api/adblocker":       # Adblocker-Reiter: an/aus, Anzahl, Erlaubnisliste
                     return self._json(ctl.adblocker_zustand())
+                if url.path == "/api/lernen":          # Lernen-Reiter: Stapel + Spielarten
+                    return self._json(ctl.lernen_zustand())
+                if url.path == "/api/geraete":         # Geraetemanager-Reiter: Zustand, Autostart, Energieplan
+                    return self._json(ctl.geraete_zustand())
                 if url.path == "/api/dauer":           # Dauer-Aktiv-Reiter: Kanaele, Runden, Protokoll
                     return self._json(ctl.dauer_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
@@ -786,6 +790,10 @@ class AppServer:
                     return self._json(ctl.webcrawler_aktion(body or {}))
                 if url.path == "/api/adblocker":       # Adblocker: an/aus/Liste/erlauben/sperren (Klick), pruefen/test
                     return self._json(ctl.adblocker_aktion(body or {}))
+                if url.path == "/api/lernen":          # Lernspiele: Runde, pruefen, werten, anlegen, loeschen
+                    return self._json(ctl.lernen_aktion(body or {}))
+                if url.path == "/api/geraete":         # Geraetemanager: Autostart/Energieplan/TEMP (Klick), rueckgaengig
+                    return self._json(ctl.geraete_aktion(body or {}))
                 if url.path == "/api/dauer":           # Dauer-Aktiv: start/stopp/weiter
                     return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen

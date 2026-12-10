@@ -133,6 +133,30 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   statt 30. Unbekannter Ordner wird beim Anlegen abgelehnt. Das Eingabefeld im Reiter richtet sich jetzt nach der
   „richtung“ des Typs – vorher bekam „Prozess NICHT mehr da“ ein Zahlenfeld und damit nie einen Namen (Fehler
   behoben). Typ-Namen kommen über `schoen`. Weiter nur beobachten + melden. Test: `tests/test_waechter_stufe2.py` (14).
+- **Lernspiele / Reiter „Lernen“ (10.12.2026, Backlog Lehrer):** `assistant/lernspiele.py` baut auf den Lernkarten
+  (`lernkarten.py`, gleiche Stapel unter `data/lernkarten/`) auf: Spielarten Karteikarte (nur fällige, „alle üben“
+  wenn nichts fällig), Multiple Choice (4 Antworten aus dem eigenen Stapel), Eintippen (`pruefen`: Groß/klein,
+  Satzzeichen, ä/ae, Artikel egal, Alternativen mit `;` oder ` / `, kleine Tippfehler = „fast“, Zahlen und Kurzes nur
+  exakt), Paare finden (bis 8, auf Zeit) und Blitzrunde (60 s, Serien-Bonus). Leitner-Regel: falsch setzt immer
+  zurück, richtig zählt nur bei fälliger Karte (Üben außer der Reihe verfälscht die Wiederholung nicht); Paare/Blitz
+  buchen nichts, sie haben Bestwerte (`bestwerte` im Stapel). Stapel per Text anlegen („Frage | Antwort“, Tab, =, ::)
+  oder „Erstellen lassen“ (schickt den Auftrag in den Chat; `lernkarten_tool` meldet über `lernen_geaendert`, der
+  Reiter lädt live nach). Löschen nur mit Bestätigung. Ein laufendes Spiel überlebt ein Neuzeichnen des Reiters
+  (wird wieder eingehängt). Routen `GET/POST /api/lernen`. Test: `tests/test_lernspiele.py` (24).
+- **Gerätemanager-Optimierungen / Reiter „Gerätemanager“ (10.12.2026):** `assistant/optimierung.py` – erstmals
+  ANWENDEN statt nur melden, aber nur per Klick bzw. nach Rückfrage: Autostart aus/an über denselben Schalter wie der
+  Task-Manager (`StartupApproved`, Eintrag bleibt stehen -> umkehrbar; HKLM-Einträge brauchen Adminrechte und melden
+  das), Energieplan wechseln (`powercfg`, Plan-Kennung wird vorher geprüft, umkehrbar), alte TEMP-Dateien (> 7 Tage)
+  löschen (NICHT umkehrbar: Vorschau + eigene Bestätigung; nur in einem Ordner namens Temp/Tmp, folgt keinen
+  Links/Abzweigungen, `_MEI…`-Ordner laufender Programme – auch Nova selbst – bleiben unangetastet). Jede Änderung
+  steht im Verlauf `data/optimierungen.json` (max. 100) mit „Rückgängig“. `einordnen` stuft Autostarts als
+  verzichtbar/wichtig/unbekannt ein (wichtig gewinnt: Sicherheit, Treiber, Sync); `vorschlaege` aus Messung,
+  Autostarts, Energieplan (Akku + Höchstleistung, Sparplan unter Last) und TEMP-Größe. Alles Echte steckt in
+  `optimierung.System`; Controller (`_optimierung_system`) und Werkzeug (`ctx.extra["optimierung_system"]`) lassen
+  sich austauschen – Tests und Probeläufe fassen Registry/powercfg/TEMP nie an. Chat-Werkzeug `pc_optimieren`
+  (vorschlaege/verlauf ohne Rückfrage, autostart/energieplan/rueckgaengig MODERATE, temp_aufraeumen DANGEROUS +
+  zerstörend). Die Zusatz-Rolle Gerätemanager verweist darauf. Routen `GET/POST /api/geraete`.
+  Test: `tests/test_optimierung.py` (16).
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

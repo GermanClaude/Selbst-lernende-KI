@@ -257,6 +257,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["live_fenster_oeffnen"] = self.live_fenster_oeffnen  # Werkzeug 'live_fenster'
         self.tool_ctx.extra["webcrawler_live"] = lambda: self._crawler_reiter().beobachter_fuer_chat()
         self.tool_ctx.extra["adblocker_geaendert"] = lambda: self._event({"type": "adblocker"})   # Reiter neu laden
+        self.tool_ctx.extra["lernen_geaendert"] = lambda: self._event({"type": "lernen"})         # Lern-Reiter
+        self.tool_ctx.extra["optimierung_system"] = self._optimierung_system                    # Geraetemanager
         if primary:   # nur die Haupt-Spur: sonst wuerden zwei Waechter derselben Person doppelt antworten
             self.tool_ctx.extra["vertretung_api"] = self._vertretung_api()   # Werkzeug 'vertretung'
             self.tool_ctx.extra["dauer_api"] = self._dauer_api()             # Werkzeug 'dauer_aktiv'
@@ -4336,6 +4338,121 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             r = {**r, "hinweis": schoen(str(r["hinweis"]))}
         self._event({"type": "adblocker"})
         return {"ok": True, **{k: v for k, v in r.items() if k != "ok"}, "zustand": self.adblocker_zustand()}
+
+    # -- Lernen-Reiter (Lernspiele zu den Lernkarten) --------------------------------------------
+    def lernen_zustand(self) -> dict:
+        from .. import lernkarten, lernspiele
+        stapel = lernkarten.stapel_liste(self.config.project_root)
+        return {"ok": True, "stapel": stapel, "modi": [{"id": k, "name": v} for k, v in lernspiele.MODI.items()]}
+
+    def lernen_aktion(self, body: dict) -> dict:
+        """runde/pruefen/werten/bestwert/stand lesen bzw. buchen Lernstand; anlegen/loeschen nur per Klick
+        (Loeschen mit bestaetigt=true)."""
+        from .. import lernkarten, lernspiele
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        root = self.config.project_root
+        stapel = str(b.get("stapel") or "")[:120]
+        if akt == "runde":
+            r = lernspiele.runde(root, stapel, str(b.get("modus") or ""), b.get("anzahl"), alle=b.get("alle") is True)
+        elif akt == "pruefen":
+            r = {"ok": True, **lernspiele.pruefen(str(b.get("eingabe") or "")[:500], str(b.get("antwort") or "")[:500])}
+        elif akt == "werten":
+            try:
+                nr = int(b.get("nr"))
+            except (TypeError, ValueError):
+                return {"ok": False, "error": schoen("Ungueltige Kartennummer.")}
+            r = lernspiele.werten(root, stapel, nr, b.get("richtig") is True)
+        elif akt == "bestwert":
+            r = lernspiele.bestwert(root, stapel, str(b.get("modus") or ""), b.get("wert"))
+        elif akt == "stand":
+            r = lernkarten.stand(root, stapel)
+        elif akt == "anlegen":
+            r = lernspiele.stapel_aus_text(root, str(b.get("name") or "")[:80], str(b.get("text") or "")[:200000])
+            if r.get("ok"):
+                self._event({"type": "lernen"})
+                r = {**r, "zustand": self.lernen_zustand()}
+        elif akt == "loeschen":
+            if b.get("bestaetigt") is not True:
+                return {"ok": False, "error": schoen("Bitte erst bestaetigen - der Stapel ist danach weg.")}
+            r = lernkarten.stapel_loeschen(root, stapel)
+            if r.get("ok"):
+                self._event({"type": "lernen"})
+                r = {**r, "zustand": self.lernen_zustand()}
+        else:
+            return {"ok": False, "error": "Unbekannte Aktion."}
+        if not r.get("ok") and r.get("error"):
+            r = {**r, "error": schoen(str(r["error"]))}
+        if r.get("hinweis"):
+            r = {**r, "hinweis": schoen(str(r["hinweis"]))}
+        return r
+
+    # -- Geraetemanager-Reiter (Optimierungen nur per Klick, umkehrbar wo moeglich) ---------------
+    def _optimierung_system(self):
+        from .. import optimierung
+        return optimierung.System()
+
+    def geraete_zustand(self, temp: bool = False) -> dict:
+        from .. import optimierung
+        from ..geraetegesundheit import urteil
+        from ..systemstatus import messen
+        sysm = self._optimierung_system()
+        try:
+            m = messen()
+        except Exception:  # noqa: BLE001
+            m = {}
+        try:
+            autostarts = sysm.autostarts()
+        except Exception:  # noqa: BLE001
+            autostarts = []
+        try:
+            energie = sysm.energieplaene()
+        except Exception:  # noqa: BLE001
+            energie = {"aktiv": "", "plaene": []}
+        tv = None
+        if temp:
+            try:
+                tv = optimierung.temp_vorschau(sysm.temp_ordner())
+            except Exception:  # noqa: BLE001
+                tv = None
+        u = urteil(m)
+        vor = optimierung.vorschlaege(m, autostarts, energie, tv)
+        return {"ok": True,
+                "messung": {k: m.get(k) for k in ("cpu", "ram", "ram_gb", "akku", "am_netz", "laufzeit_h")},
+                "urteil": {"stufe": u["stufe"], "text": schoen(u["text"])},
+                "autostarts": [{**a, "grund": schoen(a.get("grund", ""))} for a in autostarts],
+                "energie": energie, "temp": tv,
+                "vorschlaege": [{**v, "titel": schoen(v["titel"]), "grund": schoen(v["grund"])} for v in vor],
+                "verlauf": [{**e, "text": schoen(str(e.get("text") or ""))}
+                            for e in reversed(optimierung.verlauf(self.config.project_root)[-20:])]}
+
+    def geraete_aktion(self, body: dict) -> dict:
+        from .. import optimierung
+        b = body if isinstance(body, dict) else {}
+        akt = str(b.get("aktion") or "")
+        root = self.config.project_root
+        sysm = self._optimierung_system()
+        if akt == "temp_pruefen":
+            return self.geraete_zustand(temp=True)
+        if akt == "autostart":
+            r = optimierung.autostart_setzen(root, sysm, str(b.get("id") or "")[:400], b.get("an") is True)
+        elif akt == "energieplan":
+            r = optimierung.energieplan_setzen(root, sysm, str(b.get("guid") or "")[:40])
+        elif akt == "rueckgaengig":
+            r = optimierung.rueckgaengig(root, sysm, str(b.get("id") or "")[:20])
+        elif akt == "temp_aufraeumen":
+            if b.get("bestaetigt") is not True:
+                return {"ok": False, "error": schoen("Bitte erst bestaetigen - geloeschte Dateien kommen nicht zurueck.")}
+            r = optimierung.temp_aufraeumen(root, sysm.temp_ordner())
+        else:
+            return {"ok": False, "error": "Unbekannte Aktion."}
+        if not r.get("ok"):
+            return {"ok": False, "error": schoen(str(r.get("error") or "Ging nicht."))}
+        self._event({"type": "geraete"})
+        aus = {k: v for k, v in r.items() if k != "eintrag"}
+        if r.get("eintrag"):
+            aus["text"] = schoen(str(r["eintrag"].get("text") or ""))
+        return {**aus, "zustand": self.geraete_zustand(temp=akt == "temp_aufraeumen")}
 
     def _scan_command(self, args: str) -> None:
         """In der App: /scan oeffnet den Virenscanner-Reiter und startet dort live (statt nur eines Textberichts).

@@ -90,13 +90,14 @@ ROLLEN: tuple[Zusatzrolle, ...] = (
         "- Keine Bots fuer Spam, Massen-Nachrichten, Fake-Konten oder zum Umgehen von Plattform-Regeln."),
     Zusatzrolle(
         "geraete", "Geraetemanager", "behaelt PC und Geraete im Blick, schlaegt Optimierungen vor",
-        ("pc_gesundheit", "pc_auslastung", "system_info", "prozesse", "bluetooth", "smarthome"),
+        ("pc_gesundheit", "pc_auslastung", "system_info", "prozesse", "pc_optimieren", "bluetooth", "smarthome"),
         "Du behaeltst zusaetzlich die Geraete deines Menschen im Blick.\n"
         "- Wirkt der PC langsam oder heiss, pruefst du mit 'pc_gesundheit', 'pc_auslastung' und 'prozesse' "
         "und nennst die Ursache (welches Programm, wie viel Speicher) in einfachen Worten. Fragen zur "
         "Hardware beantwortet 'system_info'.\n"
-        "- Optimierungen (Autostart aufraeumen, Programme beenden, Energieplan) schlaegst du vor und setzt sie "
-        "erst nach Zustimmung um - mit einem Weg zurueck.\n"
+        "- Optimierungen zeigt 'pc_optimieren' (aktion 'vorschlaege'): Autostarts mit Einordnung, Energieplan, "
+        "alte temporaere Dateien. Du schlaegst vor und setzt erst nach Zustimmung um; Autostart und Energieplan "
+        "sind umkehrbar ('rueckgaengig'), Loeschen nicht. Im Reiter 'Geraetemanager' geht alles per Klick.\n"
         "- Fuer Geraete nutzt du 'bluetooth' und 'smarthome'. Fuer Daueraufgaben empfiehlst du den Waechter "
         "(z.B. 'melde dich, wenn der Speicher knapp wird')."),
     Zusatzrolle(
