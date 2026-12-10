@@ -230,12 +230,13 @@ def test_zweite_spur_laeuft_parallel_zur_haupt_spur(app):
 
 def test_spur_anzahl_ist_begrenzt(app):
     server = app(_slow_script(), safe_mode=False, auto_confirm=True)
-    assert _req(server, "/api/spur", {"action": "neu", "spur": "a"})[1]["ok"]
-    assert _req(server, "/api/spur", {"action": "neu", "spur": "b"})[1]["ok"]   # Haupt + a + b = 3 (MAX)
-    r = _req(server, "/api/spur", {"action": "neu", "spur": "c"})[1]
-    assert not r["ok"] and "Spuren" in (r.get("error") or "")                    # die vierte geht nicht
-    assert _req(server, "/api/spur", {"action": "schliessen", "spur": "a"})[1]["ok"]
-    assert _req(server, "/api/spur", {"action": "neu", "spur": "c"})[1]["ok"]     # nach dem Schliessen wieder
+    assert 3 <= server.MAX_SPUREN <= 8                                           # Speicher/Token-Kosten im Rahmen
+    for i in range(server.MAX_SPUREN - 1):                                       # Haupt + (MAX-1) Neben-Spuren
+        assert _req(server, "/api/spur", {"action": "neu", "spur": f"s{i}"})[1]["ok"]
+    r = _req(server, "/api/spur", {"action": "neu", "spur": "zuviel"})[1]
+    assert not r["ok"] and "Spuren" in (r.get("error") or "")                    # eine mehr geht nicht
+    assert _req(server, "/api/spur", {"action": "schliessen", "spur": "s0"})[1]["ok"]
+    assert _req(server, "/api/spur", {"action": "neu", "spur": "zuviel"})[1]["ok"]  # nach dem Schliessen wieder
 
 
 def test_ohne_spur_geht_alles_an_die_haupt_spur(app):

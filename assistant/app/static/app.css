@@ -1150,9 +1150,54 @@ kbd {
 
 /* Parallele Chat-Spuren: Umschalter oben im Chat (nur sichtbar, wenn es mehr als eine Spur gibt) */
 .spur-leiste {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  padding: 6px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin;
+  padding: 6px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); flex: none;
 }
+.spur-leiste[hidden] { display: none; }
+.spur-tab .ic { width: 15px; height: 15px; flex: none; }
+.spur-tab { flex: none; }
+.spur-add .ic { width: 15px; height: 15px; }
+.spur-add { flex: none; }
+/* Reiterleiste auch auf einer ganzen Seite (dort ist der Chat ausgeblendet) - im Seitenreiter nicht */
+.werkzeug:not(.als-seite) .wz-reiter { display: none; }
+.werkzeug.im-chat .wz-reiter { display: none; }
+.reiter-menue { position: fixed; z-index: 9000; width: min(360px, 94vw); max-height: min(70vh, 560px); overflow: auto;
+  padding: 8px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 14px 40px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; }
+.reiter-titel { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .6;
+  padding: 10px 8px 4px; }
+.reiter-eintrag { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--text); text-align: left; font-size: 13.5px; }
+.reiter-eintrag:hover { background: var(--surface-3); }
+.reiter-eintrag .ic { width: 16px; height: 16px; flex: none; }
+.reiter-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.reiter-eintrag.klein { font-size: 12.5px; padding: 6px 7px; }
+.reiter-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px 6px; }
+.reiter-symbole { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.reiter-symbol { display: grid; place-items: center; height: 30px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--text-2); }
+.reiter-symbol.aktiv { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.reiter-symbol .ic { width: 15px; height: 15px; }
+/* Erfahrungsstufe: Knopf oben + Werkzeuge erst ab einer Stufe in der Seitenleiste */
+.stufe-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12.5px; font-weight: 650; }
+.stufe-chip:hover { border-color: var(--accent); color: var(--accent-text); }
+.stufe-chip .ic { width: 15px; height: 15px; }
+body.stufe-anfaenger [data-ab="fortgeschritten"], body.stufe-anfaenger [data-ab="experte"],
+body.stufe-fortgeschritten [data-ab="experte"] { display: none !important; }
+.stufe-eintrag { align-items: flex-start; }
+.stufe-eintrag.aktiv { background: var(--accent-soft); color: var(--accent-text); }
+.stufe-tx { display: flex; flex-direction: column; gap: 1px; }
+.stufe-tx small { font-size: 12px; opacity: .75; font-weight: 400; }
+.stufe-hinweis { font-size: 12px; opacity: .7; padding: 8px 8px 4px; }
+@media (max-width: 640px) { .stufe-chip #stufe-text { display: none; } }
+/* Anwendung IM Chat: eingebettet ueber dem Eingabefeld, der Chat bleibt darueber sichtbar */
+.werkzeug.im-chat { grid-column: auto; height: min(46vh, 520px); flex: none; width: min(calc(100% - 24px), 920px);
+  margin: 6px auto 4px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+.app.wz-im-chat .werkzeug.im-chat { display: flex; }
+.werkzeug.im-chat .wz-head { height: 46px; }
+.wz-imchat.aktiv { color: var(--accent-text); background: var(--accent-soft); }
 .spur-tab {
   display: inline-flex; align-items: center; gap: 6px;
   height: 30px; padding: 0 10px; border: 1px solid var(--border);

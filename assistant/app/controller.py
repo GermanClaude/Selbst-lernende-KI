@@ -230,6 +230,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._live_setup_failed = False
         self._speaker = None
         self.tool_ctx.extra["on_appearance"] = lambda: self._event({"type": "appearance"})
+        self.tool_ctx.extra["on_reiter"] = lambda: self._event({"type": "reiter"})
+        self.tool_ctx.extra["on_state"] = lambda: self._state_changed()
         self.tool_ctx.extra["on_model"] = self._model_changed
         # Warteschlange: Nachrichten, die waehrend einer Antwort geschickt werden, kommen danach dran.
         self._queue: list[dict] = []
@@ -364,6 +366,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "kraftstufe": _kstufe.skala(self.config.conversation.kraftstufe),
             # Folgefehler-Kontrolle: eingestellter Wert + was damit tatsaechlich gilt (auto -> immer/fragen
             # je nach Vollzugriff), fuer Anzeige/Einstellungen.
+            # Erfahrungsstufe (Anfaenger/Fortgeschritten/Experte/auto) fuer den Stufen-Knopf oben
+            "erfahrung": self._erfahrung_block(),
             "folgefehler": {"wert": _folge.normalisiere(_folge_wert),
                             "effektiv": _folge.effektiv(_folge_wert, _folge_voll),
                             "label": _folge.label(_folge_wert)},
@@ -1051,6 +1055,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     def _state_changed(self) -> None:
         self._event({"type": "state", "state": self.state()})
+
+    def _erfahrung_block(self) -> dict:
+        from .. import erfahrung as _erf
+        st = _erf.normalisiere(getattr(self.config.conversation, "stufe", _erf.STANDARD))
+        return {"stufe": st, "label": _erf.label(st), "naechste": _erf.naechste(st)}
 
     # -- Ausgabe der KI in Ereignisse uebersetzen -------------------------------
     def _emit(self, chunk: str) -> None:

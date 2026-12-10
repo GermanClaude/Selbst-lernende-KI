@@ -294,6 +294,27 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   → `virenscan.behandeln(..., endgueltig=False)` (Prozesse, Autostarts, umkehrbare Quarantäne), sonst Meldung.
   Herunterfahren und Selbst-Eingreifen sind Standard **aus**. Reiter „Schutzwächter“ (Live-Werte, Meldungen).
   Test: `tests/test_schutzwaechter.py` (alles eingesteckt, nie echtes Herunterfahren).
+- **Reiterleiste oben + Anwendungen im Chat (11.12.2026, 1.166.0):** `#spur-leiste` ist jetzt immer sichtbar
+  (wie „Chat“/„Code“ oben in Claude) und zeigt: Chat (Haupt-Spur), parallele Chats, eigene Reiter, angeheftete
+  und gerade offene/laufende Anwendungen (Lauf-Punkt, z. B. Entwickler-Team per `entwicklerteam`-Ereignis
+  `laeuft`, beim Laden aus `GET /api/reiter` → `laufend`). Auf einer ganzen Seite zeigt `#wz-reiter` dieselbe
+  Leiste (JS `renderSpurLeiste` → `reiterInhalt` füllt beide). „+“: neuer paralleler Chat, Anwendung anheften,
+  eigener Reiter (Name, Ziel `chat` oder `modus:<name>`, Symbol). Speicher: `assistant/reiter.py` →
+  `data/reiter.json` (max. 16, Anwendungen = `MODI` in app.js, Symbole = `ICONS`; Test prüft beides),
+  `GET/POST /api/reiter` (Broadcast `{type: reiter}`), Werkzeug `reiter` (`tools/reiter_tool.py`, Nova legt
+  Reiter an, `extra["on_reiter"]`). **Parallel:** KI-Rat, Proben, Musik, Automaton senden aus ihrem Panel in
+  einen eigenen parallelen Chat (`ANWENDUNG_SPUR`, `spurFuerAnwendung`) – der normale Chat bleibt frei; deren
+  Chat steckt im Reiter der Anwendung (kein doppelter Reiter). `MAX_SPUREN` 3 → 6. **Dritte Ansicht „im Chat“**
+  (`#wz-imchat`, gemerkt als `'chat'` in `ki-wz-ansicht`): das Panel wird in `#main` über dem Eingabefeld
+  eingehängt (`imChatSetzen`, Klasse `wz-im-chat`), Chat bleibt sichtbar. Test: `tests/test_reiter.py`.
+- **Erfahrungsstufen + ehrliche Nova (11.12.2026, 1.166.0):** `assistant/erfahrung.py`,
+  `[conversation] stufe` = `auto` (Standard, bisheriges Verhalten) | `anfaenger` | `fortgeschritten` | `experte`
+  (Aliasse wie „mittel“/„Profi“ in `einstellungen.schreiben`). Prompt: `erfahrung.prompt_block` (Erklärtiefe;
+  Nova schlägt die nächste Stufe vor und schaltet erst nach Ja per Werkzeug `erfahrungsstufe` um, höchstens einmal
+  je Gespräch) + immer `EHRLICH_UEBER_KI` (ehrlich über sich, Kosten, Daten, Fehler; allgemeine KI-Fragen
+  verständlich). Zustand `state.erfahrung` → Stufen-Knopf oben (`#stufe-btn`, Menü). Die Stufe blendet nur
+  Seitenleisten-Werkzeuge aus (`AB_STUFE` → `data-ab`, CSS `body.stufe-*`), nie Rechte; per Reiter/Chat/Nova
+  bleibt alles erreichbar. Test: `tests/test_erfahrung.py`.
 - **Telegram: Fotos + Sprachnachrichten (10.12.2026, Backlog „Bilder + Sprachnachrichten auf WhatsApp/
   Telegram“):** `handy._auswerten` verwarf bisher alles ohne `text` – Fotos und Sprachnachrichten kamen nie an.
   Jetzt trägt `Nachricht` `bild_id` (größte Foto-Fassung, auch als Datei geschickte Bilder), `sprach_id`

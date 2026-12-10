@@ -596,6 +596,9 @@ class ConversationSettings:
     # Erklaer-Modus: wenn an, erklaert Nova jeden Schritt zusaetzlich in einfachen Worten
     # (was sie gerade tut und warum), waehrend sie arbeitet. Standard aus. (Wunsch e, Lizenz-Zusatz)
     erklaer_modus: bool = False
+    # Erfahrungsstufe: auto | anfaenger | fortgeschritten | experte. Steuert nur, wie Nova erklaert und wie
+    # viel die Oberflaeche zeigt - nie Rechte. auto = Nova schaetzt selbst (bisheriges Verhalten).
+    stufe: str = "auto"
     # Stillarbeits-Modus: wenn an, arbeitet Nova moeglichst ohne Zwischenfragen durch und sammelt
     # inhaltliche Rueckfragen gebuendelt fuers Ende. Sicherheits-Rueckfragen bleiben sofort. Standard aus.
     # (Wunsch d, Lizenz-Zusatz)

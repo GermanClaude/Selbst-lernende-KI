@@ -311,6 +311,7 @@
           <span class="jl-orb" aria-hidden="true"><i></i></span><span class="jl-text">Sprachmodus</span>
         </button>
         <button class="icon-btn" id="tb-new" type="button" aria-label="Neues Gespräch" title="Neues Gespräch (/neu)" data-icon="plusSquare" hidden></button>
+        <button class="stufe-chip" id="stufe-btn" type="button" aria-haspopup="menu" title="Erfahrungsstufe: wie Nova erklärt und wie viel die App zeigt"><span data-icon="cap"></span><span id="stufe-text">Automatisch</span></button>
         <button class="icon-btn" id="stil-btn" type="button" aria-label="Stil wählen" aria-haspopup="dialog" aria-expanded="false" aria-controls="stil-pop" data-icon="palette" title="Stil: Cockpit, Klassisch, Einfach oder Neon"></button>
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Design wechseln" data-icon="contrast"></button>
       </div>
@@ -404,8 +405,8 @@
       </div>
     </div>
 
-    <!-- Parallele Chat-Spuren: Umschalter (nur sichtbar, wenn es mehr als eine Spur gibt) -->
-    <div class="spur-leiste" id="spur-leiste" role="tablist" aria-label="Chat-Spuren" hidden></div>
+    <!-- Reiterleiste oben: Chat, parallele Chats, laufende/angeheftete Anwendungen, eigene Reiter -->
+    <div class="spur-leiste" id="spur-leiste" role="tablist" aria-label="Reiter"></div>
     <div class="chat-scroll" id="chat-scroll">
       <div class="chat-inner">
         <!-- Leerer Zustand -->
@@ -545,9 +546,11 @@
         <p class="wz-sub" id="wz-sub"></p>
       </div>
       <button class="btn secondary wz-zurueck" id="wz-zurueck" type="button" title="Zurück zum Chat (Esc)" hidden><span data-icon="chevronLeft"></span><span class="wz-zurueck-text">Zum Chat</span><span class="wz-neu" id="wz-neu" hidden></span></button>
+      <button class="icon-btn wz-imchat" id="wz-imchat" type="button" aria-label="Im Chat zeigen (Chat bleibt sichtbar)" title="Im Chat zeigen (Chat bleibt sichtbar)" data-icon="panelUnten"></button>
       <button class="icon-btn wz-ansicht" id="wz-ansicht" type="button" aria-label="Als ganze Seite öffnen" title="Als ganze Seite öffnen" data-icon="maximize"></button>
       <button class="icon-btn wz-close" id="wz-close" type="button" aria-label="Werkzeug schließen" title="Schließen (Esc)" data-icon="x"></button>
     </header>
+    <div class="spur-leiste wz-reiter" id="wz-reiter" role="tablist" aria-label="Reiter"></div>
     <div class="wz-body" id="wz-body"></div>
   </aside>
   <div class="wz-scrim" id="wz-scrim" aria-hidden="true"></div>

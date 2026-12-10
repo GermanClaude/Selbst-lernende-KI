@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from . import malen_tool  # noqa: E402 - Nova malt selbst (Bild-Datei oder live in Windows-Paint)
 from . import ki_apps_tool  # noqa: E402 - andere KI-Apps auf dem PC finden, oeffnen, befragen
+from . import reiter_tool  # noqa: E402 - Reiter oben in der App anlegen (Name + Symbol)
+from . import erfahrung_tool  # noqa: E402 - Erfahrungsstufe zeigen/setzen (nach Ja des Menschen)
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
@@ -88,6 +90,8 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     vertretung_tool.register(registry)  # Antwort-Vertretung im eigenen Telegram (Hintergrund, Modell ohne Werkzeuge)
     malen_tool.register(registry)       # Nova malt selbst: Bild aus Formen-Plan, sofort oder live in Windows-Paint
     ki_apps_tool.register(registry)     # andere KI-Apps (Claude, OpenCode, FreeBuff ...) finden/oeffnen/befragen
+    reiter_tool.register(registry)      # Reiter oben anlegen/entfernen (z.B. Roboter-Symbol fuer den KI-Rat)
+    erfahrung_tool.register(registry)   # Erfahrungsstufe: Nova begleitet Stufe fuer Stufe nach oben
     dauer_tool.register(registry)       # Dauer-Aktiv-Modus: bei jedem neuen Ereignis wieder aufwachen
     discord_tool.register(registry)     # Discord ueber den Nova-Bot (lesen; senden mit Nachfrage)
     tonstudio_tool.register(registry)   # echtes Musikstudio (LMMS): Spuren/Noten direkt, automatisch abgemischt

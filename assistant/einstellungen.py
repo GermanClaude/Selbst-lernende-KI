@@ -29,6 +29,7 @@ SCHEMA = [
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
+    ("conversation", "stufe", "Erfahrungsstufe (wie Nova erklärt und wie viel die App zeigt – nie Rechte)", "choice", ["auto", "anfaenger", "fortgeschritten", "experte"]),
     ("conversation", "erklaer_modus", "Erklär-Modus (erklärt jeden Schritt in einfachen Worten)", "bool", None),
     ("conversation", "still_modus", "Stillarbeits-Modus (ohne Zwischenfragen, Rückfragen gebündelt am Ende)", "bool", None),
     ("conversation", "geld_doppelblick", "Geld-Doppelblick (Beträge/Rechnungen zweimal gegenrechnen)", "bool", None),
@@ -93,6 +94,17 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
         return {"ok": True, "wert": stufe, "label": kstufe.label(stufe)}
+
+    # Erfahrungsstufe: Aliasse wie "mittel" oder "Profi" freundlich abbilden.
+    if section == "conversation" and key == "stufe":
+        from . import erfahrung as _erf
+        stufe = _erf.normalisiere(wert)
+        try:
+            save_setting(root, "conversation", "stufe", toml_string(stufe))
+            config.conversation.stufe = stufe
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+        return {"ok": True, "wert": stufe, "label": _erf.label(stufe)}
 
     # Folgefehler-Kontrolle: freundlich auf eine bekannte Einstellung abbilden (Aliasse erlaubt).
     if section == "conversation" and key == "folgefehler":

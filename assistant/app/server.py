@@ -146,7 +146,7 @@ class AppServer:
 
     SPERRE_VERSUCHE = 10      # so viele falsche Schluessel ...
     SPERRE_FENSTER = 600.0    # ... in 10 Minuten -> 10 Minuten gesperrt (Raten zwecklos)
-    MAX_SPUREN = 3            # hoechstens so viele parallele Chat-Spuren (Haupt + 2) - Speicher/Token-Kosten
+    MAX_SPUREN = 6            # hoechstens so viele parallele Chats (Haupt + 5: KI-Rat, Proben, eigene Reiter ...)
 
     # -- Wer darf X-Forwarded-For setzen? -----------------------------------------
     # Standard: nur Loopback (lokaler Proxy auf demselben Rechner). In der Cloud (Render & Co.) kommt die
@@ -573,6 +573,16 @@ class AppServer:
                     return self._json(ctl.fensterglas_zustand())
                 if url.path == "/api/design/bilder":       # Novas Bilder (Arbeitsordner/bilder) fuer den Hintergrund
                     return self._json(ctl.design_bilder())
+                if url.path == "/api/reiter":              # eigene Reiter oben (angeheftete Anwendungen, eigene Chats)
+                    from .. import reiter as _reiter
+                    laufend = []
+                    try:
+                        if ctl._entwicklerteam().laeuft:
+                            laufend.append("entwicklerteam")
+                    except Exception:  # noqa: BLE001 - Leiste soll auch ohne Team-Stand gehen
+                        pass
+                    return self._json({"ok": True, "reiter": _reiter.laden(ctl.config.project_root),
+                                       "laufend": laufend})
                 if url.path == "/api/schutz":              # Schutzwaechter: Last, Gefahr, letzte Ereignisse
                     if getattr(server, "schutz", None) is None:
                         return self._json({"ok": False, "error": "Der Schutzw\u00e4chter l\u00e4uft hier nicht."})
@@ -962,6 +972,12 @@ class AppServer:
                     return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/design":          # Design-Seite: Farben, Schrift, Calminium, Import, Teilen
                     return self._json(ctl.design_aktion(body))
+                if url.path == "/api/reiter":          # eigene Reiter anlegen / entfernen / aendern
+                    from .. import reiter as _reiter
+                    r = _reiter.aktion(ctl.config.project_root, body or {})
+                    if r.get("ok"):
+                        server.hub.broadcast({"type": "reiter"})
+                    return self._json(r)
                 if url.path == "/api/schutz":          # Schutzwaechter: jetzt pruefen / Herunterfahren abbrechen
                     w = getattr(server, "schutz", None)
                     if w is None:

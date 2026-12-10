@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.166.0 – 2026-12-11
+
+- **Reiter oben:** Über dem Chat steht jetzt eine Reiterleiste – wie „Chat“ und „Code“ oben in Claude. Dort wechselst du zwischen dem normalen Chat, weiteren parallelen Chats und Anwendungen wie KI-Rat oder Entwickler-Team. Was gerade arbeitet, hat einen pulsierenden Punkt.
+- **Eigene Reiter mit eigenem Symbol:** Mit „+“ startest du einen neuen Chat, heftest eine Anwendung an oder legst einen eigenen Reiter an (Name und Symbol frei wählbar). Nova kann das auch für dich – sag z. B. „Leg mir einen Reiter für den KI-Rat mit Roboter-Symbol an“.
+- **Läuft nebenher weiter:** KI-Rat, Proben, Musik und Automaton bekommen ihren eigenen Chat. Dein normaler Chat bleibt frei, und du kannst oben jederzeit hin- und herwechseln.
+- **Werkzeuge im Chat:** Jedes Werkzeug lässt sich jetzt auch direkt im Chat zeigen (neuer Knopf im Werkzeug-Kopf) – über dem Eingabefeld, der Chat bleibt sichtbar. Daneben gibt es weiter den Seitenreiter und die ganze Seite.
+- **Erfahrungsstufen:** Oben wählst du Anfänger, Fortgeschritten, Experte oder Automatisch. Als Anfänger erklärt Nova einfach und Schritt für Schritt, und die Seitenleiste zeigt nur die wichtigsten Werkzeuge. Wenn du sicher wirst, schlägt Nova dir die nächste Stufe vor – umgestellt wird erst nach deinem Ja. Deine Rechte ändern sich dabei nie.
+- **Ehrliche Nova:** Nova sagt offen, was sie ist und kann, was etwas kostet und welche Daten wohin gehen – und erklärt dir allgemeine Fragen zu KI verständlich.
+
 ## 1.165.0 – 2026-12-11
 
 - **Entwickler-Team, wenn eine KI ausfällt:** Geht ein Gehirn nicht (Fehler, Limit, leeres Guthaben, keine Antwort), übernimmt automatisch die nächstbeste passende KI – und die ausgefallene bekommt in diesem Lauf keine Aufgaben mehr. Auf der Karte steht, wer übernommen hat.

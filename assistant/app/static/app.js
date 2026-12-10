@@ -211,6 +211,7 @@
     star: '<path d="M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z"/>',
     bug: '<path d="M9 7.1V6a3 3 0 0 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9M6 13H2M22 13h-4M6.5 9C4.6 8.8 3 7.1 3 5M17.5 9C19.4 8.8 21 7.1 21 5M3 21c0-2.1 1.7-3.9 3.8-4M21 21c0-2.1-1.7-3.9-3.8-4"/>',
     maximize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    panelUnten: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h18"/>',
     chevronLeft: '<path d="m15 6-6 6 6 6"/>',
   };
 
@@ -1581,8 +1582,18 @@
     function wz() { return (state && state.werkzeuge) || {}; }
     // Befehl abschicken + den Stand sofort lokal umlegen, damit das Panel
     // nicht auf das naechste Server-Ereignis warten muss.
+    // KI-Rat, Proben, Musik, Automaton laufen in einem EIGENEN parallelen Chat (Reiter oben) - so blockieren sie
+    // den normalen Chat nicht, und man wechselt oben zwischen Anwendung und Chat hin und her.
+    async function panelSenden(text) {
+      const name = ANWENDUNG_SPUR[aktiv];
+      if (name) {
+        const ok = await spurFuerAnwendung(name);
+        if (ok) nebenChat();
+      }
+      send(text);
+    }
     function befehl(cmd, key, wert) {
-      send(cmd);
+      panelSenden(cmd);
       if (key !== undefined) { state.werkzeuge = state.werkzeuge || {}; state.werkzeuge[key] = wert; render(); }
     }
     // Eine Nachricht aus dem Panel ins Gespraech schicken (z.B. das Dilemma an den Rat).
@@ -1590,7 +1601,7 @@
       const t = (ta.value || '').trim();
       if (!t) { ta.focus(); return; }
       ta.value = '';
-      send(t);
+      panelSenden(t);
     }
     function textFeld(parent, platzhalter, knopfLabel, ic) {
       const box = h('div', 'wz-field');
@@ -1623,7 +1634,7 @@
       const btns = h('div', 'wz-btns');
       knopf(btns, 'Simulation starten', 'primary', 'play', () => {
         const ziel = (inp.value || '').trim();
-        send('/automaton' + (ziel ? ' ' + ziel : ''));
+        panelSenden('/automaton' + (ziel ? ' ' + ziel : ''));
       });
       feld.appendChild(btns);
       notiz(body, 'Die Runden laufen im Chat ab – hier startest du sie nur bequem.');
@@ -5473,6 +5484,10 @@
     const neuEl = byId('wz-neu');
     let alsSeite = false;
     let ungelesen = 0;
+    let imChat = false;            // Anwendung IM Chat (eingebettet ueber dem Eingabefeld, der Chat bleibt sichtbar)
+    const imChatKnopf = byId('wz-imchat');
+    const panelHeimat = panel.parentNode;
+    const panelNach = panel.nextSibling;
     function ansichtGemerkt() {
       try { return JSON.parse(localStorage.getItem('ki-wz-ansicht') || '{}') || {}; } catch (e) { return {}; }
     }
@@ -5480,11 +5495,40 @@
       const g = ansichtGemerkt()[name];
       return g ? g === 'seite' : SEITEN_STANDARD.has(name);
     }
+    function willImChat(name) { return ansichtGemerkt()[name] === 'chat'; }
     function ansichtMerken(name, seite) {
-      const g = ansichtGemerkt(); g[name] = seite ? 'seite' : 'reiter';
+      const g = ansichtGemerkt(); g[name] = imChat ? 'chat' : seite ? 'seite' : 'reiter';
       try { localStorage.setItem('ki-wz-ansicht', JSON.stringify(g)); } catch (e) { /* egal */ }
     }
+    function imChatSetzen(an) {
+      imChat = !!an && !!aktiv;
+      const main = byId('main');
+      const fuss = main && main.querySelector('.composer-wrap');
+      if (imChat && main && fuss) {
+        if (panel.parentNode !== main) main.insertBefore(panel, fuss);
+      } else if (panel.parentNode !== panelHeimat) {
+        panelHeimat.insertBefore(panel, panelNach);
+      }
+      panel.classList.toggle('im-chat', imChat);
+      app.classList.toggle('wz-im-chat', imChat);
+      if (imChat) app.classList.remove('wz-auf', 'wz-seite');
+      else if (aktiv) app.classList.add('wz-auf');
+      if (imChatKnopf) {
+        const t = imChat ? 'Neben dem Chat zeigen' : 'Im Chat zeigen (Chat bleibt sichtbar)';
+        imChatKnopf.title = t; imChatKnopf.setAttribute('aria-label', t);
+        imChatKnopf.classList.toggle('aktiv', imChat);
+      }
+    }
     function ansichtZeigen() {
+      if (imChat) {
+        imChatSetzen(true);
+        app.classList.remove('wz-seite'); panel.classList.remove('als-seite');
+        ansichtKnopf.replaceChildren(icon('maximize'));
+        ansichtKnopf.title = 'Als ganze Seite öffnen'; ansichtKnopf.setAttribute('aria-label', 'Als ganze Seite öffnen');
+        zurueckKnopf.hidden = true; ungelesen = 0; neuEl.hidden = true;
+        renderSpurLeiste();
+        return;
+      }
       app.classList.toggle('wz-seite', !!aktiv && alsSeite);
       panel.classList.toggle('als-seite', alsSeite);
       ansichtKnopf.replaceChildren(icon(alsSeite ? 'chat' : 'maximize'));
@@ -5495,6 +5539,7 @@
       neuEl.hidden = !ungelesen;
       neuEl.textContent = ungelesen ? String(ungelesen) : '';
       zurueckKnopf.setAttribute('aria-label', 'Zurück zum Chat' + (ungelesen ? ' – ' + ungelesen + ' neue Antwort' + (ungelesen > 1 ? 'en' : '') : ''));
+      renderSpurLeiste();
     }
     function open(name) {
       const m = MODI[name]; if (!m) return;
@@ -5506,6 +5551,7 @@
       subEl.textContent = m.sub;
       panel.setAttribute('aria-hidden', 'false');
       app.classList.add('wz-auf');
+      imChatSetzen(willImChat(name));
       ansichtZeigen();
       render();
       requestAnimationFrame(() => { const f = bodyEl.querySelector('button, input, textarea'); if (f) f.focus(); });
@@ -5514,18 +5560,29 @@
       if (!aktiv) return;
       aktiv = '';
       ungelesen = 0;
+      imChatSetzen(false);
       app.classList.remove('wz-auf', 'wz-seite');
       panel.setAttribute('aria-hidden', 'true');
+      renderSpurLeiste();
     }
     function ansichtUmschalten() {
       if (!aktiv) return;
+      if (imChat) imChatSetzen(false);
       alsSeite = !alsSeite;
       ansichtMerken(aktiv, alsSeite);
       ansichtZeigen();
     }
+    function imChatUmschalten() {
+      if (!aktiv) return;
+      alsSeite = false;
+      imChatSetzen(!imChat);
+      ansichtMerken(aktiv, false);
+      ansichtZeigen();
+    }
+    if (imChatKnopf) imChatKnopf.addEventListener('click', imChatUmschalten);
     /** Seite neben den Chat ruecken (nur fuer jetzt, die gemerkte Wahl bleibt) - z.B. wenn etwas gesendet wird. */
     function nebenChat() {
-      if (!aktiv || !alsSeite) return;
+      if (!aktiv || !alsSeite || imChat) return;
       alsSeite = false;
       ansichtZeigen();
     }
@@ -5557,7 +5614,8 @@
       webcrawlerLive, adblockerLive, lernenLive, geraeteLive, designLive, ansichtUmschalten, nebenChat, neueAntwort,
       kopplungEreignis, kopplungZustand,
       schutzLive: (ev) => { if (aktiv === 'schutz' && schutzRef) schutzRef(ev); },
-      seite: () => !!aktiv && alsSeite };
+      aktivName: () => aktiv, imChat: () => imChat, modi: () => MODI,
+      seite: () => !!aktiv && alsSeite && !imChat };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
   byId('wz-zurueck').addEventListener('click', () => Werkzeug.close());
@@ -5973,6 +6031,7 @@
   function applyState(s) {
     if (!s || typeof s !== 'object') return;
     state = s;
+    try { stufeAnwenden(s.erfahrung); } catch (e) { /* Stufen-Knopf noch nicht bereit */ }
     if (s.i18n) {   // Oberflaechen-Sprache: einmal beim Laden anwenden, danach nur bei Sprachwechsel
       const vorher = I18N.code;
       setI18n(s.i18n);
@@ -15235,37 +15294,262 @@
     renderSpurLeiste();
   }
 
-  function renderSpurLeiste() {
-    const bar = byId('spur-leiste');
-    if (!bar) return;
-    const list = [...spuren.values()];
-    bar.hidden = list.length < 2;   // sicher-als-Standard: nur bei mehr als einer Spur sichtbar
-    if (bar.hidden) { bar.replaceChildren(); return; }
-    bar.replaceChildren();
-    for (const s of list) {
-      const tab = h('button', 'spur-tab' + (s.id === aktiveSpur ? ' aktiv' : ''));
-      tab.type = 'button';
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-selected', s.id === aktiveSpur ? 'true' : 'false');
-      tab.append(h('span', 'spur-name', s.name || s.id));
-      if (s.busy) { const d = h('span', 'spur-dot busy'); d.title = 'arbeitet'; tab.append(d); }
-      else if (s.unread && s.id !== aktiveSpur) { const d = h('span', 'spur-dot neu'); d.title = 'Neues'; tab.append(d); }
-      tab.addEventListener('click', () => spurWechseln(s.id));
-      if (s.id !== 'haupt') {
-        const x = h('button', 'spur-x');
-        x.type = 'button'; x.title = 'Spur schließen';
-        x.setAttribute('aria-label', 'Spur „' + (s.name || s.id) + '“ schließen');
-        x.append(icon('x'));
-        x.addEventListener('click', (e) => { e.stopPropagation(); spurSchliessen(s.id); });
-        tab.append(x);
-      }
-      bar.append(tab);
+  // ---- Erfahrungsstufe: Anfaenger / Fortgeschritten / Experte / automatisch ------------------------------------
+  // Steuert, wie Nova erklaert und wie viel die Seitenleiste zeigt (nie Rechte). Nova schlaegt den naechsten
+  // Schritt vor, wenn du sicher wirkst, und schaltet erst nach deinem Ja um.
+  const STUFEN = [
+    { wert: 'anfaenger', titel: 'Anfänger', text: 'Einfach erklärt, Schritt für Schritt – nur die wichtigsten Werkzeuge' },
+    { wert: 'fortgeschritten', titel: 'Fortgeschritten', text: 'Zügig, ohne Grundlagen – fast alle Werkzeuge' },
+    { wert: 'experte', titel: 'Experte', text: 'Knapp und technisch – alles sichtbar' },
+    { wert: 'auto', titel: 'Automatisch', text: 'Nova schätzt selbst, wie viel sie erklärt – alles sichtbar' },
+  ];
+  // Werkzeuge, die erst ab einer Stufe in der Seitenleiste stehen (im Chat, per Reiter und per Nova gehen sie immer)
+  const AB_STUFE = {
+    dauer: 'fortgeschritten', automaton: 'fortgeschritten', entwicklerteam: 'fortgeschritten', wegwerfmail: 'fortgeschritten',
+    waechter: 'fortgeschritten', adblocker: 'fortgeschritten', webcrawler: 'fortgeschritten', mitschnitt: 'fortgeschritten',
+    geraete: 'fortgeschritten', kopplung: 'fortgeschritten', schutz: 'fortgeschritten', aktivitaet: 'fortgeschritten',
+    zugaenge: 'experte', werkstatt: 'experte', strata: 'experte',
+  };
+  let stufeJetzt = 'auto';
+  function stufeAnwenden(erf) {
+    if (!erf || !erf.stufe) return;
+    stufeJetzt = erf.stufe;
+    for (const s of STUFEN) document.body.classList.toggle('stufe-' + s.wert, s.wert === stufeJetzt);
+    const t = byId('stufe-text'); if (t) t.textContent = erf.label || stufeJetzt;
+    for (const [name, ab] of Object.entries(AB_STUFE)) {
+      for (const b of document.querySelectorAll('[data-werkzeug="' + name + '"]')) b.setAttribute('data-ab', ab);
+    }
+  }
+  async function stufeSetzen(wert) {
+    const r = await post('/api/einstellungen', { section: 'conversation', key: 'stufe', wert });
+    if (r && r.ok) {
+      stufeAnwenden({ stufe: r.wert, label: r.label });
+      toast('Erfahrungsstufe: ' + (r.label || r.wert) + (r.wert === 'auto' || r.wert === 'experte' ? '' : ' – mehr Werkzeuge zeigt die nächste Stufe.'), 'ok');
+    } else toast((r && r.error) || 'Ging nicht.', 'error');
+  }
+  function stufeMenue(anker) {
+    const alt = document.querySelector('.stufe-menue'); if (alt) { alt.remove(); return; }
+    const m = h('div', 'reiter-menue stufe-menue'); m.setAttribute('role', 'menu');
+    const zu = () => { m.remove(); document.removeEventListener('click', aussen, true); };
+    const aussen = (e) => { if (!m.contains(e.target) && e.target !== anker) zu(); };
+    m.append(h('div', 'reiter-titel', 'Erfahrungsstufe'));
+    for (const s of STUFEN) {
+      const b = h('button', 'reiter-eintrag stufe-eintrag' + (s.wert === stufeJetzt ? ' aktiv' : '')); b.type = 'button';
+      b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', s.wert === stufeJetzt ? 'true' : 'false');
+      const tx = h('span', 'stufe-tx'); tx.append(h('b', null, s.titel), h('small', null, s.text));
+      b.append(icon(s.wert === stufeJetzt ? 'check' : 'cap'), tx);
+      b.addEventListener('click', () => { zu(); if (s.wert !== stufeJetzt) stufeSetzen(s.wert); });
+      m.append(b);
+    }
+    m.append(h('div', 'stufe-hinweis', 'Nova schlägt dir die nächste Stufe vor, wenn du so weit bist. Deine Rechte ändern sich dabei nie.'));
+    document.body.append(m);
+    const r = anker.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.style.left = Math.round(Math.max(10, Math.min(r.left, window.innerWidth - m.offsetWidth - 10))) + 'px';
+    setTimeout(() => document.addEventListener('click', aussen, true), 0);
+  }
+  { const sb = byId('stufe-btn'); if (sb) sb.addEventListener('click', (e) => { e.stopPropagation(); stufeMenue(sb); }); }
+
+  // ---- Reiterleiste oben: Chat, parallele Chats, laufende/angeheftete Anwendungen, eigene Reiter ----------------
+  // Wie "Chat" und "Code" oben in Claude: man wechselt oben zwischen dem normalen Chat und Anwendungen, die
+  // nebenher weiterlaufen. Eigene Reiter (Name + Symbol) legt der Mensch mit "+" an - oder Nova (Werkzeug 'reiter').
+  let eigeneReiter = [];
+  const laufendeApps = new Map();          // Anwendung -> laeuft gerade im Hintergrund (z.B. Entwickler-Team)
+  const SPUR_SYMBOL = { 'KI-Rat': 'bot', Proben: 'users', Musik: 'music', Automaton: 'cpu' };
+  // Anwendungen mit eigenem parallelem Chat: Reiter der Anwendung und ihr Chat sind EIN Reiter oben.
+  const ANWENDUNG_SPUR = { kirat: 'KI-Rat', proben: 'Proben', musik: 'Musik', automaton: 'Automaton' };
+  function spurVonAnwendung(m) {
+    const n = ANWENDUNG_SPUR[m];
+    return n ? [...spuren.values()].find((s) => s.name === n) : null;
+  }
+  async function anwendungOeffnen(m) {   // Anwendung zeigen und - falls sie einen eigenen Chat hat - dorthin wechseln
+    const s = spurVonAnwendung(m);
+    if (s && s.id !== aktiveSpur) await spurWechseln(s.id);
+    Werkzeug.open(m);
+  }
+  const REITER_SYMBOLE = ['bot', 'chat', 'code', 'scale', 'users', 'music', 'mic', 'globe', 'shield', 'bug', 'cpu',
+    'sparkles', 'mail', 'sun', 'cap', 'activity', 'refresh', 'palette', 'smartphone', 'sliders', 'bell', 'star',
+    'folder', 'image', 'search', 'zap', 'book'];
+  async function reiterLaden() {
+    const r = await getJson('/api/reiter');
+    if (r && Array.isArray(r.laufend)) { laufendeApps.clear(); for (const m of r.laufend) laufendeApps.set(m, true); }
+    if (r && Array.isArray(r.reiter)) { eigeneReiter = r.reiter; renderSpurLeiste(); }
+  }
+  function appLaeuft(name, an) {
+    const vorher = laufendeApps.has(name);
+    if (an) laufendeApps.set(name, true); else laufendeApps.delete(name);
+    if (vorher !== !!an) renderSpurLeiste();
+  }
+  function reiterKnopf(text, symbol, aktiv, onClick, extra) {
+    const tab = h('button', 'spur-tab' + (aktiv ? ' aktiv' : ''));
+    tab.type = 'button';
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', aktiv ? 'true' : 'false');
+    if (symbol) tab.append(icon(symbol));
+    tab.append(h('span', 'spur-name', text));
+    if (extra && extra.busy) { const d = h('span', 'spur-dot busy'); d.title = 'läuft'; tab.append(d); }
+    else if (extra && extra.neu) { const d = h('span', 'spur-dot neu'); d.title = 'Neues'; tab.append(d); }
+    tab.addEventListener('click', onClick);
+    if (extra && extra.schliessen) {
+      const x = h('button', 'spur-x');
+      x.type = 'button'; x.title = extra.schliessenText || 'Schließen';
+      x.setAttribute('aria-label', (extra.schliessenText || 'Schließen') + ': ' + text);
+      x.append(icon('x'));
+      x.addEventListener('click', (e) => { e.stopPropagation(); extra.schliessen(); });
+      tab.append(x);
+    }
+    return tab;
+  }
+  async function zumChat(id) {          // Reiter "Chat"/paralleler Chat: ganze Seite schliessen, Spur waehlen
+    if (Werkzeug.seite()) Werkzeug.close();
+    if (id && id !== aktiveSpur) await spurWechseln(id);
+    else renderSpurLeiste();
+  }
+  async function chatReiterOeffnen(r) {  // eigener Chat-Reiter = paralleler Chat mit diesem Namen
+    if (Werkzeug.seite()) Werkzeug.close();
+    await spurFuerAnwendung(r.name);
+  }
+  function reiterInhalt() {
+    const teile = [];
+    let wzAktiv = '', seite = false, modi = {};
+    try { wzAktiv = Werkzeug.aktivName(); seite = Werkzeug.seite(); modi = Werkzeug.modi(); } catch (e) { /* noch beim Start */ }
+    const chatNamen = new Map(eigeneReiter.filter((r) => r.ziel === 'chat').map((r) => [r.name, r]));
+    // Chats, die zu einer gezeigten Anwendung gehoeren, stecken in deren Reiter (kein doppelter "KI-Rat")
+    const appSpuren = new Set();
+    for (const m of Object.keys(ANWENDUNG_SPUR)) { const s = modi[m] && spurVonAnwendung(m); if (s) appSpuren.add(s.id); }
+    // 1) Chat + parallele Chats
+    for (const s of spuren.values()) {
+      if (appSpuren.has(s.id)) continue;
+      const eigener = chatNamen.get(s.name);
+      const name = s.id === 'haupt' ? 'Chat' : (s.name || s.id);
+      const sym = s.id === 'haupt' ? 'chat' : (eigener ? eigener.symbol : (SPUR_SYMBOL[s.name] || 'chat'));
+      teile.push(reiterKnopf(name, sym, s.id === aktiveSpur && !seite, () => zumChat(s.id), {
+        busy: s.busy, neu: s.unread && s.id !== aktiveSpur,
+        schliessen: s.id === 'haupt' ? null : () => spurSchliessen(s.id), schliessenText: 'Chat schließen' }));
+    }
+    if (!spuren.size) teile.push(reiterKnopf('Chat', 'chat', !seite, () => zumChat('haupt')));
+    // 2) eigene Chat-Reiter ohne offene Spur
+    const offeneNamen = new Set([...spuren.values()].map((s) => s.name));
+    for (const r of eigeneReiter.filter((x) => x.ziel === 'chat' && !offeneNamen.has(x.name))) {
+      teile.push(reiterKnopf(r.name, r.symbol, false, () => chatReiterOeffnen(r), {
+        schliessen: () => reiterEntfernen(r.id), schliessenText: 'Reiter entfernen' }));
+    }
+    // 3) Anwendungen: angeheftete, gerade offene und im Hintergrund laufende
+    const gezeigt = new Set();
+    for (const r of eigeneReiter.filter((x) => x.ziel.startsWith('modus:'))) {
+      const m = r.ziel.slice(6); if (!modi[m]) continue;
+      gezeigt.add(m);
+      const sp = spurVonAnwendung(m);
+      const an = wzAktiv === m || (!seite && !!sp && sp.id === aktiveSpur);
+      teile.push(reiterKnopf(r.name, r.symbol, an, () => anwendungOeffnen(m), {
+        busy: laufendeApps.has(m) || (sp && sp.busy), neu: sp && sp.unread && sp.id !== aktiveSpur,
+        schliessen: () => reiterEntfernen(r.id), schliessenText: 'Reiter entfernen' }));
+    }
+    const mitChat = Object.keys(ANWENDUNG_SPUR).filter((m) => spurVonAnwendung(m));   // KI-Rat & Co. mit laufendem Chat
+    const extra = [...new Set([wzAktiv, ...laufendeApps.keys(), ...mitChat])].filter((m) => m && modi[m] && !gezeigt.has(m));
+    for (const m of extra) {
+      const sp = spurVonAnwendung(m);
+      const zu = sp ? () => { if (wzAktiv === m) Werkzeug.close(); spurSchliessen(sp.id); }
+        : wzAktiv === m ? () => Werkzeug.close() : null;
+      const an = wzAktiv === m || (!seite && !!sp && sp.id === aktiveSpur);
+      teile.push(reiterKnopf(modi[m].titel, modi[m].icon, an, () => anwendungOeffnen(m), {
+        busy: laufendeApps.has(m) || (sp && sp.busy), neu: sp && sp.unread && sp.id !== aktiveSpur,
+        schliessen: zu, schliessenText: sp ? 'Anwendung und ihren Chat schließen' : 'Anwendung schließen' }));
     }
     const add = h('button', 'spur-add');
-    add.type = 'button'; add.title = 'Neue Spur (läuft parallel)'; add.setAttribute('aria-label', 'Neue Spur');
-    add.textContent = '+';
-    add.addEventListener('click', spurNeu);
-    bar.append(add);
+    add.type = 'button'; add.title = 'Neuer Reiter: paralleler Chat, Anwendung anheften oder eigener Reiter';
+    add.setAttribute('aria-label', 'Neuer Reiter');
+    add.append(icon('plus'));
+    add.addEventListener('click', (e) => { e.stopPropagation(); reiterMenue(add); });
+    teile.push(add);
+    return teile;
+  }
+  function renderSpurLeiste() {
+    for (const id of ['spur-leiste', 'wz-reiter']) {
+      const bar = byId(id);
+      if (!bar) continue;
+      bar.hidden = false;
+      bar.replaceChildren(...reiterInhalt());
+    }
+  }
+  async function reiterEntfernen(rid) {
+    const r = await post('/api/reiter', { aktion: 'entfernen', id: rid });
+    if (r && Array.isArray(r.reiter)) { eigeneReiter = r.reiter; renderSpurLeiste(); }
+  }
+  async function reiterAnlegen(daten) {
+    const r = await post('/api/reiter', { aktion: 'anlegen', ...daten });
+    if (r && Array.isArray(r.reiter)) eigeneReiter = r.reiter;
+    if (r && r.ok) { renderSpurLeiste(); toast('Reiter „' + daten.name + '“ angelegt.', 'ok'); return true; }
+    toast((r && r.error) || 'Ging nicht.', 'error');
+    return false;
+  }
+  function reiterMenue(anker) {
+    const alt = document.querySelector('.reiter-menue'); if (alt) { alt.remove(); return; }
+    const m = h('div', 'reiter-menue'); m.id = 'reiter-menue'; m.setAttribute('role', 'menu');
+    const zu = () => { m.remove(); document.removeEventListener('click', aussen, true); };
+    const aussen = (e) => { if (!m.contains(e.target)) zu(); };
+    const eintrag = (sym, text, onClick) => {
+      const b = h('button', 'reiter-eintrag'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      b.append(icon(sym), h('span', null, text));
+      b.addEventListener('click', () => { zu(); onClick(); });
+      m.append(b);
+    };
+    eintrag('chat', 'Neuer Chat (läuft parallel)', () => spurNeu());
+    m.append(h('div', 'reiter-titel', 'Anwendung als Reiter anheften'));
+    const modi = Werkzeug.modi();
+    const schon = new Set(eigeneReiter.map((r) => r.ziel));
+    const liste = h('div', 'reiter-apps');
+    for (const [name, md] of Object.entries(modi)) {
+      if (schon.has('modus:' + name)) continue;
+      const b = h('button', 'reiter-eintrag klein'); b.type = 'button';
+      b.append(icon(md.icon), h('span', null, md.titel));
+      b.addEventListener('click', () => { zu(); reiterAnlegen({ name: md.titel, symbol: REITER_SYMBOLE.includes(md.icon) ? md.icon : 'sparkles', ziel: 'modus:' + name }); });
+      liste.append(b);
+    }
+    m.append(liste);
+    m.append(h('div', 'reiter-titel', 'Eigener Reiter'));
+    const form = h('div', 'reiter-form');
+    const nameIn = h('input', 'input'); nameIn.placeholder = 'Name, z. B. „Recherche“'; nameIn.maxLength = 30;
+    const zielSel = h('select', 'input');
+    const o0 = h('option', null, 'Eigener paralleler Chat'); o0.value = 'chat'; zielSel.append(o0);
+    for (const [name, md] of Object.entries(modi)) { const o = h('option', null, md.titel); o.value = 'modus:' + name; zielSel.append(o); }
+    let symbol = 'bot';
+    const symBox = h('div', 'reiter-symbole');
+    for (const s of REITER_SYMBOLE) {
+      const b = h('button', 'reiter-symbol' + (s === symbol ? ' aktiv' : '')); b.type = 'button'; b.title = s;
+      b.append(icon(s));
+      b.addEventListener('click', () => { symbol = s; for (const x of symBox.children) x.classList.toggle('aktiv', x === b); });
+      symBox.append(b);
+    }
+    const ok = h('button', 'btn primary small', 'Anlegen'); ok.type = 'button';
+    const anlegen = async () => {
+      const name = nameIn.value.trim();
+      if (!name) { nameIn.focus(); return; }
+      if (await reiterAnlegen({ name, symbol, ziel: zielSel.value })) zu();
+    };
+    ok.addEventListener('click', anlegen);
+    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); anlegen(); } if (e.key === 'Escape') zu(); });
+    form.append(nameIn, zielSel, symBox, ok);
+    m.append(form);
+    document.body.append(m);
+    const r = anker.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.style.left = Math.round(Math.min(r.left, window.innerWidth - m.offsetWidth - 10)) + 'px';
+    setTimeout(() => document.addEventListener('click', aussen, true), 0);
+  }
+  async function spurFuerAnwendung(name) {   // eigenen parallelen Chat (Name) finden oder anlegen und dorthin wechseln
+    let s = [...spuren.values()].find((x) => x.name === name);
+    if (!s) {
+      const r = await post('/api/spur', { action: 'neu', name });
+      if (!(r && r.ok && r.spur)) {
+        toast(((r && r.error) || 'Kein weiterer paralleler Chat möglich.') + ' Ich nutze den aktuellen Chat.', 'info', 6000);
+        return false;
+      }
+      s = { id: r.spur, name, busy: false, unread: false };
+      spuren.set(r.spur, s);
+    }
+    if (s.id !== aktiveSpur) await spurWechseln(s.id);
+    return true;
   }
 
   async function spurLaden() {   // die Spurenliste vom Server holen und die Leiste aktualisieren
@@ -15303,7 +15587,7 @@
   }
 
   async function spurNeu() {
-    const name = 'Spur ' + (spuren.size + 1);
+    const name = 'Chat ' + (spuren.size + 1);
     const r = await post('/api/spur', { action: 'neu', name });
     if (r && r.ok && r.spur) {
       spuren.set(r.spur, { id: r.spur, name, busy: false, unread: false });
@@ -15504,6 +15788,7 @@
         if (jv.left && ev.state && ev.state.jarvis !== true) { jv.left = false; endClosing(); }
         updHello();
         spurLaden();   // Spuren-Leiste nach (Neu-)Verbinden aktualisieren
+        reiterLaden();
         if (aktiveSpur === 'haupt') { applyState(ev.state); loadHistory(); }
         else { spurReSync(); }   // eine Neben-Spur ist sichtbar: deren Stand frisch holen
         if (helloCount++ > 0) loadAppearance(true); // nach dem Neuverbinden: evtl. verpasste Aenderungen
@@ -15539,7 +15824,11 @@
       case 'geraete': // Optimierung angewendet/rückgängig -> offenen Gerätemanager neu laden
         Werkzeug.geraeteLive();
         break;
+      case 'reiter':         // eigene Reiter geaendert (z.B. Nova hat einen angelegt)
+        reiterLaden();
+        break;
       case 'entwicklerteam': // Entwickler-Team: Fortschritt live; fertig bei geschlossenem Reiter -> kurzer Hinweis
+        appLaeuft('entwicklerteam', !!ev.laeuft);
         if (!Werkzeug.entwicklerteamLive(ev) && ev.ende) {
           toast('Das Entwickler-Team ist fertig – das Ergebnis steht im Reiter „Entwickler-Team“.', 'ok');
         }

@@ -13,6 +13,7 @@ Umschreiben dieses Textes).
 """
 from __future__ import annotations
 
+from . import erfahrung as _erfahrung
 from .config import Config
 from .memory import Memory
 
@@ -331,6 +332,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + handy_block
         + hintergrund_block
         + erklaer_block
+        + _erfahrung.prompt_block(getattr(config.conversation, "stufe", "auto"))
         + still_block
         + geld_block
         + widerspruch_block
@@ -339,6 +341,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + kraftstufe_block
         + folgefehler_block
         + _MENSCHLICHER_TON
+        + _erfahrung.EHRLICH_UEBER_KI
         + _EMOTIONS_VERSTAENDNIS
         + _SPAR_SKILLS
         + _SELBSTSCHUTZ
