@@ -57,10 +57,16 @@ class NvidiaProvider(DeepSeekProvider):
         return max(int(self.config.nvidia.max_tokens or 0), 512)
 
     def _request_messages(self, thinking: bool) -> list[dict[str, Any]]:  # noqa: ARG002
+        """Ohne Denk-Text (reasoning_content). Und: eine Assistenten-Nachricht mit Werkzeugaufrufen, aber OHNE
+        Text bekommt content=null statt "" - NVIDIA NIM (Nemotron Super 49B v1.5) lehnt "" mit Fehler 400 ab
+        (in NVIDIAs Versionshinweisen dokumentiert). Sonst scheiterte JEDE Anfrage, sobald im Gespraech einmal
+        ein Werkzeug lief - Nemotron "ging generell nicht"."""
         out = []
         for m in self.messages:
             if m.get("role") == "assistant" and "reasoning_content" in m:
                 m = {k: v for k, v in m.items() if k != "reasoning_content"}
+            if m.get("role") == "assistant" and m.get("tool_calls") and not m.get("content"):
+                m = {**m, "content": None}
             out.append(m)
         return out
 

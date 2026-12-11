@@ -161,7 +161,8 @@ class DeepSeekProvider(LLMProvider):
             argumente: list[Any] = []
             for tc in tool_calls:
                 try:
-                    argumente.append(json.loads(tc["arguments"]) if tc["arguments"] else {})
+                    argumente.append(self._argumente_anpassen(
+                        tc["name"], json.loads(tc["arguments"]) if tc["arguments"] else {}))
                 except json.JSONDecodeError:
                     argumente.append(_KAPUTT)
             vorab = self._werkzeuge_vorab(
@@ -457,6 +458,10 @@ class DeepSeekProvider(LLMProvider):
         return sum(1 for m in self.messages
                    if m.get("role") == "user" and not isinstance(m.get("content"), _ToolImages)
                    and not isinstance(m, Wortmeldung))  # Live-Sehen: Nova hat sich selbst gemeldet
+
+    def _argumente_anpassen(self, name: str, argumente: Any) -> Any:  # noqa: ARG002
+        """Hook fuer Anbieter, die Werkzeug-Argumente anders schicken (Gemini: JSON-Text statt Objekt)."""
+        return argumente
 
     def _verlauf_reparieren(self) -> int:
         """Jeder 'tool_calls'-Eintrag braucht direkt danach seine 'tool'-Antworten, sonst lehnt die API alles ab

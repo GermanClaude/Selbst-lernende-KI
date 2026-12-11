@@ -12,6 +12,7 @@ Fast alles wie bei DeepSeek (gleiche 'openai'-Bibliothek, gleiches Nachrichtenfo
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
 from ..logging_setup import get_logger
@@ -87,13 +88,33 @@ class GeminiProvider(DeepSeekProvider):
         return out
 
     def _werkzeuge(self) -> list[dict[str, Any]]:
+        """Werkzeuge so, wie Gemini sie annimmt. Gemini lehnt JEDE Anfrage ab (400 "should be non-empty for
+        OBJECT type"), wenn irgendein Werkzeug ein Objekt ohne feste Felder hat - und Nova schickt immer alle
+        Werkzeuge mit. Darum: frei geformte Objekte (z.B. farben, daten) werden fuer Gemini zu einem JSON-Text
+        (beim Ausfuehren wieder zum Objekt, siehe _argumente_anpassen); Werkzeuge ganz ohne Parameter bekommen
+        gar kein Parameter-Schema (statt eines leeren)."""
         specs = copy.deepcopy(self.registry.specs_openai())
+        self._original_schemas = {}
         for spec in specs:
             fn = spec.get("function", {})
             fn.pop("strict", None)
-            if isinstance(fn.get("parameters"), dict):
-                _schema_saeubern(fn["parameters"])
+            params = fn.get("parameters")
+            if not isinstance(params, dict):
+                continue
+            if not params.get("properties"):
+                fn.pop("parameters", None)
+                continue
+            self._original_schemas[fn.get("name", "")] = copy.deepcopy(params)
+            _schema_saeubern(params)
+            _freie_objekte_als_text(params, wurzel=True)
         return specs
+
+    def _argumente_anpassen(self, name: str, argumente: Any) -> Any:
+        """Gemini hat frei geformte Objekte als JSON-Text geschickt - fuer das Werkzeug wieder Objekte daraus."""
+        schema = getattr(self, "_original_schemas", {}).get(name)
+        if schema is None:
+            return argumente
+        return _freie_objekte_zurueck(schema, argumente)
 
     def _turn_kwargs(self, level: str, tool_choice: str) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
@@ -140,6 +161,48 @@ def _mit_signatur(tc: dict[str, Any]) -> dict[str, Any]:
     if isinstance(google, dict) and google.get("thought_signature"):
         return tc
     return {**tc, "extra_content": {"google": {"thought_signature": SIGNATUR_PLATZHALTER}}}
+
+
+_JSON_HINWEIS = " (als JSON-Objekt-Text angeben, z.B. {\"name\": \"wert\"})"
+
+
+def _freie_objekte_als_text(schema: Any, wurzel: bool = False) -> None:
+    """Jedes Objekt ohne feste Felder (ausser der Wurzel) wird zu einem Text-Feld mit JSON-Hinweis."""
+    if isinstance(schema, dict):
+        if not wurzel and schema.get("type") == "object" and not schema.get("properties"):
+            beschreibung = str(schema.get("description") or "").strip()
+            schema.clear()
+            schema.update({"type": "string", "description": (beschreibung + _JSON_HINWEIS).strip()})
+            return
+        for value in schema.values():
+            _freie_objekte_als_text(value)
+    elif isinstance(schema, list):
+        for value in schema:
+            _freie_objekte_als_text(value)
+
+
+def _freie_objekte_zurueck(schema: Any, wert: Any) -> Any:
+    """Gegenstueck: anhand des ORIGINAL-Schemas JSON-Texte wieder in Objekte verwandeln (auch verschachtelt,
+    auch in Listen). Was kein gueltiges JSON-Objekt ist, bleibt unveraendert."""
+    if not isinstance(schema, dict):
+        return wert
+    typ = schema.get("type")
+    if typ == "object":
+        felder = schema.get("properties")
+        if not felder:
+            if isinstance(wert, str):
+                try:
+                    neu = json.loads(wert)
+                except ValueError:
+                    return wert
+                return neu if isinstance(neu, dict) else wert
+            return wert
+        if isinstance(wert, dict):
+            return {k: _freie_objekte_zurueck(felder.get(k, {}), v) for k, v in wert.items()}
+        return wert
+    if typ == "array" and isinstance(wert, list):
+        return [_freie_objekte_zurueck(schema.get("items", {}), x) for x in wert]
+    return wert
 
 
 def _schema_saeubern(schema: Any) -> None:

@@ -295,8 +295,15 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                         "Abrechnung einrichten. Der Schluessel scheint zu stimmen.")
     if status == 429 or "ratelimit" in kind_name:
         return "busy", f"{name} ist gerade ausgelastet (zu viele Anfragen). Der Schluessel scheint zu stimmen."
+    if status == 404 or "model_not_found" in text or "model not found" in text:
+        return "model", (f"{name} kennt das eingestellte Modell nicht (mehr) - Fehler 404. Waehle unter "
+                         "\u201eGehirn\u201c ein anderes Modell; der Schluessel selbst scheint zu stimmen.")
+    if status in (400, 422):
+        return "request", (f"{name} hat die Anfrage abgelehnt (Fehler {status}). Das liegt meist an einer "
+                           f"Einstellung oder an Nova selbst, nicht an dir. Genauer: {str(exc)[:200]}")
     if status and int(status) >= 500:
-        return "server", f"{name} hat gerade eine Stoerung. Versuch es in ein paar Minuten nochmal."
+        return "server", (f"{name} hat gerade eine Stoerung (Fehler {status}). Versuch es in ein paar Minuten "
+                          "nochmal - kommt das immer wieder, nimm vorerst ein anderes Gehirn.")
     if "connection" in kind_name or "timeout" in kind_name or "connect" in text:
         return "network", f"Keine Verbindung zu {name} - bist du mit dem Internet verbunden?"
     return "other", f"{name} meldet: {str(exc)[:240]}"

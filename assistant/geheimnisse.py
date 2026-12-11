@@ -25,10 +25,14 @@ _WEBHOOK = re.compile(r"https://(?:(?:canary\.|ptb\.)?discord(?:app)?\.com/api/w
 # "Authorization: Bearer <token>" bzw. bloss "Bearer <token>" - der Token danach wird geschwaerzt.
 _BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9_\-\.=+/]{8,}")
 # "Passwort: hunter2", "api_key = ...", "access_token: ...", "pin: 1234", "code: 123456" u.ae.
+# NICHT: "Error code: 404" / "Status code: 500" - das ist der HTTP-Fehler eines Anbieters und fuer die
+# Fehlersuche unverzichtbar (vorher stand im Protokoll nur "Error code: [entfernt]"). Bereits
+# Geschwaerztes wird nicht nochmal geschwaerzt (sonst "[...] Geheimnis...]"-Reste).
 _BENANNT = re.compile(
-    r"(?i)\b(passwort|passwoerter|password|passwd|pwd|kennwort|pin|otp|2fa|code|token|secret|geheim(?:nis)?"
+    r"(?i)(?<!error )(?<!status )(?<!http )\b(passwort|passwoerter|password|passwd|pwd|kennwort|pin|otp|2fa|code"
+    r"|token|secret|geheim(?:nis)?"
     r"|api[_\- ]?key|apikey|access[_\- ]?token|refresh[_\- ]?token|client[_\- ]?secret|auth(?:orization)?)\b"
-    r"\s*[:=]\s*\S{3,}"
+    r"\s*[:=]\s*(?!\[\u2026entfernt)\S{3,}"
 )
 # Kreditkarten-artige 13-19-stellige Nummern (auch mit Trennern).
 _KARTE = re.compile(r"(?<!\d)(?:\d[ \-]?){13,19}(?!\d)")
