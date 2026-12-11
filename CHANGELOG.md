@@ -4,6 +4,11 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.173.0 – 2026-12-12
+
+- **Gemini und NVIDIA (Nemotron) funktionieren wieder:** Beide Gehirne lehnten Novas Anfragen ab – Gemini sogar jede einzelne, Nemotron ab dem ersten Werkzeug im Gespräch – und Nova zeigte dann immer nur „Störung“. Ursache waren Kleinigkeiten in der Art, wie Nova ihre Werkzeuge beschreibt und frühere Werkzeug-Schritte mitschickt; beides ist jetzt so, wie diese Anbieter es verlangen.
+- **Klarere Fehlermeldungen bei allen Gehirnen:** Lehnt ein Anbieter eine Anfrage ab oder kennt er das eingestellte Modell nicht, sagt Nova jetzt genau das (mit Fehlernummer) und was du tun kannst – statt einer allgemeinen „Störung“. Auch im Protokoll steht der Fehler jetzt lesbar drin.
+
 ## 1.172.0 – 2026-12-12
 
 - **Falsches Modell bei manchen Gehirnen behoben:** Bei OpenRouter, Groq, Grok, Strata, Mammouth, NVIDIA und IONOS stand in der Gehirn-Auswahl fälschlich „claude-opus-5-5“ als Modell.

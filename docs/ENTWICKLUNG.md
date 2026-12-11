@@ -16,6 +16,16 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.73 (1.173.0, 12.12.2026) – Nemotron und Gemini gingen „generell nicht“ (Owner-Meldung, Claude):**
+  - **Gemini:** Nova schickt immer alle 106 Werkzeuge. Hat eines davon ein Objekt ohne feste Felder, lehnt Gemini JEDE Anfrage mit 400 ab („should be non-empty for OBJECT type“, bekannt aus dem Google-Forum). Betroffen waren `app_anpassen.farben`, `smarthome.daten` und `tonstudio…schlagzeug`; `_schema_saeubern` entfernte zusätzlich `additionalProperties`. Jetzt wandelt `gemini_provider._werkzeuge` freie Objekte in ein JSON-Text-Feld um (`_freie_objekte_als_text`). Die Rückwandlung erfolgt per `_argumente_anpassen` anhand des Original-Schemas (neuer Hook in `deepseek_provider`). Die 8 parameterlosen Werkzeuge bekommen gar kein Schema statt eines leeren.
+  - **NVIDIA:** NIM (Nemotron Super 49B v1.5) lehnt Assistenten-Nachrichten mit `tool_calls` und `content=""` mit 400 ab (dokumentiert in den NIM-Versionshinweisen). Ab dem ersten Werkzeug im Gespräch scheiterte so jede Anfrage. `nvidia_provider._request_messages` setzt jetzt `content=None`; der gespeicherte Verlauf bleibt unverändert.
+  - **Protokoll:** `geheimnisse._BENANNT` hielt „Error code: 404“ für ein Geheimnis. Im Log stand dann nur „Error code: [entfernt]“ (doppelt angewandt mit Rest „Geheimnis…]“), die Ursache war also unsichtbar. Jetzt sind error/status/http code ausgenommen, und bereits Geschwärztes wird nicht erneut geschwärzt.
+  - **Meldungen (`schluessel.classify`):**
+    - 404: „Modell unbekannt, anderes wählen“ (alle Anbieter).
+    - 400/422: „Anfrage abgelehnt (Fehler N)“ samt Grund.
+    - 5xx: nennt den Code und rät bei Dauerstörung zu einem anderen Gehirn.
+  - **Grenze:** keine echte Testanfrage an die beiden Dienste, weil die automatische Prüfung mit den Schlüsseln des Owners aus Sicherheitsgründen blockiert wurde. Bleibt ein Fehler, stehen jetzt Code und Grund lesbar im Protokoll und im Chat.
+  - Test: `tests/test_anbieter_fehler.py` (6).
 - **2.72 (1.172.0, 12.12.2026) – Bedien-Review + Fehler (Claude, Stimm-Sitzung; dazu die Fehlerrunde der Hauptsitzung):**
   - **Bedien-Review:** frischer Stand ohne Schlüssel und Daten, im Browser wie ein neuer Nutzer bedient. Bericht im
     Notizordner der Sitzungen (`nova-bedien-review.md`).
