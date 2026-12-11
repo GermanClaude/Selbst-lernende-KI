@@ -37,6 +37,7 @@ from typing import Callable
 from urllib.parse import quote
 
 from . import __version__
+from . import ordnerinstallation as O
 from .logging_setup import get_logger
 from .premium import signatur_ok   # RSA-Pruefung der Update-Signatur (derselbe Schluessel wie Premium)
 
@@ -139,6 +140,8 @@ class UpdateInfo:
     kind: str            # "quelle" oder "exe"
     signatur: object = None   # Inhalt von update.sig, falls schon beim Pruefen mitgekommen
     pflicht: bool = False     # True = Pflicht-Update: installierte Version liegt unter __pflicht_ab__
+    programm_url: str = ""    # Ordner-Installation (ab 1.171): Nova-Programm.zip dieses Releases
+    programm_sig_url: str = ""  # ... und seine Signatur programm.sig
 
 
 @dataclass
@@ -354,13 +357,19 @@ class Updater:
         run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
         now: Callable[[], datetime] = datetime.now,
         inplace: bool | None = None,
+        ordner: bool | None = None,
+        programm_wurzel: Path | None = None,
     ):
         self.settings = settings
         self.root = Path(root)
         self.fetch = fetch
         self.current = current_version
         self.frozen = getattr(sys, "frozen", False) if frozen is None else frozen
-        self.exe_path = Path(exe_path or sys.executable)
+        # Ordner-Installation: aktualisiert wird das PROGRAMM (Zip in den Programmordner); die Datei, die
+        # man startet (und die ggf. ersetzt wird), ist der Starter - nie die versionierte exe im Programmordner.
+        self.ordner = O.laeuft_als_programm() if ordner is None else bool(ordner)
+        self.programm_wurzel = Path(programm_wurzel) if programm_wurzel is not None else O.programm_wurzel()
+        self.exe_path = Path(exe_path or O.starter_exe())
         if self.exe_path.suffix.lower() == ".alt":
             proper = self.exe_path.with_suffix("")  # laeuft als .alt: Updates gehen an die .exe
             if proper.is_file() or not self.exe_path.exists():
@@ -551,6 +560,8 @@ class Updater:
                       and exe_flavor(a.get("name", "")) == flavor), None)
         if asset is None:
             return None
+        namen = {str(a.get("name", "")): a for a in assets}
+        programm, programm_sig = namen.get(O.ZIP_NAME), namen.get(O.SIG_NAME)
         notes = release.get("body") or ""
         tag = quote(str(release.get("tag_name")), safe="")
         try:  # alle uebersprungenen Versionen erklaeren, nicht nur die neueste
@@ -572,6 +583,8 @@ class Updater:
             download_url=asset["browser_download_url"],
             kind="exe",
             pflicht=self._ist_pflicht(pflicht_ab),
+            programm_url=str((programm or {}).get("browser_download_url") or ""),
+            programm_sig_url=str((programm_sig or {}).get("browser_download_url") or ""),
         )
 
     # -- Signatur -----------------------------------------------------------
@@ -685,7 +698,51 @@ class Updater:
                 self._pip_install(say)
         return f"Version {new_version} ist installiert."
 
+    def _install_programm(self, info: UpdateInfo, say: Callable[[str], None]) -> str:
+        """Ordner-Installation: das neue Programm als signiertes Zip in den Programmordner entpacken und den
+        Zeiger (data/programm.json) umstellen. Den Starter nur ersetzen, wenn das Release einen ANDEREN hat
+        (selten). Alles wird VOR dem ersten Eingriff geprueft - bei einem Fehler bleibt alles, wie es war."""
+        say(f"Lade Nova {info.new} herunter \u2026")
+        data = self.fetch(info.programm_url, timeout=900)
+        if self.signatur_pflicht:
+            try:
+                huelle = self.fetch(info.programm_sig_url, timeout=30) if info.programm_sig_url else None
+            except Exception:  # noqa: BLE001 - nicht erreichbar = keine Signatur
+                huelle = None
+            ok, grund = O.sig_pruefen(data, huelle, info.new) if huelle is not None else (False, "keine Signatur gefunden")
+            if not ok:
+                raise UpdateError(f"Update abgebrochen: {grund}. Es wurde nichts geaendert. (Diese Nova prueft "
+                                  "Updates kryptografisch - ein untergeschobenes Update kommt so nicht durch.)")
+        else:
+            logger.warning("Update-Signaturpruefung ist abgeschaltet (data/update.json: signatur_aus).")
+        neuer_starter = None
+        try:   # Starter: nur wenn sich die Datei wirklich geaendert hat (gleiche Pruefung wie frueher die exe)
+            kandidat = self.fetch(info.download_url, timeout=300) if info.download_url else b""
+            if kandidat[:2] == b"MZ" and self.exe_path.is_file() and \
+                    O.sha256_datei(kandidat) != O.sha256_datei(self.exe_path):
+                self._signatur_erzwingen(kandidat, info)
+                neuer_starter = kandidat
+        except UpdateError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
+            logger.warning("Starter nicht aktualisiert: %s", exc)
+        say(f"Entpacke Nova {info.new} \u2026")
+        try:
+            ziel = O.entpacken(data, info.new, self.programm_wurzel)
+        except (OSError, ValueError) as exc:
+            raise UpdateError(f"Das neue Programm liess sich nicht entpacken ({exc}) - die bisherige Version "
+                              "bleibt.") from exc
+        O.zeiger_setzen(self.root, info.new)
+        say(f"Nova {info.new} liegt in {ziel}")
+        if neuer_starter is not None:
+            new_exe = self.exe_path.with_name(self.exe_path.name + ".neu")
+            new_exe.write_bytes(neuer_starter)
+            self._swap_exe(new_exe)
+        return f"Nova {info.new} ist installiert - sie startet beim Neustart."
+
     def _install_exe(self, info: UpdateInfo, say: Callable[[str], None]) -> str:
+        if self.ordner and info.programm_url:
+            return self._install_programm(info, say)
         exe = self.exe_path
         say(f"Lade KI.exe {info.new} herunter …")
         data = self.fetch(info.download_url, timeout=600)
@@ -838,6 +895,11 @@ class Updater:
             say("Achtung: Beim Installieren der Pakete gab es einen Fehler:\n" + tail)
 
     def _prune(self) -> None:
+        if self.ordner:
+            # Programmordner: Zeiger-Version, laufende, neueste und ein paar fuer /zurueck behalten.
+            behalten = min(3, max(1, int(self.settings.alte_versionen_behalten or 1)))
+            O.aufraeumen(self.root, behalten, self.programm_wurzel, laufend=self.current_before_install)
+            return
         keep = max(1, int(self.settings.alte_versionen_behalten or 1))
         for old in self.backups()[keep:]:
             shutil.rmtree(old.path, ignore_errors=True)
@@ -845,6 +907,13 @@ class Updater:
     # -- Alte Versionen -----------------------------------------------------
     def backups(self) -> list[Backup]:
         """Gesicherte Versionen, neueste zuerst."""
+        if self.ordner:
+            # Ordner-Installation: die anderen fertig entpackten Programmversionen sind die Sicherungen.
+            aktiv = O.zeiger_lesen(self.root) or self.current
+            vorhanden = [Backup(name=v, version=v, path=self.programm_wurzel / v)
+                         for v in O.installierte(self.programm_wurzel) if v != aktiv]
+            if vorhanden:
+                return vorhanden
         folder = self.root / BACKUP_DIR
         if not folder.is_dir():
             return []
@@ -870,6 +939,11 @@ class Updater:
         self._paused_before = self.paused
         self._retry_hint = "/zurueck"
         self._target_version = None
+        if self.ordner and O.ist_fertig(chosen.path):
+            O.zeiger_setzen(self.root, chosen.version)       # der Starter nimmt beim Neustart diese Version
+            self._save_state(automatik_pausiert=True, installiert=chosen.version)
+            return (f"Version {chosen.version} ist wiederhergestellt (startet beim Neustart). Automatische "
+                    "Updates sind pausiert, bis du /update eingibst.")
         if self.frozen:
             old_exe = chosen.path / self.exe_path.name
             if not old_exe.is_file():

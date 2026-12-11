@@ -79,18 +79,14 @@ def find_app_root() -> Path:
         return Path(ueber).resolve()
     if not getattr(sys, "frozen", False):
         return Path(__file__).resolve().parent.parent
-    exe_dir = Path(sys.executable).resolve().parent
-    parent = exe_dir.parent
-    if (parent / "config").is_dir() and not (exe_dir / ".env").is_file():
-        # Die .env entscheidet (aeltere Versionen legten neben der .exe schon eine
-        # settings.toml an, die sonst die Projekt-.env verdecken wuerde).
-        if (parent / ".env").is_file():
-            return parent
-        if (parent / "config" / "settings.toml").is_file() and not (
-            exe_dir / "config" / "settings.toml"
-        ).is_file():
-            return parent
-    return exe_dir
+    from .ordnerinstallation import ENV_DATEN, daten_ordner_fuer
+
+    daten = os.environ.get(ENV_DATEN, "").strip()
+    if daten:  # Ordner-Installation: der Starter sagt, wo die Daten liegen (neben ihm, nicht im Programmordner)
+        return Path(daten).resolve()
+    # Die .env entscheidet (aeltere Versionen legten neben der .exe schon eine settings.toml an, die sonst
+    # die Projekt-.env verdecken wuerde) - Regel in ordnerinstallation.daten_ordner_fuer (auch im Starter).
+    return daten_ordner_fuer(Path(sys.executable).resolve().parent)
 
 
 def bundle_dir() -> Path:

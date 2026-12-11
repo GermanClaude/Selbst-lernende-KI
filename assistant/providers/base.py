@@ -85,6 +85,11 @@ PARALLEL_WERKZEUGE = frozenset({
 MAX_PARALLEL = 6
 
 
+# Antwort fuer einen Werkzeugaufruf, der nie zu Ende lief (Nova wurde mittendrin beendet - z.B. PC
+# heruntergefahren - und das Gespraech danach wieder geladen). Ohne sie lehnt die API JEDE weitere Anfrage ab.
+NIE_BEENDET = "Abgebrochen - nicht zu Ende ausgefuehrt (Nova wurde dabei beendet)."
+
+
 def werkzeug_ankuendigen(on_text: Callable[[str], None] | None, name: str, args: Any) -> None:
     """Die Zeile '... nutze Werkzeug: name - detail', an der die Oberflaeche den Werkzeug-Chip erkennt."""
     if on_text:
@@ -392,6 +397,11 @@ class LLMProvider(ABC):
 
     def _close_open_tool_calls(self, messages: list) -> None:
         """Von den Providern ueberschrieben: offene Werkzeugaufrufe schliessen."""
+
+    def _verlauf_reparieren(self) -> int:
+        """Von den Providern ueberschrieben: VOR jeder Anfrage den ganzen Verlauf gueltig machen (jeder
+        Werkzeugaufruf hat seine Antwort). Gibt die Zahl der Reparaturen zurueck."""
+        return 0
 
     # -- Anhalten aus einem anderen Thread (App) ---------------------------------
     def cancel(self) -> None:

@@ -276,7 +276,20 @@ def fern_quelle(config) -> str | None:
     return f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/{FERN_DATEI}"
 
 
+def testlauf_ohne_netz() -> bool:
+    """Automatische Tests duerfen NIE echte Daten an den Entwickler schicken oder dort etwas abrufen - sonst
+    landete bei jedem Testlauf rund 100-mal eine erfundene Geraete-Kennung in der Telemetrie (jeder Test hat
+    einen eigenen Wegwerf-Ordner) und Test-Fehler als 'Fehlerbericht' im Postfach. Greift NUR, wenn pytest
+    wirklich laeuft UND tests/conftest.py es verlangt: In der ausgelieferten exe steckt kein pytest - Nutzer
+    koennen die Pflicht-Eckdaten damit nicht abschalten."""
+    import sys
+
+    return "pytest" in sys.modules and os.environ.get("NOVA_TESTLAUF") == "1"
+
+
 def _standard_fetch(url: str, timeout: float = FERN_TIMEOUT) -> bytes:
+    if testlauf_ohne_netz():
+        raise OSError("Testlauf: kein Netz")
     from .updater import _http_get  # gleicher Abruf wie beim Updater (inkl. optionalem Token)
 
     return _http_get(url, timeout=timeout)
@@ -635,6 +648,8 @@ def _versuchen(payload: dict, url: str, post, root: Path, jetzt: datetime) -> st
     koerper = json.dumps(payload, ensure_ascii=True).encode("ascii")
     kopf = {"Content-Type": "application/json", "Accept": "application/json",
             "User-Agent": f"Nova/{__version__} (Feedback)"}
+    if post is None and testlauf_ohne_netz():
+        return "offline"                  # Testlauf: nie wirklich senden (bleibt im Ausgang des Testordners)
     try:
         resp = (post or _requests_post)(url, data=koerper, headers=kopf, timeout=TIMEOUT)
     except Exception:  # noqa: BLE001 - offline/Timeout; Text enthaelt die URL -> nicht loggen

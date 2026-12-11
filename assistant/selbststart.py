@@ -629,7 +629,9 @@ _XDG_DATEI = "nova.desktop"       # Linux: ~/.config/autostart/nova.desktop
 def autostart_programm() -> tuple[str, list[str]]:
     """(Programm, Argumente), mit dem sich Nova beim Hochfahren starten soll."""
     if getattr(sys, "frozen", False):
-        return sys.executable, ["--app", AUTOSTART_MARKER]
+        from .ordnerinstallation import starter_exe   # fester Pfad - der Programmordner wechselt mit Updates
+
+        return str(starter_exe()), ["--app", AUTOSTART_MARKER]
     pyw = Path(sys.executable).with_name("pythonw.exe")
     exe = str(pyw) if sys.platform == "win32" and pyw.exists() else sys.executable
     return exe, ["-m", "assistant", "--app", AUTOSTART_MARKER]

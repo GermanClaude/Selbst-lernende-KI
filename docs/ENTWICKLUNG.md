@@ -16,6 +16,43 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.71 (1.171.0, 12.12.2026) – Ordner-Installation + wechselnder Ladebildschirm (Claude, Owner-Wunsch „schneller Start“):**
+  - **Problem:** Die onefile-exe entpackte bei jedem Start ~330 MB (~6 s). `packaging/ki.spec` wurde mit Owner-OK geändert (eigentlich Novas Datei). Statt zwei onefile-EXE gibt es jetzt `exclude_binaries` + `COLLECT` → `dist/Nova-Programm/` (KI-App.exe, KI.exe, `_internal/`), ohne UPX.
+  - **Starter:** `packaging/starter/NovaStarter.cs` (C# 5, .NET Framework 4.x, gebaut von `packaging/starter_bauen.py` mit dem Windows-eigenen `csc.exe`, Version und öffentlicher Schlüssel kommen aus Python, `Erzeugt.cs`).
+    - Ergebnis: `KI-App.exe` (winexe) und `KI.exe` (Konsole), je ~1,1 MB. Ein Platzhalter-Ressource hebt sie über 1 MB, weil Updater ≤1.169 kleinere exe ablehnen.
+    - Startet in ~0,04 s. Ein Python-Starter brauchte 0,55–1 s und wurde deshalb verworfen.
+    - Ablauf: Datenordner = Starter-Ordner (Regel aus `ordnerinstallation.daten_ordner_fuer`, wie früher `find_app_root`) → Version wählen (`<Daten>/data/programm.json` → eigene → neueste fertige) → `%LOCALAPPDATA%\Nova\programm\<V>\KI-App.exe|KI.exe` mit `NOVA_DATEN` und `NOVA_STARTER` starten. Die App beendet den Starter sofort; die Konsole wartet und reicht den Exitcode weiter.
+    - Ist keine Version da: `Nova-Programm.zip` und `programm.sig` der eigenen Version per GitHub-API laden (WinForms-Fortschritt), RSA-PKCS#1/SHA-256 mit `BigInteger.ModPow` prüfen, mit Zip-Slip-Schutz nach `<V>.neu-<pid>` entpacken, Marke `.nova-fertig` setzen, umbenennen.
+    - `--update-einspielen` ist der Update-Helfer wie in `austausch.run_helper`: Er schreibt in dieselbe Datei, Ausweichweg ist Umbenennen, Fehlschläge landen in `data/update.json`.
+    - `NOVA_STARTER_QUELLE` und `NOVA_PROGRAMM_ORDNER` sind nur für Tests (Ort der Release-Liste bzw. des Programmordners). Die Signaturprüfung bleibt immer.
+  - **Python-Seite:**
+    - `assistant/ordnerinstallation.py` (nur Standardbibliothek): Orte, Versionen, Zeiger, `entpacken` (Zip-Slip, max. 3 GB), `aufraeumen`, `sig_pruefen`, `starter_exe()`, `laeuft_als_programm()`.
+    - `config.find_app_root` liest `NOVA_DATEN`.
+    - Dauerhafte Pfade zeigen auf `starter_exe()`: Autostart (`selbststart`), Wachwort-Skript, Desktop-Verknüpfung, `after_start`/Verknüpfungs-Reparatur, Updater-`exe_path`. `sicherheit._eigene_dateien` kennt beide exe.
+    - Die Firewall-Regel (Handy-Kamera) bleibt bewusst am echten Programm-Pfad. Nach einem Update wird sie einmal neu angefragt.
+    - `run_ki` räumt alte `laufzeit\_MEI*`-Reste im Hintergrund weg, nur Ordner, die sich umbenennen lassen (also nicht in Benutzung).
+  - **Updater (`ordner` = `laeuft_als_programm()`):** `_install_programm` lädt das Zip und prüft `programm.sig` sowie einen geänderten Starter, alles vor jedem Eingriff. Danach `entpacken`, Zeiger setzen, Starter nur bei anderem SHA-256 tauschen (Helfer).
+    - `backups()`/`restore()` arbeiten mit Programmversionen; `/zurueck` setzt nur den Zeiger.
+    - `_prune` heißt jetzt `aufraeumen` (behält Zeiger, laufende, neueste und 1–3 weitere).
+    - `UpdateInfo` hat `programm_url` und `programm_sig_url`.
+  - **Umstieg alter Installationen:** Der alte Updater holt `KI-App.exe`, also jetzt den Starter (signiert mit `update.sig`). Der Helfer schreibt ihn in dieselbe Datei und startet ihn; der Starter richtet die Programmversion ein.
+  - **Release:**
+    - `release-exe.yml`: `ki.spec` + `starter_bauen.py` + `programm_packen.py` (Zip). Der Fenster-Test startet jetzt den Starter gegen den aus dem Zip entpackten Programmordner.
+    - `gh release` lädt zusätzlich `Nova-Programm.zip` hoch.
+    - `update_signieren.py --release` signiert auch das Zip (`programm.sig`).
+    - `app-selbsttest.yml` ist entsprechend angepasst.
+  - **Ladebildschirm (`app.js` `splashVariante`/`splashFaerben`/`splashZeichnen`, `app.css` `--sp-*`):**
+    - 10 Farbwelten (hell/dunkel), 6 Materialien (Glas, Metall, Neon, Matt, Holo, Kristall), gemalt auf dem Canvas plus CSS-Leuchten, und 5 Wellenformen (`data-form`).
+    - Nie zweimal dieselbe Variante hintereinander.
+    - Mindestzeit 0,7 s, sonst so lange, bis Nova verbunden ist.
+    - Optionen unter Design → Grundlook („Jedes Mal anders“/„Klassisch“, Mindestdauer 0/2/4/8 s, Vorschau), gespeichert in `localStorage` (`nova-ladebildschirm-*`).
+  - **Gemessen (lokal, echter Ordner-Bau):** Starter + Programm bis `--version` 0,27–0,44 s (vorher ~6 s). Das Fenster ist ~1 s nach dem Start sichtbar, Seite verbunden nach ~2 s. Der Fenster-Selbsttest über den Starter ist grün.
+  - **Tests:** `tests/test_ordnerinstallation.py` (15), `tests/test_updater_ordner.py` (8), `tests/test_starter_cs.py` (8: C# echt gebaut mit Testschlüssel – Start, Zeiger, Helfer, Einrichten gültig und dreimal ungültig).
+  - **Fehler aus dem echten Protokoll der Desktop-Nova behoben:**
+    - (a) Absturz-Fehlalarm: `launcher._crashed_last_time` meldete nach jedem Herunterfahren einen Fenster-Absturz (42× im Log; das Windows-Ereignis 1074/6006 bestätigte normales Herunterfahren). Der Nutzer landete dadurch mehrfach im Browser-Ersatz. Jetzt setzt `_fenster_geladen_merken` beim Event `loaded` in `app.json` den Eintrag `geladen: true`; ein Absturz zählt nur, wenn das Fenster nie geladen hatte. Alte `app.json` ohne den Eintrag gelten nur bis 6 h als Absturz.
+    - (b) „An assistant message with 'tool_calls' must be followed by tool messages“ (DeepSeek, 11.12. 16:51): Nova lief über Nacht, wurde um 07:55 beim Herunterfahren mitten im Werkzeug beendet, das Gespräch wurde danach mit offenem Aufruf geladen. `abort_turn` schloss nur bei sauberem Abbruch und nur den letzten Aufruf. Neu: `_verlauf_reparieren()` (DeepSeek/OpenAI-kompatibel und Claude) vor jeder Antwort – fehlende Antworten werden als `NIE_BEENDET` ergänzt, verwaiste Ergebnisse entfernt, Assistenten-Nachrichten (Denk-Signaturen) bleiben unangetastet.
+    - Test: `tests/test_verlauf_reparatur.py` (5).
+    - (c) Tests gingen ins Netz: Jeder Test mit `AppController` startete den Hintergrund-Thread `nutzer-check`, und der schickte den ECHTEN Pflicht-Ping (`telemetrie._pflicht_senden`), holte Sperrliste und Nachrichten und konnte Test-Fehler als `fehler_bericht` senden. Jeder Test hat einen eigenen tmp-Ordner, also eine eigene Geräte-Kennung: rund 100 erfundene Geräte pro Volltest in der echten Telemetrie (seit 1.116.0). Neu: `feedback.testlauf_ohne_netz()` – greift nur, wenn `pytest` geladen ist UND `NOVA_TESTLAUF=1` gilt (gesetzt in `tests/conftest.py`). Die exe enthält kein pytest, Nutzer können die Pflicht-Eckdaten damit also nicht abschalten. Der Schutz sperrt alle 5 echten Netzwege in `telemetrie` sowie `feedback._versuchen`/`_standard_fetch`. Drei Feedback-Tests, die den echten Weg mit Attrappe/lokalem Server prüfen, schalten ihn per `delenv` aus. Test: `tests/test_testlauf_ohne_netz.py`.
 - **2.70 (1.170.0, 11.12.2026) – Bessere Transkription + Novas eigene Stimme (Claude, Stimm-Sitzung):**
   - **Whisper-Motor** `assistant/whisper_motor.py`: EIN geteiltes faster-whisper-Modell für Spracheingabe, Live-Modus,
     Mitschnitt und Sprachnachrichten.

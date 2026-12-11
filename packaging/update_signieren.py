@@ -44,7 +44,10 @@ FORMAT = 1
 # Release-Modus: jede gebaute .exe bekommt ihre eigene Signatur (verschiedene Bytes = verschiedener
 # SHA-256). KI-App.exe (Haupt-/App-Fassung) -> update.sig, diesen Namen kennen auch Staende vor 1.117;
 # KI.exe (Terminal-Fassung) -> update-terminal.sig.
-RELEASE_SIGNATUREN = (("KI-App.exe", "update.sig"), ("KI.exe", "update-terminal.sig"))
+# Ab 1.171 (Ordner-Installation): KI-App.exe/KI.exe sind die kleinen Starter; das Programm selbst kommt als
+# Nova-Programm.zip -> programm.sig (prueft der Starter beim ersten Einrichten und der Updater).
+RELEASE_SIGNATUREN = (("KI-App.exe", "update.sig"), ("KI.exe", "update-terminal.sig"),
+                      ("Nova-Programm.zip", "programm.sig"))
 OEFFENTLICHER_KANAL = "GermanClaude/Selbst-lernende-KI"   # der oeffentliche Update-Kanal (Releases)
 
 
@@ -214,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
             inhalt = _sig_schreiben(ziel_ordner / sig_name, version, exe.read_bytes(), n, e, d)
             geschrieben.append((exe_name, sig_name, inhalt["sha256"]))
         if not geschrieben:
-            raise SystemExit(f"Im Ordner {ordner} liegt keine KI-App.exe/KI.exe.")
+            raise SystemExit(f"Im Ordner {ordner} liegt keine KI-App.exe/KI.exe/Nova-Programm.zip.")
         for exe_name, sig_name, sha in geschrieben:
             print(f"{sig_name} fuer {exe_name} geschrieben (Version {version}, SHA-256 {sha})")
         print(f"Jetzt als Release-Assets hochladen, z.B.:  gh release upload v{version} "

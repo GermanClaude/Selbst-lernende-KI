@@ -165,7 +165,9 @@ def create_desktop_shortcut(root: Path, name: str) -> str:
     if sys.platform != "win32":
         raise OSError("Verknuepfungen gibt es hier nur unter Windows - nutze ./start.sh app")
     if getattr(sys, "frozen", False):
-        target, args, workdir = sys.executable, "--app", str(Path(sys.executable).parent)
+        from ..ordnerinstallation import starter_exe   # fester Pfad (Ordner-Installation: der Starter)
+
+        target, args, workdir = str(starter_exe()), "--app", str(starter_exe().parent)
     else:
         target, args, workdir = str(root / "start-app.bat"), "", str(root)
     safe_name = "".join(c for c in name if c not in '\\/:*?"<>|').strip() or "KI"
@@ -371,6 +373,10 @@ def run_native_window(server, ctl, title: str, storage: Path, on_quit_holder: di
             window.events.shown += lambda *a: getattr(ctl, "sehen_fenster_schuetzen", lambda: None)()
         except Exception:  # noqa: BLE001 - aeltere pywebview
             pass
+        try:  # Fenster hat geladen: ein spaeteres unsauberes Ende (PC aus) ist kein Fenster-Absturz
+            window.events.loaded += lambda *a: _fenster_geladen_merken(on_quit_holder.get("info"))
+        except Exception:  # noqa: BLE001 - aeltere pywebview
+            pass
         try:  # Live-Sehen mit Webcam: Kamera nur fuer unsere Seite und nur mit Zustimmung
             window.events.loaded += lambda *a: _kamera_erlaubnis_einrichten(window, ctl, server.port, on_quit_holder)
         except Exception:  # noqa: BLE001 - aeltere pywebview
@@ -451,15 +457,39 @@ def _selftest(webview, window, shown: threading.Event, server, holder: dict) -> 
         logger.warning("Selbsttest: Fenster liess sich nicht schliessen: %s", exc)
 
 
+def _fenster_geladen_merken(info: Path | None) -> None:
+    """Das Programmfenster hat die Oberflaeche geladen: in app.json festhalten (siehe _crashed_last_time)."""
+    if info is None:
+        return
+    try:
+        data = json.loads(info.read_text(encoding="utf-8"))
+        if data.get("pid") != os.getpid() or data.get("geladen"):
+            return
+        data["geladen"] = True
+        tmp = info.with_name(info.name + ".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, info)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
 def _crashed_last_time(info: Path) -> bool:
-    """Liegt noch app.json vom letzten Programmfenster da, dessen Prozess nicht mehr laeuft?
-    Dann ist das Fenster damals hart abgestuerzt (sonst raeumt die App app.json weg)."""
+    """Ist das Programmfenster beim letzten Start abgestuerzt, BEVOR es die Oberflaeche zeigen konnte?
+    (Dann ist WebView2 vermutlich kaputt - Nova bietet das Browser-Fenster an.)
+
+    Merkmal: app.json vom letzten Programmfenster liegt noch da und sein Prozess laeuft nicht mehr. NICHT als
+    Absturz gilt, wenn das Fenster damals schon fertig geladen war ("geladen") - dann endete die Sitzung nur
+    unsauber, z.B. weil der PC heruntergefahren wurde (frueher fragte Nova dann bei jedem Start nach dem
+    Browser-Fenster). Alte app.json ohne diese Angabe: nur wenn sie juenger als 6 Stunden ist."""
     try:
         data = json.loads(info.read_text(encoding="utf-8"))
         pid = int(data.get("pid", 0))
+        alter = time.time() - info.stat().st_mtime
     except (OSError, ValueError, TypeError):
         return False
     if data.get("fenster") != "programm" or not pid or pid == os.getpid():
+        return False
+    if data.get("geladen") or ("geladen" not in data and alter > 6 * 3600):
         return False
     try:
         from ..selbststart import _pid_alive, _process_table
@@ -512,8 +542,9 @@ def run_app(config, started_by: str | None = None, browser: bool = False) -> int
             browser = True
     try:
         info.parent.mkdir(parents=True, exist_ok=True)
-        info.write_text(json.dumps({"pid": os.getpid(), "url": server.url, "fenster": "programm"}),
-                        encoding="utf-8")
+        info.write_text(json.dumps({"pid": os.getpid(), "url": server.url, "fenster": "programm",
+                                    "geladen": False}), encoding="utf-8")
+        holder["info"] = info
     except OSError as exc:
         logger.info("app.json nicht schreibbar: %s", exc)
 

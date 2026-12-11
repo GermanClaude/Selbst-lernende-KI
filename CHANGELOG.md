@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.171.0 – 2026-12-12
+
+- **Nova startet viel schneller:** Bisher hat sich die KI-App bei jedem Start erst einmal komplett ausgepackt – das dauerte rund 6 Sekunden, bevor überhaupt ein Fenster kam. Jetzt liegt Nova einmal fertig ausgepackt in deinem Benutzerordner, und die KI-App.exe auf deinem Desktop ist nur noch ein winziger Starter. Das Fenster ist dadurch in etwa einer Sekunde da. Deine Einstellungen, Gespräche und Dateien bleiben genau dort, wo sie sind.
+- **Einmalig beim ersten Start nach diesem Update:** Nova richtet sich neu ein und lädt dafür das Programm herunter (mit Fortschrittsfenster, je nach Internet ein bis zwei Minuten). Es wird nur installiert, was nachweislich vom Entwickler unterschrieben ist.
+- **Neuer Ladebildschirm:** Er sieht jetzt bei jedem Start ein bisschen anders aus – andere Farben, ein anderes Material für das Nova-Zeichen (Glas, Metall, Neon, Matt, Holografie oder Kristall) und andere Formen der Lichtwellen. Er bleibt nur so lange, wie Nova lädt – auf einem schnellen PC also ganz kurz. Unter Design → Grundlook kannst du ihn länger stehen lassen (2, 4 oder 8 Sekunden), wieder klassisch einstellen oder dir vorab ansehen.
+- **Updates und Zurückwechseln:** Ein Update lädt das neue Programm und prüft wie bisher die Unterschrift des Entwicklers. Die vorige Version bleibt erhalten – mit /zurueck wechselst du sofort zurück, ganz ohne neuen Download.
+- **Hinweis Handy-Kamera:** Wenn du die Windows-Firewall für die Handy-Kamera freigegeben hast, fragt Nova nach einem Update einmal neu nach dieser Freigabe.
+- **Korrigiert – kein falscher Absturz-Hinweis mehr:** Wurde der PC heruntergefahren, während Nova lief, hielt Nova das beim nächsten Start für einen Absturz und bot das Browser-Fenster statt des App-Fensters an. Jetzt fragt sie nur noch, wenn das Fenster wirklich nicht aufgehen konnte.
+- **Korrigiert – Gespräch nach einem Neustart wieder nutzbar:** Wurde Nova mitten in einer Aufgabe beendet (zum Beispiel weil der PC ausging), konnte das Gespräch danach mit einer Fehlermeldung des Modells hängen bleiben. Nova schließt die unterbrochenen Schritte jetzt selbst sauber ab und macht normal weiter.
+
 ## 1.170.0 – 2026-12-11
 
 - **Nova versteht dich viel besser:** Für Sprachnachrichten, Mitschnitte und den Sprachmodus gibt es die neue Qualitätsstufe „beste“ (Whisper large-v3-turbo).

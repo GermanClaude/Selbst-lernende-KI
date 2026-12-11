@@ -284,7 +284,9 @@ def _ps_text(wert: str) -> str:
 def start_befehl(root) -> tuple[str, list[str]]:
     """Womit der Lauscher Nova startet: KI-App.exe (fertige App) oder pythonw -m assistant (Quellcode)."""
     if getattr(sys, "frozen", False):
-        exe = Path(sys.executable)
+        from .ordnerinstallation import starter_exe   # das Skript bleibt liegen: fester Starter-Pfad
+
+        exe = starter_exe()
         app = exe.with_name("KI-App.exe")
         return str(app if app.exists() else exe), ["--app", "--aufwachen"]
     py = Path(sys.executable)

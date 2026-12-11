@@ -120,14 +120,42 @@ def _crash_log() -> None:
         pass
 
 
+def _einzeldatei_reste_wegraeumen() -> None:
+    """Ordner-Installation (ab 1.171): Entpack-Reste der frueheren Einzeldatei-exe wegraeumen
+    (%LOCALAPPDATA%\\Nova\\laufzeit\\_MEI..., je ~330 MB, bleiben nach Abstuerzen liegen). Nur Ordner, die sich
+    umbenennen lassen - Windows verweigert das, solange darin noch eine Datei offen ist (eine alte exe laeuft
+    noch). Im Hintergrund, damit der Start nicht wartet."""
+    from assistant.ordnerinstallation import laeuft_als_programm
+
+    basis_text = os.environ.get("LOCALAPPDATA", "").strip()
+    if not laeuft_als_programm() or not basis_text:
+        return
+    import threading
+
+    def weg() -> None:
+        basis = Path(basis_text) / "Nova" / "laufzeit"
+        if not basis.is_dir():
+            return
+        for alt in basis.glob("_MEI*"):
+            ziel = alt.with_name(alt.name + ".weg")
+            try:
+                os.replace(alt, ziel)      # klappt nur, wenn nichts darin in Benutzung ist
+            except OSError:
+                continue
+            shutil.rmtree(ziel, ignore_errors=True)
+
+    threading.Thread(target=weg, name="einzeldatei-reste", daemon=True).start()
+
+
 def _from_backup() -> bool:
     """Eine gesicherte alte Version aus versionen/ wurde gestartet (z.B. ueber eine alte
     Verknuepfung): die aktuelle starten und Bescheid geben. True = diese hier beendet sich."""
     if not getattr(sys, "frozen", False):
         return False
     from assistant.austausch import running_from_backup
+    from assistant.ordnerinstallation import starter_exe
 
-    current = running_from_backup(Path(sys.executable))
+    current = running_from_backup(starter_exe())
     if current is None:
         return False
     import subprocess
@@ -158,8 +186,10 @@ def _after_start() -> None:
         from assistant import __version__
         from assistant.austausch import after_start
         from assistant.config import PROJECT_ROOT
+        from assistant.ordnerinstallation import starter_exe
 
-        after_start(Path(sys.executable), PROJECT_ROOT, __version__,
+        # Ordner-Installation: Verknuepfungen zeigen auf den STARTER (fester Pfad), nie auf den Programmordner.
+        after_start(starter_exe(), PROJECT_ROOT, __version__,
                     force=os.environ.get("KI_VERKNUEPFUNGEN_PRUEFEN") == "1")
     except Exception:  # noqa: BLE001 - nie den Start stoeren
         pass
@@ -207,6 +237,7 @@ def main() -> int:
     _crash_log()
     try:
         _alte_laufzeit_aufraeumen()  # liegengebliebene Entpack-Ordner von Abstuerzen wegraeumen
+        _einzeldatei_reste_wegraeumen()  # nach dem Umstieg: Reste der alten Einzeldatei-exe
     except Exception:  # noqa: BLE001 - Aufraeumen darf den Start nie stoppen
         pass
     try:

@@ -2196,6 +2196,27 @@
         s1.appendChild(h('div', 'ds-label', 'Stil der App'));
         dsChips(s1, STILE.map((x) => [x, STIL_NAME[x]]), document.documentElement.dataset.stil || 'klassisch',
           (w) => applyStil(w));
+        // Ladebildschirm beim Start: jedes Mal anders (Farbe, Material, Form) oder klassisch; und wie lange er
+        // mindestens bleibt (Standard: nur so lange, wie Nova lädt). Gespeichert im Fenster (localStorage).
+        const ladeHol = (k, std) => { try { return localStorage.getItem(k) || std; } catch (_) { return std; } };
+        const ladeSetz = (k, w) => { try { localStorage.setItem(k, w); } catch (_) {} };
+        s1.appendChild(h('div', 'ds-label', 'Ladebildschirm beim Start'));
+        dsChips(s1, [['wechselnd', 'Jedes Mal anders'], ['klassisch', 'Klassisch']],
+          ladeHol('nova-ladebildschirm-stil', 'wechselnd'), (w) => {
+            ladeSetz('nova-ladebildschirm-stil', w);
+            toast(w === 'klassisch' ? 'Ab dem nächsten Start wieder klassisch.'
+              : 'Ab dem nächsten Start sieht er jedes Mal anders aus.', 'ok');
+          });
+        s1.appendChild(h('div', 'ds-label', 'So lange bleibt er mindestens'));
+        dsChips(s1, [['0', 'Nur solange Nova lädt'], ['2', '2 Sekunden'], ['4', '4 Sekunden'], ['8', '8 Sekunden']],
+          ladeHol('nova-ladebildschirm-dauer', '0'), (w) => {
+            ladeSetz('nova-ladebildschirm-dauer', w);
+            toast(w === '0' ? 'Der Ladebildschirm bleibt nur so lange, wie Nova lädt.'
+              : 'Der Ladebildschirm bleibt mindestens ' + w + ' Sekunden.', 'ok');
+          });
+        knopf(s1, 'Ladebildschirm ansehen', 'secondary', 'sparkles', () => {
+          if (window.novaLadebildschirm) window.novaLadebildschirm.vorschau();
+        });
 
         // 2) Vorlagen
         const s2 = sektion(body, 'Vorlagen');
@@ -15353,11 +15374,22 @@
     'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht',
     'aside_start', 'aside_chunk', 'aside_end', 'aside_error']);
 
-  // Mindest-Anzeigezeit: so lange, bis das Nova-Zeichen einmal ganz eingeblendet ist (~1,25 s), damit
-  // es nicht nur aufblitzt. Frueher fest 5 s - Owner-Wunsch 2026-12-10: Nova soll SCHNELL da sein, also
-  // blendet der Startbildschirm aus, sobald Nova bereit ist (bei reduzierter Bewegung sofort).
+  // --- Ladebildschirm (Owner-Wunsch 2026-12-11) ---------------------------------------------------------
+  // Er bleibt nur so lange, wie Nova wirklich laedt (schneller PC = kurz) - auf Wunsch laenger (Design ->
+  // Grundlook). Und er sieht bei jedem Start etwas anders aus: andere Farbwelt (Hintergrund + Zeichen),
+  // anderes Material des Nova-Zeichens (Glas, Metall, Neon, Matt, Holo, Kristall) und eine andere Form der
+  // Lichtwellen. Der Aufbau bleibt gleich - es ist immer das Nova-Zeichen. "Klassisch" = der alte Look.
+  const LADE_KEY_DAUER = 'nova-ladebildschirm-dauer';     // Sekunden (0 = so kurz wie moeglich)
+  const LADE_KEY_STIL = 'nova-ladebildschirm-stil';       // 'wechselnd' | 'klassisch'
+  const LADE_KEY_LETZTE = 'nova-ladebildschirm-letzte';   // damit nicht zweimal hintereinander dasselbe kommt
+  function ladeLesen(key, standard) {
+    try { const v = localStorage.getItem(key); return v == null ? standard : v; } catch (_) { return standard; }
+  }
   const splashReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const SPLASH_MIN = splashReduce ? 0 : 1300;
+  const ladeDauer = Math.max(0, Math.min(30, Number(ladeLesen(LADE_KEY_DAUER, '0')) || 0));
+  // Ohne Wunsch-Dauer nur kurz: das Zeichen soll einmal sichtbar werden (~0,7 s), dann sofort weg, sobald Nova
+  // bereit ist (bei reduzierter Bewegung gar keine Mindestzeit).
+  const SPLASH_MIN = Math.max(splashReduce ? 0 : 700, ladeDauer * 1000);
   const splashStart = (window.performance && performance.now) ? performance.now() : Date.now();
   let splashWeg = false;
   let splashGeplant = false;
@@ -15379,19 +15411,86 @@
     setTimeout(() => { try { el.remove(); } catch (_) {} }, 760);
     setTimeout(() => { try { document.body.classList.remove('app-enter'); } catch (_) {} }, 900);
   }
-  // Sicherheitsnetz: der Startbildschirm verschwindet spaetestens nach 8 s, auch ohne Verbindung.
-  setTimeout(hideSplash, 8000);
+  // Sicherheitsnetz: der Startbildschirm verschwindet spaetestens nach 8 s (bzw. 1 s nach der Wunsch-Dauer).
+  setTimeout(hideSplash, Math.max(8000, SPLASH_MIN + 1000));
 
-  // --- Nova-Intro: das echte Zeichen wird scharf und filmisch eingeblendet (kein Punkte-Schwarm mehr) ---
-  // Frueher flogen ~980 Lichtpunkte aus /static/nova-monogramm.png zusammen - als Punktwolke war das
-  // Zeichen kaum lesbar. Jetzt wird das Monogramm SCHARF gezeichnet (Markenverlauf, auf die Zeichenform
-  // geklippt) und wie ein Film-Intro eingeblendet: sanft heranwachsend, mit einem wandernden Licht-Glanz.
-  (function novaForge() {
-    const cv = document.querySelector('#splash .nv-forge');
+  const SPLASH_FARBEN = [
+    { name: 'violett', h: 265, s: 80 }, { name: 'ozean', h: 212, s: 85 }, { name: 'lagune', h: 186, s: 72 },
+    { name: 'smaragd', h: 152, s: 62 }, { name: 'bernstein', h: 36, s: 90 }, { name: 'rubin', h: 350, s: 75 },
+    { name: 'magenta', h: 305, s: 68 }, { name: 'eisblau', h: 200, s: 38 }, { name: 'graphit', h: 230, s: 9 },
+    { name: 'morgenrot', h: 14, s: 85 },
+  ];
+  const SPLASH_MATERIAL = ['glas', 'metall', 'neon', 'matt', 'holo', 'kristall'];
+  const SPLASH_FORMEN = ['kreis', 'quadrat', 'raute', 'blatt', 'tropfen'];
+  // Wie das Material gezeichnet wird: Leuchten dahinter (Deckkraft, Weichzeichnung) und Glanz (beim
+  // Einblenden / danach; Breite des Lichtstreifens).
+  const SPLASH_MAT = {
+    glas: { bloom: 0.3, blur: 5, glanz: 0.85, glanzRuhe: 0.5, breite: 0.16 },
+    metall: { bloom: 0.16, blur: 3, glanz: 1, glanzRuhe: 0.75, breite: 0.07 },
+    neon: { bloom: 0.75, blur: 10, glanz: 0.35, glanzRuhe: 0.2, breite: 0.2 },
+    matt: { bloom: 0, blur: 0, glanz: 0, glanzRuhe: 0, breite: 0.16 },
+    holo: { bloom: 0.35, blur: 6, glanz: 0.7, glanzRuhe: 0.45, breite: 0.14 },
+    kristall: { bloom: 0.28, blur: 4, glanz: 0.9, glanzRuhe: 0.6, breite: 0.09 },
+  };
+
+  function spHsl(h, s, l, a) {
+    h = ((h % 360) + 360) % 360;
+    return 'hsla(' + h + ',' + Math.max(0, Math.min(100, s)) + '%,' + Math.max(0, Math.min(100, l)) + '%,' +
+      (a == null ? 1 : a) + ')';
+  }
+  function spRgb(h, s, l) {   // "r,g,b" fuer rgba(var(--x), a) im CSS
+    h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0), f(8), f(4)].map((x) => Math.round(x * 255)).join(',');
+  }
+  function splashVariante() {
+    if (ladeLesen(LADE_KEY_STIL, 'wechselnd') === 'klassisch') return null;
+    let letzte = {};
+    try { letzte = JSON.parse(ladeLesen(LADE_KEY_LETZTE, '{}')) || {}; } catch (_) { letzte = {}; }
+    const ziehen = (liste, alt) => {
+      const rest = liste.filter((x) => (x && x.name ? x.name : x) !== alt);
+      const aus = rest.length ? rest : liste;
+      return aus[Math.floor(Math.random() * aus.length)];
+    };
+    const v = { farbe: ziehen(SPLASH_FARBEN, letzte.farbe), material: ziehen(SPLASH_MATERIAL, letzte.material),
+                form: ziehen(SPLASH_FORMEN, letzte.form) };
+    try { localStorage.setItem(LADE_KEY_LETZTE, JSON.stringify({ farbe: v.farbe.name, material: v.material, form: v.form })); } catch (_) {}
+    return v;
+  }
+  function splashFaerben(el, v) {
+    if (!el || !v) return;
+    const hu = v.farbe.h, s = v.farbe.s;
+    const dunkel = document.documentElement.dataset.theme === 'dark';
+    const set = (k, wert) => el.style.setProperty(k, wert);
+    if (dunkel) {
+      set('--sp-bg1', spHsl(hu, s * 0.5, 13)); set('--sp-bg2', spHsl(hu, s * 0.45, 7)); set('--sp-bg3', spHsl(hu, s * 0.4, 4));
+      set('--sp-sub', spHsl(hu, Math.min(40, s), 78));
+    } else {
+      set('--sp-bg1', spHsl(hu, Math.min(90, s), 96)); set('--sp-bg2', spHsl(hu, s * 0.45, 92)); set('--sp-bg3', spHsl(hu, s * 0.35, 87));
+      set('--sp-sub', spHsl(hu, Math.min(35, s), 36));
+    }
+    set('--sp-a1', spHsl(hu, s, 55)); set('--sp-a2', spHsl(hu + 28, s, 50)); set('--sp-a3', spHsl(hu - 24, s, 62));
+    set('--sp-glow', spRgb(hu, s, 68)); set('--sp-glow2', spRgb(hu + 18, s, 60)); set('--sp-ring', spRgb(hu, s, 72));
+    set('--sp-name1', spHsl(hu, s, dunkel ? 84 : 44)); set('--sp-name2', spHsl(hu + 15, s, dunkel ? 60 : 34));
+    set('--sp-name3', spHsl(hu - 20, s, dunkel ? 72 : 50));
+    set('--sp-bar', spHsl(hu, s, 70)); set('--sp-bar2', spHsl(hu + 15, s, 52));
+    el.dataset.form = v.form; el.dataset.material = v.material; el.dataset.variante = v.farbe.name;
+  }
+
+  // --- Das Nova-Zeichen: scharf gezeichnet und filmisch eingeblendet (auf dem Canvas) ---
+  // Frueher flogen ~980 Lichtpunkte zusammen - als Punktwolke war das Zeichen kaum lesbar. Jetzt wird das
+  // Monogramm SCHARF gezeichnet (auf die Zeichenform geklippt) - im Material der Variante - und mit einem
+  // wandernden Licht-Glanz eingeblendet.
+  function splashZeichnen(root, v) {
+    const cv = root && root.querySelector('.nv-forge');
     if (!cv) return;
     const ctx = cv.getContext && cv.getContext('2d');
     if (!ctx) return;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = splashReduce;
+    const mat = SPLASH_MAT[(v && v.material) || 'glas'] || SPLASH_MAT.glas;
+    const hu = v ? v.farbe.h : 265, sat = v ? v.farbe.s : 80;
 
     const CSS = 200;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -15402,9 +15501,9 @@
     const W = cv.width, H = cv.height;
 
     const ASSEMBLE = 1250;                     // ab hier gilt das Zeichen als fertig eingeblendet
-    let logo = null, t0 = null, running = true, schleife = true;
+    let logo = null, t0 = null, schleife = true, funken = [];
 
-    const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+    const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
     const easeOut = p => 1 - Math.pow(1 - p, 3);
     const easeBack = p => { const c = 1.70158, s = c + 1; return 1 + s * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
 
@@ -15414,23 +15513,79 @@
       return performance.now() - t0;
     }
 
-    // Das scharfe Zeichen EINMAL vorrendern: Monogramm als Maske, mit Markenverlauf (indigo->magenta) gefuellt.
+    function fuellung(g, ox, oy, size) {
+      const m = (v && v.material) || 'klassisch';
+      if (!v) {      // klassisch: Markenverlauf indigo -> magenta
+        const grad = g.createLinearGradient(ox, oy, ox + size, oy + size);
+        grad.addColorStop(0, '#8b7bff'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#c56bff');
+        return grad;
+      }
+      if (m === 'metall') {   // Chrom: harte, waagerechte Lichtbaender
+        const grad = g.createLinearGradient(0, oy, 0, oy + size);
+        grad.addColorStop(0, spHsl(hu, sat * 0.3, 93)); grad.addColorStop(0.34, spHsl(hu, sat * 0.35, 60));
+        grad.addColorStop(0.49, spHsl(hu, sat * 0.3, 34)); grad.addColorStop(0.53, spHsl(hu, sat * 0.35, 74));
+        grad.addColorStop(0.8, spHsl(hu, sat * 0.4, 47)); grad.addColorStop(1, spHsl(hu, sat * 0.3, 86));
+        return grad;
+      }
+      const satZ = Math.min(95, sat * 1.1 + 5);      // Zeichen so kraeftig wie die Farbwelt (Graphit = silbrig)
+      if (m === 'neon') return spHsl(hu, Math.min(100, sat + 20), 84);
+      if (m === 'matt') {
+        const grad = g.createLinearGradient(ox, oy, ox + size, oy + size);
+        grad.addColorStop(0, spHsl(hu, sat * 0.6, 66)); grad.addColorStop(1, spHsl(hu + 10, sat * 0.6, 52));
+        return grad;
+      }
+      if (m === 'holo') {     // schillernd: Regenbogen um den Grundton (dreht sich per CSS weiter)
+        const grad = g.createLinearGradient(ox, oy + size, ox + size, oy);
+        [0, 60, 120, 180, 240, 300].forEach((d, i) => grad.addColorStop(i / 5, spHsl(hu + d, 90, 72)));
+        return grad;
+      }
+      const grad = g.createLinearGradient(ox, oy, ox + size, oy + size);   // glas + kristall
+      grad.addColorStop(0, spHsl(hu - 15, satZ, m === 'kristall' ? 80 : 74)); grad.addColorStop(0.5, spHsl(hu, satZ * 0.9, 62));
+      grad.addColorStop(1, spHsl(hu + 20, satZ, 72));
+      return grad;
+    }
+
+    // Das scharfe Zeichen EINMAL vorrendern: Monogramm als Maske, im Material der Variante gefuellt.
     function baueLogo(img) {
       const lc = document.createElement('canvas'); lc.width = W; lc.height = H;
       const g = lc.getContext('2d');
       const size = Math.round(W * 0.84), ox = (W - size) / 2, oy = (H - size) / 2;
       g.drawImage(img, ox, oy, size, size);          // weisse Zeichenform (Alpha = Maske)
-      g.globalCompositeOperation = 'source-in';      // Verlauf nur INNERHALB der Form
-      const grad = g.createLinearGradient(ox, oy, ox + size, oy + size);
-      grad.addColorStop(0, '#8b7bff'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#c56bff');
-      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'source-in';      // Farbe nur INNERHALB der Form
+      g.fillStyle = fuellung(g, ox, oy, size); g.fillRect(0, 0, W, H);
+      const m = v && v.material;
+      g.globalCompositeOperation = 'source-atop';
+      if (m === 'glas') {                            // Glas: heller oberer Lichtrand
+        const lg = g.createLinearGradient(0, oy, 0, oy + size * 0.5);
+        lg.addColorStop(0, 'rgba(255,255,255,.38)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = lg; g.fillRect(0, 0, W, H);
+      } else if (m === 'kristall') {                 // Kristall: schraege Facetten (hell/dunkel im Wechsel)
+        const n = 9, schritt = (W * 2) / n;
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = i % 2 ? 'rgba(255,255,255,.2)' : 'rgba(0,0,40,.12)';
+          g.beginPath(); g.moveTo(i * schritt - W, 0); g.lineTo(i * schritt - W + schritt, 0);
+          g.lineTo(i * schritt + schritt, H); g.lineTo(i * schritt, H); g.closePath(); g.fill();
+        }
+      } else if (m === 'neon') {                     // Neon: weisser Kern
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, W, H);
+      }
       g.globalCompositeOperation = 'source-over';
+      if (m === 'kristall') {                        // Funkel-Punkte innerhalb der Form merken
+        try {
+          const daten = g.getImageData(0, 0, W, H).data;
+          for (let i = 0; i < 400 && funken.length < 14; i++) {
+            const x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * H);
+            if (daten[(y * W + x) * 4 + 3] > 200) funken.push({ x, y, phase: Math.random() * 6.28 });
+          }
+        } catch (_) { funken = []; }
+      }
       return lc;
     }
 
     // Ein wandernder Licht-Glanz ueber das Zeichen (center 0..1), sauber auf die Form geklippt (source-atop).
     function glanz(center, staerke) {
-      const c = clamp(center, 0, 1), halb = 0.16;
+      if (staerke <= 0) return;
+      const c = clamp(center, 0, 1), halb = mat.breite;
       const grad = ctx.createLinearGradient(0, 0, W, H);
       const stops = [[0, 0], [c - halb, 0], [c, staerke], [c + halb, 0], [1, 0]];
       let last = -1;
@@ -15447,29 +15602,25 @@
     }
 
     function zeichne() {
-      if (!running) return;
-      if (!cv.isConnected) { running = false; return; }
+      if (!cv.isConnected) return;
       if (logo) {
         const t = nowT();
         ctx.clearRect(0, 0, W, H);
-
         // Aufzieh-Huelle: Deckkraft 0->1 und ein leichtes Heranwachsen mit kleinem Ueberschwinger.
         const op = easeOut(clamp((t - 120) / 760, 0, 1));
         const sc = 0.86 + easeBack(clamp((t - 120) / 980, 0, 1)) * 0.14;
         const breathe = t > ASSEMBLE ? 1 + 0.015 * Math.sin((t - ASSEMBLE) / 620) : 1;
         const scale = sc * breathe;
-
-        // weiches Bloom hinter dem scharfen Zeichen (nur wenn der Canvas Weichzeichnen kann)
-        if (ctx.filter !== undefined && op > 0.02) {
+        // weiches Leuchten hinter dem scharfen Zeichen (je nach Material)
+        if (mat.bloom > 0 && ctx.filter !== undefined && op > 0.02) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.3 * op;
-          ctx.filter = 'blur(' + (5 * dpr) + 'px)';
+          ctx.globalAlpha = mat.bloom * op;
+          ctx.filter = 'blur(' + (mat.blur * dpr) + 'px)';
           ctx.translate(W / 2, H / 2); ctx.scale(scale * 1.04, scale * 1.04); ctx.translate(-W / 2, -H / 2);
           ctx.drawImage(logo, 0, 0);
           ctx.restore();
         }
-
         // das SCHARFE Zeichen
         ctx.save();
         ctx.globalAlpha = op;
@@ -15477,14 +15628,28 @@
         ctx.drawImage(logo, 0, 0);
         ctx.restore();
         ctx.globalAlpha = 1;
-
         // Glanz: beim Einblenden einmal kraeftig von links nach rechts, danach dezent wiederkehrend.
         if (t < ASSEMBLE + 150) {
           const u = (t - 260) / 1000;
-          if (u > 0 && u < 1) glanz(u, 0.85 * op);
+          if (u > 0 && u < 1) glanz(u, mat.glanz * op);
         } else {
           const period = 2800, local = (t - (ASSEMBLE + 150)) % period;
-          if (local < 900) glanz(local / 900, 0.5);
+          if (local < 900) glanz(local / 900, mat.glanzRuhe);
+        }
+        // Kristall: kleine Funken, die auf- und abglimmen
+        if (funken.length && op > 0.5) {
+          ctx.save();
+          for (const f of funken) {
+            const a = Math.max(0, Math.sin(t / 260 + f.phase)) * op;
+            if (a < 0.05) continue;
+            const r = (1.2 + a * 2.2) * dpr;
+            ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+            ctx.beginPath();
+            ctx.moveTo(f.x, f.y - r * 2); ctx.lineTo(f.x + r * 0.5, f.y - r * 0.5); ctx.lineTo(f.x + r * 2, f.y);
+            ctx.lineTo(f.x + r * 0.5, f.y + r * 0.5); ctx.lineTo(f.x, f.y + r * 2); ctx.lineTo(f.x - r * 0.5, f.y + r * 0.5);
+            ctx.lineTo(f.x - r * 2, f.y); ctx.lineTo(f.x - r * 0.5, f.y - r * 0.5); ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
         }
       }
       if (schleife) requestAnimationFrame(zeichne);
@@ -15498,7 +15663,48 @@
       requestAnimationFrame(zeichne);
     };
     img.src = '/static/nova-monogramm.png';
+  }
+
+  (function splashBeimStart() {
+    const el = byId('splash');
+    if (!el) return;
+    const v = splashVariante();
+    splashFaerben(el, v);
+    splashZeichnen(el, v);
   })();
+
+  // Vorschau fuer die Design-Seite: zeigt eine neue Variante (wie beim naechsten Start) - Klick schliesst.
+  window.novaLadebildschirm = {
+    vorschau() {
+      if (byId('splash')) return;
+      const el = h('div');
+      el.id = 'splash';
+      el.setAttribute('aria-hidden', 'true');
+      const aurora = h('div', 'splash-aurora');
+      for (let i = 0; i < 3; i++) aurora.appendChild(h('i'));
+      const buehne = h('div', 'splash-stage');
+      buehne.append(h('span', 'nv-flare'), h('span', 'nv-wave'), h('span', 'nv-wave w2'));
+      const cv = h('canvas', 'nv-forge'); cv.width = 420; cv.height = 420;
+      buehne.appendChild(cv);
+      const name = h('div', 'splash-name', (byId('sb-name') && byId('sb-name').textContent) || 'Nova');
+      const sub = h('div', 'splash-sub', 'Vorschau – so könnte es beim nächsten Start aussehen (Klick schließt)');
+      const bar = h('div', 'splash-bar'); bar.appendChild(h('span'));
+      el.append(aurora, buehne, name, sub, bar);
+      document.body.appendChild(el);
+      const v = splashVariante();
+      splashFaerben(el, v);
+      splashZeichnen(el, v);
+      let zu = false;
+      const schliessen = () => {
+        if (zu) return;
+        zu = true;
+        el.classList.add('gone');
+        setTimeout(() => { try { el.remove(); } catch (_) {} }, 760);
+      };
+      el.addEventListener('click', schliessen);
+      setTimeout(schliessen, Math.max(3500, ladeDauer * 1000));
+    },
+  };
 
   function setConnected(ok) {
     connected = ok;

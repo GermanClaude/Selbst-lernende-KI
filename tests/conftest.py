@@ -4,7 +4,14 @@ from pathlib import Path
 # Projektwurzel importierbar machen.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import os
+
 import pytest
+
+# Tests schicken NIE echte Daten an den Entwickler (Telemetrie, Fehlerberichte, Sperrliste ...) - siehe
+# assistant/feedback.testlauf_ohne_netz. Vorher kam bei jedem Testlauf ~100-mal eine erfundene Geraete-Kennung
+# in der echten Telemetrie an. Gesetzt, bevor irgendein Test laeuft (_umgebung_zuruecksetzen behaelt es).
+os.environ["NOVA_TESTLAUF"] = "1"
 
 
 @pytest.fixture(autouse=True)

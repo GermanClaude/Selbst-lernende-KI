@@ -19,6 +19,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
+    NIE_BEENDET,
     werkzeug_ankuendigen,
     bild_gewicht,
     bild_platzhalter,
@@ -118,6 +119,7 @@ class AnthropicProvider(LLMProvider):
         sackgasse: bool = True,
     ) -> str:
         self._sackgasse_start(sackgasse)
+        self._verlauf_reparieren()             # z.B. nach PC-Neustart mitten in einem Werkzeug
         start = len(self.messages)
         if bilder:
             # Einmal beim Ankommen gebaut und danach nie mehr veraendert (append-only).
@@ -291,6 +293,54 @@ class AnthropicProvider(LLMProvider):
             finally:
                 self._active_stream = None
         return None
+
+    def _verlauf_reparieren(self) -> int:
+        """Jeder 'tool_use'-Block braucht in der naechsten Nachricht sein 'tool_result' (sonst: 400 "tool_use ids
+        were found without tool_result blocks"). Passiert, wenn Nova mittendrin beendet wurde und das Gespraech
+        danach wieder geladen wird. Fehlende Ergebnisse werden als 'abgebrochen' ergaenzt (eigene Nachricht -
+        aufeinanderfolgende Nutzer-Nachrichten fasst die API zusammen, die Ergebnisse stehen vorn); Ergebnisse
+        ohne passenden Aufruf kommen weg. Assistenten-Nachrichten (mit Denk-Signaturen) bleiben unangetastet."""
+        msgs = self.messages
+        repariert = 0
+        vorher_ids: set = set()
+        i = 0
+        while i < len(msgs):
+            m = msgs[i]
+            rolle = m.get("role")
+            inhalt = m.get("content")
+            if rolle == "user" and isinstance(inhalt, list):
+                ergebnisse = [b for b in inhalt if _field(b, "type") == "tool_result"]
+                fremd = [b for b in ergebnisse if _field(b, "tool_use_id") not in vorher_ids]
+                if fremd:
+                    rest = [b for b in inhalt if b not in fremd]
+                    repariert += len(fremd)
+                    if rest:
+                        m["content"] = rest
+                    else:
+                        del msgs[i]
+                        continue
+            vorher_ids = set()
+            if rolle == "assistant" and isinstance(inhalt, list):
+                ids = [_field(b, "id") for b in inhalt if _field(b, "type") == "tool_use"]
+                if ids:
+                    nxt = msgs[i + 1] if i + 1 < len(msgs) else None
+                    da = set()
+                    if nxt is not None and nxt.get("role") == "user" and isinstance(nxt.get("content"), list):
+                        da = {_field(b, "tool_use_id") for b in nxt["content"] if _field(b, "type") == "tool_result"}
+                    fehlend = [t for t in ids if t not in da]
+                    if fehlend:
+                        bloecke = [{"type": "tool_result", "tool_use_id": t, "is_error": True, "content": NIE_BEENDET}
+                                   for t in fehlend]
+                        if da:
+                            nxt["content"] = bloecke + list(nxt["content"])
+                        else:
+                            msgs.insert(i + 1, {"role": "user", "content": bloecke})
+                        repariert += len(fehlend)
+                    vorher_ids = set(ids)
+            i += 1
+        if repariert:
+            logger.info("Claude: Verlauf repariert (%s offene/verwaiste Werkzeugaufrufe).", repariert)
+        return repariert
 
     def _close_open_tool_calls(self, messages: list) -> None:
         last = messages[-1]

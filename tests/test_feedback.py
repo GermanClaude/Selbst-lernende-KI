@@ -228,6 +228,7 @@ def test_kaputter_zwischenspeicher_stoert_nicht(tmp_path):
 
 
 def test_standard_abruf_ist_der_des_updaters(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOVA_TESTLAUF", raising=False)   # prueft den echten Weg - mit Attrappe/lokal
     calls = []
 
     def fake_http_get(url, timeout=15):
@@ -402,6 +403,7 @@ def test_offline_timeout_und_5xx(tmp_path, antwort):
 
 
 def test_echter_requests_timeout(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOVA_TESTLAUF", raising=False)   # prueft den echten Weg - mit Attrappe/lokal
     requests = pytest.importorskip("requests")
     calls = []
 
@@ -854,6 +856,7 @@ def test_meldungen_sind_deutsch_mit_echten_umlauten():
 
 def test_echtes_requests_folgt_der_weiterleitung_wie_bei_google(tmp_path, monkeypatch):
     """Apps-Skript: POST -> 302 -> GET auf eine Einmal-Adresse -> JSON. requests macht das von selbst."""
+    monkeypatch.delenv("NOVA_TESTLAUF", raising=False)   # prueft den echten Weg - mit Attrappe/lokal
     pytest.importorskip("requests")
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

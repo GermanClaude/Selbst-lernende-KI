@@ -121,26 +121,37 @@ jobs:
           pip install telethon || echo "::warning::Telegram-Konto: telethon liess sich nicht installieren"
           python -c "import serial, bleak; print('Hardware bereit: ja')" || true
 
-      - name: KI.exe und KI-App.exe bauen
+      # Ordner-Installation (ab 1.171): Programm als Ordner (dist/Nova-Programm/ -> Nova-Programm.zip) und der
+      # kleine C#-Starter (dist/KI-App.exe + dist/KI.exe, startet in ~0,05 s statt ~6 s Auspacken).
+      - name: Programm (Ordner) und Starter bauen
         if: steps.version.outputs.neu == 'true'
-        run: pyinstaller packaging/ki.spec --noconfirm
+        run: |
+          pyinstaller packaging/ki.spec --noconfirm
+          python packaging/starter_bauen.py --ziel dist
+          python packaging/programm_packen.py --dist dist
 
-      - name: Groesse der exe
+      - name: Groessen
         if: steps.version.outputs.neu == 'true'
         shell: bash
         run: |
-          ls -l dist/*.exe
-          for f in dist/*.exe; do echo "### $(basename "$f"): $(( $(stat -c %s "$f") / 1048576 )) MB" >> "$GITHUB_STEP_SUMMARY"; done
+          ls -l dist/*.exe dist/*.zip
+          for f in dist/*.exe dist/*.zip; do echo "### $(basename "$f"): $(( $(stat -c %s "$f") / 1048576 )) MB" >> "$GITHUB_STEP_SUMMARY"; done
 
       # Nur veroeffentlichen, wenn das App-Fenster auf Windows wirklich aufgeht und die
       # Oberflaeche laedt (KI_SELBSTTEST=1 prueft das und schliesst sich wieder).
-      - name: Fenster-Test (KI-App.exe)
+      # Genau wie beim Nutzer: der STARTER startet das Programm aus einem Programmordner, der aus dem
+      # veroeffentlichten Zip entpackt wurde (gleicher Code wie beim Update).
+      - name: Fenster-Test (Starter + Programm aus dem Zip)
         if: steps.version.outputs.neu == 'true'
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "fenstertest"
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $prog = Join-Path $env:RUNNER_TEMP "programm"
+          New-Item -ItemType Directory -Force -Path $dir, $prog | Out-Null
+          $ver = "${{ steps.version.outputs.version }}"
+          python -c "import sys; from pathlib import Path; from assistant import ordnerinstallation as O; O.entpacken(Path('dist/Nova-Programm.zip'), sys.argv[1], Path(sys.argv[2]))" $ver $prog
           Copy-Item "dist/KI-App.exe" (Join-Path $dir "KI-App.exe")
+          $env:NOVA_PROGRAMM_ORDNER = $prog
           $env:KI_SELBSTTEST = "1"
           $p = Start-Process -FilePath (Join-Path $dir "KI-App.exe") -WorkingDirectory $dir -PassThru
           if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; Write-Host "Haengt"; exit 1 }
@@ -171,7 +182,7 @@ jobs:
             ZIELSTAND=$(git rev-parse HEAD)
             cd ..
           fi
-          gh release create "v${{ steps.version.outputs.version }}" dist/KI.exe dist/KI-App.exe \
+          gh release create "v${{ steps.version.outputs.version }}" dist/KI.exe dist/KI-App.exe dist/Nova-Programm.zip \
             --repo "$ZIEL" \
             --title "Version ${{ steps.version.outputs.version }}" \
             --notes-file notes.md \

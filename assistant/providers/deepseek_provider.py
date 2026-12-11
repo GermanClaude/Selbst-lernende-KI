@@ -26,6 +26,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
+    NIE_BEENDET,
     werkzeug_ankuendigen,
     bild_gewicht,
     bild_platzhalter,
@@ -96,6 +97,7 @@ class DeepSeekProvider(LLMProvider):
                 on_text(hint)
             return hint
 
+        self._verlauf_reparieren()             # z.B. nach PC-Neustart mitten in einem Werkzeug
         start = len(self.messages)
         if bilder:
             turn = {"role": "user", "content": self._user_content(user_text, bilder)}
@@ -455,6 +457,39 @@ class DeepSeekProvider(LLMProvider):
         return sum(1 for m in self.messages
                    if m.get("role") == "user" and not isinstance(m.get("content"), _ToolImages)
                    and not isinstance(m, Wortmeldung))  # Live-Sehen: Nova hat sich selbst gemeldet
+
+    def _verlauf_reparieren(self) -> int:
+        """Jeder 'tool_calls'-Eintrag braucht direkt danach seine 'tool'-Antworten, sonst lehnt die API alles ab
+        ("An assistant message with 'tool_calls' must be followed by tool messages ..."). Passiert, wenn Nova
+        mittendrin beendet wurde (PC heruntergefahren) und das Gespraech danach wieder geladen wird. Fehlende
+        Antworten werden als 'abgebrochen' ergaenzt, Antworten ohne Aufruf entfernt. Sonst bleibt alles gleich."""
+        neu: list = []
+        offen: list = []
+        repariert = 0
+        for m in self.messages:
+            rolle = m.get("role")
+            if rolle == "tool":
+                tid = m.get("tool_call_id")
+                if tid in offen:
+                    offen.remove(tid)
+                    neu.append(m)
+                else:
+                    repariert += 1                     # Antwort ohne Aufruf: weg
+                continue
+            if offen:                                  # vor dieser Nachricht fehlen Antworten
+                neu.extend({"role": "tool", "tool_call_id": tid, "content": NIE_BEENDET} for tid in offen)
+                repariert += len(offen)
+                offen = []
+            neu.append(m)
+            if rolle == "assistant":
+                offen = [tc["id"] for tc in (m.get("tool_calls") or []) if tc.get("id")]
+        if offen:
+            neu.extend({"role": "tool", "tool_call_id": tid, "content": NIE_BEENDET} for tid in offen)
+            repariert += len(offen)
+        if repariert:
+            self.messages[:] = neu
+            logger.info("%s: Verlauf repariert (%s offene/verwaiste Werkzeugaufrufe).", self.label, repariert)
+        return repariert
 
     def _close_open_tool_calls(self, messages: list) -> None:
         idx = next((i for i in range(len(messages) - 1, -1, -1)

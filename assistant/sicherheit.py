@@ -817,7 +817,10 @@ def _eigene_dateien() -> set[str]:
     """Nova selbst (KI-App.exe / Python) - nicht als verdaechtig melden."""
     eigene = {sys.executable.lower()}
     if getattr(sys, "frozen", False):
+        from .ordnerinstallation import starter_exe
+
         eigene.add(str(Path(sys.executable).resolve()).lower())
+        eigene.add(str(starter_exe().resolve()).lower())     # Ordner-Installation: auch der Starter ist Nova
     return eigene
 
 

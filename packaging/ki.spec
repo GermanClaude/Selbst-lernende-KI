@@ -5,9 +5,16 @@
 #   KI.exe      - im Terminal (Konsolenfenster)
 #   KI-App.exe  - als App in einem eigenen Programmfenster (ohne Konsole)
 #
+# Seit 1.171 (Owner-Wunsch: schneller Start) als ORDNER-Installation statt Einzeldatei: beide Programme
+# teilen sich dist/Nova-Programm/ (KI.exe, KI-App.exe, _internal/). Das Einzeldatei-Format packte sich bei
+# JEDEM Start ~330 MB aus (~6 s). Ausgeliefert wird der Ordner als Nova-Programm.zip; gestartet wird er
+# ueber den kleinen Starter (packaging/starter.spec, assistant/starter.py, assistant/ordnerinstallation.py).
+#
 # Bauen (im Projektordner, venv aktiv, 'pip install pyinstaller'):
 #     pyinstaller packaging/ki.spec
-# Ergebnis liegt danach in: dist/KI(.exe) und dist/KI-App(.exe)
+#     pyinstaller packaging/starter.spec --distpath dist/starter --workpath build/starter
+#     python packaging/programm_packen.py
+# Ergebnis: dist/Nova-Programm.zip und dist/KI-App.exe + dist/KI.exe (die Starter)
 
 import sys
 from pathlib import Path
@@ -211,23 +218,19 @@ from versionsinfo import version_info  # noqa: E402
 ki_version = version_info(project_root, "KI", "Nova - Selbst-lernende KI (Terminal)")
 app_version = version_info(project_root, "KI-App", "Nova - Selbst-lernende KI (App)")
 
+# Ordner-Format: die exe enthaelt nur Startcode + Python-Module; Bibliotheken und Daten liegen daneben in
+# _internal/ (einmal entpackt, kein Auspacken bei jedem Start). Ohne UPX: unkomprimierte DLLs laden schneller
+# und Virenscanner stoeren sich weniger daran (das Zip komprimiert ohnehin).
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="KI",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    # Fester, stabiler Entpack-Ordner statt des fluechtigen %TEMP%: Windows (Datentraeger-
-    # bereinigung/Storage Sense) raeumt %TEMP% auch mitten im Lauf auf und loescht dann die
-    # entpackten Programm-Dateien - das fuehrte zu "base_library.zip nicht gefunden". PyInstaller
-    # ersetzt %VARNAME% hier zur Laufzeit. Alte Reste raeumt run_ki.py beim Start weg.
-    runtime_tmpdir=r"%LOCALAPPDATA%\Nova\laufzeit",
+    upx=False,
     console=True,  # Konsolenfenster (die KI redet dort mit dir)
     disable_windowed_traceback=False,
     icon=icon,
@@ -237,18 +240,26 @@ exe = EXE(
 app_exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="KI-App",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    runtime_tmpdir=r"%LOCALAPPDATA%\Nova\laufzeit",  # stabiler Entpack-Ordner (siehe oben bei KI)
+    upx=False,
     console=False,  # eigenes Programmfenster, keine Konsole
     disable_windowed_traceback=False,
     icon=icon,
     version=app_version,
+)
+
+programm = COLLECT(
+    exe,
+    app_exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="Nova-Programm",
 )

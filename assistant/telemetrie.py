@@ -253,6 +253,9 @@ def ping(root, config, *, post: Callable | None = None, jetzt: float | None = No
         else:
             import urllib.request
 
+            if feedback.testlauf_ohne_netz():   # Tests senden/holen nie echt
+                raise OSError("Testlauf: kein Netz")
+
             req = urllib.request.Request(url, data=koerper,
                                          headers={"Content-Type": "application/json"}, method="POST")
             urllib.request.urlopen(req, timeout=15).read()
@@ -338,6 +341,9 @@ def _pflicht_senden(root, config, *, post: Callable | None = None, jetzt: float 
             post(url, koerper)
         else:
             import urllib.request
+
+            if feedback.testlauf_ohne_netz():   # Tests senden/holen nie echt
+                raise OSError("Testlauf: kein Netz")
 
             req = urllib.request.Request(url, data=koerper,
                                          headers={"Content-Type": "application/json"}, method="POST")
@@ -626,6 +632,9 @@ def selbsttest(root, config, *, post: Callable | None = None) -> dict:
         else:
             import urllib.request
 
+            if feedback.testlauf_ohne_netz():   # Tests senden/holen nie echt
+                raise OSError("Testlauf: kein Netz")
+
             req = urllib.request.Request(url, data=koerper,
                                          headers={"Content-Type": "application/json"}, method="POST")
             roh = urllib.request.urlopen(req, timeout=15).read()
@@ -655,6 +664,9 @@ def nachrichten_holen(root, config, *, holen: Callable[[str], bytes] | None = No
             roh = holen(voll)
         else:
             import urllib.request
+
+            if feedback.testlauf_ohne_netz():   # Tests senden/holen nie echt
+                raise OSError("Testlauf: kein Netz")
 
             roh = urllib.request.urlopen(voll, timeout=15).read()
         antwort = json.loads(roh)
@@ -695,6 +707,9 @@ def sperrliste_holen(root, config, *, holen: Callable[[str], bytes] | None = Non
             roh = holen(voll)
         else:
             import urllib.request
+
+            if feedback.testlauf_ohne_netz():   # Tests senden/holen nie echt
+                raise OSError("Testlauf: kein Netz")
 
             roh = urllib.request.urlopen(voll, timeout=15).read()
         huelle = json.loads(roh)

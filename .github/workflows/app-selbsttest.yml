@@ -73,19 +73,28 @@ jobs:
           python --version
           pip show pywebview pythonnet clr_loader pyinstaller | grep -E "^(Name|Version)"
 
-      - name: KI-App.exe bauen
-        run: pyinstaller packaging/ki.spec --noconfirm
+      # Ordner-Installation (ab 1.171): Programmordner + Zip und die kleinen C#-Starter (dist/KI-App.exe, dist/KI.exe)
+      - name: Programm und Starter bauen
+        run: |
+          pyinstaller packaging/ki.spec --noconfirm
+          python packaging/starter_bauen.py --ziel dist
+          python packaging/programm_packen.py --dist dist
 
-      - name: Groesse der exe
+      - name: Groessen
         shell: bash
         run: |
-          ls -l dist/*.exe
-          for f in dist/*.exe; do echo "### $(basename "$f"): $(( $(stat -c %s "$f") / 1048576 )) MB" >> "$GITHUB_STEP_SUMMARY"; done
+          ls -l dist/*.exe dist/*.zip
+          for f in dist/*.exe dist/*.zip; do echo "### $(basename "$f"): $(( $(stat -c %s "$f") / 1048576 )) MB" >> "$GITHUB_STEP_SUMMARY"; done
 
       - name: KI-App.exe starten (auch umbenannt)
         shell: pwsh
         run: |
           $failed = $false
+          # Programmordner wie beim Nutzer aus dem Zip einrichten; der Starter startet ihn von dort.
+          $prog = Join-Path $env:RUNNER_TEMP "programm"
+          $ver = python -c "import assistant; print(assistant.__version__)"
+          python -c "import sys; from pathlib import Path; from assistant import ordnerinstallation as O; O.entpacken(Path('dist/Nova-Programm.zip'), sys.argv[1], Path(sys.argv[2]))" $ver $prog
+          $env:NOVA_PROGRAMM_ORDNER = $prog
           foreach ($name in @("KI-App.exe", "KI-App (1).exe")) {
             $dir = Join-Path $env:RUNNER_TEMP ("test-" + ($name -replace '[^A-Za-z0-9]', ''))
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -112,6 +121,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # Seit 1.171 sind dist/KI-App.exe + dist/KI.exe die C#-Starter - sie sind auch der Update-Helfer.
+          $env:NOVA_PROGRAMM_ORDNER = Join-Path $env:RUNNER_TEMP "programm"
           $s = New-Object -ComObject WScript.Shell
           # 1) Update-Helfer: schreibt die neue Version IN dieselbe Datei (Datei-ID bleibt gleich)
           $dir = Join-Path $env:RUNNER_TEMP 'update-test'
