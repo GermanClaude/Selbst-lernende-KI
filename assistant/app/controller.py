@@ -41,6 +41,7 @@ from .controller_dienste import DiensteMixin
 from .controller_zusammenarbeit import ZusammenarbeitMixin
 from .controller_oberflaeche import OberflaecheMixin
 from .controller_dauer import DauerMixin
+from .controller_discord import DiscordSicherungMixin
 
 logger = get_logger()
 
@@ -68,8 +69,6 @@ _UPLOAD_TAGE = 30  # hochgeladene Bilder (nur fuer die Anzeige) so lange aufhebe
 
 COMMANDS = [
     ("/status", "Einstellungen & Sicherheitslage"),
-    ("/codewort", "sensible Aktionen mit einem Codewort schuetzen"),
-    ("/konnektoren", "externe Dienste (Konnektoren) hinzufuegen"),
     ("/proaktiv", "proaktive Meldungen an/aus (Premium)"),
     ("/gedaechtnis", "was die KI gelernt hat"),
     ("/kosten", "Token-Verbrauch & Kosten"),
@@ -91,8 +90,6 @@ COMMANDS = [
     ("/show", "Nova fuehrt dir live vor, was sie alles kann - als Simulation (fuehrt nichts wirklich aus)"),
     ("/stuetzraeder", "Stuetzraeder an/aus/alles (Vollzugriff)"),
     ("/rechte", "Rechte-Modus: streng | mittel | alles - wie viel Nova ohne Rueckfrage darf"),
-    ("/arbeitsordner waehlen", "Arbeitsordner waehlen - dort legst du Dateien fuer Nova ab"),
-    ("/stimme", "Stimme waehlen: gratis oder realistisch"),
     ("/transkript start", "Ton lokal mitschreiben: System + Mikrofon zusammen - bis /transkript stop"),
     ("/protokoll an", "Aktivitaets-Protokoll: welche Apps/Fenster (kein Keylogger)"),
     ("/skill", "eigene Skills/Regeln (fuer alle Gehirne oder eins)"),
@@ -101,56 +98,34 @@ COMMANDS = [
     ("/charakter", "Charakter anzeigen oder waehlen"),
     ("/stil", "Anrede, Laenge, Humor, Emojis"),
     ("/ueber-mich", "was die KI ueber dich weiss"),
-    ("/verknuepfung", "Symbol fuer die App auf den Desktop"),
     ("/name", "der KI einen anderen Namen geben"),
     ("/sprache", "Stand der Spracheingabe"),
-    ("/sprache einrichten", "Spracheingabe installieren"),
-    ("/gehirn", "DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth AI, Grok (xAI), NVIDIA (Nemotron), IONOS, Strata (lokal) oder Ollama - Schluessel einfach in den Chat einfuegen"),
-    ("/ollama", "Ollama: kostenlose KI auf deinem PC (Stand, Modelle laden)"),
-    ("/kontolos", "laeuft Nova ganz ohne Anmeldung? (Ollama + AI Horde + Wegwerf-Mail) + naechste Schritte"),
     ("/sprachmodus", "einfach reden, live (frueher Jarvis-Modus)"),
     ("/afk", "ich bin weg - die KI arbeitet allein weiter (mit Bericht)"),
     ("/abgleich", "Gedaechtnis zwischen PC und Cloud-Nova abgleichen"),
-    ("/plugins", "Plugins (MCP-Server) fuer alle KI-Modelle - einfuegen und verwalten"),
-    ("/plugins einfuegen", "Plugin-Konfiguration (JSON wie bei Claude Desktop) einfuegen"),
     ("/geraete", "Hardware: Smart Home, Arduino/ESP32, Bluetooth, andere Rechner (SSH)"),
-    ("/handysteuerung", "Das ganze Handy per ADB steuern - koppeln und verbinden"),
-    ("/handyapp", "Handy-Steuerung ueber die Nova-Handy-App (auch aus der Cloud) - verbunden?"),
     ("/wachwort", "Wachwort am PC ('Hey Nova') - Nova startet und hoert zu, auch wenn sie zu ist"),
-    ("/wachwort an", "Wachwort einschalten (Hintergrund-Lauscher, startet beim Anmelden mit)"),
-    ("/wachwort sprechen aus", "Beim Aufwachen NICHT gleich die Spracheingabe oeffnen"),
     ("/zeitplan", "Geplante Aufgaben (Erinnerungen, Anrufe zu einer Uhrzeit) ansehen"),
     ("/diagnose", "Diagnose-Bericht erstellen (Fehler, System, Hardware) - auf Wunsch an den Entwickler"),
     ("/sicherung", "Erinnerungen und Einstellungen als ZIP sichern (einspielen: /sicherung einspielen <Pfad>)"),
     ("/deinstallieren", "Nova entfernen - vorher Sicherung auf den Desktop oder alles loeschen"),
-    ("/anruf", "Nova ruft dich an (Bland AI oder Vonage) - Einrichtung und Stand"),
-    ("/anruf vonage", "Vonage einrichten - Anrufe ohne Kreditkarte (PayPal)"),
-    ("/anruf anbieter", "Anruf-Anbieter wechseln (bland oder vonage)"),
     ("/anruf test", "Testanruf auf dein Handy"),
-    ("/anruf persona", "Vorstellungs-Skript der Telefon-KI anpassen"),
     ("/handy", "Fernzugriff per Telegram: Nova vom Handy steuern (ohne Server)"),
-    ("/handy auto an", "Fernzugriff automatisch mit der App starten"),
-    ("/telegram konto", "Dein eigenes Telegram-Konto verbinden - Nova liest deine Chats auf Wunsch"),
-    ("/handy token", "Bot-Token von @BotFather setzen (einmalig)"),
     ("/handy aus", "Handy-Fernzugriff beenden"),
     ("/rechtliches", "Nutzungsbedingungen, Lizenzvertrag & Datenschutz"),
     ("/lizenz", "Endbenutzer-Lizenzvertrag (EULA)"),
     ("/datenschutz", "Datenschutzerklärung (DSGVO)"),
-    ("/lizenzserver", "Lizenzserver-Adresse fürs No-Code-Upgrade setzen/zeigen"),
     ("/livecode", "Live-Coding-Fenster: live sehen, was Nova schreibt (Premium)"),
-    ("/mitteilen", "Freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)"),
     ("/sehen", "Live-Sehen: Nova schaut auf Bildschirm/Webcam (an, aus, pause, status)"),
     ("/spiel", "Spielmodus: Nova spielt selbst (z.B. Manor Lords) - start, nacht, stopp, kalibrieren"),
     ("/automaton", "Automaton-Modus (Spiel, reine Simulation): virtuelles Budget, Agenten verdoppeln sich bei "
                    "Erfolg - start, schritt, stand, stop"),
-    ("/sehen handy", "Handy als Kamera koppeln (QR-Code)"),
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
     ("/dauer", "Dauer-Aktiv: Nova bleibt dran und reagiert sofort auf neue Nachrichten - stopp, weiter"),
-    ("/discord", "Discord ueber deinen eigenen Bot: Anleitung, Stand - /discord token <TOKEN> zum Einrichten"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
     ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
-    ("/discord", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
+    ("/community", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
     ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
     ("/proben", "Schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt ...) - Nova spielt mit und gibt Feedback"),
     ("/rat", "KI-Rat: bei Entscheidungen mehrere Perspektiven abwaegen (an/aus)"),
@@ -160,6 +135,50 @@ COMMANDS = [
     ("/hilfe", "alle Befehle"),
     ("/beenden", "App schliessen"),
 ]
+
+# Einrichtung & Anmeldung: eigenes Menue mit "=" (Owner-Wunsch: "/" nur fuer echte Befehle). "=name ..." wird
+# vor allem anderen zu "/name ..." - dieselben Rueckfragen, derselbe Geheimnis-Schutz; die alten "/"-Schreibweisen
+# gehen weiter. Nur bekannte Namen werden umgeleitet - "=SUMME(A1:A3)" oder "=2+2" bleiben ganz normaler Text.
+EINRICHTUNG = [
+    ("=gehirn", "KI-Gehirn waehlen: DeepSeek, Claude, Gemini, ChatGPT, Groq, Mammouth, Grok, NVIDIA, IONOS, Strata, "
+                "Ollama - Schluessel einfach in den Chat einfuegen"),
+    ("=ollama", "Ollama: kostenlose KI auf deinem PC (Stand, Modelle laden)"),
+    ("=kontolos", "laeuft Nova ganz ohne Anmeldung? (Ollama + AI Horde + Wegwerf-Mail)"),
+    ("=konnektoren", "externe Dienste (Konnektoren) hinzufuegen"),
+    ("=plugins", "Plugins (MCP-Server) fuer alle KI-Modelle verwalten"),
+    ("=plugins einfuegen", "Plugin-Konfiguration (JSON wie bei Claude Desktop) einfuegen"),
+    ("=discord", "Discord-Bot einrichten: Anleitung und Stand"),
+    ("=discord token <TOKEN>", "Discord-Bot-Token setzen (landet in der .env, nie im Verlauf)"),
+    ("=telegram konto", "Dein eigenes Telegram-Konto verbinden"),
+    ("=handy token", "Telegram-Bot-Token von @BotFather setzen (Fernzugriff)"),
+    ("=handy auto an", "Fernzugriff automatisch mit der App starten"),
+    ("=handysteuerung", "Das ganze Handy per ADB steuern - koppeln und verbinden"),
+    ("=handyapp", "Nova-Handy-App koppeln - verbunden?"),
+    ("=sehen handy", "Handy als Kamera koppeln (QR-Code)"),
+    ("=anruf", "Anrufe (Bland AI oder Vonage) einrichten - Stand"),
+    ("=anruf vonage", "Vonage einrichten - Anrufe ohne Kreditkarte (PayPal)"),
+    ("=anruf anbieter", "Anruf-Anbieter wechseln (bland oder vonage)"),
+    ("=anruf persona", "Vorstellungs-Skript der Telefon-KI anpassen"),
+    ("=sprache einrichten", "Spracheingabe installieren"),
+    ("=stimme", "Stimme waehlen: gratis oder realistisch"),
+    ("=wachwort an", "Wachwort ('Hey Nova') einschalten - startet beim Anmelden mit"),
+    ("=wachwort sprechen aus", "Beim Aufwachen NICHT gleich die Spracheingabe oeffnen"),
+    ("=codewort", "sensible Aktionen mit einem Codewort schuetzen"),
+    ("=arbeitsordner waehlen", "Arbeitsordner waehlen - dort legst du Dateien fuer Nova ab"),
+    ("=verknuepfung", "Symbol fuer die App auf den Desktop"),
+    ("=lizenzserver", "Lizenzserver-Adresse fuers No-Code-Upgrade setzen/zeigen"),
+    ("=mitteilen", "Freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)"),
+]
+_EINRICHTUNG_NAMEN = frozenset(c[1:].split()[0].lower() for c, _h in EINRICHTUNG)
+_EINRICHTUNG_RE = re.compile(r"^=([A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df-]+)(?=\s|$)(.*)$", re.DOTALL)
+
+
+def einrichtung_umschreiben(text: str) -> str:
+    """'=discord token X' -> '/discord token X' (nur fuer bekannte Einrichtungs-Namen, sonst unveraendert)."""
+    m = _EINRICHTUNG_RE.match(text or "")
+    if m and m.group(1).lower() in _EINRICHTUNG_NAMEN:
+        return "/" + m.group(1).lower() + m.group(2)
+    return text
 
 
 class _NoticeWriter(io.TextIOBase):
@@ -203,7 +222,8 @@ def _afk_noise(text: str) -> bool:
     return all(w in _AFK_FUELLWOERTER for w in woerter)  # nur Fuelllaute, nichts Inhaltliches
 
 
-class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin, CLI):
+class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
+                    DiscordSicherungMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
         super().__init__(config, started_by=started_by)
@@ -428,6 +448,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "gespraeche": self._gespraeche_status(),
             "assistenz": self._assistenz_status(),
             "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
+            "einrichtung": [{"cmd": c, "help": schoen(h)} for c, h in EINRICHTUNG],
         }
 
     def _werkzeuge_status(self) -> dict:
@@ -1397,7 +1418,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from ..bilder import BildFehler
         from ..abwesend import sounds_like_back
 
-        text = (text or "").strip()
+        text = einrichtung_umschreiben((text or "").strip())   # "=discord token ..." -> "/discord token ..."
         if text.lower() == "/show":
             # Echte Live-Vorfuehrung: das Fenster holt den Plan (/api/show/plan), fragt EINMAL um
             # Vollzugriff NUR fuer die Show und spielt sie dann sichtbar ab.
@@ -4018,6 +4039,41 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         return {"ok": True, "fenster": "nativ"}
 
+    def werkzeug_fenster_oeffnen(self, werkzeug: str, titel: str = "") -> dict:
+        """Ein Werkzeug (z.B. KI-Rat, Virenscanner) als EIGENES Programmfenster oeffnen - gleiche Seite im
+        Solo-Modus (?werkzeug=<name>&solo=1): nur das Werkzeug, bei KI-Rat & Co. samt eigenem Chat.
+        Gleiches Muster wie blank_fenster_oeffnen; ohne echtes Fenster (Browser-Modus) -> 'browser'."""
+        import re as _re
+        from .. import reiter as _reiter
+
+        name = str(werkzeug or "").strip().lower()
+        if name not in _reiter.ANWENDUNGEN:
+            return {"ok": False, "error": "Unbekanntes Werkzeug."}
+        titel = _re.sub(r"[\x00-\x1f<>]", "", str(titel or "")).strip()[:40] or name
+        neu = getattr(self, "_neues_fenster", None)
+        basis = getattr(self, "_haupt_url", "")
+        if not neu or not basis:
+            return {"ok": True, "fenster": "browser"}
+        fenster = self.__dict__.setdefault("_werkzeug_fenster", {})
+        vorhanden = fenster.get(name)
+        if vorhanden is not None:
+            try:
+                vorhanden.show()               # schon offen -> nach vorne holen, kein zweites Fenster
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                fenster.pop(name, None)
+        try:
+            win = neu("Nova \u2013 " + titel, f"{basis}&werkzeug={name}&solo=1")
+        except Exception as exc:  # noqa: BLE001 - WebView2/pywebview mag gerade nicht
+            logger.info("Werkzeug-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        fenster[name] = win
+        try:
+            win.events.closed += lambda *a: fenster.pop(name, None)
+        except Exception:  # noqa: BLE001 - aeltere pywebview ohne Ereignisse
+            pass
+        return {"ok": True, "fenster": "nativ"}
+
     def _livecode_ereignis(self, pfad: str, inhalt: str, aktion: str) -> None:
         """Melder fuers Live-Fenster: ein Datei-Schreibvorgang wird als Ereignis in den Web-Kanal
         gespiegelt, damit das Live-Fenster den Inhalt live (Ghostwriting) zeigen kann. Der Inhalt
@@ -4945,6 +5001,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._waechter_starten()  # Waechter/Ausloeser (CZ): meldet sich bei selbst gesetzten Bedingungen
         self._vertretung_fortsetzen()   # Antwort-Vertretung (Telegram) nach Neustart weiterlaufen lassen
         self._dauer_fortsetzen()        # Dauer-Aktiv-Modus nach Neustart weiterlaufen lassen
+        self._discord_sicherung_starten()   # Discord-Sicherung: Auto-Check (nur mit Bot-Token)
         self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)

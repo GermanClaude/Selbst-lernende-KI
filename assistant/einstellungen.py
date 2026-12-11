@@ -28,7 +28,7 @@ SCHEMA = [
     ("conversation", "folgefehler", "Folgefehler-Kontrolle (nach einer Reparatur auch nach Folgefehlern schauen)", "choice", ["auto", "immer", "fragen", "aus"]),
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
-    ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen)", "bool", None),
+    ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen – Apps werden still im Hintergrund bedient)", "bool", None),
     ("conversation", "stufe", "Erfahrungsstufe (wie Nova erklärt und wie viel die App zeigt – nie Rechte)", "choice", ["auto", "anfaenger", "fortgeschritten", "experte"]),
     ("conversation", "erklaer_modus", "Erklär-Modus (erklärt jeden Schritt in einfachen Worten)", "bool", None),
     ("conversation", "still_modus", "Stillarbeits-Modus (ohne Zwischenfragen, Rückfragen gebündelt am Ende)", "bool", None),

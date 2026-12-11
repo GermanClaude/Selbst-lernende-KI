@@ -16,6 +16,35 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.67 (1.167.0, 11.12.2026) – offene Punkte abgearbeitet:**
+  - **Hell/Dunkel für jede Design-Vorlage:** `aussehen.thema_paletten(name)` -> {hell, dunkel}: die Originalfassung
+    bleibt, die andere wird erzeugt (`_umfaerben`: Farbton/Sättigung vom Vorlagen-Hintergrund, Ziel-Helligkeit je
+    Rolle aus `_ZIEL_L`, Sättigung gedeckelt `_MAX_S`; Text wird so lange nachgedunkelt/-aufgehellt, bis der Kontrast
+    gegen die Fläche `_MIN_KONTRAST` erreicht). `_thema_css` schreibt `:root,[data-theme=light]` / `@media dark` /
+    `[data-theme=dark]` inkl. `--input-bg/--code-*` und `color-scheme`. `appearance()` meldet `thema_modus`;
+    app.js `vorlageModus`: „Automatisch“ = Vorlage wie gedacht. Test: `tests/test_vorlage_hell_dunkel.py`.
+  - **Werkzeuge als eigenes Fenster:** Knopf `#wz-fenster` -> POST `/api/fenster` -> `ctl.werkzeug_fenster_oeffnen`
+    (pywebview-Zweitfenster über `ctl._neues_fenster`, je Werkzeug eins, `show()` beim zweiten Klick; sonst
+    `window.open`). Solo-Seite `?werkzeug=<name>&solo=1` (`html.solo` blendet Leiste/Kopf/Modale aus,
+    `Werkzeug.openSolo`, eigener Fenstertitel). Test: `tests/test_werkzeug_fenster.py`.
+  - **Hintergrund-Modus Stufe 2:** `app_bedienen` gibt `hintergrund` ans PowerShell-Skript; dort `StillKlick`/
+    `StillText`/`StillEnter` = PostMessage (WM_*BUTTON*, WM_CHAR, VK_RETURN) ans Element-Fenster, `Vorne` wirft im
+    Hintergrund. Reihenfolge: UIA-Muster (Invoke/Value/Toggle …) zuerst, Nachricht nur als Rückfall. `fokus` und
+    `bildschirm_text klicken` sind im Hintergrund gesperrt. **Echt getestet** mit eigenem WinForms-Testfenster:
+    Text inkl. `{}`/`+`/Enter, Rechts-/Linksklick kamen an, Vordergrund unverändert, keine Mausbewegung.
+    Nebenbei: Skripte gehen jetzt über `NOVA_SKRIPT` (Umgebung) + kleinen Lader `_LADER` statt `-EncodedCommand`
+    mit dem ganzen Skript (sonst WinError 206, Befehlszeile > 32 767 Zeichen). Test: `tests/test_hintergrund_stufe2.py`.
+  - **Discord-Sicherung:** `assistant/discord_sicherung.py` (Ablage `data/discord_sicherung/`, stand.json +
+    `<kanal>.jsonl`): vorwärts alles nach der neuesten ID, rückwärts (eigenes Seiten-Budget) bis zum Anfang, je
+    Richtung max. 20 Seiten à 100 pro Lauf; gesperrte Kanäle werden übersprungen (Fehler je Kanal). DMs nur, wenn
+    dazugenommen (Bots können DMs nicht auflisten). Auto-Check: `controller_discord.DiscordSicherungMixin`
+    (Schleife im Start der Haupt-Spur, nur mit Token, Standard alle 15 Min., `melden` optional). Ansicht: Werkzeug
+    `discord` (Kanäle, Suche über alle, „Jetzt prüfen“, DMs dazunehmen), Routen GET/POST `/api/discord-sicherung`.
+    Werkzeug `discord`: `sicherung`, `sichern`, `sicherung_suchen`. Test: `tests/test_discord_sicherung.py` (Attrappe).
+  - **Menüs:** `controller.EINRICHTUNG` („=“-Menü: Einrichtung/Anmeldung) getrennt von `COMMANDS` („/“);
+    `einrichtung_umschreiben` (Server) bzw. `einrichtungUmschreiben` (app.js) machen aus `=name …` -> `/name …`,
+    nur für bekannte Namen („=SUMME(…)“ bleibt Text). Doppeltes `/discord` beseitigt (Gemeinschaft = `/community`).
+    Seitenleiste neu sortiert. Test: `tests/test_menues_aufgeraeumt.py`.
 - **Entwickler-Team mit ECC-Rollen (10.12.2026, Owner: „Ja, bauen“; Premium Max):** `ki_team ecc=true` – der Lead
   stellt aus den 72 Experten-Rollen von ECC (github.com/affaan-m/ECC, MIT) das Team zusammen (bis 60 Teilaufgaben,
   Standard 8, mehrere je Gehirn). **Drei Phasen** nacheinander (1 planen, 2 umsetzen, 3 prüfen), innerhalb parallel;

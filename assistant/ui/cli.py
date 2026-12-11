@@ -4,7 +4,9 @@ Sprechen (bei leerer Eingabezeile): F2 gedrueckt HALTEN und sprechen, loslassen 
           Oder F2 kurz druecken = Mikrofon an, nochmal F2 = fertig (Esc = abbrechen).
           Der Text landet in der Eingabezeile - pruefen und mit Enter abschicken.
 
-Sonderbefehle (mit '/' beginnen):
+Sonderbefehle (mit '/' beginnen). Einrichtung & Anmeldung (Gehirn, Discord, Telegram, Handy, Anrufe, Plugins,
+Stimme ...) gibt es in der App im eigenen Menue mit '=' (z.B. =discord token <TOKEN>) - die '/'-Schreibweise
+geht dort genauso.
   /hilfe              - Hilfe anzeigen
   /kann               - zeigt ALLE Werkzeuge/Faehigkeiten (und was neu ist)
   /show               - LIVE-Vorfuehrung aller Faehigkeiten (Simulation - fuehrt nichts wirklich aus)
@@ -86,7 +88,8 @@ Sonderbefehle (mit '/' beginnen):
   /scan datei <pfad>  - eine einzelne Datei pruefen (Signatur, SHA256, Windows Defender)
   /scan ignorieren <nr ...> - harmlose Funde (Nummern aus dem letzten Bericht) kuenftig nicht melden
   /feedback           - Feedback & Bewertung an den Entwickler schicken (auch /bewertung)
-  /discord            - zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch) - oeffnet den Browser
+  /community          - zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch) - oeffnet den Browser
+  /discord            - Discord ueber deinen eigenen Bot einrichten (Anleitung, /discord token <TOKEN>)
   /zeitkapsel         - Nachricht/Ziel/Frage an dein spaeteres Ich; Nova erinnert dich am faelligen Tag
                        (z.B. "/zeitkapsel in 1 jahr: Hast du den Job gewechselt?")
   /proben [thema]     - schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt, Arzt ...); Nova spielt

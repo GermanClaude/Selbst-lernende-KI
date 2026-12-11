@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.167.0 – 2026-12-11
+
+- **Hell und Dunkel bei jeder Design-Vorlage:** Der Hell/Dunkel-Knopf oben wirkt jetzt bei allen Vorlagen – auch bei Pastell, Papier oder Sonne kannst du auf Dunkel stellen, und dunkle Vorlagen wie Hacker oder Dracula gibt es auch hell. Nova baut dafür eine passende Fassung in denselben Farbtönen, mit gut lesbarer Schrift. „Automatisch“ zeigt die Vorlage so, wie sie gedacht ist.
+- **Werkzeuge als eigenes Fenster:** Im Kopf jedes Werkzeugs gibt es einen neuen Knopf „In eigenem Fenster öffnen“. Das Werkzeug läuft dann in einem eigenen Programmfenster neben Nova – zum Beispiel der KI-Rat mit eigenem Chat oder der Virenscanner.
+- **Hintergrund-Modus kann jetzt Programme bedienen:** Ist der Hintergrund-Modus an, klickt und tippt Nova in Programmen, ohne deine Maus oder Tastatur zu benutzen und ohne ein Fenster nach vorne zu holen – du kannst ungestört weiterspielen oder -schreiben. Danach schaut sie nach, ob es angekommen ist (manche Spiele nehmen solche Eingaben nicht an – dann sagt sie es dir).
+- **Neu: Discord-Sicherung.** Nova hält eine lokale Kopie aller Discord-Nachrichten, die dein Nova-Bot sehen kann, und schaut alle 15 Minuten selbst nach Neuem (einstellbar, abschaltbar). In der Seitenleiste unter „Kommunikation“ blätterst und suchst du darin – auch offline. Neue Nachrichten bekommen ein Abzeichen; auf Wunsch meldet Nova sie im Chat.
+- **Aufgeräumte Menüs:** „/“ zeigt nur noch echte Befehle. Alles zum Einrichten und Anmelden (Gehirn, Discord, Telegram, Handy, Anrufe, Plugins, Stimme …) hat jetzt ein eigenes Menü mit „=“ – tipp einfach „=“ ins Eingabefeld. Die alten Schreibweisen mit „/“ funktionieren weiter. Die Seitenleiste ist neu sortiert (Schutzwächter bei Sicherheit, Tagesbrief bei Wissen).
+- **Korrigiert:** Der Knopf „Discord-Community“ öffnete die Bot-Einrichtung statt der Nova-Gemeinschaft.
+
 ## 1.166.0 – 2026-12-11
 
 - **Reiter oben:** Über dem Chat steht jetzt eine Reiterleiste – wie „Chat“ und „Code“ oben in Claude. Dort wechselst du zwischen dem normalen Chat, weiteren parallelen Chats und Anwendungen wie KI-Rat oder Entwickler-Team. Was gerade arbeitet, hat einen pulsierenden Punkt.

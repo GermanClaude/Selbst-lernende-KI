@@ -22,6 +22,9 @@ import sys
 import tempfile
 
 TIMEOUT = 45.0
+# Das Skript selbst steht in NOVA_SKRIPT (Umgebung, bis ~32 000 Zeichen), auf der Befehlszeile nur dieser kleine
+# Lader - sonst sprengen grosse Skripte die Windows-Grenze fuer Befehlszeilen (WinError 206 "zu lang").
+_LADER = ". ([scriptblock]::Create($env:NOVA_SKRIPT))"
 
 
 class SteuerFehler(RuntimeError):
@@ -48,6 +51,10 @@ public static class NovaU32 {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
 }
 '@
 [void][NovaU32]::SetProcessDPIAware()
@@ -170,7 +177,49 @@ function Mitte($e) {
   if ($r.IsEmpty) { throw 'Das Element hat keine Position auf dem Bildschirm.' }
   @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
 }
+# Hintergrund-Modus Stufe 2: Klicks und Text als Fenster-Nachricht (PostMessage) direkt an das Bedienelement -
+# die echte Maus bleibt stehen, kein Fenster kommt nach vorne, die Tastatur des Menschen bleibt frei.
+function ZielHwnd($e, [int]$x, [int]$y) {
+  $h = [IntPtr]$e.Current.NativeWindowHandle
+  if ($h -ne [IntPtr]::Zero) { return $h }
+  $p = New-Object NovaU32+POINT; $p.X = $x; $p.Y = $y
+  [NovaU32]::WindowFromPoint($p)
+}
+function StillKlick($e, $w, [string]$knopf = 'links', [int]$mal = 1) {
+  $m = Mitte $e
+  foreach ($r in @(EigeneRechtecke)) {
+    if (-not $r.IsEmpty -and $m[0] -ge $r.Left -and $m[0] -le $r.Right -and $m[1] -ge $r.Top -and $m[1] -le $r.Bottom) {
+      throw 'Das ist Novas eigenes Fenster - dort klicke ich nicht (Einstellungen aendert nur dein Mensch).'
+    }
+  }
+  $h = ZielHwnd $e $m[0] $m[1]
+  if ($h -eq [IntPtr]::Zero) { throw 'Im Hintergrund-Modus nicht moeglich: das Element hat kein eigenes Fenster.' }
+  $p = New-Object NovaU32+POINT; $p.X = $m[0]; $p.Y = $m[1]
+  [void][NovaU32]::ScreenToClient($h, [ref]$p)
+  $lp = [IntPtr](($p.Y -shl 16) -bor ($p.X -band 0xFFFF))
+  $ab = 0x201; $auf = 0x202; $dbl = 0x203; $taste = 1
+  if ($knopf -eq 'rechts') { $ab = 0x204; $auf = 0x205; $dbl = 0x206; $taste = 2 }
+  [void][NovaU32]::PostMessage($h, 0x200, [IntPtr]::Zero, $lp)
+  for ($i = 0; $i -lt $mal; $i++) {
+    $art = if ($i -eq 1) { $dbl } else { $ab }
+    [void][NovaU32]::PostMessage($h, $art, [IntPtr]$taste, $lp)
+    [void][NovaU32]::PostMessage($h, $auf, [IntPtr]::Zero, $lp)
+  }
+}
+function StillText($e, [string]$text) {
+  $h = [IntPtr]$e.Current.NativeWindowHandle
+  if ($h -eq [IntPtr]::Zero) { throw 'Im Hintergrund-Modus nicht moeglich: dieses Feld nimmt nur echte Tastatur an.' }
+  foreach ($z in $text.ToCharArray()) { [void][NovaU32]::PostMessage($h, 0x102, [IntPtr][int]$z, [IntPtr]1) }
+}
+function StillEnter($e, $w) {
+  $h = [IntPtr]$e.Current.NativeWindowHandle
+  if ($h -eq [IntPtr]::Zero) { $h = [IntPtr]$w.Current.NativeWindowHandle }
+  [void][NovaU32]::PostMessage($h, 0x100, [IntPtr]0x0D, [IntPtr]1)
+  [void][NovaU32]::PostMessage($h, 0x102, [IntPtr]0x0D, [IntPtr]1)
+  [void][NovaU32]::PostMessage($h, 0x101, [IntPtr]0x0D, [IntPtr]0xC0000001L)
+}
 function Vorne($w) {
+  if ($A.hintergrund) { throw 'Hintergrund-Modus: ich hole kein Fenster nach vorne.' }
   $h = [IntPtr]$w.Current.NativeWindowHandle
   if ([NovaU32]::IsIconic($h)) { [void][NovaU32]::ShowWindow($h, 9) }
   [NovaU32]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [NovaU32]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
@@ -245,11 +294,14 @@ switch ($A.aktion) {
     switch ($A.aktion) {
       'klicken' {
         $p = $null
-        if ($A.knopf -and $A.knopf -ne 'links' -or $A.doppelt) { Vorne $w; $m = Mitte $e; Klick $m[0] $m[1] ([string]$A.knopf) $(if ($A.doppelt) {2} else {1}); $wie = 'maus' }
+        $mal = $(if ($A.doppelt) {2} else {1})
+        if ($A.hintergrund -and ($A.knopf -and $A.knopf -ne 'links' -or $A.doppelt)) { StillKlick $e $w ([string]$A.knopf) $mal; $wie = 'nachricht' }
+        elseif ($A.knopf -and $A.knopf -ne 'links' -or $A.doppelt) { Vorne $w; $m = Mitte $e; Klick $m[0] $m[1] ([string]$A.knopf) $mal; $wie = 'maus' }
         elseif ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); $wie = 'invoke' }
         elseif ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle(); $wie = 'umschalten' }
         elseif ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select(); $wie = 'auswaehlen' }
         elseif ($e.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand(); $wie = 'ausklappen' }
+        elseif ($A.hintergrund) { StillKlick $e $w; $wie = 'nachricht' }
         else { Vorne $w; $m = Mitte $e; Klick $m[0] $m[1]; $wie = 'maus' }
       }
       'text_eingeben' {
@@ -257,13 +309,16 @@ switch ($A.aktion) {
         $vp = $null
         if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp) -and -not $vp.Current.IsReadOnly) {
           $vp.SetValue([string]$A.text); $wie = 'wert'
+        } elseif ($A.hintergrund) {
+          StillText $e ([string]$A.text); $wie = 'nachricht'
         } else {
           Vorne $w; try { $e.SetFocus() } catch { $m = Mitte $e; Klick $m[0] $m[1] }
           Add-Type -AssemblyName System.Windows.Forms
           $t = ([string]$A.text) -replace '([+^%~(){}\[\]])', '{$1}'
           [System.Windows.Forms.SendKeys]::SendWait($t); $wie = 'tippen'
         }
-        if ($A.enter) { Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+        if ($A.enter -and $A.hintergrund) { StillEnter $e $w }
+        elseif ($A.enter) { Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
       }
       'fokus' { Vorne $w; $e.SetFocus(); $wie = 'fokus' }
       'ausklappen' {
@@ -538,7 +593,8 @@ def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subp
         env = umgebung_ohne_geheimnisse()
         env["NOVA_ARGS"] = json.dumps({"eigen_pid": os.getpid(), "eigen_titel": eigene_titel(ki_name), **argumente},
                                       ensure_ascii=False)
-        kodiert = base64.b64encode(text.encode("utf-16-le")).decode("ascii")
+        env["NOVA_SKRIPT"] = text
+        kodiert = base64.b64encode(_LADER.encode("utf-16-le")).decode("ascii")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
             r = lauf(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",

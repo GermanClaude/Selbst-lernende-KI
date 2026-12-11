@@ -9,6 +9,13 @@
   // Grundlagen
   // =====================================================================
   const TOKEN = new URLSearchParams(location.search).get('t') || '';
+  // Werkzeug als eigenes Fenster: dieselbe Seite mit ?werkzeug=<name>&solo=1 zeigt nur dieses Werkzeug.
+  const SOLO_WZ = (() => {
+    const p = new URLSearchParams(location.search);
+    return p.get('solo') === '1' ? String(p.get('werkzeug') || '').replace(/[^a-z]/g, '') : '';
+  })();
+  if (SOLO_WZ) document.documentElement.classList.add('solo');
+  let soloTitel = '';   // Fenstertitel im Solo-Fenster ("Nova – KI-Rat")
   const byId = (id) => document.getElementById(id);
   /** Nur eigene Eintraege einer Tabelle (Namen vom Server wie "constructor" sind harmlos). */
   const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -2984,6 +2991,143 @@
       notiz(body, 'Nur für Anmeldungen/Bestätigungen – nicht für Wichtiges: das Postfach kann jederzeit verschwinden.');
     }
 
+    // Discord-Sicherung: lokale Kopie aller Kanäle, die der Nova-Bot sieht + Auto-Check (assistant/discord_sicherung.py)
+    function renderDiscord(body) {
+      const s = sektion(body, 'Discord-Sicherung');
+      absatz(s, 'Nova hält eine lokale Kopie aller Discord-Nachrichten, die dein Nova-Bot sehen kann – Kanäle der '
+        + 'Server, in denen er ist, und Direktnachrichten, die du dazunimmst. Der Auto-Check schaut regelmäßig selbst '
+        + 'nach Neuem. Alles bleibt auf deinem PC; durchsuchen geht auch offline.');
+      const leiste = h('div', 'dcs-leiste'); s.appendChild(leiste);
+      const info = h('div', 'dcs-info'); s.appendChild(info);
+      const haupt = h('div', 'dcs-haupt'); body.appendChild(haupt);
+      const kanalBox = h('div', 'dcs-kanaele'); haupt.appendChild(kanalBox);
+      const nachBox = h('div', 'dcs-nachrichten'); haupt.appendChild(nachBox);
+      nachBox.appendChild(h('div', 'et-leer', 'Links einen Kanal wählen – oder oben suchen.'));
+      let u = null, gewaehlt = '', suche = '';
+
+      const suchFeld = h('input', 'dcs-suche'); suchFeld.type = 'search';
+      suchFeld.placeholder = 'In allen gesicherten Nachrichten suchen …';
+      suchFeld.setAttribute('aria-label', 'In der Discord-Sicherung suchen');
+      let suchTakt = null;
+      suchFeld.addEventListener('input', () => {
+        clearTimeout(suchTakt);
+        suchTakt = setTimeout(() => { suche = suchFeld.value.trim(); nachrichtenLaden(); }, 300);
+      });
+
+      function zeit(t) { return t ? new Date(t * 1000).toLocaleString() : 'noch nie'; }
+      function leisteFuellen() {
+        leiste.replaceChildren();
+        if (!u) return;
+        statusPille(leiste, u.auto, 'Auto-Check an', 'Auto-Check aus');
+        knopf(leiste, u.laeuft ? 'Prüft …' : 'Jetzt prüfen', 'primary', 'refresh', async (ev) => {
+          ev.currentTarget.disabled = true;
+          const r = await post('/api/discord-sicherung', { aktion: 'jetzt' });
+          if (!r || !r.ok) { toast((r && r.error) || 'Ging gerade nicht.', 'error'); ev.currentTarget.disabled = false; return; }
+          toast('Discord wird geprüft – neue Nachrichten erscheinen gleich.', 'ok');
+          setTimeout(laden, 1500);
+        }).disabled = !!u.laeuft || !u.eingerichtet;
+        const auto = h('label', 'dcs-opt');
+        const cb = h('input'); cb.type = 'checkbox'; cb.checked = !!u.auto;
+        cb.addEventListener('change', () => einstellen({ auto: cb.checked }));
+        auto.append(cb, document.createTextNode(' Automatisch alle '));
+        const sel = h('select', 'dcs-sel');
+        for (const iv of u.intervalle || [15]) {
+          const o = h('option', null, iv < 60 ? iv + ' Min.' : (iv / 60) + ' Std.'); o.value = iv;
+          if (iv === u.intervall) o.selected = true;
+          sel.appendChild(o);
+        }
+        sel.addEventListener('change', () => einstellen({ intervall: Number(sel.value) }));
+        auto.appendChild(sel);
+        leiste.appendChild(auto);
+        const meld = h('label', 'dcs-opt');
+        const cb2 = h('input'); cb2.type = 'checkbox'; cb2.checked = !!u.melden;
+        cb2.addEventListener('change', () => einstellen({ melden: cb2.checked }));
+        meld.append(cb2, document.createTextNode(' Neues im Chat melden'));
+        leiste.appendChild(meld);
+        leiste.appendChild(suchFeld);
+      }
+      async function einstellen(werte) {
+        const r = await post('/api/discord-sicherung', { aktion: 'einstellen', ...werte });
+        if (r && r.ok) { Object.assign(u, r); leisteFuellen(); } else toast('Konnte das nicht speichern.', 'error');
+      }
+      function infoFuellen() {
+        info.replaceChildren();
+        if (!u) { info.appendChild(h('div', 'et-leer', 'Lädt …')); return; }
+        if (u.ok === false) { info.appendChild(h('div', 'et-k-fehler', u.error || 'Nicht verfügbar.')); return; }
+        if (!u.eingerichtet) {
+          notiz(info, 'Discord ist noch nicht eingerichtet. Schreib im Chat /discord – Nova zeigt dir in 3 Minuten, '
+            + 'wie du einen Bot anlegst (ein Bot, nicht dein persönliches Konto – das verbieten die Discord-Regeln).');
+        }
+        notiz(info, u.gesamt + ' Nachrichten in ' + u.kanaele.length + ' Kanälen gesichert · letzter Lauf: '
+          + zeit(u.letzter_lauf) + (u.laeuft ? ' · läuft gerade …' : ''));
+        if (u.letzter_fehler) info.appendChild(h('div', 'et-k-fehler', 'Problem beim letzten Lauf: ' + u.letzter_fehler));
+      }
+      function kanaeleFuellen() {
+        kanalBox.replaceChildren();
+        if (!u || !u.kanaele) return;
+        if (!u.kanaele.length) {
+          kanalBox.appendChild(h('div', 'et-leer', u.eingerichtet ? 'Noch nichts gesichert – „Jetzt prüfen“ startet die erste Sicherung.' : 'Noch nichts gesichert.'));
+        }
+        let server = null;
+        for (const k of u.kanaele) {
+          const gruppe = k.art === 'Direktnachricht' ? 'Direktnachrichten' : (k.server || '?');
+          if (gruppe !== server) { server = gruppe; kanalBox.appendChild(h('div', 'dcs-server', gruppe)); }
+          const b = h('button', 'dcs-kanal' + (k.id === gewaehlt ? ' aktiv' : '')); b.type = 'button';
+          b.appendChild(h('span', 'dcs-k-name', k.art === 'Direktnachricht' ? k.name : '#' + k.name));
+          b.appendChild(h('span', 'dcs-k-zahl', String(k.anzahl)));
+          if (k.neu) b.appendChild(h('span', 'dcs-k-neu', k.neu + ' neu'));
+          b.title = k.fehler ? 'Problem: ' + k.fehler : (k.komplett ? 'Vollständig gesichert' : 'Ältere Nachrichten werden noch nachgeholt');
+          if (k.fehler) b.classList.add('fehler');
+          b.addEventListener('click', () => { gewaehlt = k.id; suche = ''; suchFeld.value = ''; k.neu = 0; kanaeleFuellen(); nachrichtenLaden(); });
+          kanalBox.appendChild(b);
+        }
+        if (u.eingerichtet) {
+          const dm = h('div', 'dcs-dm');
+          const f = h('input', 'dcs-dm-feld'); f.placeholder = 'Person (Name/@name/ID)'; f.setAttribute('aria-label', 'Direktnachrichten einer Person dazunehmen');
+          knopf(dm, 'DMs dazunehmen', 'secondary', 'plus', async () => {
+            const r = await post('/api/discord-sicherung', { aktion: 'dm', person: f.value });
+            if (r && r.ok) { toast(r.name + ' wird ab jetzt mitgesichert.', 'ok'); f.value = ''; laden(); }
+            else toast((r && r.error) || 'Ging nicht.', 'error');
+          });
+          dm.prepend(f);
+          kanalBox.appendChild(dm);
+        }
+      }
+      async function nachrichtenLaden() {
+        if (!gewaehlt && !suche) { nachBox.replaceChildren(h('div', 'et-leer', 'Links einen Kanal wählen – oder oben suchen.')); return; }
+        nachBox.replaceChildren(h('div', 'et-leer', 'Lädt …'));
+        const q = new URLSearchParams(); if (suche) q.set('suche', suche); else q.set('kanal', gewaehlt);
+        const r = await getJson('/api/discord-sicherung?' + q.toString());
+        nachBox.replaceChildren();
+        if (!r || !r.ok) { nachBox.appendChild(h('div', 'et-k-fehler', (r && r.error) || 'Konnte nicht laden.')); return; }
+        if (suche) nachBox.appendChild(h('div', 'dcs-treffer', r.gesamt + ' Treffer für „' + suche + '“' + (r.gekuerzt ? ' (die neuesten ' + r.nachrichten.length + ')' : '')));
+        else if (r.gekuerzt) nachBox.appendChild(h('div', 'dcs-treffer', 'Die neuesten ' + r.nachrichten.length + ' von ' + r.gesamt + ' – ältere findest du über die Suche.'));
+        if (!r.nachrichten.length) nachBox.appendChild(h('div', 'et-leer', suche ? 'Nichts gefunden.' : 'In diesem Kanal ist noch nichts gesichert.'));
+        for (const m of r.nachrichten) {
+          const z = h('div', 'dcs-msg' + (m.bot ? ' bot' : ''));
+          const kopf = h('div', 'dcs-msg-kopf');
+          kopf.appendChild(h('span', 'dcs-von', m.von + (m.bot ? ' (Bot)' : '')));
+          kopf.appendChild(h('span', 'dcs-zeit', String(m.zeit || '').replace('T', ' ').slice(0, 16)));
+          if (suche) kopf.appendChild(h('span', 'dcs-wo', m.kanal));
+          z.appendChild(kopf);
+          if (m.text) z.appendChild(h('div', 'dcs-text', m.text));      // immer als Text, nie als HTML
+          if (m.medien && m.medien.length) z.appendChild(h('div', 'dcs-medien', '📎 ' + m.medien.join(', ')));
+          nachBox.appendChild(z);
+        }
+        if (!suche) nachBox.scrollTop = nachBox.scrollHeight;          // neueste unten, wie im Chat
+      }
+      async function laden() {
+        u = await getJson('/api/discord-sicherung');
+        if (!body.isConnected) return;
+        leisteFuellen(); infoFuellen(); kanaeleFuellen();
+      }
+      const takt = setInterval(() => {
+        if (!body.isConnected) { clearInterval(takt); return; }
+        if (u && u.laeuft) laden();
+      }, 3000);
+      infoFuellen(); laden();
+    }
+
     function renderModi(body) {
       const s = sektion(body, 'Themen-Modi');
       absatz(s, 'Nova schlüpft auf Knopfdruck in eine Rolle und arbeitet dann wie ein Fachmann für dieses '
@@ -5465,6 +5609,7 @@
       farben: { icon: 'palette', titel: 'Nachrichten-Farben', sub: 'Blasenfarben & Chat-Hintergrund', render: renderFarben },
       design: { icon: 'sparkles', titel: 'Design', sub: 'Alles am Aussehen – Farben, Glas, Themes, Teilen', render: renderDesign },
       wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
+      discord: { icon: 'discord', titel: 'Discord-Sicherung', sub: 'Lokale Kopie deiner Discord-Kanäle + Auto-Check', render: renderDiscord },
       kopplung: { icon: 'smartphone', titel: 'Handy & PC live', sub: 'Live zusehen und eingreifen – im Heim-WLAN', render: renderKopplung },
       schutz: { icon: 'shield', titel: 'Schutzwächter', sub: 'Last, Schadensgefahr & Schadsoftware im Blick', render: renderSchutz },
     };
@@ -5558,6 +5703,7 @@
     }
     function close() {
       if (!aktiv) return;
+      if (SOLO_WZ && aktiv === SOLO_WZ) return;   // im eigenen Fenster bleibt das Werkzeug stehen
       aktiv = '';
       ungelesen = 0;
       imChatSetzen(false);
@@ -5570,6 +5716,25 @@
       if (imChat) imChatSetzen(false);
       alsSeite = !alsSeite;
       ansichtMerken(aktiv, alsSeite);
+      ansichtZeigen();
+    }
+    /** Werkzeug in einem eigenen Programmfenster oeffnen (im Browser: neuer Tab) und hier schliessen. */
+    async function eigenesFenster() {
+      if (!aktiv) return;
+      const name = aktiv;
+      const r = await post('/api/fenster', { werkzeug: name, titel: MODI[name].titel });
+      if (r && r.ok === false) { toast(r.error || 'Ging nicht.', 'error'); return; }
+      if (!r || r.fenster !== 'nativ') {
+        window.open('/?t=' + encodeURIComponent(TOKEN) + '&werkzeug=' + name + '&solo=1', 'nova-wz-' + name);
+      }
+      close();
+    }
+    { const fk = byId('wz-fenster'); if (fk) fk.addEventListener('click', eigenesFenster); }
+    /** Solo-Fenster: das Werkzeug fest zeigen - mit eigenem Chat im Chat, sonst als ganze Seite (nicht gemerkt). */
+    function openSolo(name, mitChat) {
+      open(name);
+      if (mitChat) { alsSeite = false; imChatSetzen(true); }
+      else { if (imChat) imChatSetzen(false); alsSeite = true; }
       ansichtZeigen();
     }
     function imChatUmschalten() {
@@ -5614,7 +5779,7 @@
       webcrawlerLive, adblockerLive, lernenLive, geraeteLive, designLive, ansichtUmschalten, nebenChat, neueAntwort,
       kopplungEreignis, kopplungZustand,
       schutzLive: (ev) => { if (aktiv === 'schutz' && schutzRef) schutzRef(ev); },
-      aktivName: () => aktiv, imChat: () => imChat, modi: () => MODI,
+      aktivName: () => aktiv, imChat: () => imChat, modi: () => MODI, openSolo,
       seite: () => !!aktiv && alsSeite && !imChat };
   })();
   byId('wz-close').addEventListener('click', () => Werkzeug.close());
@@ -6129,6 +6294,7 @@
 
     renderAlerts();
     commands = Array.isArray(s.commands) ? s.commands.filter((c) => c && typeof c.cmd === 'string') : [];
+    einrichtung = Array.isArray(s.einrichtung) ? s.einrichtung.filter((c) => c && typeof c.cmd === 'string') : [];
     setBusy(!!s.busy);
     // Platzhalter-Blase vom Neuladen ("schreibt …"), aber es kam nichts mehr (z.B. AFK-Modus endete
     // genau dabei): die KI ist frei -> weg damit, sonst bliebe sie fuer immer stehen
@@ -6972,14 +7138,20 @@
   let theme = 'auto';
   try { theme = localStorage.getItem('ki-theme') || 'auto'; } catch (_) { /* egal */ }
   if (!THEMES.includes(theme)) theme = 'auto';
+  // Jede Design-Vorlage hat eine helle UND eine dunkle Fassung. "Automatisch" zeigt sie so, wie sie gedacht
+  // ist (Pastell hell, Mitternacht dunkel); Hell/Dunkel schaltet auf die jeweilige Fassung.
+  let vorlageModus = '';   // '' | 'light' | 'dark' (aus /api/appearance -> thema_modus)
   function applyTheme(t) {
     theme = t;
-    if (t === 'auto') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
+    const wirk = t === 'auto' ? vorlageModus : t;
+    if (!wirk) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = wirk;
     const btn = byId('theme-btn');
+    const text = t === 'auto' && vorlageModus ? 'Design: wie die Vorlage (' + (vorlageModus === 'dark' ? 'dunkel' : 'hell') + ')'
+      : THEME_INFO[t][1];
     btn.replaceChildren(icon(THEME_INFO[t][0]));
-    btn.title = THEME_INFO[t][1] + ' – klicken zum Wechseln';
-    btn.setAttribute('aria-label', THEME_INFO[t][1] + ', wechseln');
+    btn.title = text + ' – klicken zum Wechseln';
+    btn.setAttribute('aria-label', text + ', wechseln');
     try { localStorage.setItem('ki-theme', t); } catch (_) { /* egal */ }
     sphere.refresh(); // Sphaere im hellen Thema satter, mit Schatten
     setTimeout(() => { if (glas.aktiv) fensterGlas(); }, 0);   // Fenster-Glas hell/dunkel nachziehen
@@ -8098,8 +8270,18 @@
 
   /** interrupt: die laufende Antwort anhalten und diese Nachricht sofort beantworten (Strg+Enter).
    *  Getippte Nachrichten (fromInput) nehmen die angehaengten Bilder mit – Befehle ("/…") nie. */
+  /** "=discord token …" -> "/discord token …" – nur fuer bekannte Einrichtungs-Namen (gleiche Regel wie der
+   *  Server); "=SUMME(A1:A3)" oder "=2+2" bleiben normaler Text. */
+  function einrichtungUmschreiben(text) {
+    const m = /^=([A-Za-zÄÖÜäöüß-]+)(?=\s|$)/.exec(text);
+    if (!m) return text;
+    const name = m[1].toLowerCase();
+    const bekannt = einrichtung.some((c) => c.cmd.slice(1).split(/\s+/)[0].toLowerCase() === name);
+    return bekannt ? '/' + name + text.slice(m[0].length) : text;
+  }
+
   async function send(text, fromInput, interrupt) {
-    text = String(text || '').trim();
+    text = einrichtungUmschreiben(String(text || '').trim());
     if (ended) return false;
     const tray = fromInput && !text.startsWith('/') ? chatTray : null;
     if (tray && tray.busy()) {
@@ -9711,7 +9893,7 @@
   function sehenTitel() {
     const sz = state && state.sehen;
     const sieht = !!(sz && sz.aktiv && !sz.pausiert);
-    document.title = sieht ? kiName() + ' (sieht zu)' : kiName();
+    document.title = soloTitel || (sieht ? kiName() + ' (sieht zu)' : kiName());
   }
 
   /** Live-Sehen: dezente Trennzeile mit Auge ("Nova hat etwas bemerkt: ..."). */
@@ -9907,6 +10089,7 @@
 
   // Befehlsvorschlaege bei "/"
   let commands = [];
+  let einrichtung = [];   // Einrichtung & Anmeldung: eigenes Menue mit "=" ("/" nur fuer echte Befehle)
   let cmdList = [];
   let cmdSel = 0;
   const cmdPop = byId('cmd-pop');
@@ -9920,9 +10103,12 @@
 
   function updateCmdPop() {
     const v = input.value;
-    if (!v.startsWith('/') || v.includes('\n') || !commands.length) { closeCmdPop(); return; }
+    const quelle = v.startsWith('=') ? einrichtung : commands;
+    if (!(v.startsWith('/') || v.startsWith('=')) || v.includes('\n') || !quelle.length) { closeCmdPop(); return; }
     const q = v.toLowerCase();
-    const list = commands.filter((c) => c.cmd.toLowerCase().startsWith(q));
+    let list = quelle.filter((c) => c.cmd.toLowerCase().startsWith(q));
+    // Gewohnheit "/gehirn": Einrichtung steht jetzt unter "=" - dann die passenden "="-Eintraege zeigen
+    if (!list.length && v.startsWith('/')) list = einrichtung.filter((c) => c.cmd.toLowerCase().startsWith('=' + q.slice(1)));
     if (!list.length) { closeCmdPop(); return; }
     const prev = cmdList[cmdSel] && cmdList[cmdSel].cmd;
     cmdList = list;
@@ -9932,7 +10118,8 @@
   }
 
   function renderCmdPop() {
-    cmdPop.replaceChildren(h('div', 'cmd-head', 'Befehle'));
+    const istEinr = cmdList.length && cmdList[0].cmd.startsWith('=');
+    cmdPop.replaceChildren(h('div', 'cmd-head', istEinr ? 'Einrichtung & Anmeldung' : 'Befehle'));
     cmdList.forEach((c, k) => {
       const it = h('div', 'cmd-item');
       it.id = 'cmd-' + k;
@@ -11796,6 +11983,8 @@
     const d = await getJson('/api/appearance');
     if (gen !== look.gen || !d || typeof d !== 'object') return;
     applyAppearance(d.settings);
+    const vm = d.thema_modus === 'dunkel' ? 'dark' : d.thema_modus === 'hell' ? 'light' : '';
+    if (vm !== vorlageModus) { vorlageModus = vm; applyTheme(theme); }
   }
 
   // =====================================================================
@@ -15305,7 +15494,7 @@
   ];
   // Werkzeuge, die erst ab einer Stufe in der Seitenleiste stehen (im Chat, per Reiter und per Nova gehen sie immer)
   const AB_STUFE = {
-    dauer: 'fortgeschritten', automaton: 'fortgeschritten', entwicklerteam: 'fortgeschritten', wegwerfmail: 'fortgeschritten',
+    dauer: 'fortgeschritten', automaton: 'fortgeschritten', entwicklerteam: 'fortgeschritten', wegwerfmail: 'fortgeschritten', discord: 'fortgeschritten',
     waechter: 'fortgeschritten', adblocker: 'fortgeschritten', webcrawler: 'fortgeschritten', mitschnitt: 'fortgeschritten',
     geraete: 'fortgeschritten', kopplung: 'fortgeschritten', schutz: 'fortgeschritten', aktivitaet: 'fortgeschritten',
     zugaenge: 'experte', werkstatt: 'experte', strata: 'experte',
@@ -15536,6 +15725,19 @@
     m.style.top = Math.round(r.bottom + 6) + 'px';
     m.style.left = Math.round(Math.min(r.left, window.innerWidth - m.offsetWidth - 10)) + 'px';
     setTimeout(() => document.addEventListener('click', aussen, true), 0);
+  }
+  // Eigenes Fenster (Solo): nur dieses Werkzeug - KI-Rat & Co. mit ihrem eigenen parallelen Chat
+  let soloLaeuft = false;
+  async function soloStarten() {
+    soloLaeuft = true;
+    const m = Werkzeug.modi()[SOLO_WZ];
+    if (!m) { toast('Dieses Werkzeug gibt es nicht.', 'error'); return; }
+    soloTitel = 'Nova – ' + m.titel;
+    document.title = soloTitel;
+    await spurLaden();
+    const mitChat = !!ANWENDUNG_SPUR[SOLO_WZ];
+    if (mitChat) await spurFuerAnwendung(ANWENDUNG_SPUR[SOLO_WZ]);
+    Werkzeug.openSolo(SOLO_WZ, mitChat);
   }
   async function spurFuerAnwendung(name) {   // eigenen parallelen Chat (Name) finden oder anlegen und dorthin wechseln
     let s = [...spuren.values()].find((x) => x.name === name);
@@ -15789,6 +15991,7 @@
         updHello();
         spurLaden();   // Spuren-Leiste nach (Neu-)Verbinden aktualisieren
         reiterLaden();
+        if (SOLO_WZ && !soloLaeuft) soloStarten();
         if (aktiveSpur === 'haupt') { applyState(ev.state); loadHistory(); }
         else { spurReSync(); }   // eine Neben-Spur ist sichtbar: deren Stand frisch holen
         if (helloCount++ > 0) loadAppearance(true); // nach dem Neuverbinden: evtl. verpasste Aenderungen

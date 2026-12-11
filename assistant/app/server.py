@@ -509,6 +509,10 @@ class AppServer:
                     return self._json(ctl.einstellungen_lesen())
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail-Seite: Adresse + eingegangene Mails
                     return self._json(ctl.wegwerfmail_zustand())
+                if url.path == "/api/discord-sicherung":   # Discord-Sicherung: Uebersicht / Kanal / Suche
+                    q = parse_qs(url.query)
+                    return self._json(ctl.discord_sicherung_zustand((q.get("kanal") or [""])[0][:30],
+                                                                    (q.get("suche") or [""])[0][:200]))
                 if url.path == "/api/werkstatt":       # KI-Werkstatt: gemeinsamer Chatraum lesen
                     return self._json(ctl.werkstatt_zustand())
                 if url.path == "/api/zugaenge":        # Geteilte Werkzeuge: externe App-Zugaenge lesen
@@ -961,6 +965,8 @@ class AppServer:
                     return self._json({"ok": False, "error": "Unbekannte Aktion."})
                 if url.path == "/api/aktivitaet/leeren":   # Aktivitaets-Reiter: Verlauf leeren
                     return self._json(ctl.aktivitaet_leeren())
+                if url.path == "/api/discord-sicherung":   # Jetzt pruefen / Auto-Check einstellen / DM dazunehmen
+                    return self._json(ctl.discord_sicherung_aktion(body or {}))
                 if url.path == "/api/wegwerfmail":     # Wegwerf-Mail: neues Postfach / Mail im Volltext
                     akt = str((body or {}).get("action") or "")
                     if akt == "neu":
@@ -972,6 +978,10 @@ class AppServer:
                     return self._json(ctl.appearance_setzen(body))
                 if url.path == "/api/design":          # Design-Seite: Farben, Schrift, Calminium, Import, Teilen
                     return self._json(ctl.design_aktion(body))
+                if url.path == "/api/fenster":         # Werkzeug als eigenes Programmfenster (Solo-Modus)
+                    b = body or {}
+                    return self._json(ctl.werkzeug_fenster_oeffnen(str(b.get("werkzeug") or ""),
+                                                                   str(b.get("titel") or "")))
                 if url.path == "/api/reiter":          # eigene Reiter anlegen / entfernen / aendern
                     from .. import reiter as _reiter
                     r = _reiter.aktion(ctl.config.project_root, body or {})

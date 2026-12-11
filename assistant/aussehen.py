@@ -11,6 +11,7 @@ nichts (die Dateien hier stehen in updater._PROTECTED_* - Updates fassen sie nie
 from __future__ import annotations
 
 import base64
+import colorsys
 import json
 import re
 from pathlib import Path
@@ -114,6 +115,81 @@ THEMES = {
 
 def thema_namen() -> list[str]:
     return list(THEMES)
+
+
+# -- Hell & Dunkel fuer JEDE Vorlage ---------------------------------------------------
+# Jede Vorlage ist von Haus aus hell ODER dunkel. Das Gegenstueck entsteht automatisch im selben Farbton:
+# jede Rolle (Hintergrund, Flaechen, Rahmen, Text) bekommt die Helligkeit, die sie im anderen Modus braucht.
+_ZIEL_L = {
+    "dunkel": {"bg": .08, "bg-sidebar": .06, "surface": .11, "surface-2": .14, "surface-3": .18, "border": .18,
+               "border-strong": .26, "text": .92, "text-2": .74, "text-3": .60},
+    "hell": {"bg": .97, "bg-sidebar": .94, "surface": .995, "surface-2": .955, "surface-3": .91, "border": .88,
+             "border-strong": .79, "text": .14, "text-2": .30, "text-3": .42},
+}
+_MAX_S = {"dunkel": (.30, .22), "hell": (.55, .50)}   # Saettigung: (Flaechen, Text) - sonst wird es grell
+
+
+def _hex_rgb(h: str) -> tuple[float, float, float]:
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def _rgb_hex(r: float, g: float, b: float) -> str:
+    return "#" + "".join(f"{max(0, min(255, round(x * 255))):02x}" for x in (r, g, b))
+
+
+def _leuchtdichte(h: str) -> float:
+    def kanal(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (kanal(c) for c in _hex_rgb(h))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def thema_modus(name) -> str:
+    """'hell' oder 'dunkel' - wie die Vorlage von Haus aus gedacht ist ('' ohne Vorlage)."""
+    th = THEMES.get(str(name or ""))
+    if not th:
+        return ""
+    return "dunkel" if _leuchtdichte(th["vars"]["bg"]) < 0.3 else "hell"
+
+
+_MIN_KONTRAST = {"text": 7.0, "text-2": 5.5, "text-3": 4.5}   # gegen die Flaeche (WCAG: 4.5 = gut lesbar)
+
+
+def kontrast(a: str, b: str) -> float:
+    la, lb = _leuchtdichte(a), _leuchtdichte(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _umfaerben(grund: str, rolle: str, modus: str, flaeche: str = "") -> str:
+    """Farbe einer Rolle im anderen Modus - Farbton und Saettigung kommen vom Hintergrund der Vorlage, damit
+    alles zusammenpasst (weisse Flaechen werden nicht grau, heller Text nicht oliv). Text wird so lange
+    dunkler (hell) bzw. heller (dunkel), bis er auf der Flaeche gut lesbar ist."""
+    h, _l, s = colorsys.rgb_to_hls(*_hex_rgb(grund))
+    s = min(s, _MAX_S[modus][1 if rolle.startswith("text") else 0])
+    lw = _ZIEL_L[modus][rolle]
+    farbe = _rgb_hex(*colorsys.hls_to_rgb(h, lw, s))
+    ziel = _MIN_KONTRAST.get(rolle)
+    schritt = -0.02 if modus == "hell" else 0.02
+    while ziel and flaeche and kontrast(farbe, flaeche) < ziel and 0.02 < lw < 0.98:
+        lw += schritt
+        farbe = _rgb_hex(*colorsys.hls_to_rgb(h, lw, s))
+    return farbe
+
+
+def thema_paletten(name) -> dict:
+    """{'hell': {...}, 'dunkel': {...}}: die Original-Farben der Vorlage plus ihr erzeugtes Gegenstueck."""
+    th = THEMES.get(str(name or ""))
+    if not th:
+        return {}
+    eigen = thema_modus(name)
+    anders = "hell" if eigen == "dunkel" else "dunkel"
+    grund = th["vars"]["bg"]
+    flaeche = _umfaerben(grund, "surface", anders)
+    gegen = {k: _umfaerben(grund, k, anders, flaeche) for k in th["vars"] if k in _ZIEL_L[anders]}
+    return {eigen: dict(th["vars"]), anders: gegen}
 
 
 def _dir(root: Path) -> Path:
@@ -283,12 +359,24 @@ def _thema_css(name: str) -> str:
     th = THEMES.get(name)
     if not th:
         return ""
-    vars_css = ";".join(f"--{k}:{v}" for k, v in th["vars"].items())
-    block = f':root,:root[data-theme="light"],:root[data-theme="dark"]{{{vars_css}}}'
-    dark = f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{vars_css}}}}}'
+    pal = thema_paletten(name)
+
+    def block(farben: dict, schema: str) -> str:
+        teile = [f"--{k}:{v}" for k, v in farben.items()]
+        # Eingabefelder und Code folgen den Flaechen, sonst blieben sie im Ton des anderen Modus stehen
+        teile += [f"--input-bg:{farben['surface']}", f"--code-bg:{farben['surface-2']}",
+                  f"--code-head:{farben['surface-3']}", f"--code-inline:{farben['surface-3']}",
+                  f"color-scheme:{schema}"]
+        return ";".join(teile)
+
+    hell, dunkel = block(pal["hell"], "light"), block(pal["dunkel"], "dark")
+    # Hell/Dunkel-Schalter der App: hell = :root / data-theme=light, dunkel = data-theme=dark (bzw. System dunkel)
+    css = (f':root,:root[data-theme="light"]{{{hell}}}'
+           f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{dunkel}}}}}'
+           f':root[data-theme="dark"]{{{dunkel}}}')
     schrift = th.get("schrift")
     body = f"body{{font-family:{schrift} !important}}" if schrift else ""
-    return block + dark + body
+    return css + body
 
 
 # -- Hintergrundbild -----------------------------------------------------------------

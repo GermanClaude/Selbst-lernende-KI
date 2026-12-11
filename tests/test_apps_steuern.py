@@ -61,8 +61,12 @@ def test_angaben_gehen_nie_in_den_skripttext(monkeypatch):
         return SimpleNamespace(returncode=0, stdout=b'{"ok": true}', stderr=b"")
     boese = "'; Remove-Item C:\\ -Recurse; '"
     W.ausfuehren("bedienen", {"aktion": "klicken", "element": boese}, lauf=lauf, ki_name="Nova")
-    skript = base64.b64decode(gesehen["befehl"][-1]).decode("utf-16-le")
+    lader = base64.b64decode(gesehen["befehl"][-1]).decode("utf-16-le")
+    assert lader == W._LADER                                  # auf der Befehlszeile nur der kleine Lader
+    skript = gesehen["env"]["NOVA_SKRIPT"]
+    assert skript.startswith(W._VORSPANN) and skript.endswith(W.SKRIPTE["bedienen"])
     assert boese not in skript and "Remove-Item" not in skript
+    assert len(" ".join(gesehen["befehl"])) < 2000           # weit unter der Windows-Grenze (32 767 Zeichen)
     args = json.loads(gesehen["env"]["NOVA_ARGS"])
     assert args["element"] == boese and "Nova" in args["eigen_titel"]
     assert not any(k.endswith("_API_KEY") for k in gesehen["env"])

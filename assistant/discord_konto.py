@@ -213,10 +213,13 @@ class DiscordKonto:
         return self.dm_kanal(pid), name
 
     # -- Lesen / Schreiben ---------------------------------------------------------------------------
-    def _roh_nachrichten(self, kanal_id: int, *, nach: int | None = None, anzahl: int = 50) -> list[dict]:
+    def _roh_nachrichten(self, kanal_id: int, *, nach: int | None = None, vor: int | None = None,
+                         anzahl: int = 50) -> list[dict]:
         q = {"limit": max(1, min(int(anzahl), 100))}
         if nach:
             q["after"] = int(nach)
+        elif vor:
+            q["before"] = int(vor)               # Discord-Sicherung: aeltere Geschichte rueckwaerts nachholen
         roh = self._anfrage("GET", f"/channels/{int(kanal_id)}/messages?" + urllib.parse.urlencode(q)) or []
         return sorted(roh, key=lambda m: int(m.get("id") or 0))          # aelteste zuerst
 

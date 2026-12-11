@@ -42,8 +42,11 @@ class OberflaecheMixin:
     def appearance(self) -> dict:
         from .. import aussehen
 
-        return {"settings": aussehen.load(self.config.project_root),
-                "has_css": bool(aussehen.css(self.config.project_root))}
+        settings = aussehen.load(self.config.project_root)
+        return {"settings": settings,
+                "has_css": bool(aussehen.css(self.config.project_root)),
+                # wie die gewaehlte Vorlage von Haus aus ist (hell/dunkel) - "Automatisch" zeigt sie so
+                "thema_modus": aussehen.thema_modus(settings.get("thema"))}
 
     def appearance_setzen(self, body: dict) -> dict:
         """Direkte UI-Auswahl der Nachrichten-Farben (eigene Blase / Nova-Blase / Chat-Hintergrund).

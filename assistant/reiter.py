@@ -22,7 +22,8 @@ SYMBOLE = ("bot", "chat", "code", "scale", "users", "music", "mic", "globe", "sh
 # Anwendungen der App, die ein Reiter oeffnen kann (Namen aus MODI in app.js).
 ANWENDUNGEN = ("entwicklerteam", "kirat", "proben", "musik", "automaton", "mitschnitt", "werkstatt", "webcrawler",
                "virenscan", "adblocker", "lernen", "geraete", "dauer", "waechter", "zugaenge", "mail", "tagesbrief",
-               "modi", "strata", "einstellungen", "aktivitaet", "farben", "design", "wegwerfmail", "kopplung", "schutz")
+               "modi", "strata", "einstellungen", "aktivitaet", "farben", "design", "wegwerfmail", "kopplung", "schutz",
+               "discord")
 
 
 class ReiterFehler(ValueError):
