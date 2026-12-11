@@ -8,7 +8,8 @@ def test_lesen_gibt_schema_mit_aktuellen_werten(tmp_path):
     liste = E.lesen(cfg)
     assert any(e["section"] == "voice" and e["key"] == "sofort_senden" for e in liste)
     wm = next(e for e in liste if e["key"] == "whisper_modell")
-    assert wm["typ"] == "choice" and "base" in wm["optionen"] and wm["wert"] == cfg.voice.whisper_modell
+    werte = [o["wert"] if isinstance(o, dict) else o for o in wm["optionen"]]   # Optionen auch mit Anzeige-Namen
+    assert wm["typ"] == "choice" and "base" in werte and wm["wert"] == cfg.voice.whisper_modell
 
 
 def test_schreiben_bool_persistiert_und_wirkt_sofort(tmp_path):

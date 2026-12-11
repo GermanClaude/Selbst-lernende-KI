@@ -20,11 +20,24 @@ SCHEMA = [
     ("voice", "live_mitschrift", "Live-Mitschrift im Sprachmodus", "bool", None),
     ("voice", "live_genau", "Live-Mitschrift genauer (etwas langsamer)", "bool", None),
     ("voice", "unterbrechen", "Dazwischenreden stoppt Nova", "bool", None),
-    ("voice", "erkennung", "Spracherkennung", "choice", ["auto", "whisper", "google"]),
-    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, groß=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v3"]),
-    ("voice", "whisper_geraet", "Transkription rechnet auf (auto = Grafikkarte, wenn m\u00f6glich)", "choice", ["auto", "cpu"]),
-    ("voice", "stimme_motor", "Motor f\u00fcr Novas eigene Stimme (eigen = ohne Zusatzprogramm, piper = mit espeak, "
-     "~77 MB mehr)", "choice", ["eigen", "piper"]),
+    # Sprach-Einstellungen mit lesbaren Auswahl-Namen (Wert bleibt der technische Name in settings.toml)
+    ("voice", "erkennung", "Spracherkennung", "choice", [
+        {"wert": "auto", "label": "Automatisch (Whisper mit Grafikkarte, sonst Google)"},
+        {"wert": "whisper", "label": "Whisper (offline, auf deinem PC)"},
+        {"wert": "google", "label": "Google (online)"}]),
+    ("voice", "whisper_modell", "Genauigkeit der Transkription", "choice", [
+        {"wert": "tiny", "label": "Sehr schnell (tiny)"},
+        {"wert": "base", "label": "Schnell (base)"},
+        {"wert": "small", "label": "Mittel (small)"},
+        {"wert": "medium", "label": "Genau (medium)"},
+        {"wert": "large-v3-turbo", "label": "Beste (large-v3-turbo, ideal mit Grafikkarte)"},
+        {"wert": "large-v3", "label": "Maximal (large-v3, langsam)"}]),
+    ("voice", "whisper_geraet", "Transkription rechnet auf", "choice", [
+        {"wert": "auto", "label": "Automatisch (Grafikkarte, wenn m\u00f6glich)"},
+        {"wert": "cpu", "label": "Nur Prozessor"}]),
+    ("voice", "stimme_motor", "Novas eigene Stimme rechnet mit", "choice", [
+        {"wert": "eigen", "label": "Novas eigener Engine (empfohlen, ohne Zusatzprogramm)"},
+        {"wert": "piper", "label": "Piper-Zusatzprogramm (l\u00e4dt ~77 MB nach)"}]),
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "kraftstufe", "Kraftstufe (nur Denk-Tiefe & Antwortlänge, nicht die Werkzeugzahl)", "choice", ["sparflamme", "normal", "volle_kraft"]),
