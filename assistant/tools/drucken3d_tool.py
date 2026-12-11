@@ -17,7 +17,10 @@ class Modell3dTool(Tool):
         "Baut ein einfaches 3D-Modell als STL (druckbar) oder passt ein vorhandenes auf Masse an. "
         "aktion: 'erzeugen' (form: 'quader'|'zylinder'|'kugel'|'text'|'relief'), 'skalieren' (ein "
         "vorhandenes Modell quelle auf Wunschmasse bringen), 'messen' (die Aussenmasse/Bounding Box einer "
-        "vorhandenen STL in quelle ausmessen - Breite x Tiefe x Hoehe in mm, Anzahl Dreiecke) oder 'slicer' "
+        "vorhandenen STL in quelle ausmessen - Breite x Tiefe x Hoehe in mm, Anzahl Dreiecke), 'slicen' (ein "
+        "Modell quelle OHNE Klicken zu druckfertigem G-Code schneiden - schichthoehe in mm, fuellung in %, "
+        "stuetzen ja/nein, optional profil = aus dem Slicer exportierte .ini; braucht PrusaSlicer/SuperSlicer; "
+        "danach mit dem Werkzeug drucker_3d drucken) oder 'slicer' "
         "(3D-Programm suchen/oeffnen/installieren). Masse in Millimetern: breite/tiefe/hoehe bzw. durchmesser; 0 = diese Richtung "
         "frei/proportional. 'relief' macht aus einem BILD (quelle, am besten PNG) ein Relief/eine "
         "Lithophane (Helligkeit -> Hoehe). text: Text fuer form 'text'. name: Dateiname. Ergebnis landet "
@@ -28,7 +31,7 @@ class Modell3dTool(Tool):
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "description": "'erzeugen', 'skalieren', 'messen' oder 'slicer'"},
+            "aktion": {"type": "string", "description": "'erzeugen', 'skalieren', 'messen', 'slicen' oder 'slicer'"},
             "form": {"type": "string", "description": "'quader', 'zylinder', 'kugel', 'text' oder 'relief'"},
             "quelle": {"type": "string",
                        "description": "Bild (bei 'relief') bzw. Modell-Datei (bei 'skalieren'/'messen')"},
@@ -40,16 +43,24 @@ class Modell3dTool(Tool):
             "programm": {"type": "string", "description": "bei 'slicer': Wunschprogramm; sonst Standard"},
             "slicer_aktion": {"type": "string", "description": "bei 'slicer': 'suchen'|'oeffnen'|'installieren'"},
             "name": {"type": "string", "description": "Dateiname des Modells (ohne Endung)"},
+            "schichthoehe": {"type": "number", "description": "bei 'slicen': Schichthoehe in mm (Standard 0.2)"},
+            "fuellung": {"type": "number", "description": "bei 'slicen': Fuellgrad in % (Standard 20)"},
+            "stuetzen": {"type": "string", "description": "bei 'slicen': 'ja' fuer Stuetzstrukturen"},
+            "profil": {"type": "string", "description": "bei 'slicen': Slicer-Profil (.ini), optional"},
         },
         "required": ["aktion"],
     }
 
     def run(self, ctx: ToolContext, aktion: str, form: str = "", quelle: str = "", text: str = "",
             breite: float = 0, tiefe: float = 0, hoehe: float = 0, durchmesser: float = 0,
-            programm: str = "", slicer_aktion: str = "suchen", name: str = "") -> str:
+            programm: str = "", slicer_aktion: str = "suchen", name: str = "", schichthoehe: float = 0.2,
+            fuellung: float = 20, stuetzen: str = "", profil: str = "") -> str:
         from .. import drucken3d
 
         a = (aktion or "").strip().lower()
+
+        if a in ("slicen", "slice", "schneiden", "gcode", "g-code"):
+            return self._slicen(ctx, drucken3d, quelle, name, schichthoehe, fuellung, stuetzen, profil)
 
         if a.startswith("slic") or a.startswith("program"):
             return self._slicer(ctx, drucken3d, slicer_aktion, programm)
@@ -106,6 +117,26 @@ class Modell3dTool(Tool):
             src = ctx.permissions.resolve_path(quelle, must_exist=True)
             return drucken3d.scad_relief(str(src), breite or 100, tiefe or 100, hoehe or 3)
         return None
+
+    def _slicen(self, ctx, drucken3d, quelle, name, schichthoehe, fuellung, stuetzen, profil):
+        if not (quelle or "").strip():
+            return "Fuer 'slicen' brauche ich das Modell (quelle = Pfad zur .stl, z.B. modelle/halter.stl)."
+        try:
+            src = ctx.permissions.resolve_path(quelle, must_exist=True)
+            prof = ctx.permissions.resolve_path(profil, must_exist=True) if (profil or "").strip() else None
+        except FileNotFoundError as exc:
+            return f"Die Datei finde ich nicht: {exc}"
+        ws = getattr(ctx.permissions, "workspace_root", None)
+        if not ws:
+            return "Es gibt gerade keinen Arbeitsordner, in den ich den G-Code legen koennte."
+        sicher = "".join(c for c in (name or src.stem) if c.isalnum() or c in " _-").strip() or "modell"
+        ziel = Path(ws) / "modelle" / f"{sicher}.gcode"
+        # Startet ein externes Programm und schreibt eine Datei in den Arbeitsordner - wie 'oeffnen' nachfragen.
+        ctx.permissions.require(Risk.MODERATE, f"3D-Modell slicen: {src.name} -> modelle/{ziel.name}")
+        r = drucken3d.slicen(str(src), str(ziel), schichthoehe, fuellung, stuetzen, str(prof) if prof else "")
+        if r.get("ok"):
+            return r["bericht"] + f" Datei: modelle/{ziel.name}. Drucken: Werkzeug drucker_3d (aktion='drucken')."
+        return r["bericht"]
 
     def _slicer(self, ctx, drucken3d, slicer_aktion, programm):
         sa = (slicer_aktion or "suchen").strip().lower()

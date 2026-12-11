@@ -168,6 +168,7 @@ EINRICHTUNG = [
     ("=verknuepfung", "Symbol fuer die App auf den Desktop"),
     ("=lizenzserver", "Lizenzserver-Adresse fuers No-Code-Upgrade setzen/zeigen"),
     ("=mitteilen", "Freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)"),
+    ("=drucker <adresse> [schluessel]", "3D-Drucker im Heimnetz einrichten (OctoPrint oder Klipper/Moonraker)"),
 ]
 _EINRICHTUNG_NAMEN = frozenset(c[1:].split()[0].lower() for c, _h in EINRICHTUNG)
 _EINRICHTUNG_RE = re.compile(r"^=([A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df-]+)(?=\s|$)(.*)$", re.DOTALL)
@@ -5178,7 +5179,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 # Befehle, deren Angaben geheim sind - im Verlauf nur verdeckt anzeigen (Code, Passwort, Tokens).
 _GEHEIME_BEFEHLE = re.compile(
     r"^(/telegram\s+konto\s+(?:passwort|code|zugang)|/handy\s+token|/telegram\s+token|/discord\s+token"
-    r"|/anruf\s+schluessel"
+    r"|/anruf\s+schluessel|/drucker\s+\S+"
     r"|/geraete\s+smarthome\s+\S+|/abgleich\s+einrichten\s+\S+|/plugins\s+einfuegen|/plugins\s+einfügen)\s+\S.*$",
     re.IGNORECASE | re.DOTALL)
 

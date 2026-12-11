@@ -14,7 +14,7 @@ from . import erfahrung_tool  # noqa: E402 - Erfahrungsstufe zeigen/setzen (nach
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
                herunterfahren, vorstellung, musik_tool, mein_status, video_tool, adblocker_tool,
-               externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool,
+               externzugang_tool, webcrawler_tool, film_tool, musikmacher_tool, team_tool, drucken3d_tool, drucker3d_tool,
                selbsttest, autostart_tool, dateireparatur_tool, sprache_tool, rechnung_tool,
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
@@ -67,6 +67,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     team_tool.register(registry)        # KI-Team: mehrere Gehirne gleichzeitig an einer Aufgabe
     selbsttest.register(registry)       # Code-Selbsttest (pytest) - Nova prueft ihren eigenen Programmcode
     drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
+    drucker3d_tool.register(registry)   # 3D-Drucker im Heimnetz (OctoPrint/Moonraker): Status, drucken
     adblocker_tool.register(registry)   # PC-weiter Adblocker ueber die hosts-Datei (an/aus/status)
     externzugang_tool.register(registry)  # Fremd-App-Zugang verwalten (Roadmap AC, Stufe 1: nur 'fragen')
     webcrawler_tool.register(registry)  # Web-Crawler: Ziele durchsuchen, Links folgen, Dossier (Roadmap L)

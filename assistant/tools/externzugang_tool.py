@@ -10,7 +10,8 @@ class ExternZugangTool(Tool):
     description = (
         "Verwaltet Zugaenge, mit denen EXTERNE Apps (z.B. opencode) Nova benutzen duerfen. Harmlose Scopes: "
         "'fragen' (read-only, Nova beantwortet eine Aufgabe) und 'chat' (in der KI-Werkstatt mitreden - "
-        "gemeinsamer Chatraum). KEINE PC-Steuerung ueber diese Zugaenge. aktion: 'erstellen' (name=App-Name, "
+        "gemeinsamer Chatraum). Ueber dieses Werkzeug KEINE PC-Steuerung: die starken Rechte 'arbeitsordner'/"
+        "'pc_steuern' vergibt nur dein Mensch selbst in der App unter 'Geteilte Werkzeuge'. aktion: 'erstellen' (name=App-Name, "
         "scope=fragen|chat), 'liste', 'widerrufen' (name=App-Name). Der erzeugte Schluessel wird EINMAL "
         "zurueckgegeben und gehoert in die externe App. Nur lokal (127.0.0.1), Webseiten sind ausgeschlossen."
     )
@@ -43,7 +44,9 @@ class ExternZugangTool(Tool):
                 return "Bitte einen App-Namen angeben (name=...)."
             scope = (scope or "fragen").strip().lower()
             if scope not in ("fragen", "chat"):   # nur die harmlosen Scopes ueber dieses Werkzeug
-                return "Nur die Scopes 'fragen' oder 'chat' sind hier erlaubt (PC-Steuerung gibt es so nicht)."
+                return ("Nur die Scopes 'fragen' oder 'chat' sind hier erlaubt. Die starken Rechte 'arbeitsordner'/"
+                        "'pc_steuern' vergibt dein Mensch selbst in der App unter 'Geteilte Werkzeuge' (mit eigener "
+                        "Bestaetigung) - nie ueber den Chat.")
             r = externzugang.erzeugen(root, name, scope)
             hinweis = ("Body {\"aktion\":\"chat\",\"text\":\"...\"} schreibt in die KI-Werkstatt (muss "
                        "eingeschaltet sein); {\"aktion\":\"lesen\",\"seit\":<zeit>} holt neue Nachrichten."

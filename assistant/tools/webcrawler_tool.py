@@ -56,6 +56,14 @@ class WebCrawlerTool(Tool):
     def run(self, ctx: ToolContext, ziele: str = "", fokus: str = "", modus: str = "normal",
             anzahl: int = 0, max_seiten: int = 0, tor: bool = False) -> str:
         ctx.permissions.require(Risk.SAFE, f"Web-Crawler: {(fokus or ziele)[:80]}")
+        if tor:
+            from .. import webcrawler
+            roh = ziele if isinstance(ziele, str) else "\n".join(ziele or [])
+            onions = [z.strip() for z in re.split(r"[,\n]+", roh) if webcrawler.ist_onion(z.strip())]
+            if onions:
+                # Eine .onion-Seite abrufen nur mit dem Ja deines Menschen - er sieht genau, welche Adresse(n).
+                ctx.permissions.require(Risk.MODERATE, "Dark-Web: ueber Tor abrufen: " + ", ".join(onions[:6])
+                                        + (" ..." if len(onions) > 6 else ""))
         # Live-Mitschauen im Reiter "Webcrawler" (falls die App laeuft): jede besuchte Seite, jeder Fund.
         # Der Stopp-Knopf im Reiter haelt auch einen Crawl aus dem Chat an (beobachter.stop).
         live = ctx.extra.get("webcrawler_live")
@@ -188,5 +196,45 @@ def crawl_ausfuehren(ziele, fokus: str = "", *, modus: str = "normal", anzahl: i
             "dossier": dossier}
 
 
+class OnionSucheTool(Tool):
+    name = "onion_suche"
+    liefert_fremdinhalt = True      # Treffer sind fremde Angaben (Schutzschild)
+    description = (
+        "Findet LEGALE Dark-Web-Quellen (.onion) zu einem Thema ueber den offenen Index ahmia.fi - ueber das "
+        "normale Internet, ohne Tor; es wird dabei KEINE .onion-Seite abgerufen, nur Titel/Kurztext/Adresse "
+        "gelistet. Ahmia filtert Missbrauchs-Inhalte heraus. Zum Abrufen einer Seite danach web_crawler mit "
+        "tor=true und genau der Adresse, die dein Mensch auswaehlt (er wird gefragt). begriff = Suchbegriff."
+    )
+    input_schema = {
+        "type": "object",
+        "properties": {"begriff": {"type": "string", "description": "Wonach suchen (z.B. 'Nachrichten', 'Bibliothek')"}},
+        "required": ["begriff"],
+    }
+
+    def run(self, ctx: ToolContext, begriff: str = "") -> str:
+        from .. import onion_index
+
+        ctx.permissions.require(Risk.SAFE, f".onion-Index durchsuchen: {begriff[:80]}")
+        try:
+            import requests
+        except ImportError:
+            return "Das Paket 'requests' fehlt. Installiere es mit: pip install requests"
+        from .web import _get_checked
+
+        def holen(url: str) -> str:
+            resp = _get_checked(requests, url)       # Clearnet + SSRF-Pruefung wie web_abrufen
+            if isinstance(resp, str):
+                raise onion_index.OnionIndexFehler(resp)
+            resp.raise_for_status()
+            return resp.text
+
+        try:
+            treffer = onion_index.suchen(begriff, holen)
+        except onion_index.OnionIndexFehler as exc:
+            return str(exc)
+        return onion_index.bericht(begriff, treffer)
+
+
 def register(registry) -> None:
     registry.register(WebCrawlerTool())
+    registry.register(OnionSucheTool())

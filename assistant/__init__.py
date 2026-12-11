@@ -21,5 +21,5 @@ pruefen" gedrueckt hat - fuer wichtige Korrekturen, die jeder bekommen MUSS. Lee
 erzwungen (alles laeuft wie bisher). Ein ausdrueckliches /zurueck (Rollback) bleibt unangetastet.
 """
 
-__version__ = "1.167.1"
+__version__ = "1.168.0"
 __pflicht_ab__ = "1.103.0"

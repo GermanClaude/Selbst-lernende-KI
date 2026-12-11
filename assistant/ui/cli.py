@@ -100,6 +100,8 @@ geht dort genauso.
                        einfach Thema, Stimmung und Stil nennen
   /shodan <suche>     - Shodan.io durchsuchen (ins Internet gestellte Geraete/Dienste, Sicherheit/OSINT).
                        Schluessel: /shodan schluessel <KEY> (kostenloses Konto auf shodan.io)
+  /drucker <adresse> [schluessel] - 3D-Drucker im Heimnetz einrichten (OctoPrint / Klipper-Moonraker);
+                       /drucker status fragt ihn, was er gerade macht
   /denken [stufe]     - wie gruendlich die KI nachdenkt: schnell, ausgewogen, gruendlich ...
   /app                - zur App wechseln (eigenes Fenster statt Terminal)
   /verknuepfung       - Symbol fuer die App auf den Desktop legen
@@ -1080,6 +1082,61 @@ class CLI:
         print(_c(f"Fertige Stuecke baut {name} im echten Musikstudio LMMS (kostenlos) - Spuren, Instrumente "
                  "und Noten direkt im Studio, automatisch abgemischt, als Audio unter musik/.", GREY))
         print(_c("Einschalten: /musik an - dann Thema/Stimmung/Stil nennen. Ausschalten: /musik aus.", CYAN))
+
+    def _drucker_command(self, rest: str) -> None:
+        """/drucker: 3D-Drucker im Heimnetz einrichten (OctoPrint oder Klipper/Moonraker), pruefen, entfernen.
+        Der Schluessel geht nur in die .env - nie an die KI (der Befehl wird im Verlauf verdeckt)."""
+        from .. import drucker3d
+        from ..config import save_env_value
+
+        rest = (rest or "").strip()
+        teile = rest.split()
+        sub = teile[0].lower() if teile else ""
+        root = self.config.project_root
+        e = drucker3d.einstellung()
+        if not rest or sub in ("hilfe", "help", "?"):
+            zustand = (f"eingerichtet: {e['url']}" + (" (mit Schluessel)" if e["key"] else "")) if e["url"] \
+                else "noch nicht eingerichtet"
+            print(_c(f"\n3D-Drucker im Heimnetz ({zustand}).", BOLD))
+            print(_c("  /drucker <adresse> [schluessel]  - einrichten, z.B. /drucker http://octopi.local ABC123", GREY))
+            print(_c("     OctoPrint: Schluessel unter Einstellungen > API. Klipper/Moonraker: meist ohne Schluessel.", GREY))
+            print(_c("  /drucker status                  - fragt den Drucker, was er gerade macht", GREY))
+            print(_c("  /drucker entfernen               - Adresse und Schluessel wieder loeschen", GREY))
+            print(_c("Danach kann Nova G-Code hochladen und - nur nach deinem Ja - Drucke starten.", GREY))
+            return
+        if sub in ("entfernen", "aus", "loeschen", "weg"):
+            for name in ("DRUCKER_URL", "DRUCKER_API_KEY", "DRUCKER_ART"):
+                save_env_value(root, name, "")
+                os.environ.pop(name, None)
+            print(_c("3D-Drucker entfernt.", GREEN))
+            return
+        if sub in ("status", "test", "pruefen"):
+            if not e["url"]:
+                print(_c("Noch kein Drucker eingerichtet: /drucker <adresse> [schluessel]", YELLOW))
+                return
+            try:
+                print(_c(drucker3d.status(e["url"], e["key"], e["art"]), GREEN))
+            except drucker3d.DruckerFehler as exc:
+                print(_c(str(exc), YELLOW))
+            return
+        try:
+            url = drucker3d.url_pruefen(teile[0])
+        except drucker3d.DruckerFehler as exc:
+            print(_c(str(exc), YELLOW))
+            return
+        key = teile[1] if len(teile) > 1 else ""
+        art = teile[2].lower() if len(teile) > 2 and teile[2].lower() in drucker3d.ARTEN else ""
+        for name, wert in (("DRUCKER_URL", url), ("DRUCKER_API_KEY", key), ("DRUCKER_ART", art)):
+            save_env_value(root, name, wert)
+            if wert:
+                os.environ[name] = wert
+            else:
+                os.environ.pop(name, None)
+        print(_c(f"3D-Drucker gespeichert: {url}" + (" (mit Schluessel)" if key else ""), GREEN))
+        try:
+            print(_c("Verbindung klappt - " + drucker3d.status(url, key, art), GREEN))
+        except drucker3d.DruckerFehler as exc:
+            print(_c(f"Gespeichert, aber noch keine Verbindung: {exc}", YELLOW))
 
     def _shodan_command(self, rest: str) -> None:
         """/shodan: Schluessel setzen oder Shodan.io durchsuchen (Geraete/Dienste im Internet)."""
@@ -3628,6 +3685,8 @@ class CLI:
             self._musik_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/shodan", "/geraetesuche"):
             self._shodan_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
+        elif base in ("/drucker", "/3d-drucker", "/druckerfern"):
+            self._drucker_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/sehen", "/livesehen", "/live-sehen"):
             self._sehen_command(cmd.split()[1:])
         elif base in ("/scan", "/sicherheit", "/virenscan", "/sicherheitscheck"):

@@ -48,7 +48,7 @@ NUR_LESEN = frozenset({
     "web_suche", "web_abrufen", "web_crawler", "shodan_suche", "shodan_host", "preisvergleich",
     "bildschirmfoto", "bildschirm_text", "live_sehen", "video_ansehen", "live_fenster",
     "rechner", "einheiten_umrechnen", "datum_rechnen", "wetter", "scam_pruefen", "entscheidung",
-    "passwort", "rechnung_lesen", "erinnern",
+    "passwort", "rechnung_lesen", "erinnern", "onion_suche",
 })
 
 # Geringes Risiko: schreibt nur in den Arbeitsordner bzw. Novas eigene Daten/Ansicht - umkehrbar
@@ -65,7 +65,7 @@ FREMDQUELLEN = frozenset({
     "web_suche", "web_abrufen", "web_crawler", "shodan_suche", "shodan_host", "preisvergleich",
     "bildschirmfoto", "bildschirm_text", "live_sehen", "video_ansehen", "app_bedienen", "zwischenablage",
     "mail", "telegram", "telegram_konto", "discord", "extern_zugang", "ssh_geraet", "handy_bedienen",
-    "handy_steuern", "transkription", "sicherheits_check", "rechnung_lesen",
+    "handy_steuern", "transkription", "sicherheits_check", "rechnung_lesen", "onion_suche",
 })
 
 # Vertrauen in das Modell (Provider-Name wie in providers/*.py: name = "...").

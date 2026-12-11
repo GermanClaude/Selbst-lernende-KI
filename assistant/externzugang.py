@@ -1,8 +1,11 @@
-"""Fremd-App-Zugang (Roadmap AC, Stufe 1): externe Programme duerfen Nova ueber einen eigenen
+"""Fremd-App-Zugang (Roadmap AC): externe Programme duerfen Nova ueber einen eigenen
 Zugangs-Schluessel benutzen - streng gezaeumt (siehe docs/EXTERN-ZUGANG-ENTWURF.md).
 
 - Pro App ein eigener Schluessel (vom Besitzer erzeugt), einzeln widerrufbar.
-- Scopes je Schluessel. Stufe 1 nutzt NUR 'fragen' (read-only, keine PC-Steuerung).
+- Scopes je Schluessel: 'fragen' (read-only), 'chat' (KI-Werkstatt), Stufe 2 'arbeitsordner'
+  (Auftraege mit Dateien NUR im Arbeitsordner), Stufe 3 'pc_steuern' (Auftraege mit Novas Werkzeugen).
+  Die starken Scopes vergibt NUR der Mensch in der Oberflaeche (nie die KI per Werkzeug), und jeder
+  Auftrag laeuft als Fremdinhalt durch den Schutzschild: Seiteneffekte brauchen ein echtes Ja.
 - Standard: keine Schluessel = kein Zugang. Alles lokal in data/extern_zugang.json.
 """
 from __future__ import annotations
@@ -15,8 +18,10 @@ import time
 from pathlib import Path
 
 SCOPES = ("fragen", "chat", "arbeitsordner", "pc_steuern")   # 'fragen'/'chat' = harmlos (nur Text/Antwort);
-# 'arbeitsordner'/'pc_steuern' sind spaetere, einzeln freizugebende Stufen. 'chat' = in der KI-Werkstatt
-# mitreden (gemeinsamer Chatraum, Roadmap CY) - keine PC-Steuerung.
+# 'chat' = in der KI-Werkstatt mitreden (gemeinsamer Chatraum, Roadmap CY) - keine PC-Steuerung.
+# 'arbeitsordner'/'pc_steuern' = Auftraege mit Werkzeugen (Stufe 2/3), nur vom Menschen in der Oberflaeche.
+STARKE_SCOPES = ("arbeitsordner", "pc_steuern")
+HARMLOSE_SCOPES = ("fragen", "chat")
 _PRAEFIX = "nova_ext_"
 
 
@@ -100,3 +105,11 @@ def pruefen(root, token: str) -> dict | None:
 
 def hat_scope(eintrag: dict, scope: str) -> bool:
     return bool(eintrag) and scope in (eintrag.get("scopes") or [])
+
+
+def auftrag_stufe(eintrag: dict) -> str:
+    """Welche Auftrags-Stufe darf dieser Zugang? 'pc_steuern' (Stufe 3) > 'arbeitsordner' (Stufe 2) > ''."""
+    for scope in ("pc_steuern", "arbeitsordner"):
+        if hat_scope(eintrag, scope):
+            return scope
+    return ""

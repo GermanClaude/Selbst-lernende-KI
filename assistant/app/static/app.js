@@ -3315,12 +3315,24 @@
         + 'Rechten (Scopes). „fragen" = nur fragen, „chat" = in der KI-Werkstatt mitreden, „arbeitsordner"/'
         + '„pc_steuern" = weitergehend (nur, wenn du sie ausdrücklich vergibst). Jeden Zugang kannst du hier '
         + 'widerrufen.');
+      const lauf = h('div', 'zug-lauf'); lauf.hidden = true; s.appendChild(lauf);
       const liste = h('div', 'zug-liste'); liste.textContent = 'Lade …'; s.appendChild(liste);
       async function laden() {
         const r = await getJson('/api/zugaenge');
         liste.replaceChildren();
+        lauf.replaceChildren(); lauf.hidden = true;
+        if (r && r.ok && r.laeuft) {
+          lauf.hidden = false;
+          lauf.appendChild(h('span', 'zug-lauf-text', 'Gerade in Arbeit: Auftrag von „' + (r.laeuft.name || 'App') + '“ ('
+            + (r.laeuft.stufe || '') + '): ' + (r.laeuft.aufgabe || '')));
+          knopf(lauf, 'Stoppen', 'secondary', 'stop', async () => {
+            const rr = await post('/api/zugaenge', { aktion: 'stoppen' });
+            toast(rr && rr.gestoppt ? 'Auftrag wird gestoppt.' : 'Es lief gerade kein Auftrag.', 'info');
+            laden();
+          });
+        }
         if (!r || !r.ok) { liste.textContent = 'Konnte die Zugänge nicht laden.'; return; }
-        if (!r.zugaenge || !r.zugaenge.length) { liste.textContent = 'Noch keine externen App-Zugänge. Sag mir „erstelle einen Fremd-App-Zugang für <App>".'; return; }
+        if (!r.zugaenge || !r.zugaenge.length) { liste.textContent = 'Noch keine externen App-Zugänge – unten kannst du einen erstellen.'; return; }
         for (const z of r.zugaenge) {
           const zeile = h('div', 'zug-zeile');
           const info = h('div', 'zug-info');
@@ -3331,16 +3343,93 @@
           zeile.appendChild(info);
           knopf(zeile, 'Widerrufen', 'secondary', 'trash', async () => {
             const rr = await post('/api/zugaenge', { aktion: 'widerrufen', name: z.name });
-            if (rr && rr.ok) { toast('Zugang widerrufen.', 'ok'); laden(); }
+            if (rr && rr.ok) {
+              toast('Zugang widerrufen.', 'ok');
+              // Der gerade angezeigte Einmal-Schlüssel gilt nicht mehr – nicht stehen lassen.
+              if (ergebnis.dataset.name === z.name) { ergebnis.hidden = true; ergebnis.replaceChildren(); }
+              laden();
+            }
             else toast((rr && rr.error) || 'Ging nicht.', 'error');
           });
           liste.appendChild(zeile);
         }
       }
       laden();
-      notiz(body, 'Zugänge gelten nur lokal (127.0.0.1); Webseiten sind ausgeschlossen. Für echte PC-Steuerung '
-        + 'durch eine App braucht es einen extra, ausdrücklich vergebenen Scope – das ist bewusst noch nicht '
-        + 'über einen Knopf freigeschaltet.');
+
+      // Neuen Zugang erstellen - die starken Rechte gibt es NUR hier (nie per Chat), mit eigener Bestätigung.
+      const neu = sektion(body, 'Neuen Zugang erstellen');
+      const nameFeld = h('input', 'zug-feld'); nameFeld.type = 'text'; nameFeld.maxLength = 60;
+      nameFeld.placeholder = 'Name der App, z. B. opencode';
+      nameFeld.setAttribute('aria-label', 'Name der App');
+      neu.appendChild(nameFeld);
+      const RECHTE = [
+        ['fragen', 'Fragen', 'Nova beantwortet eine Aufgabe – nur Text, nichts am PC.'],
+        ['chat', 'KI-Werkstatt', 'In der KI-Werkstatt mitreden (gemeinsamer Chatraum).'],
+        ['arbeitsordner', 'Arbeitsordner', 'Aufträge mit Dateien – nur im Arbeitsordner, kein Internet, keine Befehle.'],
+        ['pc_steuern', 'PC steuern', 'Aufträge mit Novas Werkzeugen. Alles, was am PC etwas verändert, musst du einzeln erlauben.'],
+      ];
+      const haken = {};
+      for (const [key, titel, text] of RECHTE) {
+        const zeile = h('label', 'zug-recht' + (key === 'arbeitsordner' || key === 'pc_steuern' ? ' zug-stark' : ''));
+        const cb = h('input'); cb.type = 'checkbox'; cb.checked = key === 'fragen';
+        haken[key] = cb;
+        zeile.appendChild(cb);
+        const t = h('span', 'zug-recht-text');
+        t.appendChild(h('b', '', titel));
+        t.appendChild(document.createTextNode(' – ' + text));
+        zeile.appendChild(t);
+        neu.appendChild(zeile);
+      }
+      const ergebnis = h('div', 'zug-neu-ergebnis'); ergebnis.hidden = true;
+      knopf(neu, 'Zugang erstellen', 'primary', 'plus', async () => {
+        const name = nameFeld.value.trim();
+        if (!name) { toast('Bitte einen Namen für die App eingeben.', 'error'); nameFeld.focus(); return; }
+        const scopes = Object.keys(haken).filter((k) => haken[k].checked);
+        if (!scopes.length) { toast('Bitte mindestens ein Recht wählen.', 'error'); return; }
+        const stark = scopes.filter((k) => k === 'arbeitsordner' || k === 'pc_steuern');
+        let bestaetigt = false;
+        if (stark.length) {
+          const pc = stark.includes('pc_steuern');
+          bestaetigt = await confirmDialog({
+            title: pc ? 'Diese App darf den PC über Nova steuern?' : 'Diese App darf im Arbeitsordner arbeiten?',
+            risk: pc ? 'Starkes Recht' : 'Erweitertes Recht',
+            cls: pc ? 'risk-dangerous' : 'risk-moderate',
+            body: pc
+              ? '„' + name + '“ kann Nova Aufträge mit ihren Werkzeugen geben. Nova liest dann z. B. Dateien und den '
+                + 'Bildschirm und berichtet der App. Alles, was am PC etwas verändert, fragt dich vorher – auch bei '
+                + 'Vollzugriff. Gib dieses Recht nur Programmen, denen du voll vertraust. Widerrufen geht jederzeit hier.'
+              : '„' + name + '“ kann Nova Aufträge geben, Dateien im Arbeitsordner zu lesen und zu schreiben. Außerhalb '
+                + 'des Arbeitsordners, im Internet und mit Befehlen darf die App nichts. Widerrufen geht jederzeit hier.',
+            ok: 'Ja, erlauben',
+            cancel: 'Abbrechen',
+          });
+          if (!bestaetigt) return;
+        }
+        const rr = await post('/api/zugaenge', { aktion: 'erstellen', name, scopes, bestaetigt });
+        if (!rr || !rr.ok || !rr.neu) { toast((rr && rr.error) || 'Ging nicht.', 'error'); return; }
+        nameFeld.value = '';
+        ergebnis.hidden = false;
+        ergebnis.replaceChildren();
+        ergebnis.dataset.name = rr.neu.name;
+        ergebnis.appendChild(h('div', 'zug-neu-titel', 'Zugang für „' + rr.neu.name + '“ erstellt – den Schlüssel siehst du nur JETZT:'));
+        const code = h('input', 'zug-schluessel'); code.type = 'text'; code.readOnly = true; code.value = rr.neu.token;
+        code.setAttribute('aria-label', 'Zugangs-Schlüssel');
+        ergebnis.appendChild(code);
+        knopf(ergebnis, 'Kopieren', 'secondary', 'copy', async () => {
+          try { await navigator.clipboard.writeText(code.value); toast('Schlüssel kopiert.', 'ok'); }
+          catch (_) { code.select(); toast('Markiert – mit Strg+C kopieren.', 'info'); }
+        });
+        const auftrag = (rr.neu.scopes || []).some((k) => k === 'arbeitsordner' || k === 'pc_steuern');
+        ergebnis.appendChild(h('div', 'zug-neu-hinweis', 'Die App ruft POST http://127.0.0.1:<Port>/api/extern auf, mit dem '
+          + 'Kopfeintrag „X-Nova-App-Key: <Schlüssel>“. '
+          + (auftrag ? 'Auftrag: {"aktion":"auftrag","aufgabe":"…"} – die Antwort enthält Novas Bericht.'
+            : 'Frage: {"aufgabe":"…"}.')));
+        laden();
+      });
+      neu.appendChild(ergebnis);
+      notiz(body, 'Zugänge gelten nur lokal (127.0.0.1); Webseiten sind ausgeschlossen. Ein Auftrag einer App gilt für '
+        + 'Nova als fremder Inhalt: Alles mit Wirkung am PC braucht dein Ja – bist du nicht da, wird es gesperrt. '
+        + 'Zugänge verwalten, Passwörter, Novas Gedächtnis über dich, Zeitpläne und Autostart bekommt keine App.');
     }
 
     // Wächter / Auslöser: Nova meldet sich von selbst, wenn eine von dir gesetzte Bedingung zutrifft.

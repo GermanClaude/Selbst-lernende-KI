@@ -265,3 +265,125 @@ def masse_messen(stl_pfad: str) -> dict:
                f"{dreiecke} Dreiecke. Hinweis: STL hat keine Einheit gespeichert - ueblicherweise sind es "
                "Millimeter.")
     return {"ok": True, "dreiecke": dreiecke, "breite": breite, "tiefe": tiefe, "hoehe": hoehe, "bericht": bericht}
+
+
+# -- Slicen (STL -> G-Code) ohne Klicken -----------------------------------------
+# Nur Slicer mit verlaesslicher Befehlszeile: PrusaSlicer und SuperSlicer (gleiche Optionen). Cura,
+# OrcaSlicer und Bambu Studio brauchen fuer die Befehlszeile komplette Drucker-/Material-Profile als
+# Dateien - die bedient Nova weiter ueber die Oberflaeche (aktion='slicer', slicer_aktion='oeffnen').
+SLICER_CLI = [
+    ("PrusaSlicer", ["prusa-slicer-console", "prusa-slicer"],
+     [r"{pf}\Prusa3D\PrusaSlicer\prusa-slicer-console.exe", r"{pf}\Prusa3D\PrusaSlicer\prusa-slicer.exe"]),
+    ("SuperSlicer", ["superslicer_console", "superslicer"],
+     [r"{pf}\SuperSlicer\superslicer_console.exe", r"{pf}\SuperSlicer\superslicer.exe"]),
+]
+SLICE_ZEITLIMIT = 900          # Sekunden; grosse Modelle brauchen eine Weile
+_STUETZEN_JA = ("ja", "an", "true", "1", "yes", "auto")
+
+
+def finde_slicer_cli(sucher=None, which=None) -> tuple[str, str] | None:
+    """(Name, Pfad) des ersten Slicers mit Befehlszeile - PATH zuerst, dann die Installationsorte."""
+    which = which or shutil.which
+    sucher = sucher or (lambda muster: sorted(_glob.glob(muster)))
+    basen = _basen()
+    for name, befehle, muster_liste in SLICER_CLI:
+        for befehl in befehle:
+            p = which(befehl)
+            if p:
+                return name, p
+        for muster in muster_liste:
+            treffer = sucher(muster.format(**basen))
+            if treffer:
+                return name, treffer[0]
+    return None
+
+
+def _zahl(wert, standard: float, unten: float, oben: float) -> float:
+    try:
+        z = float(str(wert).replace(",", ".").strip().rstrip("%"))
+    except (TypeError, ValueError):
+        return standard
+    return standard if z != z else max(unten, min(oben, z))   # NaN -> Standard
+
+
+def slice_befehl(exe: str, stl: str, ziel_gcode: str, schichthoehe=0.2, fuellung=20, stuetzen="",
+                 profil: str = "") -> list[str]:
+    """Befehlszeile fuer PrusaSlicer/SuperSlicer (reine Logik). Werte werden auf vernuenftige Grenzen
+    gebracht; ein Profil (aus dem Slicer exportierte .ini) hat Vorrang, die Einzelwerte ueberschreiben es."""
+    args = [exe, "--export-gcode", "--output", str(ziel_gcode)]
+    if profil:
+        args += ["--load", str(profil)]
+    args += ["--layer-height", f"{_zahl(schichthoehe, 0.2, 0.05, 1.0):g}",
+             "--fill-density", f"{_zahl(fuellung, 20, 0, 100):g}%"]
+    if str(stuetzen or "").strip().lower() in _STUETZEN_JA:
+        args.append("--support-material")
+    args.append(str(stl))
+    return args
+
+
+def gcode_infos(gcode_pfad: str) -> dict:
+    """Druckzeit und Filament aus den Kommentaren am Ende einer G-Code-Datei (PrusaSlicer-Format)."""
+    infos: dict = {}
+    try:
+        with open(gcode_pfad, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            groesse = f.tell()
+            f.seek(max(0, groesse - 96_000))
+            ende = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return infos
+    for zeile in ende.splitlines():
+        z = zeile.strip()
+        if not z.startswith(";") or "=" not in z:
+            continue
+        schluessel, _, wert = z[1:].partition("=")
+        schluessel, wert = schluessel.strip().lower(), wert.strip()
+        if schluessel.startswith("estimated printing time") and "normal" in schluessel:
+            infos["druckzeit"] = wert
+        elif schluessel == "filament used [g]":
+            infos["filament_g"] = wert
+        elif schluessel == "filament used [m]":
+            infos["filament_m"] = wert
+    return infos
+
+
+def slicen(stl: str, ziel_gcode: str, schichthoehe=0.2, fuellung=20, stuetzen="", profil: str = "",
+           slicer: tuple[str, str] | None = None, lauf=None) -> dict:
+    """Schneidet ein Modell zu druckfertigem G-Code. -> {ok, bericht, gcode?, druckzeit?, filament_g?}.
+    `slicer` (Name, Pfad) und `lauf(args)` sind injizierbar (Tests)."""
+    quelle = Path(stl)
+    if not quelle.exists():
+        return {"ok": False, "bericht": f"Die Modell-Datei gibt es nicht: {quelle}"}
+    if quelle.suffix.lower() not in (".stl", ".obj", ".3mf", ".amf", ".step", ".stp"):
+        return {"ok": False, "bericht": "Slicen kann ich STL, OBJ, 3MF, AMF und STEP."}
+    slicer = slicer or finde_slicer_cli()
+    if not slicer:
+        return {"ok": False, "bericht": ("Zum Slicen ohne Klicken brauche ich PrusaSlicer oder SuperSlicer (kostenlos). "
+                                         "Ich kann PrusaSlicer einrichten (aktion='slicer', slicer_aktion='installieren', "
+                                         "programm='PrusaSlicer'). Andere Slicer bediene ich ueber ihre Oberflaeche.")}
+    name, exe = slicer
+    Path(ziel_gcode).parent.mkdir(parents=True, exist_ok=True)
+    args = slice_befehl(exe, str(quelle), str(ziel_gcode), schichthoehe, fuellung, stuetzen, profil)
+
+    def standard(a):
+        return subprocess.run(a, capture_output=True, text=True, timeout=SLICE_ZEITLIMIT)
+
+    try:
+        r = (lauf or standard)(args)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "bericht": f"{name} hat nach {SLICE_ZEITLIMIT // 60} Minuten nicht fertig geslict - abgebrochen."}
+    except OSError as exc:
+        return {"ok": False, "bericht": f"{name} liess sich nicht starten: {exc}"}
+    if getattr(r, "returncode", 1) != 0 or not Path(ziel_gcode).exists():
+        text = (getattr(r, "stderr", "") or getattr(r, "stdout", "") or "").strip()
+        return {"ok": False, "bericht": f"{name} konnte das Modell nicht slicen.\n{text[-500:]}"}
+    infos = gcode_infos(str(ziel_gcode))
+    teile = [f"G-Code fertig ({name}): {Path(ziel_gcode).name}"]
+    if infos.get("druckzeit"):
+        teile.append(f"Druckzeit ca. {infos['druckzeit']}")
+    if infos.get("filament_g"):
+        teile.append(f"Filament ca. {infos['filament_g']} g")
+    hinweis = ("" if profil else " Ohne eigenes Profil nutzt der Slicer Standardwerte (Duese 0,4 mm, Bett ca. 20x20 cm) - "
+               "fuer deinen Drucker am besten ein Profil aus dem Slicer exportieren (Datei > Export > Konfiguration) "
+               "und als 'profil' angeben.")
+    return {"ok": True, "gcode": str(ziel_gcode), **infos, "bericht": ". ".join(teile) + "." + hinweis}

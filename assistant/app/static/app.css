@@ -1421,6 +1421,17 @@ body.show-an { scroll-padding-top: 120px; }
 .zug-scopes { font-size: calc(11.5px * var(--font-scale)); color: var(--text-2); }
 .zug-scopes.zug-stark { color: #e0893a; font-weight: 600; }
 .zug-token { font-size: calc(11px * var(--font-scale)); color: var(--text-3); font-family: ui-monospace, monospace; }
+.zug-lauf { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 9px 11px; border-radius: calc(var(--radius) * 0.75); background: var(--warn-soft); border: 1px solid var(--border); }
+.zug-lauf-text { flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale)); color: var(--text); overflow-wrap: anywhere; }
+.zug-feld, .zug-schluessel { width: 100%; box-sizing: border-box; margin: 6px 0 8px; padding: 8px 10px; border-radius: calc(var(--radius) * 0.6); border: 1px solid var(--border); background: var(--input-bg, var(--surface-2)); color: var(--text); font: inherit; }
+.zug-schluessel { font-family: ui-monospace, monospace; font-size: calc(12px * var(--font-scale)); }
+.zug-recht { display: flex; align-items: flex-start; gap: 8px; padding: 6px 2px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); cursor: pointer; }
+.zug-recht input { margin-top: 2px; flex: none; }
+.zug-recht b { color: var(--text); }
+.zug-recht.zug-stark b { color: #e0893a; }
+.zug-neu-ergebnis { margin-top: 10px; padding: 10px 11px; border-radius: calc(var(--radius) * 0.75); background: var(--surface-2); border: 1px solid var(--border); }
+.zug-neu-titel { font-weight: 600; color: var(--text); font-size: calc(12.5px * var(--font-scale)); }
+.zug-neu-hinweis { margin-top: 6px; font-size: calc(11.5px * var(--font-scale)); color: var(--text-2); overflow-wrap: anywhere; }
 
 /* Blanke KI: eigenes Fenster (Seite /blank mit eigenem Stil) – kein Seitenreiter mehr hier. */
 

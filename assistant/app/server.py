@@ -432,9 +432,10 @@ class AppServer:
                 self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
             def _extern_bridge(self) -> None:
-                # Fremd-App-Zugang (Roadmap AC, Stufe 1). Eigene, strenge Auth - NICHT der UI-Token:
+                # Fremd-App-Zugang (Roadmap AC). Eigene, strenge Auth - NICHT der UI-Token:
                 #  - nur lokal (127.0.0.1); - Webseiten raus (ein Origin-Header kommt nur vom Browser);
-                #  - eigener App-Schluessel im Header X-Nova-App-Key; - nur Scope 'fragen' (read-only).
+                #  - eigener App-Schluessel im Header X-Nova-App-Key; - Scopes je Schluessel (der Controller
+                #    prueft sie): 'fragen', 'chat', Stufe 2/3 'arbeitsordner'/'pc_steuern' (aktion 'auftrag').
                 if not self._host_ok():
                     return self._deny()
                 if (self.headers.get("Origin") or "").strip():
@@ -456,6 +457,8 @@ class AppServer:
                         key, str(body.get("text") or body.get("nachricht") or "")))
                 if akt == "lesen":                     # neue Werkstatt-Nachrichten abholen
                     return self._json(server.controller.extern_chat_lesen(key, body.get("seit")))
+                if akt == "auftrag":                   # Stufe 2/3: Auftrag MIT Werkzeugen (Scope arbeitsordner/pc_steuern)
+                    return self._json(server.controller.extern_auftrag(key, str(body.get("aufgabe") or "")))
                 return self._json(server.controller.extern_fragen(key, str(body.get("aufgabe") or "")))
 
             def _deny(self, code: int = 403) -> None:

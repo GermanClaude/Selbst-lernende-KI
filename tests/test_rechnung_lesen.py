@@ -117,10 +117,12 @@ def test_werkzeug_mit_txt_datei(tmp_path):
 
 
 def test_werkzeug_pdf_bittet_um_text():
-    p = "irgendwo/rechnung.pdf"
-    out = RechnungLesenTool().run(_ctx(), datei=p)
-    assert "PDF" in out
-    assert "sehen" in out
+    # Seit 2.68 liest das Werkzeug Text-PDFs selbst (tests/test_rechnung_pdf.py). Fehlt die Datei, sagt es
+    # das ehrlich; ein BILD (Scan/Foto) braucht weiter die Bilderkennung 'sehen'.
+    out = RechnungLesenTool().run(_ctx(), datei="irgendwo/rechnung.pdf")
+    assert "finde ich nicht" in out
+    out = RechnungLesenTool().run(_ctx(), datei="irgendwo/rechnung.jpg")
+    assert "Bild" in out and "sehen" in out
 
 
 def test_werkzeug_ohne_eingabe():

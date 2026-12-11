@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.168.0 – 2026-12-11
+
+- **Andere Apps dürfen mehr – wenn du es erlaubst:** Unter „Geteilte Werkzeuge“ erstellst du jetzt selbst Zugänge für andere Programme auf deinem PC. Neben „Fragen“ und „KI-Werkstatt“ gibt es zwei weitergehende Rechte: „Arbeitsordner“ (die App darf Nova Aufträge mit Dateien im Arbeitsordner geben – ohne Internet und ohne Befehle) und „PC steuern“ (Aufträge mit Novas Werkzeugen). Vor so einem Recht warnt Nova dich deutlich. Auch dann gilt: Alles, was am PC etwas verändert, musst du einzeln erlauben – bist du nicht da, wird es gesperrt. Einen laufenden Auftrag kannst du jederzeit stoppen, jeden Zugang widerrufen. Nova selbst kann solche Rechte nie vergeben.
+- **3D-Druck bis zum Drucker:** Nova kann ein 3D-Modell jetzt selbst „slicen“ (mit PrusaSlicer oder SuperSlicer, falls installiert) – mit Schichthöhe, Füllung und Stützen – und sagt dir Druckzeit und Filamentverbrauch. Hast du einen Drucker mit OctoPrint oder Klipper im Heimnetz, richtest du ihn mit „=drucker <Adresse> [Schlüssel]“ ein. Dann kann Nova den Druckerstatus zeigen, die Datei hochladen und – nur nach deinem ausdrücklichen Ja – den Druck starten.
+- **Rechnungen direkt aus dem PDF:** Gib Nova einfach die PDF-Rechnung – sie liest Betrag, Fälligkeit, IBAN und Verwendungszweck jetzt direkt aus der Datei. Bei eingescannten Rechnungen (nur ein Bild) schaut sie wie bisher mit der Bilderkennung hin. Bezahlt wird weiterhin nie etwas automatisch.
+- **Dark-Web-Quellen finden:** Nova kann jetzt im offenen Verzeichnis Ahmia nach .onion-Seiten suchen – über das normale Internet, ohne eine dieser Seiten zu öffnen. Ahmia filtert Missbrauchs-Inhalte heraus. Eine .onion-Seite selbst ruft Nova nur über Tor ab und fragt dich vorher, mit genau der Adresse.
+
 ## 1.167.1 – 2026-12-11
 
 - **Kein Anhalten nach 240 Schritten mehr:** Bei manchen älteren Installationen stand in den Einstellungen noch die frühere Grenze von 60 Werkzeug-Schritten pro Nachricht. Dann hörte Nova nach 4 × 60 Schritten auf und wartete auf „weiter“ – auch im AFK-Modus, wo niemand da ist, der das schreibt. Diese alte Grenze wird jetzt ignoriert: Nova arbeitet, bis die Aufgabe fertig ist. Bremse bleibt nur die Erkennung, wenn sie sich im Kreis dreht – und dein Stopp-Knopf.
