@@ -41,11 +41,18 @@ def fuer_sprache(text: str, grenze: int = 900) -> str:
     return t or "Erledigt."
 
 
-def warte_ncco() -> list[dict]:
-    """Waehrend Nova arbeitet: kurz Bescheid sagen, dann alle paar Sekunden 'ich bin noch dran'."""
+def warte_ncco(kanal=None) -> list[dict]:
+    """Waehrend Nova arbeitet: kurz Bescheid sagen, dann alle paar Sekunden 'ich bin noch dran'.
+    kanal: der Rueckkanal - dann mit Novas eigener Stimme, wenn sie eingestellt ist."""
+    if kanal is not None:
+        return [kanal.sprich(MOMENT), kanal.sprich(NOCH_DA, loop=0, pause=9)]
     return [V._sprich(MOMENT),
             {"action": "talk", "language": "de-DE", "loop": 0,
              "text": f'<speak><break time="9s"/>{NOCH_DA}</speak>'}]
+
+
+# Feste Saetze, die Nova im Gespraech immer wieder sagt (mit eigener Stimme vorab erzeugt)
+FESTE_SAETZE = (MOMENT, (NOCH_DA, 9), NICHT_VERSTANDEN, "Alles klar. Bis dann!")
 
 
 @dataclass
@@ -68,20 +75,20 @@ class Gespraech(V.Rueckkanal):
         if frage is not None:                          # jemand wartet auf ja/nein
             frage["antwort"] = text
             frage["fertig"].set()
-            return warte_ncco()
+            return warte_ncco(self)
         if not text:
             self._fehlversuche += 1
             if self._fehlversuche >= WIEDERHOLEN_MAX:
-                return [V._sprich("Ich hoere dich gerade nicht. Schreib mir sonst in der App. Bis dann!")]
-            return [V._sprich(NICHT_VERSTANDEN, barge_in=True), V._hoer_zu(self.url("antwort"))]
+                return [self.sprich("Ich hoere dich gerade nicht. Schreib mir sonst in der App. Bis dann!")]
+            return [self.sprich(NICHT_VERSTANDEN, barge_in=True), V._hoer_zu(self.url("antwort"))]
         self._fehlversuche = 0
         self.antworten.append(text)
         self.verlauf.append(("du", text))
         if TSCHUESS.search(text) and len(text.split()) <= 6:
-            return [V._sprich("Alles klar. Bis dann!")]
+            return [self.sprich("Alles klar. Bis dann!")]
         if self.bei_text is not None:
             threading.Thread(target=self.bei_text, args=(self, text), name="anruf-gespraech", daemon=True).start()
-        return warte_ncco()
+        return warte_ncco(self)
 
     def bearbeiten(self, pfad: str, nutzlast) -> bytes | None:
         antwort = super().bearbeiten(pfad, nutzlast)
@@ -101,7 +108,7 @@ class Gespraech(V.Rueckkanal):
             raise AnrufFehler("Der Anruf ist schon beendet.")
         text = fuer_sprache(text)
         self.verlauf.append(("nova", text))
-        ncco = [V._sprich(text, barge_in=zuhoeren)]
+        ncco = [self.sprich(text, barge_in=zuhoeren)]
         if zuhoeren:
             ncco.append(V._hoer_zu(self.url("antwort")))
         self.vonage.uebergeben(self.call_id, ncco)
@@ -139,15 +146,18 @@ def begruessung(anliegen: str, name: str = "Nova") -> str:
 
 
 def starten(vonage, nummer: str, anliegen: str, name: str, minuten: int, bei_text: Callable,
-            root=None) -> Gespraech:
-    """Ruft an und startet das Gespraech. Wirft AnrufFehler (z.B. kein Rueckkanal moeglich)."""
+            root=None, stimme: Callable | None = None) -> Gespraech:
+    """Ruft an und startet das Gespraech. Wirft AnrufFehler (z.B. kein Rueckkanal moeglich).
+    stimme: text -> WAV (Novas eigene Stimme, V.anruf_stimme) - None = Vonages Ansagestimme."""
     kanal = V.rueckkanal_oeffnen(anliegen, root, fabrik=Gespraech)
     if kanal is None:
         raise AnrufFehler("Fuer ein Gespraech am Telefon braucht Vonage eine Adresse, unter der ich erreichbar bin: "
                           "Nova in der Cloud, eine eigene Adresse (VONAGE_WEBHOOK_URL) oder cloudflared am PC.")
     kanal.bei_text = bei_text
     kanal.vonage = vonage
-    ncco = [V._sprich(begruessung(anliegen, name), barge_in=True), V._hoer_zu(kanal.url("antwort"))]
+    kanal.stimme = stimme
+    ncco = [kanal.sprich(begruessung(anliegen, name), barge_in=True), V._hoer_zu(kanal.url("antwort"))]
+    kanal.vorsprechen(FESTE_SAETZE)
     try:
         kanal.call_id = vonage.anrufen(nummer, ncco, minuten, kanal.url("event"))
     except AnrufFehler:

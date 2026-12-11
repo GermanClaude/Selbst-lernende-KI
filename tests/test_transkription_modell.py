@@ -6,7 +6,7 @@ from assistant import mitschnitt as M
 def test_stufe_zu_modell():
     assert M.modell_fuer_stufe("schnell") == "base"
     assert M.modell_fuer_stufe("genau") == "medium"
-    assert M.modell_fuer_stufe("beste") == "large-v3"
+    assert M.modell_fuer_stufe("beste") == "large-v3-turbo"   # seit 1.169.0: turbo (fast so genau, viel schneller)
     assert M.modell_fuer_stufe("maximal") == "large-v3"
     assert M.modell_fuer_stufe("langsam") == "medium"
     assert M.modell_fuer_stufe("quatsch") == "base"      # unbekannt -> sicher schnell

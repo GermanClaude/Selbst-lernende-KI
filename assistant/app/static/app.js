@@ -6655,6 +6655,17 @@
         nameSel.dataset.loading = '1';
         loadElevenVoices().finally(() => { nameSel.dataset.loading = ''; });
       }
+    } else if (st.aktiv === 'nova') {
+      // Novas eigene Stimme: Kerstin (weiblich) oder Thorsten (männlich)
+      const ns = aktiv.nova_status || {};
+      fillVoiceNames(nameSel, (ns.stimmen || []).map((v) => ({ id: v.id, name: v.titel + (v.da ? '' : ' – wird geladen') })),
+        ns.stimme || 'kerstin');
+      nameSel.dataset.prov = 'nova';
+      nameSel.hidden = false;
+      keyRow.hidden = true;
+      if (!ns.windows) sub = 'Novas eigene Stimme gibt es bisher nur unter Windows.';
+      else if (ns.laedt) sub = 'Novas Stimme wird gerade geladen (~' + (ns.download_mb || 140) + ' MB) – bis dahin spricht die Computerstimme.';
+      else if (!ns.bereit) sub = 'Noch nicht geladen: einmalig ~' + (ns.download_mb || 140) + ' MB, danach offline und sofort bereit.';
     } else if (st.aktiv === 'fishaudio') {
       nameSel.hidden = true;
       keyRow.hidden = !!aktiv.hat_schluessel;
@@ -6690,6 +6701,19 @@
       } else {
         btn.hidden = true;
       }
+    } else if (st.aktiv === 'nova') {
+      const ns = aktiv.nova_status || {};
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'stimme-lokal-install';
+        btn.className = 'mini';
+        btn.style.marginTop = '6px';
+        btn.addEventListener('click', lokalStimmeLaden);
+        subEl.insertAdjacentElement('afterend', btn);
+      }
+      btn.hidden = !!ns.bereit || !ns.windows;
+      btn.disabled = !!ns.laedt;
+      btn.textContent = ns.laedt ? 'Lädt … (läuft im Hintergrund)' : 'Novas Stimme laden (~' + (ns.download_mb || 140) + ' MB, einmalig)';
     } else if (btn) {
       btn.hidden = true;
     }
@@ -6699,6 +6723,12 @@
   async function lokalStimmeLaden() {
     const btn = byId('stimme-lokal-install');
     if (btn) { btn.disabled = true; btn.textContent = 'Lädt … (läuft im Hintergrund)'; }
+    if (state.stimme && state.stimme.aktiv === 'nova') {
+      const rn = await post('/api/stimme', { action: 'nova_laden', name: (byId('stimme-name') || {}).value || '' });
+      if (rn && rn.ok && rn.gestartet) toast('Novas Stimme wird geladen (~' + (rn.mb || 140) + ' MB) – der Fortschritt steht oben.', 'info');
+      else if (rn && rn.error) toast(rn.error, 'error');
+      return;
+    }
     const r = await post('/api/stimme', { action: 'lokal_installieren' });
     if (r && r.ok) toast('Download der lokalen Stimme läuft im Hintergrund – ich melde mich, wenn sie bereit ist.', 'info');
     else if (r && r.error) toast(r.error, 'error');
@@ -12884,7 +12914,11 @@
     openJarvisView(true);
     ttsWarmup(); // nach dem Zuruecksetzen der Warteschlange (das wuerde sie sonst gleich abbrechen)
     jv.cancelStart = false;
-    const r = await post('/api/jarvis', { action: 'start', tts: 'client', progress: true });
+    // Eigene Stimme (Nova/Piper, Kokoro, Cloud): der Python-Teil liest am PC vor, das Fenster zeigt
+    // Untertitel. Nur im Fenster auf diesem PC – ein Handy/Browser von außen bekommt die Browser-Stimme.
+    const amPc = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(location.hostname);
+    const ttsArt = amPc && state.stimme && state.stimme.jarvis_server ? 'server' : 'client';
+    const r = await post('/api/jarvis', { action: 'start', tts: ttsArt, progress: true });
     const cancelled = jv.cancelStart;
     jv.cancelStart = false;
     jv.starting = false;

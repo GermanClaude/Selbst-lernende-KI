@@ -657,10 +657,13 @@ class VoiceSettings:
     # Spracherkennung: "auto" (Google, falls vorhanden, sonst Whisper),
     # "whisper" (offline, faster-whisper) oder "google" (online, kostenlos).
     erkennung: str = "auto"
-    # Offline-Transkriptionsmodell (faster-whisper), gilt fuer Spracheingabe UND Mitschnitt:
-    # "tiny"/"base" = schnell, "small"/"medium" = genauer, "large-v3" = am genauesten (aber langsamer +
-    # groesserer Download + mehr RAM). Umschalten: /sprache schnell | /sprache genau | /sprache beste.
+    # Offline-Transkriptionsmodell (faster-whisper), gilt fuer Spracheingabe, Sprachmodus UND Mitschnitt:
+    # "tiny"/"base" = schnell, "small"/"medium" = genauer, "large-v3-turbo" = Stufe "beste" (fast so genau
+    # wie large-v3, viel schneller; ~1,6 GB), "large-v3" = maximal. Umschalten: /sprache schnell | genau | beste.
     whisper_modell: str = "base"
+    # Wo Whisper rechnet: "auto" = Grafikkarte (NVIDIA/CUDA), wenn da und eingerichtet, sonst CPU; "cpu" = immer
+    # Prozessor. Fehlt der Grafikkarte die cuBLAS-Bibliothek: /sprache gpu laden (einmalig ~553 MB).
+    whisper_geraet: str = "auto"
     sprache: str = "de"
     # Live-Sprachmodus (Jarvis): Mitschrift waehrend des Sprechens (Vosk, offline),
     # Sprechpause bis zur Antwort, Dazwischenreden stoppt Nova.
@@ -678,6 +681,9 @@ class VoiceSettings:
     stimme_name: str = ""       # Name/ID der Stimme beim Anbieter (leer = Standard)
     stimme_modell: str = ""     # Modell erzwingen (leer = Standard des Anbieters)
     stimme_tempo: float = 1.0   # Sprechtempo (1.0 = normal)
+    # Motor fuer Novas eigene Stimme: "eigen" = Novas eigene Sprach-Engine (ohne Zusatzprogramm, Standard),
+    # "piper" = Piper 1.9 als eigenes Programm (Aussprache ueber espeak, ~77 MB mehr). Siehe nova_stimme.py.
+    stimme_motor: str = "eigen"
     stimme_anweisung: str = ""  # nur OpenAI: Ton/Stil steuern ("sprich freundlich")
 
 

@@ -166,17 +166,40 @@ class VoiceCapture:
             return "whisper" if has_whisper else None
         if wanted == "google":
             return "google" if has_google else None
-        # "auto": Google zuerst - schnell, ohne Modell-Download, so wie es immer lief. Whisper nur, wenn
-        # Google fehlt (seit 0.27.1 steckt faster-whisper fuer den Mitschnitt in der .exe - es soll die
-        # Spracheingabe nicht stillschweigend auf einen 460-MB-Download umstellen).
+        # "auto": Whisper, wenn es auf der Grafikkarte laeuft UND das Modell schon da ist (dann ist es
+        # schnell, offline und mindestens so genau wie Google). Sonst Google zuerst - schnell, ohne
+        # Modell-Download, so wie es immer lief (seit 0.27.1 steckt faster-whisper fuer den Mitschnitt in
+        # der .exe - es soll die Spracheingabe nicht stillschweigend auf einen grossen Download umstellen).
+        if has_whisper and self._whisper_lohnt():
+            return "whisper"
         return "google" if has_google else ("whisper" if has_whisper else None)
+
+    def _irgendeine_erkennung(self) -> bool:
+        """Wie 'backend() is not None', aber ohne GPU-/Modell-Pruefung (problem() laeuft bei jedem state())."""
+        wanted = (self.settings.erkennung or "auto").strip().lower()
+        if wanted == "whisper":
+            return _importable("faster_whisper")
+        if wanted == "google":
+            return _importable("speech_recognition")
+        return _importable("faster_whisper") or _importable("speech_recognition")
+
+    def _whisper_lohnt(self) -> bool:
+        """Im Modus "auto": GPU bereit und gewaehltes Modell schon heruntergeladen?"""
+        try:
+            from . import whisper_motor
+
+            # erst die billige Datei-Pruefung: ohne Modell muss ctranslate2 (~0,1 s) gar nicht geladen werden
+            return (whisper_motor.modell_heruntergeladen(getattr(self.settings, "whisper_modell", "") or "base")
+                    and whisper_motor.gpu_bereit(self.settings))
+        except Exception:  # noqa: BLE001 - im Zweifel wie bisher Google
+            return False
 
     def problem(self) -> str | None:
         """None, wenn alles bereit ist - sonst eine Erklaerung fuer den Menschen."""
         missing = []
         if not _importable("sounddevice"):
             missing.append("sounddevice")
-        if self.backend() is None:
+        if not self._irgendeine_erkennung():
             wanted = (self.settings.erkennung or "auto").strip().lower()
             missing.append("faster-whisper" if wanted == "whisper" else "SpeechRecognition")
         if not missing:
@@ -278,24 +301,48 @@ class VoiceCapture:
             return text
 
     def _transcribe_whisper(self, pcm: bytes) -> str:
-        if self._whisper is None:
-            from faster_whisper import WhisperModel  # type: ignore
+        """Whisper ueber den geteilten Motor (GPU wenn moeglich, sonst CPU; ein Modell fuer F2, Live und
+        Mitschnitt). Beim allerersten Mal wird das Modell heruntergeladen."""
+        from . import whisper_motor
 
-            # Beim allerersten Mal wird das Modell heruntergeladen (einige 100 MB).
-            self._whisper = WhisperModel(self.settings.whisper_modell or "small", device="cpu", compute_type="int8")
-        prompt = None
         root = getattr(self, "_root", None)
-        if root:
-            try:
-                from . import sprachkorrektur
-                prompt = sprachkorrektur.vokabular(root) or None   # gelernte Begriffe als Whisper-Bias
-            except Exception:  # noqa: BLE001
-                prompt = None
-        segments, _info = self._whisper.transcribe(
-            pcm_als_float(pcm), language=self.settings.sprache or "de", vad_filter=True,
-            initial_prompt=prompt,
-        )
-        return " ".join(s.text.strip() for s in segments).strip()
+        ki_name = getattr(self, "ki_name", "") or "Nova"
+        if self._whisper is not None:   # fest vorgegebenes Modell (Tests / Sonderfaelle)
+            kw = whisper_motor._transcribe_kwargs(self.settings, whisper_motor.initial_prompt(root),
+                                                  whisper_motor.hotwords(root, ki_name))
+            return whisper_motor._einmal(self._whisper, pcm_als_float(pcm), kw)
+        return whisper_motor.transkribieren(pcm_als_float(pcm), self.settings, root=root, ki_name=ki_name)
+
+    def transcribe_genau(self, pcm: bytes) -> str:
+        """Fuer den Live-Modus: den genauen Endtext lieber von Whisper (wenn da), sonst wie transcribe()."""
+        if _importable("faster_whisper"):
+            return self._korrigieren(self._transcribe_whisper(pcm))
+        return self.transcribe(pcm)
+
+    def whisper_schnell(self) -> bool:
+        """Liefert Whisper den Endtext so schnell, dass der Live-Modus darauf warten kann? (GPU + Modell
+        schon im Speicher.) Laedt nichts - die Frage muss sofort beantwortet sein."""
+        if not _importable("faster_whisper") or (self.settings.erkennung or "").strip().lower() == "google":
+            return False
+        try:
+            from . import whisper_motor
+
+            return whisper_motor.modell_geladen(self.settings) and whisper_motor.zustand()["geraet"] == "cuda"
+        except Exception:  # noqa: BLE001
+            return False
+
+    def vorladen(self):
+        """Whisper-Modell im Hintergrund laden (z.B. beim Start des Sprachmodus), wenn es genutzt wird."""
+        if not _importable("faster_whisper"):
+            return None
+        wanted = (self.settings.erkennung or "auto").strip().lower()
+        if wanted == "google":
+            return None
+        if wanted == "auto" and not self._whisper_lohnt():
+            return None
+        from . import whisper_motor
+
+        return whisper_motor.vorladen(self.settings)
 
     def _transcribe_google(self, pcm: bytes) -> str:
         import speech_recognition as sr
@@ -922,6 +969,12 @@ def install_piper(run=None, fetch=None, fortschritt=None, voice: str = "") -> tu
 
 
 STIMMEN = [
+    {"id": "nova", "provider": "nova", "name": "Nova (eigene Stimme, lokal)", "kostenlos": True,
+     "info": "Novas eigene Stimme - natuerlich klingend, komplett offline, ohne Konto, gratis. Gilt fuer "
+             "Vorlesen, Sprachmodus und Anrufe. Novas eigene Sprach-Engine, ohne Zusatzprogramm; einmaliger "
+             "Download der Stimme (~63 MB), danach sofort bereit. Stimmen Kerstin/Thorsten aus frei gespendeten "
+             "Aufnahmen (CC0; Kerstin-Grundmodell: Hi-Fi TTS, Cori Samuel, CC BY 4.0) - kein Nachbau einer "
+             "Person ohne Zustimmung."},
     {"id": "frei", "provider": "lokal", "name": "Frei (Computerstimme)", "kostenlos": True,
      "info": "die eingebaute Stimme deines PCs - gratis, offline, ohne Konto"},
     {"id": "lokal", "provider": "lokal", "name": "Lokale Stimme (offline, automatisch beste)", "kostenlos": True,
@@ -952,7 +1005,7 @@ def stimme_info(stimme: str) -> dict:
     for eintrag in STIMMEN:
         if eintrag["id"] == s:
             return eintrag
-    return STIMMEN[0]
+    return next(e for e in STIMMEN if e["id"] == "frei")
 
 
 class CloudSpeaker:
@@ -1059,10 +1112,11 @@ class CloudSpeaker:
         if not pcm or self._http is not None:  # im Test nicht wirklich abspielen
             return
         import sounddevice as sd
-        self._stream = sd.RawOutputStream(samplerate=_TTS_RATE, channels=1, dtype="int16")
+        rate = int(getattr(self, "_rate", 0) or _TTS_RATE)   # Novas Stimme: 22,05 kHz, Cloud: 24 kHz
+        self._stream = sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16")
         try:
             self._stream.start()
-            block = 2 * _TTS_RATE  # ~1 s Haeppchen, damit stop() schnell greift
+            block = 2 * rate  # ~1 s Haeppchen, damit stop() schnell greift
             for i in range(0, len(pcm), block):
                 if self._stop:
                     break
@@ -1084,10 +1138,7 @@ class CloudSpeaker:
             if generation != self._generation:
                 continue
             try:
-                self._stop = False
-                pcm = self._synthesize(text)
-                if generation == self._generation and not self._stop:
-                    self._play(pcm)
+                self._ausgeben(text, generation)
             except Exception as exc:  # noqa: BLE001 - lieber still bleiben als abstuerzen
                 logger.warning("Cloud-Stimme (%s) ging nicht: %s", self.provider, exc)
             with self._lock:
@@ -1097,6 +1148,13 @@ class CloudSpeaker:
                     if self._pending <= 0:
                         self._pending = 0
                         self._idle.set()
+
+    def _ausgeben(self, text: str, generation: int) -> None:
+        """Einen eingereihten Text erzeugen und abspielen (NovaSpeaker macht das Satz fuer Satz)."""
+        self._stop = False
+        pcm = self._synthesize(text)
+        if generation == self._generation and not self._stop:
+            self._play(pcm)
 
     # -- gleiche Schnittstelle wie Speaker ----------------------------------
     def say(self, text: str) -> None:
@@ -1203,6 +1261,85 @@ class PiperSpeaker(CloudSpeaker):
                          sprache=self.language)
 
 
+class NovaSpeaker(CloudSpeaker):
+    """Novas EIGENE Stimme: lokal, kostenlos, offline (Piper 1.9 als eigener Prozess, siehe nova_stimme.py).
+    Gleiche Schnittstelle wie Speaker/CloudSpeaker - damit gilt sie ueberall, wo Nova spricht. Lange Texte
+    werden Satz fuer Satz erzeugt: waehrend ein Satz laeuft, entsteht schon der naechste."""
+
+    def __init__(self, settings, language: str = "de", http=None, motor_fabrik=None):
+        import queue as queue_mod
+        import threading
+
+        from . import nova_stimme
+
+        self.provider = "nova"
+        self.key = ""
+        self.settings = settings
+        self.language = language
+        self._http = http
+        self._fabrik = motor_fabrik         # fuer Tests: (name, laenge) -> Motor-Attrappe
+        self._queue = queue_mod.Queue()
+        self._idle = threading.Event()
+        self._idle.set()
+        self.completed = 0
+        self._generation = 0
+        self._pending = 0
+        self._stop = False
+        self._lock = threading.Lock()
+        self._stream = None
+        self._rate = 22050
+        self._voice_id = nova_stimme.stimm_name(getattr(settings, "stimme_name", "") or "")
+        nova_stimme.art_setzen(getattr(settings, "stimme_motor", "eigen"))   # eigen (Standard) oder piper
+        bereit = motor_fabrik is not None or nova_stimme.bereit(self._voice_id)
+        self.available = bereit and (self._http is not None or _importable("sounddevice"))
+        self.fehler = "" if bereit else (f"Novas Stimme ist noch nicht geladen (einmalig ~"
+                                         f"{nova_stimme.download_mb(self._voice_id)} MB).")
+        self._thread = None
+        if self.available:
+            self._thread = threading.Thread(target=self._run, name="stimme-nova", daemon=True)
+            self._thread.start()
+            if motor_fabrik is None:      # Motor schon jetzt starten - der erste Satz kommt dann sofort
+                nova_stimme.vorwaermen(self._voice_id, float(getattr(settings, "stimme_tempo", 1.0) or 1.0))
+
+    def _synthesize(self, text: str) -> bytes:
+        from . import nova_stimme
+
+        tempo = float(getattr(self.settings, "stimme_tempo", 1.0) or 1.0)
+        daten = nova_stimme.motor(self._voice_id, tempo, fabrik=self._fabrik).wav(text)
+        pcm, self._rate = nova_stimme.wav_lesen(daten)
+        return pcm
+
+    def _ausgeben(self, text: str, generation: int) -> None:
+        from . import nova_stimme
+
+        self._stop = False
+        stuecke = nova_stimme.saetze(text) or [text]
+        fertig: dict = {}
+
+        def vorbereiten(i: int) -> None:
+            try:
+                fertig[i] = self._synthesize(stuecke[i])
+            except Exception as exc:  # noqa: BLE001 - im Abspiel-Faden melden
+                fertig[i] = exc
+
+        import threading
+
+        faden = threading.Thread(target=vorbereiten, args=(0,), daemon=True)
+        faden.start()
+        for i in range(len(stuecke)):
+            faden.join()
+            ergebnis = fertig.pop(i)
+            weiter = generation == self._generation and not self._stop
+            if weiter and i + 1 < len(stuecke):
+                faden = threading.Thread(target=vorbereiten, args=(i + 1,), daemon=True)
+                faden.start()
+            if isinstance(ergebnis, Exception):
+                raise ergebnis
+            if not weiter:
+                return
+            self._play(ergebnis)
+
+
 # -- Chatterbox (lokale Stufe A, GPU) -----------------------------------------
 _chatterbox_cache: dict = {}
 
@@ -1298,7 +1435,12 @@ def build_speaker(settings, keys: dict | None = None, language: str = "de", http
     keys = keys or {}
     stimme = (getattr(settings, "stimme", "") or "frei").strip().lower()
     provider = {"chatgpt": "openai", "eleven": "elevenlabs", "11labs": "elevenlabs",
-                "koko": "kokoro", "fish": "fishaudio", "fishaudio": "fishaudio"}.get(stimme, stimme)
+                "koko": "kokoro", "fish": "fishaudio", "fishaudio": "fishaudio", "eigene": "nova"}.get(stimme, stimme)
+    if provider == "nova":
+        spk = NovaSpeaker(settings, language, http=http)
+        if spk.available:
+            return spk
+        return Speaker(language)   # noch nicht geladen: so lange die freie Computerstimme
     if provider == "lokal":
         # "lokal" = automatisch die beste verfuegbare Stufe: A Chatterbox (GPU) -> B Piper (CPU) -> C frei.
         from . import stimme_lokal
@@ -1308,6 +1450,9 @@ def build_speaker(settings, keys: dict | None = None, language: str = "de", http
             spk = ChatterboxSpeaker(settings, language, http=http)
             if spk.available:
                 return spk
+        spk = NovaSpeaker(settings, language, http=http)   # Novas Stimme (Piper als eigener Prozess)
+        if spk.available:
+            return spk
         if stufe in ("chatterbox", "piper"):
             spk = PiperSpeaker(settings, language, http=http)
             if spk.available:

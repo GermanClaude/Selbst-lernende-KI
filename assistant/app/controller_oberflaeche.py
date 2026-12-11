@@ -302,17 +302,43 @@ class OberflaecheMixin:
                 "fehler": not ok}
 
     # -- Stimme (Auswahl-Liste in der App) ---------------------------------------
+    _STIMME_CACHE_S = 30.0
+
     def stimme_zustand(self) -> dict:
-        """Alles, was die App fuer die Stimmen-Auswahl braucht."""
+        """Alles, was die App fuer die Stimmen-Auswahl braucht. Kurz zwischengespeichert: state() fragt das
+        bei jeder Aenderung, die Pruefungen (Pakete, Modell-Dateien, Manifeste) kosten sonst ~10 ms je Aufruf.
+        Neu berechnet nach 30 s, bei anderer Stimme/anderem Namen und wenn ein Download startet oder endet."""
+        import copy
+        import time
+
+        v = self.config.voice
+        schluessel = (v.stimme, v.stimme_name, getattr(v, "stimme_motor", "eigen"),
+                      tuple(sorted(self.__dict__.get("_downloads_laufend", ()))),
+                      bool(self.__dict__.get("_lokal_install_laeuft")))
+        merk = self.__dict__.get("_stimme_cache")
+        jetzt = time.monotonic()
+        if merk is not None and merk[1] == schluessel and jetzt - merk[0] < self._STIMME_CACHE_S:
+            return copy.deepcopy(merk[2])
+        ergebnis = self._stimme_zustand_neu()
+        self._stimme_cache = (jetzt, schluessel, ergebnis)
+        return copy.deepcopy(ergebnis)
+
+    def _stimme_zustand_neu(self) -> dict:
         from .. import voice as voicemod
 
         from .. import stimme_lokal
+        from .. import nova_stimme
         keys = self.config.stimme_keys
         lokal_status = stimme_lokal.stufen_status()
+        nova_status = nova_stimme.zustand(self.config.voice.stimme_name,
+                                          getattr(self.config.voice, "stimme_motor", "eigen"))
+        nova_status["laedt"] = any("Novas Stimme" in t for t in self.__dict__.get("_downloads_laufend", ()))
         optionen = []
         for e in voicemod.STIMMEN:
             hat = True if e.get("kostenlos") else bool(keys.get(e["id"]))
-            if e["id"] == "kokoro":
+            if e["id"] == "nova":
+                bereit = nova_status["bereit"]
+            elif e["id"] == "kokoro":
                 bereit = voicemod.kokoro_verfuegbar()
             elif e["id"] == "piper":
                 bereit = voicemod.piper_verfuegbar()
@@ -322,17 +348,27 @@ class OberflaecheMixin:
                 bereit = hat
             # "lokal" ist immer nutzbar; "braucht_download" zeigt nur, dass die BESTE Stufe (Chatterbox)
             # noch nicht da ist (optionaler Upgrade-Download ~1 GB).
-            braucht = (e["id"] in ("kokoro", "piper") and not bereit) or \
+            braucht = (e["id"] in ("kokoro", "piper", "nova") and not bereit) or \
                       (e["id"] == "lokal" and not lokal_status["chatterbox"]["bereit"])
             eintrag = {"id": e["id"], "name": e["name"], "info": e["info"],
                        "kostenlos": bool(e.get("kostenlos")), "preis": e.get("preis", ""),
                        "hat_schluessel": hat, "bereit": bereit, "braucht_download": braucht}
             if e["id"] == "lokal":
                 eintrag["lokal_status"] = lokal_status
+            if e["id"] == "nova":
+                eintrag["nova_status"] = nova_status
             optionen.append(eintrag)
+        aktiv = self.config.voice.stimme or "frei"
+        aktiv_opt = next((o for o in optionen if o["id"] == aktiv), None)
+        if aktiv == "lokal":
+            echte = nova_status["bereit"] or lokal_status.get("beste") != "frei"
+        else:
+            echte = aktiv != "frei" and bool(aktiv_opt and aktiv_opt["bereit"])
         return {
-            "aktiv": self.config.voice.stimme or "frei",
+            "aktiv": aktiv,
             "name": self.config.voice.stimme_name or "",
+            # Sprachmodus: liest Python mit der gewaehlten Stimme vor (statt der Browser-Stimme)?
+            "jarvis_server": bool(echte),
             "optionen": optionen,
             "openai_stimmen": voicemod.OPENAI_TTS_STIMMEN,
             "openai_standard": voicemod.OPENAI_TTS_STANDARD,
@@ -359,6 +395,7 @@ class OberflaecheMixin:
 
     def stimme_api(self, body: dict) -> dict:
         aktion = str(body.get("action", "waehlen"))
+        self.__dict__.pop("_stimme_cache", None)     # Schluessel/Downloads/Auswahl aendern sich gleich
         if aktion == "schluessel":
             prov = str(body.get("provider") or "elevenlabs").strip().lower()
             if prov == "fishaudio":
@@ -390,6 +427,13 @@ class OberflaecheMixin:
 
             threading.Thread(target=_einrichten, name="stimme-lokal-install", daemon=True).start()
             return {"ok": True, "gestartet": True}
+        if aktion == "nova_laden":   # Novas eigene Stimme einmalig laden (~140 MB) - mit Fortschritt
+            from .. import nova_stimme
+            name = nova_stimme.stimm_name(str(body.get("name") or self.config.voice.stimme_name or ""))
+            if nova_stimme.bereit(name):
+                return {"ok": True, "bereit": True}
+            self._stimme_nova([name])
+            return {"ok": True, "gestartet": True, "mb": nova_stimme.download_mb(name)}
         if aktion == "test":
             from ..voice import VoiceOutput
 
@@ -407,7 +451,9 @@ class OberflaecheMixin:
             result = self.set_stimme(str(body.get("stimme", "")), str(body.get("name", "")))
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
-        if result.get("fehlt_modell"):
+        if result.get("fehlt_modell") and result["stimme"] == "nova":
+            self._stimme_nova([])    # gleich im Hintergrund laden (Groesse + Fortschritt im Fenster)
+        elif result.get("fehlt_modell"):
             st = result["stimme"]
             groesse = "~330 MB" if st == "kokoro" else "~60 MB"
             self._notice(f"Diese Stimme ist noch nicht eingerichtet (einmaliger Download {groesse}). Hol sie mit "

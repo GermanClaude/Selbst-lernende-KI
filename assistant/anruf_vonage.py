@@ -178,13 +178,53 @@ def _hoer_zu(url: str) -> dict:
             "speech": {"language": "de-DE", "endOnSilence": 1.5, "startTimeout": 8, "maxDuration": 30}}
 
 
-def ncco_bauen(anliegen: str, name: str = "Nova", antwort_url: str | None = None) -> list[dict]:
+def ncco_bauen(anliegen: str, name: str = "Nova", antwort_url: str | None = None,
+               sprich: Callable | None = None) -> list[dict]:
+    """sprich: wie _sprich, z.B. Rueckkanal.sprich (Novas eigene Stimme). Standard: Vonages Ansagestimme."""
+    sprich = sprich or _sprich
     anliegen = re.sub(r"\s+", " ", (anliegen or "").strip())[:1000]
     hallo = f"Hallo, hier ist {name or 'Nova'}, deine KI vom PC. "
     if antwort_url:   # Frage mit Antwort: sprechen, dann zuhoeren (du darfst reinreden)
-        return [_sprich(hallo + anliegen, barge_in=True), _hoer_zu(antwort_url)]
-    return [_sprich(hallo + anliegen + " Ich wiederhole: " + anliegen +
-                    " Antworte mir einfach in der App oder auf Telegram. Bis dann!")]
+        return [sprich(hallo + anliegen, barge_in=True), _hoer_zu(antwort_url)]
+    return [sprich(hallo + anliegen + " Ich wiederhole: " + anliegen +
+                   " Antworte mir einfach in der App oder auf Telegram. Bis dann!")]
+
+
+# ---------------------------------------------------------------- Novas eigene Stimme am Telefon
+# Statt Vonages Ansagestimme kann Nova mit ihrer eigenen Stimme (nova_stimme.py, lokal) sprechen: Der
+# Rueckkanal erzeugt die Sprache als WAV und Vonage holt sie per "stream" ab (GET /vonage/<geheim>/ton/<id>.wav).
+# Geht nur, wenn der Rueckkanal auf DIESEM PC laeuft (cloudflared oder eigene Adresse) - nicht ueber die Cloud.
+TON_RATE = 16000          # Telefon: 16 kHz reicht
+_TON_MAX = 40             # so viele Tonstuecke haelt ein Anruf hoechstens bereit
+
+
+def anruf_stimme(voice=None) -> Callable | None:
+    """text -> WAV mit Novas eigener Stimme, wenn sie eingestellt (stimme = nova/eigene/lokal) und geladen ist.
+    Sonst None: dann liest Vonages Ansagestimme vor."""
+    wahl = (getattr(voice, "stimme", "") or "").strip().lower()
+    if wahl not in ("nova", "eigene", "lokal"):
+        return None
+    try:
+        from . import nova_stimme
+    except ImportError:
+        return None
+    name = nova_stimme.stimm_name(getattr(voice, "stimme_name", "") or "")
+    art = nova_stimme.motor_art(getattr(voice, "stimme_motor", "") or "eigen")
+    if not nova_stimme.bereit(name, art):
+        return None
+    try:
+        tempo = float(getattr(voice, "stimme_tempo", 1.0) or 1.0)
+    except (TypeError, ValueError):
+        tempo = 1.0
+    return lambda text: nova_stimme.sprechen_wav(text, name, tempo, rate=TON_RATE, art=art)
+
+
+def _mit_pause(wav: bytes, sekunden: float) -> bytes:
+    """Stille vor die Sprache setzen (fuer 'ich bin noch dran' alle paar Sekunden)."""
+    from . import nova_stimme
+
+    pcm, rate = nova_stimme.wav_lesen(wav)
+    return nova_stimme.wav_bauen(b"\x00\x00" * int(rate * sekunden) + pcm, rate)
 
 
 # ---------------------------------------------------------------- Rueckkanal: Vonage -> dein PC
@@ -198,17 +238,89 @@ class Rueckkanal:
     antworten: list = field(default_factory=list)
     status: list = field(default_factory=list)
     _versuche: int = 0
+    stimme: Callable | None = None         # text -> WAV (Novas eigene Stimme), siehe anruf_stimme()
 
     def __post_init__(self):
         self.geheim = secrets.token_urlsafe(24)
         self._server = None
         self._tunnel = None
+        self._toene: dict[str, bytes] = {}     # Ton-ID -> WAV
+        self._ton_namen: dict = {}             # (text, pause) -> Ton-ID (feste Saetze nur einmal erzeugen)
+        self._ton_lock = threading.Lock()
+        self._stimme_kaputt = False
 
     def pfad(self, was: str) -> str:
         return f"/vonage/{self.geheim}/{was}"
 
     def url(self, was: str) -> str:
         return self.oeffentlich.rstrip("/") + self.pfad(was)
+
+    def eigene_stimme(self) -> bool:
+        """Spricht dieser Anruf mit Novas eigener Stimme? Nur mit lokalem Rueckkanal (Vonage holt den Ton hier)."""
+        return (self.stimme is not None and not self._stimme_kaputt and self._server is not None
+                and self.oeffentlich.startswith("http"))
+
+    def _ton_url(self, text: str, pause: float = 0.0) -> str:
+        schluessel = (text, pause)
+        with self._ton_lock:
+            tid = self._ton_namen.get(schluessel)
+        if tid is None:
+            try:
+                wav = self.stimme(text)
+                if wav and pause:
+                    wav = _mit_pause(wav, pause)
+            except Exception:  # noqa: BLE001 - jede Panne der eigenen Stimme -> Vonages Ansagestimme
+                wav = b""
+            if not wav:
+                self._stimme_kaputt = True       # nicht bei jedem Satz neu versuchen (der Anruf soll nicht warten)
+                return ""
+            tid = secrets.token_urlsafe(9)
+            with self._ton_lock:
+                self._toene[tid] = wav
+                self._ton_namen[schluessel] = tid
+                while len(self._toene) > _TON_MAX:
+                    alt = next(iter(self._toene))
+                    del self._toene[alt]
+                    self._ton_namen = {k: v for k, v in self._ton_namen.items() if v != alt}
+        return self.url(f"ton/{tid}.wav")
+
+    def sprich(self, text: str, loop: int = 1, barge_in: bool = False, pause: float = 0.0) -> dict:
+        """Eine Sprech-Anweisung fuer Vonage: mit Novas eigener Stimme, wenn moeglich - sonst Ansagestimme.
+        pause = Sekunden Stille davor."""
+        text = (text or "")[:1500]
+        if self.eigene_stimme():
+            url = self._ton_url(text, pause)
+            if url:
+                aktion = {"action": "stream", "streamUrl": [url], "loop": loop}
+                if barge_in:
+                    aktion["bargeIn"] = True
+                return aktion
+        if pause:
+            return {"action": "talk", "language": "de-DE", "loop": loop,
+                    "text": f'<speak><break time="{int(pause)}s"/>{text}</speak>'}
+        return _sprich(text, loop, barge_in)
+
+    def vorsprechen(self, texte) -> None:
+        """Feste Saetze schon im Hintergrund erzeugen, damit der Anruf spaeter nicht darauf wartet."""
+        if not self.eigene_stimme():
+            return
+
+        def arbeit():
+            for eintrag in texte:
+                text, pause = eintrag if isinstance(eintrag, tuple) else (eintrag, 0.0)
+                if not self.eigene_stimme():
+                    return
+                self._ton_url(text[:1500], pause)
+
+        threading.Thread(target=arbeit, name="vonage-vorsprechen", daemon=True).start()
+
+    def ton(self, pfad: str) -> bytes | None:
+        """WAV fuer GET /vonage/<geheim>/ton/<id>.wav - None, wenn es den Ton nicht (mehr) gibt."""
+        vorne = self.pfad("ton/")
+        if not pfad.startswith(vorne) or not pfad.endswith(".wav"):
+            return None
+        with self._ton_lock:
+            return self._toene.get(pfad[len(vorne):-4])
 
     def antwort_ncco(self, nutzlast: dict) -> list[dict]:
         """Was Vonage nach deiner Antwort als Naechstes tun soll."""
@@ -217,11 +329,11 @@ class Rueckkanal:
         text = next((t for t in treffer if t), "")
         if text:
             self.antworten.append(text[:2000])
-            return [_sprich(DANKE)]
+            return [self.sprich(DANKE)]
         self._versuche += 1
         if self._versuche < 2:
-            return [_sprich(NOCHMAL + self.frage, barge_in=True), _hoer_zu(self.url("antwort"))]
-        return [_sprich(SPAETER)]
+            return [self.sprich(NOCHMAL + self.frage, barge_in=True), _hoer_zu(self.url("antwort"))]
+        return [self.sprich(SPAETER)]
 
     def bearbeiten(self, pfad: str, nutzlast) -> bytes | None:
         """Eine Meldung von Vonage. None = falscher Pfad (-> 404)."""
@@ -241,6 +353,18 @@ class Rueckkanal:
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *a):  # nichts ins Terminal
                 pass
+
+            def do_GET(self):  # noqa: N802 - nur Novas Tonstuecke (eigene Stimme), sonst 404
+                wav = kanal.ton(self.path)
+                if wav is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(wav)))
+                self.end_headers()
+                self.wfile.write(wav)
 
             def do_POST(self):
                 laenge = min(int(self.headers.get("Content-Length") or 0), 65536)

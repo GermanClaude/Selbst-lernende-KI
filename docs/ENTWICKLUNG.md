@@ -16,6 +16,79 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.70 (1.170.0, 11.12.2026) – Bessere Transkription + Novas eigene Stimme (Claude, Stimm-Sitzung):**
+  - **Whisper-Motor** `assistant/whisper_motor.py`: EIN geteiltes faster-whisper-Modell für Spracheingabe, Live-Modus,
+    Mitschnitt und Sprachnachrichten.
+    - Stufen (`WHISPER_STUFEN`): schnell=base, genau=medium, **beste=large-v3-turbo**
+      (`mobiuslabsgmbh/faster-whisper-large-v3-turbo`, MIT), maximal=large-v3.
+    - GPU: `geraet_waehlen` nimmt cuda/float16, wenn `ctranslate2.get_cuda_device_count()>0` und cuBLAS ladbar ist.
+      Sonst cpu/int8. Fällt Laden oder Erkennen auf der GPU aus, folgt ein Wechsel auf die CPU samt einem zweiten Versuch.
+    - cuBLAS: ctranslate2 4.9 (Windows-Wheel, CUDA 12.8, `WITH_CUDNN=OFF`) braucht nur `cublas64_12.dll` und
+      `cublasLt64_12.dll`. `/sprache gpu laden` → `cuda_einrichten` lädt das PyPI-Wheel `nvidia-cublas-cu12`
+      12.9.2.10 (553 MB, sha256 fest) nach `~/.nova-whisper/cuda` und packt nur die zwei DLLs und die Lizenz aus.
+      Die Weitergabe ist nach der NVIDIA-EULA, Attachment A, erlaubt.
+    - Erkennung: `vad_filter`, `beam_size=5`, `condition_on_previous_text=False`, `hotwords` = KI-Name +
+      Spitzname, `initial_prompt` = gelerntes Vokabular.
+    - `voice.py`: `erkennung="auto"` nimmt Whisper nur, wenn GPU bereit UND Modell schon geladen, sonst wie bisher
+      Google. Live-Modus: Vosk-Vortext sofort, Whisper liefert den genauen Text (`transcribe_genau`, `whisper_schnell`).
+    - Einstellung `voice.whisper_geraet` (auto/cpu). Befehl `/sprache gpu|cpu`.
+  - **Messung** (24 deutsche Aufnahmen, 307 s: 16 MLS-Hörbuch-Clips CC-BY + 8 Nova-Befehle; Skript im Sitzungs-Scratchpad):
+
+    | Weg | Wortfehler MLS | Wortfehler Befehle | Tempo |
+    |---|---|---|---|
+    | Google (alt) | 16,9 % | 7,1 % | RTF 0,25 |
+    | base CPU (alt) | 20,1 % | 17,9 % | RTF 0,06 |
+    | turbo CPU | 4,6 % | 4,8 % | RTF 0,46 |
+    | **turbo GPU** (RTX 5060) | **5,6 %** | **4,8 %** | **RTF 0,03**, Laden ~2 s |
+
+    Ein einzelner GPU-Lauf ergab einmal 11,3 % (vermutlich Whispers Temperatur-Rückfall). Zwei Wiederholungen
+    lagen stabil bei 5,6 %.
+  - **Novas eigene Stimme** (`stimme="nova"`, Alias „eigene“), ein Weg für alle Modi:
+    - Stimmen Kerstin (Standard) und Thorsten: Piper-medium-Modelle aus `rhasspy/piper-voices`, Stand
+      `a71e68ee…`, sha256 fest.
+      - Aufnahmen CC0.
+      - Kerstin-Grundmodell: Hi-Fi TTS, CC BY 4.0. Die Namensnennung steht im STIMMEN-Infotext und in
+        `LIZENZEN.txt` beim Modell.
+    - `assistant/nova_stimme.py`: Download (`ladehelfer.py`: Teil-Datei, Größe, sha256, Fortschritt), Zustand, geteilter
+      Motor, Vorwärmen, `sprechen_wav` (z. B. 16 kHz fürs Telefon).
+    - Einstellung `voice.stimme_motor`:
+      - **„eigen“ (Standard):** `assistant/nova_sprachmotor.py` rechnet das ONNX-Modell in Nova mit onnxruntime
+        (steckt schon in der exe). Die Aussprache kommt aus `assistant/nova_aussprache.py` (eigene Regeln +
+        Wörterbuch, KEIN espeak/GPL), die Textaufbereitung aus `assistant/nova_text.py` (Zahlen, Datum, Uhrzeit,
+        Einheiten, Abkürzungen).
+      - **„piper“:** Piper 1.9 (GPL-3) als eigener Prozess in einer eigenen Mini-Laufzeit (Python 3.14 embeddable
+        + numpy + onnxruntime + piper-tts + pathvalidate, ~77 MB). Protokoll über JSON-Zeilen; Nova importiert Piper nie.
+    - Aussprache-Messung gegen espeak (nur als Messlatte, nicht ausgeliefert, 1856 Sätze aus CHANGELOG/MLS):
+      89 % der Wörter gleich, 4,5 % Laut-Abweichung, meist espeak-Eigenheiten.
+    - Rücktest Verständlichkeit (150 Sätze sprechen und mit Whisper zurückerkennen):
+
+      | Stimme | eigene Engine | Piper/espeak |
+      |---|---|---|
+      | Kerstin | 13,8 % | 12,7 % |
+      | Thorsten | 13,9 % | 13,2 % |
+
+      Beide rechnen etwa 30–38-mal schneller als Echtzeit. Die eigene Engine lädt in 0,85 s, ein Satz kostet
+      0,03–0,2 s.
+    - `voice.NovaSpeaker`: Satz für Satz, der nächste Satz entsteht schon während der Wiedergabe. „lokal“ nimmt Nova
+      vor dem alten Piper. Jarvis spricht am PC mit dem Server-Weg (`jarvis_server`), wenn die gewählte Stimme bereit ist.
+    - Anrufe (Vonage): `anruf_vonage.anruf_stimme` + `Rueckkanal.sprich`.
+      - Ist die eigene Stimme bereit und läuft der Rückkanal am PC, wird statt `talk` ein `stream` verwendet.
+      - Vonage holt das WAV per `GET /vonage/<geheim>/ton/<id>.wav`.
+      - Feste Sätze werden vorab erzeugt. Bei einer Panne fällt der Anruf auf die Ansagestimme zurück.
+      - Über die Cloud gibt es keine eigene Stimme (server.py hat keine GET-Route dafür).
+    - Befehle: `/stimme nova [kerstin|thorsten]` lädt im Hintergrund mit Fortschritt. App: Stimmen-Karte mit
+      Lade-Knopf (`stimme_api` Aktion `nova_laden`).
+  - **Tempo:** `stimme_zustand()` hat einen Cache (30 s, neu bei Stimme/Name/Motor/Download). `VoiceCapture.problem()`
+    fragt die GPU nicht mehr ab (ctranslate2 wird dafür nicht geladen).
+  - Tests: `test_whisper_motor.py`, `test_nova_stimme.py`, `test_nova_sprachmotor.py`, `test_anruf_nova_stimme.py`,
+    `test_stimme_cache.py`; `test_transkription_modell.py` angepasst (beste = turbo).
+  - **Phase 3 (eigene Markenstimme per Feintuning):** nur das Entscheidungspapier `docs/STIMME-FEINTUNING.md`.
+  - Offen / bekannt:
+    - Fremdwörter und Namen spricht die eigene Engine nach deutschen Regeln. Häufige stehen im Wörterbuch
+      (`_LEX_TEXT`).
+    - `_STIMME_ALIAS` bildet „lokal“ auf „frei“ ab, deshalb bleibt die Auswahl „lokal“ nie stehen (älter).
+    - Bland-Anrufe nutzen Blands eigene Stimmen.
+    - Die Tour spricht weiter mit der Browser-Stimme.
 - **2.69 (1.169.0, 11.12.2026) – Tempo: Lese-Werkzeuge parallel (Claude):**
   - **Messung vorher** (Attrappen-Gehirn, `scratchpad/tempo_*.py`):
     - Novas eigene Zeit pro Nachricht bis zur Modell-Anfrage liegt bei ~25–40 ms. Nach 300 Nachrichten ist sie unverändert (~27 ms).
@@ -2194,7 +2267,7 @@ verwenden** – darin stehen Gedächtnis, Profil und Dateipfade.
 | Gedächtnis, Persönlichkeit, Skills | `memory.py`, `personality.py` (Skills via `skills.prompt_block` in den System-Prompt), `profil.py`, `config/werte.md`, `persona.md`. Skills: `skills.py` (gespeicherte Anweisungen in `config/skills.json`, global oder pro Gehirn `provider`), `tools/skill.py` (Werkzeug `skill`), Befehl `/skill`. Kein Code-Nachladen - ein Skill ist Text. |
 | Eigene Modelle | `modelle.waehle` akzeptiert fuer `_EIGENE_MODELLE_OK` (deepseek/gemini/openai/abliteration/venice/nanogpt) jede gueltige Modell-ID (`_gueltige_modell_id`), sofern sie nicht klar zu einem anderen Gehirn gehoert (`fremdes_modell`). Claude/Ollama ueber ihre eigenen Wege. |
 | Aussehen / Design | `aussehen.py` (Design-Vorlagen `THEMES`, Hintergrundbild, eigenes CSS – alles über `/custom.css` = `generated_css()` + eigenes CSS), `tools/aussehen.py`. Die Design-Dateien (`config/app-anpassung.*`, `config/app-hintergrund.*`) stehen in `updater._is_protected` → Updates fassen sie nie an. |
-| Sprache / Stimme | `voice.py` (Zuhören: VoiceCapture/Whisper/Google; Vorlesen: `Speaker` = pyttsx3 gratis, `CloudSpeaker` = OpenAI/ElevenLabs realistisch; `build_speaker()` waehlt + faellt auf frei zurueck), `live.py` (Jarvis-Loop, LocalVoice/WindowVoice), `tools/stimme.py` (Werkzeug `stimme_waehlen`), Befehl `/stimme` (`cli.set_stimme`). **OpenAI-TTS `/v1/audio/speech` ist zum 6.1.2027 abgekuendigt** (Nachfolger: Realtime-API) – Modell-Konstanten in `voice.py`, Stand 20.11.2026, regelmaessig pruefen. |
+| Sprache / Stimme | `whisper_motor.py` (EIN Whisper-Modell, GPU/CPU, Stufen, Hotwords), `nova_stimme.py` + `nova_sprachmotor.py` + `nova_aussprache.py` + `nova_text.py` (Novas eigene Stimme, eigene Engine), `ladehelfer.py` (Downloads mit sha256), `voice.py` (Zuhören: VoiceCapture/Whisper/Google; Vorlesen: `Speaker` = pyttsx3 gratis, `CloudSpeaker` = OpenAI/ElevenLabs realistisch; `build_speaker()` waehlt + faellt auf frei zurueck), `live.py` (Jarvis-Loop, LocalVoice/WindowVoice), `tools/stimme.py` (Werkzeug `stimme_waehlen`), Befehl `/stimme` (`cli.set_stimme`). **OpenAI-TTS `/v1/audio/speech` ist zum 6.1.2027 abgekuendigt** (Nachfolger: Realtime-API) – Modell-Konstanten in `voice.py`, Stand 20.11.2026, regelmaessig pruefen. |
 | Geheimnis-Filter | `geheimnisse.py` `verschleiere()` - macht Passwoerter/Schluessel/Tokens/2FA/Kartennummern unkenntlich; wird in `mitschnitt.py` (Transkript) und `protokoll.py` (Fenstertitel) vor dem Speichern angewandt. Kein Keylogger - ein Tastatur-Hook koennte Passwortfelder nicht zuverlaessig aussparen. |
 | Mitschnitt / Transkription | `mitschnitt.py` (lokal mit faster-whisper, Mikrofon ODER System-Audio via sounddevice WASAPI-Loopback; laeuft bis stop, schreibt `workspace/mitschnitte/*.md`; Sprecher-Trennung best effort via `resemblyzer` (sonst 1 Sprecher), Geschlecht grob aus Tonhoehe `geschlecht_aus_tonhoehe`/`_f0_schaetzen`; Zusammenfassung on demand). `tools/mitschnitt.py` (Werkzeug `transkription`), Befehl `/transkript`, CLI-Callbacks in `tool_ctx.extra["mitschnitt_*"]`. Reine Logik ist getestet; Audio/Whisper lazy. |
 | Aktivitaets-Protokoll | `protokoll.py` (welche Apps/Fenster aktiv sind, via ctypes `GetForegroundWindow`; schreibt bei Wechsel nach `workspace/protokolle/*.log`), Befehl `/protokoll`. **BEWUSST kein Keylogger** - keine Tastatur-/Nachrichten-Mitschrift. |

@@ -31,3 +31,22 @@ def _umgebung_zuruecksetzen():
     if dict(os.environ) != vorher:
         os.environ.clear()
         os.environ.update(vorher)
+
+
+@pytest.fixture(scope="session")
+def _leerer_sprach_ordner(tmp_path_factory):
+    return tmp_path_factory.mktemp("sprachmodelle-leer")
+
+
+@pytest.fixture(autouse=True)
+def _keine_echten_sprachmodelle(monkeypatch, _leerer_sprach_ordner):
+    """Tests sehen NIE die echten Sprach-Downloads des Rechners (Novas Stimme, cuBLAS, Grafikkarte). Sonst laedt
+    ein Test im Hintergrund echte Modelle auf die Grafikkarte (im Volltest ein Absturz) oder spricht mit echter
+    Stimme. Tests, die das brauchen, setzen es selbst (monkeypatch gewinnt)."""
+    from assistant import nova_stimme, stimme_lokal, whisper_motor
+
+    monkeypatch.setattr(stimme_lokal, "stimme_dir", lambda: _leerer_sprach_ordner / "stimme")
+    monkeypatch.setattr(whisper_motor, "gpu_anzahl", lambda: 0)
+    monkeypatch.setattr(whisper_motor, "cuda_download_ordner", lambda: _leerer_sprach_ordner / "cuda")
+    yield
+    nova_stimme.beenden()

@@ -2217,7 +2217,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         v = V.Vonage(os.environ.get("VONAGE_APP_ID", "").strip(), pem, os.environ.get("VONAGE_NUMMER", ""))
         try:
             g = G.starten(v, e["nummer"], anliegen, self.config.ki.name, max(e["minuten"], 10),
-                          self._gespraech_text, root)
+                          self._gespraech_text, root, stimme=V.anruf_stimme(self.config.voice))
         except anruf_mod.AnrufFehler as exc:
             return f"Anruf ging nicht: {exc}"
         anruf_mod.heute_zaehlen(root)
@@ -3909,6 +3909,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             else:
                 voice_out = WindowVoice(self._event, progress=progress)
             factory = recognizer_factory(root, self.config.voice)
+            try:   # genauer Endtext per Whisper: Modell schon jetzt im Hintergrund laden (GPU: ~2-5 s)
+                self.voice_capture.vorladen()
+            except Exception:  # noqa: BLE001
+                logger.debug("Whisper-Vorladen ging nicht", exc_info=True)
             host = _LiveHost(self)
             loop = LiveLoop(host, voice_out, self.config.voice, recognizer_factory=factory)
             host.loop = loop
@@ -3938,6 +3942,38 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     self._live = None
                     self.brain.provider.effort_override = None
             self._state_changed()
+
+    def _hintergrund_laden(self, titel: str, arbeit) -> None:
+        """App: grosse Downloads (Whisper-Modell, GPU-Bibliothek, Nova-Stimme) im Hintergrund - mit Groesse
+        vorab und Fortschritt im Fenster; die App bleibt waehrenddessen benutzbar."""
+        laufend = self.__dict__.setdefault("_downloads_laufend", set())
+        if titel in laufend:
+            self._notice(f"{titel} wird schon geladen.", "info")
+            return
+        laufend.add(titel)
+        self._notice(f"Lade {titel} im Hintergrund - ich sage Bescheid, wenn es fertig ist.", "info")
+
+        def work() -> None:
+            letzte = [0.0]
+
+            def fortschritt(name: str, geladen: int, gesamt: int) -> None:
+                jetzt = time.monotonic()
+                if gesamt and (jetzt - letzte[0] > 1.0 or geladen >= gesamt):
+                    letzte[0] = jetzt
+                    self._event({"type": "info", "text": f"{name}: {geladen * 100 // gesamt} % "
+                                                         f"({geladen // 1_000_000} von {gesamt // 1_000_000} MB)"})
+
+            try:
+                ok, meldung = arbeit(fortschritt)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Download %s ging nicht: %s", titel, exc)
+                ok, meldung = False, f"{titel}: das ging nicht ({exc})."
+            finally:
+                laufend.discard(titel)
+            self._notice(schoen(meldung), "info" if ok else "warn")
+            self._state_changed()
+
+        threading.Thread(target=work, name="nova-download", daemon=True).start()
 
     def _setup_live_in_background(self, loop) -> None:
         """Erster Jarvis-Start: Live-Mitschrift (vosk + Modell) nebenbei einrichten."""
@@ -5305,6 +5341,13 @@ class _LiveHost:
 
     def transcribe(self, pcm: bytes) -> str:
         return self.ctl.voice_capture.transcribe(pcm)
+
+    def transcribe_genau(self, pcm: bytes) -> str:
+        """Endtext im Live-Modus: Whisper (GPU), wenn da - sonst wie transcribe()."""
+        return self.ctl.voice_capture.transcribe_genau(pcm)
+
+    def whisper_schnell(self) -> bool:
+        return self.ctl.voice_capture.whisper_schnell()
 
     def pending_ask(self) -> dict | None:
         for ask_id, waiter in reversed(list(self.ctl._asks.items())):

@@ -42,8 +42,9 @@ def einstellungen(root=None) -> dict:
 
 
 def vonage_anrufen(root, nummer: str, anliegen: str, name: str, minuten: int, warten: bool = True,
-                   gezaehlt=None) -> str:
-    """Ein Vonage-Anruf: mit Rueckkanal (Frage + Antwort) wenn moeglich, sonst als Ansage."""
+                   gezaehlt=None, stimme=None) -> str:
+    """Ein Vonage-Anruf: mit Rueckkanal (Frage + Antwort) wenn moeglich, sonst als Ansage.
+    stimme: text -> WAV (Novas eigene Stimme, anruf_vonage.anruf_stimme) - nur mit Rueckkanal am PC."""
     pem = vonage_mod.schluessel_text(root)
     if not pem:
         return ("Anruf ging nicht: der Vonage-Schluessel fehlt (/anruf vonage <Application-ID> <Pfad zur "
@@ -51,7 +52,10 @@ def vonage_anrufen(root, nummer: str, anliegen: str, name: str, minuten: int, wa
     v = vonage_mod.Vonage(os.environ.get("VONAGE_APP_ID", "").strip(), pem, os.environ.get("VONAGE_NUMMER", ""))
     kanal = vonage_mod.rueckkanal_oeffnen(anliegen, root) if warten else None
     try:
-        ncco = vonage_mod.ncco_bauen(anliegen, name, kanal.url("antwort") if kanal else None)
+        if kanal is not None and stimme is not None:
+            kanal.stimme = stimme
+        ncco = vonage_mod.ncco_bauen(anliegen, name, kanal.url("antwort") if kanal else None,
+                                     sprich=kanal.sprich if kanal is not None else None)
         try:
             call_id = v.anrufen(nummer, ncco, minuten, kanal.url("event") if kanal else None)
         except anruf_mod.AnrufFehler as exc:
@@ -116,7 +120,8 @@ class AnrufTool(Tool):
             return starter(anliegen)
         if e["anbieter"] == "vonage":
             return vonage_anrufen(root, e["nummer"], anliegen, name, e["minuten"], warten,
-                                  gezaehlt=(lambda: anruf_mod.heute_zaehlen(root)) if root is not None else None)
+                                  gezaehlt=(lambda: anruf_mod.heute_zaehlen(root)) if root is not None else None,
+                                  stimme=vonage_mod.anruf_stimme(getattr(ctx.extra.get("config"), "voice", None)))
         bland = anruf_mod.Bland(e["key"])
         try:
             call_id = bland.anrufen(e["nummer"], anliegen, name, e["minuten"], e["stimme"],

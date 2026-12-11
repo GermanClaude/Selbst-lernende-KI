@@ -47,37 +47,17 @@ def _eingefroren() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
-# Offline-Transkriptionsmodelle (faster-whisper): klein = schnell, gross = genauer - aber langsamer,
-# groesserer Download und mehr RAM. Deutsch profitiert spuerbar von 'medium'/'large-v3'. Beim ersten
-# Mal wird das Modell einmalig heruntergeladen. Genau DIE eine Einstellung (voice.whisper_modell) gilt
-# fuer die Spracheingabe UND den Mitschnitt.
-WHISPER_MODELLE = ("tiny", "base", "small", "medium", "large-v3")
-# Freundliche Stufen -> Modell. 'schnell' = schnell/ungenauer, 'genau' = guter Mittelweg, 'beste' = bestes.
-WHISPER_STUFEN = {"schnell": "base", "genau": "medium", "langsam": "medium",
-                  "beste": "large-v3", "maximal": "large-v3", "best": "large-v3"}
-
-
-def modell_fuer_stufe(stufe: str) -> str:
-    """Freundliche Stufe ('schnell'/'genau'/'beste') -> faster-whisper-Modellname."""
-    return WHISPER_STUFEN.get((stufe or "").strip().lower(), "base")
-
-
-def stufe_fuer_modell(modell: str) -> str:
-    """Modellname -> Stufe (fuer die Anzeige)."""
-    m = (modell or "").strip().lower()
-    if m in ("tiny", "base"):
-        return "schnell"
-    if m.startswith("large") or m in ("distil-large-v3", "large-v3-turbo"):
-        return "beste"
-    return "genau"   # small / medium
-
-
-def modell_normalisieren(modell: str) -> str:
-    """Nur bekannte/plausible Modellnamen zulassen, sonst 'base' (die KI soll nie Unsinn laden)."""
-    m = (modell or "").strip()
-    if m in WHISPER_MODELLE or m in ("large-v2", "large", "distil-large-v3", "large-v3-turbo", "small.en", "medium.en"):
-        return m
-    return "base"
+# Offline-Transkriptionsmodelle (faster-whisper): klein = schnell, gross = genauer. Stufen, Modellnamen und
+# das geladene Modell selbst verwaltet der Whisper-Motor (assistant/whisper_motor.py) - EIN Modell fuer
+# Spracheingabe, Live-Modus UND Mitschnitt, auf der Grafikkarte, wenn moeglich. Hier nur weitergereicht,
+# damit alte Aufrufer (cli.py, Tests) unveraendert funktionieren.
+from .whisper_motor import (  # noqa: E402,F401
+    WHISPER_MODELLE,
+    WHISPER_STUFEN,
+    modell_fuer_stufe,
+    modell_normalisieren,
+    stufe_fuer_modell,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -244,8 +224,9 @@ class Mitschnitt:
     """Nimmt in Haeppchen auf und transkribiert lokal, bis stop(). Schreibt laufend ins Transkript."""
 
     def __init__(self, ordner: Path, sprache: str = "de", chunk_sekunden: float = 30.0,
-                 modell: str = "small"):
+                 modell: str = "small", einstellungen=None):
         self.ordner = Path(ordner)
+        self.einstellungen = einstellungen   # VoiceSettings (whisper_geraet ...) - optional
         self.sprache = sprache or "de"
         self.chunk_sekunden = max(5.0, float(chunk_sekunden))
         self.modell = modell_normalisieren(modell)   # gleiches Modell wie die Spracheingabe
@@ -339,14 +320,19 @@ class Mitschnitt:
 
     def _laufen(self) -> None:
         try:
-            from faster_whisper import WhisperModel  # type: ignore
+            import faster_whisper  # type: ignore  # noqa: F401
             import sounddevice as sd  # type: ignore
         except Exception as exc:  # noqa: BLE001
             self.status.fehler = f"{INSTALL_HINWEIS} ({exc})"
             self.status.laeuft = False
             return
         try:
-            self._whisper = WhisperModel(self.modell, device="cpu", compute_type="int8")
+            from . import whisper_motor
+            from types import SimpleNamespace
+
+            einst = self.einstellungen or SimpleNamespace(whisper_modell=self.modell, whisper_geraet="auto")
+            self._whisper, geraet = whisper_motor.modell_holen(einst, name=self.modell)
+            logger.info("Mitschnitt: Whisper '%s' auf %s", self.modell, geraet)
         except Exception as exc:  # noqa: BLE001
             self.status.fehler = f"Whisper-Modell '{self.modell}' nicht ladbar: {exc}"
             self.status.laeuft = False

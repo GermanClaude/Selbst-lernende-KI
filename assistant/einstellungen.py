@@ -21,7 +21,10 @@ SCHEMA = [
     ("voice", "live_genau", "Live-Mitschrift genauer (etwas langsamer)", "bool", None),
     ("voice", "unterbrechen", "Dazwischenreden stoppt Nova", "bool", None),
     ("voice", "erkennung", "Spracherkennung", "choice", ["auto", "whisper", "google"]),
-    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, groß=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3"]),
+    ("voice", "whisper_modell", "Transkriptions-Modell (klein=schnell, groß=genauer)", "choice", ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v3"]),
+    ("voice", "whisper_geraet", "Transkription rechnet auf (auto = Grafikkarte, wenn m\u00f6glich)", "choice", ["auto", "cpu"]),
+    ("voice", "stimme_motor", "Motor f\u00fcr Novas eigene Stimme (eigen = ohne Zusatzprogramm, piper = mit espeak, "
+     "~77 MB mehr)", "choice", ["eigen", "piper"]),
     ("voice", "sprache", "Sprache (Code, z.B. de)", "text", None),
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "kraftstufe", "Kraftstufe (nur Denk-Tiefe & Antwortlänge, nicht die Werkzeugzahl)", "choice", ["sparflamme", "normal", "volle_kraft"]),

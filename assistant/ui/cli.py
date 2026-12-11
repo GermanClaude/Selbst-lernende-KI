@@ -131,6 +131,7 @@ from ..selbststart import StartGuard, entferne, finde_autostarts
 from ..tools import ToolContext, build_registry
 from ..updater import RESTART_EXIT_CODE, UpdateError, UpdateInfo, Updater
 from ..voice import VoiceCapture, VoiceInput, VoiceOutput, install_voice_packages
+from ..voice import _importable as _importable_mod
 from .lineinput import VoiceLineReader
 
 logger = get_logger()
@@ -307,6 +308,7 @@ class CLI:
         self.voice_in = VoiceInput(config.voice.enabled)
         self.voice_mode = config.voice.enabled and self.voice_in.available()
         self.voice_capture = VoiceCapture(config.voice, config.project_root)  # root: gelernte Sprach-Korrekturen
+        self.voice_capture.ki_name = getattr(getattr(config, "ki", None), "name", "") or "Nova"  # Whisper-Namensliste
         self.reader = VoiceLineReader(self.voice_capture, enabled=config.voice.f2_aufnahme)
         self.reader.autosend = lambda: bool(self.config.voice.sofort_senden)
         self.reader.warm_up()
@@ -1272,6 +1274,10 @@ class CLI:
         if not speaker.available:
             print(_c("Zum Vorlesen fehlt pyttsx3 - tippe /sprache einrichten vorlesen. Ich antworte dann nur als Text.",
                      YELLOW))
+        try:   # genauer Endtext per Whisper: Modell schon jetzt im Hintergrund laden
+            self.voice_capture.vorladen()
+        except Exception:  # noqa: BLE001
+            pass
         host = _TerminalLiveHost(self)
         loop = LiveLoop(host, LocalVoice(speaker), settings, recognizer_factory=recognizer_factory(root, settings))
         host.loop = loop
@@ -3921,6 +3927,60 @@ class CLI:
             print(f"Starten ging nicht ({exc}) - oeffne die Datei selbst.")
 
     # -- Sprache --------------------------------------------------------------
+    def _hintergrund_laden(self, titel: str, arbeit) -> None:
+        """Einen grossen Download einrichten: arbeit(fortschritt) -> (ok, Meldung). Im Terminal mit
+        Fortschrittszeile (blockierend); die App ueberschreibt das (Hintergrund + Fortschritt im Fenster)."""
+        print(_c(f"Lade {titel} ...", GREY))
+
+        def fortschritt(name: str, geladen: int, gesamt: int) -> None:
+            if gesamt:
+                print(_c(f"\r  {name}: {geladen * 100 // gesamt} % ({geladen // 1_000_000} von "
+                         f"{gesamt // 1_000_000} MB)", GREY), end="", flush=True)
+
+        ok, meldung = arbeit(fortschritt)
+        print(_c("\r" + meldung + " " * 20, CYAN if ok else YELLOW))
+
+    def _sprache_geraet(self, sub: str, rest: list[str]) -> None:
+        """/sprache gpu [laden] | /sprache cpu - wo Whisper rechnet (Grafikkarte oder Prozessor)."""
+        from .. import whisper_motor
+        from ..config import save_setting, toml_string
+
+        if sub == "cpu" or rest[:1] in (["aus"], ["cpu"]):
+            save_setting(self.config.project_root, "voice", "whisper_geraet", toml_string("cpu"))
+            self.config.voice.whisper_geraet = "cpu"
+            whisper_motor.freigeben()
+            print(_c("Whisper rechnet jetzt auf dem Prozessor (CPU). Zurueck: /sprache gpu an", CYAN))
+            return
+        if rest[:1] in (["an"], ["auto"]):
+            save_setting(self.config.project_root, "voice", "whisper_geraet", toml_string("auto"))
+            self.config.voice.whisper_geraet = "auto"
+            whisper_motor.freigeben()
+        if rest[:1] in (["laden"], ["einrichten"], ["installieren"]):
+            if sys.platform != "win32":
+                print(_c("Der GPU-Download ist nur fuer Windows gedacht - unter Linux bringt CUDA cuBLAS mit.", YELLOW))
+                return
+            mb = round(whisper_motor.CUBLAS_WHEEL_GROESSE / 1_000_000)
+            self._hintergrund_laden(f"die GPU-Bibliothek von NVIDIA (cuBLAS, ~{mb} MB, einmalig)",
+                                    lambda fortschritt: whisper_motor.cuda_einrichten(fortschritt=fortschritt))
+            return
+        st = whisper_motor.status(self.config.voice)
+        if not _importable_mod("faster_whisper"):
+            print(_c("Whisper (faster-whisper) ist hier nicht installiert - die Spracheingabe nutzt Google.", YELLOW))
+            return
+        zeilen = [f"Whisper-Modell: {st['modell']} (Stufe '{st['stufe']}'"
+                  + ("" if st["modell_da"] else f", wird beim ersten Mal geladen: ~{st['modell_mb']} MB") + ")"]
+        if not st["gpus"]:
+            zeilen.append("Grafikkarte: keine NVIDIA-GPU gefunden - Whisper rechnet auf dem Prozessor.")
+        elif not st["cuda_bibliothek"]:
+            zeilen.append(f"Grafikkarte: gefunden, aber die NVIDIA-Bibliothek cuBLAS fehlt. Einmalig laden "
+                          f"(~{st['cuda_mb']} MB): /sprache gpu laden")
+        elif st["geraet_wunsch"] == "cpu":
+            zeilen.append("Grafikkarte: bereit, aber ausgeschaltet (/sprache gpu an).")
+        else:
+            zeilen.append("Grafikkarte: bereit - Whisper rechnet auf der GPU (schnell)."
+                          + (" Zuletzt Rueckfall auf CPU: " + st["gpu_problem"] if st["gpu_problem"] else ""))
+        print(_c("\n".join(zeilen), CYAN))
+
     def _voice_command(self, args: list[str]) -> None:
         sub = (args[0].lower() if args else "")
         if sub == "einrichten":
@@ -3955,6 +4015,8 @@ class CLI:
             else:
                 self.voice_out.enabled = False
                 print(_c("Vorlesen ist AUS.", CYAN))
+        elif sub in ("gpu", "grafikkarte", "cpu"):
+            self._sprache_geraet(sub, [a.lower() for a in args[1:]])
         elif sub in ("schnell", "genau", "beste", "maximal", "best", "tempo", "langsam"):
             from ..config import save_setting, toml_string
             from ..mitschnitt import modell_fuer_stufe, stufe_fuer_modell
@@ -3969,15 +4031,23 @@ class CLI:
                 self.config.voice.whisper_modell = modell
                 if hasattr(self.voice_capture, "_whisper"):
                     self.voice_capture._whisper = None   # beim naechsten Mal mit neuem Modell laden
+                from .. import whisper_motor
+                whisper_motor.freigeben()                # altes Modell aus RAM/Grafikspeicher
                 if getattr(self, "mitschnitt", None) is not None and not self.mitschnitt.status.laeuft:
                     self.mitschnitt = None                # Mitschnitt nutzt dann auch das neue Modell
             except Exception as exc:  # noqa: BLE001
                 print(_c(f"Konnte die Einstellung nicht speichern: {exc}", YELLOW)); return
+            from .. import whisper_motor
             wie = {"schnell": "schnell, etwas ungenauer",
-                   "genau": "guter Mittelweg - empfohlen fuer Deutsch",
-                   "beste": "am genauesten, dafuer langsamer + groesserer Download"}.get(stufe_fuer_modell(modell), "")
+                   "genau": "guter Mittelweg",
+                   "beste": "am genauesten - auf der Grafikkarte auch schnell"}.get(stufe_fuer_modell(modell), "")
             print(_c(f"Transkription auf '{stufe_fuer_modell(modell)}' gestellt (Whisper-Modell '{modell}' - {wie}). "
-                     "Gilt ab der naechsten Aufnahme (beim ersten Mal wird das Modell kurz geladen).", CYAN))
+                     "Gilt fuer Spracheingabe, Sprachmodus und Mitschnitt.", CYAN))
+            if _importable_mod("faster_whisper") and not whisper_motor.modell_heruntergeladen(modell):
+                mb = whisper_motor.MODELL_MB.get(modell, 0)
+                self._hintergrund_laden(f"Whisper-Modell '{modell}' (~{mb} MB, einmalig)",
+                                        lambda fortschritt: whisper_motor.modell_vorbereiten(
+                                            self.config.voice, fortschritt=fortschritt))
         elif sub in ("an", "aus"):
             self._toggle_voice()
         elif sub in ("lernen", "lerne", "merke", "korrektur"):
@@ -4043,8 +4113,11 @@ class CLI:
         from .. import voice as voicemod
 
         s = self._STIMME_ALIAS.get((stimme or "").strip().lower(), (stimme or "").strip().lower())
-        if s not in ("frei", "lokal", "kokoro", "piper", "openai", "elevenlabs"):
-            raise ValueError(f"Unbekannte Stimme '{stimme}'. Moeglich: frei, lokal, kokoro, piper, openai, elevenlabs.")
+        if s == "eigene":
+            s = "nova"
+        if s not in ("nova", "frei", "lokal", "kokoro", "piper", "openai", "elevenlabs"):
+            raise ValueError(f"Unbekannte Stimme '{stimme}'. Moeglich: nova, frei, lokal, kokoro, piper, openai, "
+                             "elevenlabs.")
         self.config.voice.stimme = s
         save_setting(self.config.project_root, "voice", "stimme", toml_string(s))
         if name:
@@ -4061,8 +4134,10 @@ class CLI:
         if getattr(self, "voice_out", None) and self.voice_out.enabled:
             self.voice_out = VoiceOutput(True, self.config.voice, self.config.stimme_keys)
         fehlt = s in ("openai", "elevenlabs") and not self.config.stimme_keys.get(s)
+        from .. import nova_stimme
         fehlt_modell = ((s == "kokoro" and not voicemod.kokoro_verfuegbar())
-                        or (s == "piper" and not voicemod.piper_verfuegbar()))
+                        or (s == "piper" and not voicemod.piper_verfuegbar())
+                        or (s == "nova" and not nova_stimme.bereit(self.config.voice.stimme_name)))
         return {"ok": True, "stimme": s, "name": self.config.voice.stimme_name,
                 "fehlt_schluessel": fehlt, "fehlt_modell": fehlt_modell, "info": voicemod.stimme_info(s)}
 
@@ -4114,6 +4189,9 @@ class CLI:
             print(_c("Test gesprochen - hoerst du mich? Wenn nicht, pruefe Lautstaerke und "
                      "Audioausgabe von Windows.", GREY))
             return
+        if sub in ("nova", "eigene"):
+            self._stimme_nova([a.lower() for a in args[1:]])
+            return
         if sub in ("kokoro", "koko", "piper", "lokal") and args[1:2] and args[1].lower() in ("installieren", "einrichten", "laden"):
             groesse = {"kokoro": "~330 MB", "koko": "~330 MB", "piper": "~60 MB"}.get(sub, "~1,0 GB")
             print(_c(f"Richte {sub} ein (Paket + Stimme {groesse}, einmalig) - das dauert etwas …", GREY))
@@ -4147,7 +4225,9 @@ class CLI:
             print(_c(str(exc), YELLOW))
             return
         e = result["info"]
-        if result.get("fehlt_modell"):
+        if result.get("fehlt_modell") and result["stimme"] == "nova":
+            self._stimme_nova([])
+        elif result.get("fehlt_modell"):
             st = result["stimme"]
             groesse = "~330 MB" if st == "kokoro" else "~60 MB"
             print(_c(f"{e['name']} ist noch nicht eingerichtet (Paket + Stimme {groesse}). Jetzt holen mit:  "
@@ -4165,6 +4245,44 @@ class CLI:
         else:
             print(_c(f"Stimme umgestellt auf: {e['name']}. Zum Anhoeren: /stimme test", GREEN))
 
+    def _stimme_nova(self, rest: list[str]) -> None:
+        """/stimme nova [kerstin|thorsten] [laden] - Novas eigene Stimme waehlen und (einmalig) laden."""
+        from .. import nova_stimme
+
+        name = next((r for r in rest if r in nova_stimme.STIMMEN), "") or self.config.voice.stimme_name
+        name = nova_stimme.stimm_name(name)
+        self.set_stimme("nova", name)
+        titel = nova_stimme.STIMMEN[name]["titel"]
+        nova_stimme.art_setzen(getattr(self.config.voice, "stimme_motor", "eigen"))
+        if nova_stimme.bereit(name):
+            print(_c(f"Stimme umgestellt auf Novas eigene Stimme ({titel}). Zum Anhoeren: /stimme test", GREEN))
+            return
+        if sys.platform != "win32" and nova_stimme.motor_art() == "piper":
+            print(_c("Der Piper-Motor laeuft nur unter Windows - stell voice.stimme_motor auf 'eigen'.", YELLOW))
+            return
+        mb = nova_stimme.download_mb(name)
+        print(_c(f"Novas eigene Stimme ({titel}) wird einmalig geladen (~{mb} MB) - bis dahin spreche ich mit der "
+                 "freien Computerstimme.", CYAN))
+
+        def arbeit(fortschritt):
+            ok, meldung = nova_stimme.einrichten(name, fortschritt=fortschritt)
+            if ok:
+                self._stimme_neu_aufbauen()
+            return ok, meldung
+
+        self._hintergrund_laden(f"Novas Stimme ({titel}, ~{mb} MB)", arbeit)
+
+    def _stimme_neu_aufbauen(self) -> None:
+        """Nach einem Download: zwischengespeicherte Stimmen verwerfen, damit die neue sofort gilt."""
+        if getattr(self, "_speaker", None) is not None:
+            try:
+                self._speaker.stop()
+            except Exception:  # noqa: BLE001
+                pass
+            self._speaker = None
+        if getattr(self, "voice_out", None) is not None and self.voice_out.enabled:
+            self.voice_out = VoiceOutput(True, self.config.voice, self.config.stimme_keys)
+
     # -- Mitschnitt / Transkription -------------------------------------------
     def _mitschnitt_obj(self):
         from ..mitschnitt import Mitschnitt
@@ -4172,7 +4290,8 @@ class CLI:
         if self.mitschnitt is None:
             ordner = self.config.workspace_path / "mitschnitte"
             self.mitschnitt = Mitschnitt(ordner, sprache=self.config.voice.sprache or "de",
-                                         modell=self.config.voice.whisper_modell or "small")
+                                         modell=self.config.voice.whisper_modell or "small",
+                                         einstellungen=self.config.voice)
         return self.mitschnitt
 
     def _mitschnitt_start(self, quelle: str = "beides") -> dict:
@@ -5325,6 +5444,12 @@ class _TerminalLiveHost:
 
     def transcribe(self, pcm: bytes) -> str:
         return self.cli.voice_capture.transcribe(pcm)
+
+    def transcribe_genau(self, pcm: bytes) -> str:
+        return self.cli.voice_capture.transcribe_genau(pcm)
+
+    def whisper_schnell(self) -> bool:
+        return self.cli.voice_capture.whisper_schnell()
 
     def pending_ask(self) -> dict | None:
         for ask_id, waiter in reversed(list(self._asks.items())):

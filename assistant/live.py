@@ -966,6 +966,16 @@ class LiveLoop:
         self._carry_on()
         self._idle_state()
 
+    def _whisper_schnell(self) -> bool:
+        """Fragt den Host, ob Whisper gerade schnell genug fuer den Endtext ist (ohne etwas zu laden)."""
+        frage = getattr(self.host, "whisper_schnell", None)
+        if not callable(frage):
+            return False
+        try:
+            return bool(frage())
+        except Exception:  # noqa: BLE001
+            return False
+
     def _on_error(self, text) -> None:
         self.error = text
         self.stop_event.set()
@@ -975,7 +985,9 @@ class LiveLoop:
 
     def _on_utterance(self, utt: Utterance) -> None:
         text = utt.text
-        slow = text is None or bool(self.genau and utt.pcm)
+        # Die Vosk-Mitschrift ist die schnelle Vorab-Fassung. Den Endtext liefert Whisper, wenn es
+        # eingeschaltet ist (live_genau) ODER ohnehin schnell genug ist (GPU + Modell geladen).
+        slow = text is None or bool((self.genau or self._whisper_schnell()) and utt.pcm)
         self.recognizing = slow  # erst setzen, dann hearing loeschen: nie "still" waehrend des Erkennens
         self.hearing = False
         if self.stop_event.is_set():
@@ -984,7 +996,9 @@ class LiveLoop:
         if slow:
             self._state("recognizing")
             try:
-                text = tidy(self.host.transcribe(utt.pcm) or "") or (text or "")
+                genau = getattr(self.host, "transcribe_genau", None)
+                erkenne = genau if callable(genau) else self.host.transcribe
+                text = tidy(erkenne(utt.pcm) or "") or (text or "")
             except Exception as exc:  # noqa: BLE001
                 self.host.event({"type": "jarvis", "state": "listening", "error": str(exc)})
                 text = text or ""

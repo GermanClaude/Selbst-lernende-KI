@@ -4,6 +4,23 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.170.0 – 2026-12-11
+
+- **Nova versteht dich viel besser:** Für Sprachnachrichten, Mitschnitte und den Sprachmodus gibt es die neue Qualitätsstufe „beste“ (Whisper large-v3-turbo).
+  - Bei deutschen Hörbuch-Aufnahmen machte sie im Test rund dreimal weniger Fehler als die bisherige Google-Erkennung (etwa 5 % statt 17 %). Bei typischen Befehlen an Nova war es ein Drittel weniger.
+  - Den Namen „Nova“ und deinen Spitznamen kennt sie vorab. Aus „Hey Nova“ wird nicht mehr „Hannover“.
+- **Blitzschnell mit Grafikkarte:** Hast du eine NVIDIA-Grafikkarte, rechnet die Erkennung darauf, etwa 30-mal schneller als Echtzeit. Zehn Sekunden Sprache sind in rund einer Drittelsekunde erkannt.
+  - Die nötige NVIDIA-Bibliothek (553 MB) lädst du einmalig mit „/sprache gpu laden“.
+  - Ohne Grafikkarte läuft alles wie bisher auf dem Prozessor.
+  - Im Sprachmodus siehst du weiterhin sofort den schnellen Vortext, der genaue Text folgt direkt danach.
+- **Novas eigene Stimme:** Wähle „Nova (eigene Stimme)“ unter Stimme oder sag „/stimme nova“. Zur Wahl stehen Kerstin (weiblich) und Thorsten (männlich).
+  - Sie klingt natürlich, läuft komplett offline, ohne Konto und gratis.
+  - Sie gilt überall, wo Nova spricht: Vorlesen, Sprachmodus und Anrufe.
+  - Beim ersten Einschalten wird die Stimme einmalig geladen (~63 MB, mit Fortschrittsanzeige). Danach ist sie sofort da.
+  - Nova rechnet sie mit einer eigenen Sprach-Engine, ganz ohne Zusatzprogramm. Ein Satz ist in Bruchteilen einer Sekunde fertig.
+- **Anrufe mit Novas Stimme:** Ist Novas eigene Stimme eingestellt, spricht Nova auch am Telefon (Vonage) mit ihr statt mit der Ansagestimme. Das klappt, wenn der Anruf über deinen PC läuft.
+- **Etwas flotter:** Die App prüft die Stimmen nicht mehr bei jeder Kleinigkeit neu.
+
 ## 1.169.0 – 2026-12-11
 
 - **Schneller bei Recherchen:** Will Nova für eine Antwort mehrere Dinge auf einmal nachschlagen – zum Beispiel drei Webseiten lesen, mehrere Dateien öffnen oder das Wetter und eine Suche zugleich –, erledigt sie das jetzt gleichzeitig statt nacheinander. Bei drei Seiten wartest du damit ungefähr so lange wie bisher für eine. Das gilt nur fürs reine Nachschlagen und Lesen: Alles, was am PC etwas verändert oder bei dem Nova dich fragt, macht sie weiterhin Schritt für Schritt. Im Rechte-Modus „streng“ bleibt alles wie gewohnt nacheinander.
