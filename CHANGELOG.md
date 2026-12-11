@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.169.0 – 2026-12-11
+
+- **Schneller bei Recherchen:** Will Nova für eine Antwort mehrere Dinge auf einmal nachschlagen – zum Beispiel drei Webseiten lesen, mehrere Dateien öffnen oder das Wetter und eine Suche zugleich –, erledigt sie das jetzt gleichzeitig statt nacheinander. Bei drei Seiten wartest du damit ungefähr so lange wie bisher für eine. Das gilt nur fürs reine Nachschlagen und Lesen: Alles, was am PC etwas verändert oder bei dem Nova dich fragt, macht sie weiterhin Schritt für Schritt. Im Rechte-Modus „streng“ bleibt alles wie gewohnt nacheinander.
+
 ## 1.168.0 – 2026-12-11
 
 - **Andere Apps dürfen mehr – wenn du es erlaubst:** Unter „Geteilte Werkzeuge“ erstellst du jetzt selbst Zugänge für andere Programme auf deinem PC. Neben „Fragen“ und „KI-Werkstatt“ gibt es zwei weitergehende Rechte: „Arbeitsordner“ (die App darf Nova Aufträge mit Dateien im Arbeitsordner geben – ohne Internet und ohne Befehle) und „PC steuern“ (Aufträge mit Novas Werkzeugen). Vor so einem Recht warnt Nova dich deutlich. Auch dann gilt: Alles, was am PC etwas verändert, musst du einzeln erlauben – bist du nicht da, wird es gesperrt. Einen laufenden Auftrag kannst du jederzeit stoppen, jeden Zugang widerrufen. Nova selbst kann solche Rechte nie vergeben.

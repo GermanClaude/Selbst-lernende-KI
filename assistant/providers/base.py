@@ -74,6 +74,24 @@ BILD_ABGELEHNT = ("Das Modell hat die Nachricht mit Bild abgelehnt (siehe Fehler
                   "Bitte nochmal senden - wenn es wieder nicht klappt, mit einem anderen Bild.")
 
 
+# Reine Lese-Werkzeuge ohne Rueckfrage, ohne Bildschirm/Fenster/Maus: Fordert die KI in EINER Antwort mehrere
+# davon an (z.B. drei Webseiten oder fuenf Dateien), laufen sie gleichzeitig - die Wartezeiten addieren sich
+# nicht mehr. Alles andere (Schreiben, PC steuern, Rueckfragen, Bildschirm) bleibt strikt nacheinander.
+PARALLEL_WERKZEUGE = frozenset({
+    "web_suche", "web_abrufen", "onion_suche", "datei_lesen", "ordner_auflisten", "wetter", "rechner",
+    "einheiten_umrechnen", "datum_rechnen", "system_info", "pc_auslastung", "shodan_suche", "shodan_host",
+    "preisvergleich", "scam_pruefen",
+})
+MAX_PARALLEL = 6
+
+
+def werkzeug_ankuendigen(on_text: Callable[[str], None] | None, name: str, args: Any) -> None:
+    """Die Zeile '... nutze Werkzeug: name - detail', an der die Oberflaeche den Werkzeug-Chip erkennt."""
+    if on_text:
+        det = werkzeug_detail(name, args)
+        on_text(f"\n  \u2026 nutze Werkzeug: {name}{(' \u00b7 ' + det) if det else ''}\n")
+
+
 def werkzeug_detail(name: str, args: Any) -> str:
     """Kurze, sichere Ein-Zeilen-Angabe zu einem Werkzeugaufruf (Pfad/Befehl/Suche) fuer die Anzeige.
     Nie der ganze Dateiinhalt - nur ein knapper Hinweis, damit man im Chat aufklappen und sehen kann,
@@ -523,6 +541,37 @@ class LLMProvider(ABC):
         if bilder:
             return ToolOutput(text, bilder), is_error
         return text, is_error
+
+    def _werkzeuge_vorab(self, aufrufe: list[tuple[str | None, Any]],
+                         on_text: Callable[[str], None] | None = None) -> dict[int, tuple[Any, bool]]:
+        """Mehrere reine Lese-Werkzeuge aus EINER Antwort gleichzeitig ausfuehren (PARALLEL_WERKZEUGE).
+
+        aufrufe = [(name, eingabe)] in der Reihenfolge der Antwort; (None, None) = nicht ausfuehren (z.B.
+        abgeschnitten). Ergebnis: {index: (ausgabe, ist_fehler)} - leer heisst "wie bisher nacheinander"
+        (weniger als zwei Aufrufe, ein Werkzeug mit Wirkung dabei, oder Rechte-Modus 'streng', der vor jedem
+        Schritt fragt). Ein Stopp (Abgebrochen) wird nach dem Warten auf alle Aufrufe weitergereicht."""
+        gueltig = [(i, n, e) for i, (n, e) in enumerate(aufrufe) if n is not None]
+        if len(gueltig) < 2 or not all(n in PARALLEL_WERKZEUGE for _i, n, _e in gueltig):
+            return {}
+        if getattr(getattr(self.tool_ctx, "permissions", None), "modus", "") == "streng":
+            return {}
+        self._check_cancel()
+        for _i, n, e in gueltig:
+            werkzeug_ankuendigen(on_text, n, e)
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL, len(gueltig)), thread_name_prefix="werkzeug") as pool:
+            zukunft = {i: pool.submit(self._exec_tool, n, e) for i, n, e in gueltig}
+        ergebnisse: dict[int, tuple[Any, bool]] = {}
+        fehler: BaseException | None = None
+        for i, f in zukunft.items():
+            try:
+                ergebnisse[i] = f.result()
+            except BaseException as exc:  # noqa: BLE001 - z.B. Abgebrochen (Stopp): unten weiterreichen
+                fehler = fehler or exc
+        if fehler is not None:
+            raise fehler
+        return ergebnisse
 
     def settings_changed(self) -> None:
         """Modell oder Denk-Tiefe wurde umgestellt (gilt ab der naechsten Anfrage)."""

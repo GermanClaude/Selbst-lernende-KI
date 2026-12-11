@@ -26,7 +26,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
-    werkzeug_detail,
+    werkzeug_ankuendigen,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -34,6 +34,7 @@ from .base import (
 )
 
 logger = get_logger()
+_KAPUTT = object()   # Werkzeug-Argumente nicht lesbar (meist bei max_tokens abgeschnitten)
 
 _INSTALL_HINT = (
     "Fuer DeepSeek fehlt die Bibliothek 'openai'. Installiere sie mit:\n"
@@ -154,19 +155,28 @@ class DeepSeekProvider(LLMProvider):
                 break
 
             tool_images: list[tuple[str, list]] = []
+            # Argumente vorab lesen; mehrere reine Lese-Werkzeuge laufen dann gleichzeitig (sonst nacheinander).
+            argumente: list[Any] = []
             for tc in tool_calls:
                 try:
-                    parsed = json.loads(tc["arguments"]) if tc["arguments"] else {}
+                    argumente.append(json.loads(tc["arguments"]) if tc["arguments"] else {})
                 except json.JSONDecodeError:
+                    argumente.append(_KAPUTT)
+            vorab = self._werkzeuge_vorab(
+                [(None, None) if a is _KAPUTT else (tc["name"], a) for tc, a in zip(tool_calls, argumente)], on_text)
+            for idx, tc in enumerate(tool_calls):
+                parsed = argumente[idx]
+                if parsed is _KAPUTT:
                     # Fast immer: Antwort bei max_tokens abgeschnitten. Nicht mit
                     # leeren Argumenten ausfuehren, sondern der KI erklaeren, was los ist.
                     output = TRUNCATED_TOOL_ERROR
                 else:
                     # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
-                    if on_text:
-                        _det = werkzeug_detail(tc["name"], parsed)
-                        on_text(f"\n  … nutze Werkzeug: {tc['name']}{(' · ' + _det) if _det else ''}\n")
-                    output, _is_error = self._exec_tool(tc["name"], parsed)
+                    if idx in vorab:
+                        output, _is_error = vorab[idx]
+                    else:
+                        werkzeug_ankuendigen(on_text, tc["name"], parsed)
+                        output, _is_error = self._exec_tool(tc["name"], parsed)
                     # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
                     hinweis = self._sackgasse_pruefen(tc["name"], parsed, output)
                     if hinweis and isinstance(output, str):

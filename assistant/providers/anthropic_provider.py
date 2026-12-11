@@ -19,7 +19,7 @@ from .base import (
     Wortmeldung,
     StreamFn,
     aufteilen,
-    werkzeug_detail,
+    werkzeug_ankuendigen,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -182,15 +182,20 @@ class AnthropicProvider(LLMProvider):
             # Bei max_tokens ist der letzte Werkzeugaufruf abgeschnitten -> nicht ausfuehren.
             truncated = stop_reason == "max_tokens"
             tool_results = []
+            # Mehrere reine Lese-Werkzeuge in dieser Antwort? Dann gleichzeitig (sonst leer -> nacheinander).
+            vorab = self._werkzeuge_vorab(
+                [(None, None) if (truncated and i == len(tool_uses) - 1) else (b.name, b.input)
+                 for i, b in enumerate(tool_uses)], on_text)
             for i, block in enumerate(tool_uses):
                 if truncated and i == len(tool_uses) - 1:
                     output, is_error = TRUNCATED_TOOL_ERROR, True
                 else:
                     # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
-                    if on_text:
-                        _det = werkzeug_detail(block.name, block.input)
-                        on_text(f"\n  … nutze Werkzeug: {block.name}{(' · ' + _det) if _det else ''}\n")
-                    output, is_error = self._exec_tool(block.name, block.input)
+                    if i in vorab:
+                        output, is_error = vorab[i]
+                    else:
+                        werkzeug_ankuendigen(on_text, block.name, block.input)
+                        output, is_error = self._exec_tool(block.name, block.input)
                     # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
                     hinweis = self._sackgasse_pruefen(block.name, block.input, output)
                     if hinweis:
