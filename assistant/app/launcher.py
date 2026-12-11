@@ -180,7 +180,7 @@ def create_desktop_shortcut(root: Path, name: str) -> str:
         "Write-Output (Join-Path $d '" + safe_name + ".lnk')"
     )
     proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                          capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                          capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL)
     if proc.returncode != 0:
         raise OSError((proc.stderr or proc.stdout).strip() or "Verknuepfung konnte nicht angelegt werden")
     return proc.stdout.strip()

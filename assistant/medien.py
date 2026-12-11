@@ -206,7 +206,7 @@ def installiere(pip_runner=None) -> tuple[bool, str]:
     pip_runner(list_of_args) ist fuer Tests injizierbar; Standard ruft wirklich pip auf."""
     def standard(args):
         return subprocess.run([sys.executable, "-m", "pip", "install", *args],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, errors="replace")
     runner = pip_runner or standard
     r = runner(["imageio-ffmpeg", "yt-dlp"])
     ok = getattr(r, "returncode", 1) == 0
@@ -221,7 +221,7 @@ def installiere(pip_runner=None) -> tuple[bool, str]:
 def _lauf(args: list[str], was: str) -> None:
     """ffmpeg/Hilfsprogramm aufrufen und bei Fehler verstaendlich melden."""
     try:
-        r = subprocess.run(args, capture_output=True, text=True)
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     except FileNotFoundError:
         raise MedienFehler("Ich finde ffmpeg nicht. " + INSTALL_HINWEIS)
     if r.returncode != 0:

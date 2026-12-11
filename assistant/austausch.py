@@ -398,7 +398,7 @@ def repair_shortcuts(exe: Path, root: Path) -> int:
         "Write-Output $n"
     )
     proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                          capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL, env=env,
+                          capture_output=True, text=True, errors="replace", timeout=90, stdin=subprocess.DEVNULL, env=env,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         return int((proc.stdout or "0").strip().splitlines()[-1])

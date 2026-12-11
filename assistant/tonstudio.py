@@ -926,7 +926,7 @@ def daten_ordner(exe: Path | None) -> Path | None:
 
 def installiere(run=None) -> tuple[bool, str]:
     """LMMS per winget installieren. `run(args)->CompletedProcess` injizierbar. -> (ok, Text)."""
-    runner = run or (lambda args: subprocess.run(args, capture_output=True, text=True, timeout=900))
+    runner = run or (lambda args: subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=900))
     if run is None and sys.platform == "win32" and not shutil.which("winget"):
         return False, f"Zum Installieren brauche ich 'winget'. LMMS gibt es sonst hier: {DOWNLOAD_URL}"
     try:
@@ -942,7 +942,7 @@ def installiere(run=None) -> tuple[bool, str]:
 
 def _lmms(exe: Path, args: list, run=None, timeout: int = 600):
     runner = run or (lambda a: subprocess.run(
-        a, capture_output=True, text=True, timeout=timeout,
+        a, capture_output=True, text=True, errors="replace", timeout=timeout,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
     try:
         return runner([str(exe)] + [str(x) for x in args])

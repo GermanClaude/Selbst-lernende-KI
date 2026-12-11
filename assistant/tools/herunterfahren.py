@@ -43,7 +43,7 @@ def _shutdown(args: list[str]) -> tuple[bool, str]:
     if not os.path.exists(exe):
         exe = "shutdown"
     try:
-        fertig = subprocess.run([exe, *args], capture_output=True, text=True,
+        fertig = subprocess.run([exe, *args], capture_output=True, text=True, errors="replace",
                                 creationflags=_NO_WINDOW, timeout=20)
     except (OSError, subprocess.SubprocessError) as exc:
         return False, f"Der Herunterfahr-Befehl ging nicht ({exc})."

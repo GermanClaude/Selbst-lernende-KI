@@ -98,7 +98,7 @@ def installiere(name: str = "Shotcut", run=None) -> tuple[bool, str]:
     wid = WINGET_IDS[wahl]
 
     def standard(args):
-        return subprocess.run(args, capture_output=True, text=True)
+        return subprocess.run(args, capture_output=True, text=True, errors="replace")
 
     runner = run or standard
     if run is None and sys.platform == "win32" and not shutil.which("winget"):

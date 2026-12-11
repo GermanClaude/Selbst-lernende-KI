@@ -552,7 +552,7 @@ def _processes_posix(markers: list[str]) -> list[Autostart]:
 def _crontab(markers: list[str]) -> list[Autostart]:
     if not shutil.which("crontab"):
         return []
-    proc = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=15)
+    proc = subprocess.run(["crontab", "-l"], capture_output=True, text=True, errors="replace", timeout=15)
     return [Autostart("cron", line.strip()[:60], line.strip(), {"line": line})
             for line in proc.stdout.splitlines() if line.strip() and not line.startswith("#")
             and _matches(line, markers)]
@@ -603,10 +603,10 @@ def entferne(entry: Autostart, root: Path) -> str:
             os.kill(pid, signal.SIGTERM)
         return f"Prozess {pid} beendet."
     if entry.kind == "cron":
-        current = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=15).stdout
+        current = subprocess.run(["crontab", "-l"], capture_output=True, text=True, errors="replace", timeout=15).stdout
         remaining = "".join(line for line in current.splitlines(keepends=True) if line != entry.ref["line"]
                             and line.rstrip("\n") != entry.ref["line"].rstrip("\n"))
-        subprocess.run(["crontab", "-"], input=remaining, text=True, timeout=15, check=True)
+        subprocess.run(["crontab", "-"], input=remaining, text=True, errors="replace", timeout=15, check=True)
         return "Zeitplan-Eintrag entfernt."
     raise ValueError(f"Unbekannte Art: {entry.kind}")
 

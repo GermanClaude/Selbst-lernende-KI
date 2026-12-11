@@ -67,7 +67,7 @@ def signatur(pfad: Path, timeout: float = 8.0) -> str:
         roh = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              f"(Get-AuthenticodeSignature -LiteralPath '{p}').Status"],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, text=True, errors="replace", timeout=timeout,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         ).stdout.strip().lower()
     except (OSError, subprocess.SubprocessError):

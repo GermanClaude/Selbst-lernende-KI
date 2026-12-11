@@ -17,7 +17,7 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # unter Windows kein K
 def _run(cmd: list[str], timeout: float = 8.0) -> str:
     """Ein Hilfsprogramm aufrufen und die Ausgabe holen; bei jedem Problem leer."""
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+        out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout,
                              creationflags=_NO_WINDOW)
         return out.stdout or ""
     except Exception:  # noqa: BLE001 - Programm fehlt / Timeout / kein Windows

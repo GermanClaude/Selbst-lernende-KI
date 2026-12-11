@@ -484,7 +484,7 @@ class ZusammenarbeitMixin:
             summe = {}
             if sys.platform.startswith("win"):
                 import subprocess
-                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace",
                                      timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
                 for zeile in out.splitlines():
                     teile = zeile.strip().strip('"').split('","')
@@ -506,7 +506,7 @@ class ZusammenarbeitMixin:
         try:
             import subprocess
             if sys.platform.startswith("win"):
-                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace",
                                      timeout=8).stdout
                 namen = set()
                 for zeile in out.splitlines():

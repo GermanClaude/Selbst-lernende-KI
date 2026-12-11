@@ -113,7 +113,7 @@ def installiere(name: str = "OpenSCAD", run=None) -> tuple[bool, str]:
     wid = WINGET_IDS[wahl]
 
     def standard(args):
-        return subprocess.run(args, capture_output=True, text=True)
+        return subprocess.run(args, capture_output=True, text=True, errors="replace")
 
     runner = run or standard
     if run is None and sys.platform == "win32" and not shutil.which("winget"):
@@ -188,7 +188,7 @@ def scad_resize_import(modellpfad: str, breite: float = 0, tiefe: float = 0, hoe
 
 def _lauf(args: list[str]) -> None:
     try:
-        r = subprocess.run(args, capture_output=True, text=True)
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     except FileNotFoundError:
         raise Drucken3dFehler("Ich finde OpenSCAD nicht. " + INSTALL_HINWEIS)
     if r.returncode != 0:
@@ -366,7 +366,7 @@ def slicen(stl: str, ziel_gcode: str, schichthoehe=0.2, fuellung=20, stuetzen=""
     args = slice_befehl(exe, str(quelle), str(ziel_gcode), schichthoehe, fuellung, stuetzen, profil)
 
     def standard(a):
-        return subprocess.run(a, capture_output=True, text=True, timeout=SLICE_ZEITLIMIT)
+        return subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=SLICE_ZEITLIMIT)
 
     try:
         r = (lauf or standard)(args)
