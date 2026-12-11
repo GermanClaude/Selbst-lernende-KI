@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.167.1 – 2026-12-11
+
+- **Kein Anhalten nach 240 Schritten mehr:** Bei manchen älteren Installationen stand in den Einstellungen noch die frühere Grenze von 60 Werkzeug-Schritten pro Nachricht. Dann hörte Nova nach 4 × 60 Schritten auf und wartete auf „weiter“ – auch im AFK-Modus, wo niemand da ist, der das schreibt. Diese alte Grenze wird jetzt ignoriert: Nova arbeitet, bis die Aufgabe fertig ist. Bremse bleibt nur die Erkennung, wenn sie sich im Kreis dreht – und dein Stopp-Knopf.
+
 ## 1.167.0 – 2026-12-11
 
 - **Hell und Dunkel bei jeder Design-Vorlage:** Der Hell/Dunkel-Knopf oben wirkt jetzt bei allen Vorlagen – auch bei Pastell, Papier oder Sonne kannst du auf Dunkel stellen, und dunkle Vorlagen wie Hacker oder Dracula gibt es auch hell. Nova baut dafür eine passende Fassung in denselben Farbtönen, mit gut lesbarer Schrift. „Automatisch“ zeigt die Vorlage so, wie sie gedacht ist.

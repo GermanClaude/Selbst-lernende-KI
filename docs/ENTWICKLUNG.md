@@ -16,6 +16,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.67.1 (1.167.1, 11.12.2026) – alte Schritt-Grenze aus settings.toml ignoriert:** Owner sah im AFK-Modus "Limit von 60 Werkzeug-Schritten ... schreib weiter" nach 240 Schritten. Ursache: die Live-`config/settings.toml` (Desktop-exe) enthielt noch `max_werkzeug_runden = 60`, `automatisch_weiter = 3`, `agent_runden = 40` aus alten Versionen; Standard im Code ist seit 1.96.0 zwar 0 (= unbegrenzt), aber `_merge` uebernahm den Altwert, und im Einstellungen-SCHEMA gibt es den Schluessel nicht mehr (nicht zuruecksetzbar). Fix: `load_config` setzt `conversation.max_werkzeug_runden` und `agent_runden` immer auf 0 (die Datei selbst bleibt unangetastet). Programmatische Grenzen (`max_tool_rounds=` von Aufrufern, AFK `max_werkzeug_schritte`, team.py) bleiben. Test: `tests/test_werkzeug_altlimit.py` (245 Schritte mit Alt-Datei ohne "weiter").
 - **2.67 (1.167.0, 11.12.2026) – offene Punkte abgearbeitet:**
   - **Hell/Dunkel für jede Design-Vorlage:** `aussehen.thema_paletten(name)` -> {hell, dunkel}: die Originalfassung
     bleibt, die andere wird erzeugt (`_umfaerben`: Farbton/Sättigung vom Vorlagen-Hintergrund, Ziel-Helligkeit je

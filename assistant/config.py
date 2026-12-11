@@ -1195,6 +1195,13 @@ def load_config(project_root: Path | None = None) -> Config:
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,
     )
+    # Werkzeuge sind unbegrenzt (Owner-Wunsch 03.12.2026: keine Zahlengrenze mehr). Aeltere settings.toml
+    # enthalten aber noch die frueheren Grenzen (z.B. max_werkzeug_runden = 60, agent_runden = 40) - die
+    # Einstellung gibt es in der Oberflaeche nicht mehr, man kann sie dort also auch nicht zuruecksetzen.
+    # Folge war: nach 4 x 60 Schritten hielt Nova an und wartete auf "weiter" - auch im AFK-Modus, wo
+    # niemand "weiter" schreibt. Darum hier immer unbegrenzt; einzige Bremse bleibt die Sackgassen-Erkennung.
+    cfg.conversation.max_werkzeug_runden = 0
+    cfg.conversation.agent_runden = 0
     # Kraftstufe auf einen gueltigen Wert bringen (Werkzeuge sind unbegrenzt - kein Budget mehr).
     from . import kraftstufe as _kstufe
     cfg.conversation.kraftstufe = _kstufe.normalisiere_stufe(cfg.conversation.kraftstufe)
