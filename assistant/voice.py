@@ -762,6 +762,17 @@ def kokoro_dateien_da() -> bool:
     return _KOKORO_MODELL.exists() and _KOKORO_STIMMEN_DAT.exists()
 
 
+def in_auswahl_zeigen(stimme_id: str, aktiv: str = "") -> bool:
+    """Soll die Stimme in der Auswahl der App stehen? Piper (alt, in Novas Prozess) und Kokoro lassen sich in
+    der fertigen exe nicht nachinstallieren (kein pip) - dort waeren sie nur eine Sackgasse; Novas eigene
+    Stimme ersetzt sie. Sichtbar bleiben sie, wenn das Paket da ist (Entwickler/Quelltext) oder die Stimme
+    gerade gewaehlt ist."""
+    if stimme_id == aktiv or stimme_id not in ("piper", "kokoro"):
+        return True
+    paket = "piper" if stimme_id == "piper" else "kokoro_onnx"
+    return _importable(paket) or not getattr(sys, "frozen", False)
+
+
 def kokoro_verfuegbar() -> bool:
     """True, wenn Kokoro genutzt werden kann (Paket installiert UND Modelldateien da)."""
     return _importable("kokoro_onnx") and kokoro_dateien_da()
@@ -803,7 +814,7 @@ def install_kokoro(run=None, fetch=None, fortschritt=None) -> tuple[bool, str]:
     import subprocess
     import urllib.request
 
-    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True))
+    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, errors="replace"))
     if not _importable("kokoro_onnx"):
         if getattr(sys, "frozen", False):
             # In der fertigen .exe wuerde [sys.executable, -m, pip, ...] NICHT pip starten, sondern die
@@ -924,7 +935,7 @@ def install_piper(run=None, fetch=None, fortschritt=None, voice: str = "") -> tu
     import subprocess
     import urllib.request
 
-    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True))
+    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, errors="replace"))
     if not _importable("piper"):
         if getattr(sys, "frozen", False):
             # Siehe install_kokoro: in der .exe startet [sys.executable, -m, pip, ...] nur die App neu.
@@ -970,11 +981,10 @@ def install_piper(run=None, fetch=None, fortschritt=None, voice: str = "") -> tu
 
 STIMMEN = [
     {"id": "nova", "provider": "nova", "name": "Nova (eigene Stimme, lokal)", "kostenlos": True,
-     "info": "Novas eigene Stimme - natuerlich klingend, komplett offline, ohne Konto, gratis. Gilt fuer "
-             "Vorlesen, Sprachmodus und Anrufe. Novas eigene Sprach-Engine, ohne Zusatzprogramm; einmaliger "
-             "Download der Stimme (~63 MB), danach sofort bereit. Stimmen Kerstin/Thorsten aus frei gespendeten "
-             "Aufnahmen (CC0; Kerstin-Grundmodell: Hi-Fi TTS, Cori Samuel, CC BY 4.0) - kein Nachbau einer "
-             "Person ohne Zustimmung."},
+     # Sichtbarer Text der App: Umlaute als \u-Escapes (Python-Quelltext bleibt ASCII). Lizenzen/Namensnennung
+     # der Stimmen stehen in DRITTLIZENZEN.md und in LIZENZEN.txt neben dem Stimm-Modell.
+     "info": "Novas eigene Stimme \u2013 nat\u00fcrlich, offline, gratis, f\u00fcr Vorlesen, Sprachmodus und "
+             "Anrufe. Einmal ~63 MB laden, danach sofort bereit."},
     {"id": "frei", "provider": "lokal", "name": "Frei (Computerstimme)", "kostenlos": True,
      "info": "die eingebaute Stimme deines PCs - gratis, offline, ohne Konto"},
     {"id": "lokal", "provider": "lokal", "name": "Lokale Stimme (offline, automatisch beste)", "kostenlos": True,

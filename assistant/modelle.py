@@ -383,37 +383,19 @@ def denktiefe_name(provider: str, wert: str) -> str:
 
 def aktuelle_denktiefe(config, provider: str | None = None) -> str:
     provider = provider or config.active_provider
-    if provider == "ollama":
-        return config.ollama.denken
-    if provider == "gemini":
-        return config.gemini.denken
-    if provider == "openai":
-        return config.openai.denken
-    if provider == "abliteration":
-        return config.abliteration.denken
-    if provider == "venice":
-        return config.venice.denken
-    if provider == "nanogpt":
-        return config.nanogpt.denken
-    return config.deepseek.denken if provider == "deepseek" else config.claude.effort
+    section, level_key = _section(config, provider)
+    return getattr(section, level_key)
 
 
 def _section(config, provider: str):
-    """(Einstellungs-Abschnitt, Name der Denk-Tiefe darin) eines Gehirns."""
-    if provider == "deepseek":
-        return config.deepseek, "denken"
-    if provider == "ollama":
-        return config.ollama, "denken"
-    if provider == "gemini":
-        return config.gemini, "denken"
-    if provider == "openai":
-        return config.openai, "denken"
-    if provider == "abliteration":
-        return config.abliteration, "denken"
-    if provider == "venice":
-        return config.venice, "denken"
-    if provider == "nanogpt":
-        return config.nanogpt, "denken"
+    """(Einstellungs-Abschnitt, Name der Denk-Tiefe darin) eines Gehirns. Jedes Gehirn ausser Claude hat
+    seinen eigenen Abschnitt mit 'model' und 'denken' (config.<gehirn>) - auch OpenRouter, Groq, Mammouth,
+    Grok, NVIDIA, IONOS und Strata. Frueher fielen diese auf [claude] zurueck: die Anzeige zeigte dann
+    'claude-opus-5-5' und eine Modell-Wahl fuer Groq ueberschrieb im laufenden Programm Claudes Modell."""
+    if provider != "claude":
+        section = getattr(config, provider, None)
+        if section is not None and hasattr(section, "model") and hasattr(section, "denken"):
+            return section, "denken"
     return config.claude, "effort"
 
 

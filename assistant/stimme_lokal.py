@@ -243,7 +243,7 @@ def installiere(run=None, fortschritt=None, snapshot=None) -> tuple[bool, str]:
             return False, ("Die beste lokale Stimme (Chatterbox) laesst sich in der fertigen KI.exe nicht "
                            "nachinstallieren. Nova nutzt so lange die leichte lokale Stimme (Piper) oder die "
                            "freie Computerstimme - beide laufen ohne Zusatz-Download.")
-        run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True))
+        run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, errors="replace"))
         res = run([sys.executable, "-m", "pip", "install", *_PAKETE])
         if getattr(res, "returncode", 1) != 0:
             return False, "Konnte 'chatterbox-tts' nicht installieren: " + (getattr(res, "stderr", "") or "")[-400:]

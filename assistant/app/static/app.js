@@ -1500,6 +1500,22 @@
   // Zeitkapsel: faellige Nachrichten ans spaetere Ich einmal pro Sitzung sanft als Karte zeigen.
   let kapselnGezeigt = false;
   let autostartGezeigt = false;
+  let ersteAntwortDa = false;   // in dieser Sitzung hat Nova schon einmal fertig geantwortet
+  /** Erststart-Fragen der Reihe nach, nie mehrere Fenster auf einmal und nie ueber der Einrichtung:
+      erst den Schluessel einrichten lassen, dann "Darf Nova etwas senden?", Alter und Autostart erst nach
+      der ersten fertigen Antwort (vorher stapelten sich beim Erststart vier Fenster uebereinander). */
+  function ersteFragen(s) {
+    if (!s || ended) return;
+    const einrichtungZuerst = s.api_key_missing === true || !byId('smodal').hidden;
+    if (einrichtungZuerst) return;
+    if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
+    else if (s.telemetrie_fragen) return;          // Einwilligungs-Fenster ist noch offen
+    else if (!ersteAntwortDa) return;
+    else if (s.alter_fragen && !alterGezeigt) { alterGezeigt = true; openAlter(); }
+    else if (s.autostart_fragen && !autostartGezeigt && !s.alter_fragen) {
+      autostartGezeigt = true; fragAutostart();
+    }
+  }
   // Erststart-Frage: Soll die KI automatisch mit Windows starten? Einmal, beim ersten Oeffnen.
   async function fragAutostart() {
     const ja = await confirmDialog({
@@ -6336,13 +6352,7 @@
     deck.ausState(s);
     { const pb = byId('sb-premium');
       if (pb) pb.hidden = !s.premium_shop || !!(s.premium && s.premium.stufe); }
-    if (s.telemetrie_fragen && !telGezeigt) { telGezeigt = true; openTel(); }
-    // Alters-Abfrage erst, wenn die Einwilligungs-Abfrage nicht (mehr) ansteht - nie zwei Pop-ups auf einmal.
-    else if (s.alter_fragen && !alterGezeigt && !s.telemetrie_fragen) { alterGezeigt = true; openAlter(); }
-    // Autostart-Frage ganz zum Schluss (einmal), wenn kein anderes Pop-up ansteht.
-    else if (s.autostart_fragen && !autostartGezeigt && !s.telemetrie_fragen && !s.alter_fragen) {
-      autostartGezeigt = true; fragAutostart();
-    }
+    ersteFragen(s);
     // Faellige Zeitkapseln als sanfte Karte, sobald der Verlauf geladen ist (einmal pro Sitzung).
     if (historyReady && !kapselnGezeigt && s.zeitkapseln_faellig && s.zeitkapseln_faellig.length) {
       kapselnGezeigt = true; zeigeFaelligeKapseln(s.zeitkapseln_faellig);
@@ -6821,10 +6831,7 @@
     if (s.update && s.update.new && !updStatus()) {
       add('update', 'download', 'Update verfügbar', 'Version ' + vshow(s.update.new) + ' ist bereit.', 'Jetzt aktualisieren', '/update');
     }
-    if (s.api_key_missing) {
-      add('danger', 'key', 'API-Schlüssel fehlt', 'Ohne Schlüssel kann ich nicht denken. Er ist in einer Minute eingerichtet.',
-        'Jetzt einrichten', () => openSetup(true));
-    }
+    // "Schluessel fehlt" steht schon im Banner ueber dem Eingabefeld und in der Gehirn-Karte - nicht dreifach.
     if (s.started_by) {
       add('warn', 'power', 'Automatisch gestartet', 'Ich wurde automatisch gestartet – ' + s.started_by + '.',
         'Autostart prüfen', '/autostart');
@@ -6927,6 +6934,20 @@
       else value = true;
       pendingToggle[key] = false;
       if (value === null || ended) return;
+    } else if (key === 'auto_confirm' && !state.auto_confirm) {
+      // Einschalten = keine Rueckfragen mehr: erst bestaetigen (ein Fehlklick in der Seitenleiste soll den
+      // Schutz nicht still abschalten). Ausschalten geht sofort.
+      pendingToggle[key] = true;
+      const n = kiName();
+      const ok = await confirmDialog({
+        cls: 'risk-wheels', icon: 'zap', title: 'Ohne Rückfragen arbeiten?',
+        body: n + ' fragt dann vor Änderungen nicht mehr nach (Dateien ändern, Programme starten, '
+            + 'Nachrichten schicken …). Ausschalten geht jederzeit mit demselben Schalter.',
+        ok: 'Ja, ohne Rückfragen', cancel: 'Abbrechen', kind: 'erlauben-on',
+      });
+      pendingToggle[key] = false;
+      if (!ok || ended) return;
+      value = true;
     } else if (key === 'vollzugriff') {
       // Einschalten erst nach deutlicher Warnung; Ausschalten sofort.
       if (state.vollzugriff) value = false;
@@ -6952,6 +6973,10 @@
     if (r.ok && key === 'stuetzraeder') {
       toast(value ? 'Stützräder sind dran – ich frage vor Änderungen.' : 'Stützräder sind ab – ich darf jetzt alles ohne Rückfrage.',
         value ? 'ok' : 'info', 4200);
+    }
+    if (r.ok && key === 'auto_confirm') {
+      toast(value ? 'Rückfragen sind aus – ich frage vor Änderungen nicht mehr nach.'
+        : 'Rückfragen sind wieder an.', value ? 'info' : 'ok', 4200);
     }
     if (r.ok && key === 'vollzugriff') {
       toast(value ? 'Vollzugriff ist an – ich darf jetzt wirklich alles ohne Rückfrage.'
@@ -13555,6 +13580,7 @@
     clearTimeout(su.closeTimer);
     clearKey();
     smodal.hidden = true;
+    setTimeout(() => ersteFragen(state), 400);   // Erststart-Fragen erst nach der Einrichtung
     su.where = '';
     su.result = null;
     updateInert();
@@ -13713,7 +13739,7 @@
     top.append(h('span', 'sp-name', p.name));
     if (p.id === 'deepseek') top.append(h('span', 'sp-badge rec', 'Empfohlen'));
     if (p.needsKey === false) top.append(h('span', 'sp-badge free', 'kostenlos'));
-    if (p.id === d.provider) top.append(h('span', 'sp-badge now', 'aktiv'));
+    if (p.id === d.provider && (p.hasKey || p.needsKey === false)) top.append(h('span', 'sp-badge now', 'aktiv'));
     main.append(top);
     if (p.info) main.append(h('span', 'sp-info', p.info));
     const mName = smShownName(p);
@@ -13797,10 +13823,14 @@
     const focusKey = ae && sec.contains(ae) ? ae.dataset.sm || '' : '';
     const name = suShort(p);
     const active = p.id === su.data.provider;
-    sec.classList.toggle('inactive', !active);
+    // Laeuft das aktive Gehirn ueberhaupt (Schluessel da / keiner noetig)? Beim Erststart ohne Schluessel ist
+    // nichts aktiv - dann kein verwirrendes "ist gerade nicht aktiv" fuer das gewaehlte Gehirn.
+    const aktivP = (su.data.providers || []).find((x) => x.id === su.data.provider);
+    const aktivLaeuft = !!aktivP && (aktivP.hasKey || aktivP.needsKey === false);
+    sec.classList.toggle('inactive', !active && aktivLaeuft);
     sec.dataset.provider = p.id;
-    byId('sm-for').textContent = active ? 'für ' + name + ' · aktiv' : 'für ' + name;
-    byId('sm-inactive').hidden = active;
+    byId('sm-for').textContent = active && aktivLaeuft ? 'für ' + name + ' · aktiv' : 'für ' + name;
+    byId('sm-inactive').hidden = active || !aktivLaeuft;
     byId('sm-inactive-text').textContent = name + ' ist gerade nicht aktiv – die Auswahl gilt, sobald du dieses Gehirn nutzt.';
     byId('sm-saving').hidden = !pick(sm.busy, p.id);
     const cur = smCur(p.id);
@@ -16441,6 +16471,7 @@
         setBusy(false);
         sphere.settle();
         maybeResync();
+        if (!ersteAntwortDa) { ersteAntwortDa = true; setTimeout(() => ersteFragen(state), 1500); }
         break;
       case 'stopped':
         endReply('stopped');

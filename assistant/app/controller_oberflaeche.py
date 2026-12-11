@@ -335,6 +335,8 @@ class OberflaecheMixin:
         nova_status["laedt"] = any("Novas Stimme" in t for t in self.__dict__.get("_downloads_laufend", ()))
         optionen = []
         for e in voicemod.STIMMEN:
+            if not voicemod.in_auswahl_zeigen(e["id"], self.config.voice.stimme or "frei"):
+                continue      # in der exe nicht einrichtbar (Piper alt, Kokoro) - keine Sackgasse anbieten
             hat = True if e.get("kostenlos") else bool(keys.get(e["id"]))
             if e["id"] == "nova":
                 bereit = nova_status["bereit"]

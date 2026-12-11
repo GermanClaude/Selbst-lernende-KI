@@ -644,7 +644,9 @@ button:disabled { cursor: default; }
   padding: calc(10px * var(--density)) 15px;
   background: var(--user-bg); color: var(--user-text);
   border-radius: calc(var(--radius) * 1.5) calc(var(--radius) * 1.5) calc(var(--radius) * 0.5) calc(var(--radius) * 1.5);
-  white-space: pre-wrap; overflow-wrap: anywhere;
+  /* break-word statt anywhere: "anywhere" macht die Mindestbreite zu einem Buchstaben, dann brach schon
+     "Hallo" als "Hall/o" um. break-word bricht nur noch ueberlange Woerter/Links. */
+  white-space: pre-wrap; overflow-wrap: break-word;
   box-shadow: var(--shadow-sm);
 }
 .msg.user.cmd .bubble {

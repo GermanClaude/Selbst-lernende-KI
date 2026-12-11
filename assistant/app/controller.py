@@ -33,7 +33,7 @@ from ..live import staying, wait_until_quiet
 from ..logging_setup import get_logger
 from ..modelle import kurzbeschreibung
 from ..permissions import Risk
-from ..ui.cli import BILD_HINWEIS, CLI, JARVIS_HINT, KEY_HINT, _is_exit_phrase, upload_kante, vorlesetext
+from ..ui.cli import BILD_HINWEIS, CLI, JARVIS_HINT, _is_exit_phrase, upload_kante, vorlesetext
 from ..sehen.dienst import ist_still
 from ..voice import VoiceOutput
 from .controller_auftrag8 import Auftrag8Mixin
@@ -180,6 +180,20 @@ def einrichtung_umschreiben(text: str) -> str:
     if m and m.group(1).lower() in _EINRICHTUNG_NAMEN:
         return "/" + m.group(1).lower() + m.group(2)
     return text
+
+
+# Schluessel-Hinweis im App-Chat: wie KEY_HINT (Terminal), aber ohne Leerzeichen-Ausrichtung und "->" (in der
+# App-Schrift verrutscht das) und mit dem Weg ueber das Einrichten-Fenster zuerst.
+KEY_HINT_APP = (
+    "Mir fehlt noch der Schluessel fuer mein Gehirn. Am einfachsten klickst du auf \"Jetzt einrichten\" - "
+    "oder du fuegst ihn direkt hier ein und drueckst Enter, dann pruefe ich ihn und speichere ihn nur auf "
+    "deinem PC.\n"
+    "- DeepSeek (guenstig): beginnt mit sk- (https://platform.deepseek.com/api_keys)\n"
+    "- Claude (stark): beginnt mit sk-ant- (https://console.anthropic.com/settings/keys)\n"
+    "- Gemini (Google): beginnt mit AQ. oder AIza (https://aistudio.google.com/apikey)\n"
+    "- ChatGPT (OpenAI): beginnt mit sk-proj- (https://platform.openai.com/api-keys)\n"
+    "- Ganz ohne Schluessel und kostenlos: Ollama auf deinem PC (/gehirn ollama)"
+)
 
 
 class _NoticeWriter(io.TextIOBase):
@@ -849,8 +863,24 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
     _BENUTZERNAME_FRAGE = (
         "Kurz zum Start: Wie moechtest du von Nova genannt werden? Schreib mir einfach einen frei "
         "erfundenen Benutzernamen (KEIN Klarname) - 3 bis 24 Zeichen, erlaubt sind Buchstaben, Ziffern "
-        "und . _ - . Daran erkennt dich der Entwickler, ohne deinen echten Namen zu kennen."
+        "und . _ - , zum Beispiel Sternchen42 oder Nachteule_7. Daran erkennt dich der Entwickler, ohne "
+        "deinen echten Namen zu kennen."
     )
+    # Erste Nachrichten, die sicher KEIN Benutzername sind, sondern eine Begruessung/Frage an Nova
+    _KEIN_NAME = {"hallo", "hi", "hey", "moin", "servus", "huhu", "hello", "hola", "gutentag", "guten",
+                  "morgen", "abend", "na", "yo", "jo", "test", "ok", "okay", "danke", "ja", "nein", "hilfe",
+                  "start", "los", "hallochen", "tach", "gruezi", "salut", "ciao"}
+
+    def _sieht_nach_nachricht_aus(self, text: str) -> bool:
+        """Erststart: Ist das eher eine Nachricht an Nova als ein Benutzername? (Leerzeichen, Satzzeichen
+        am Ende oder ein Gruss wie "Hallo") - dann NICHT als Namen speichern, sondern nachfragen."""
+        t = (text or "").strip()
+        if not t:
+            return False
+        if any(c.isspace() for c in t) or t[-1] in "?!.,:;":
+            return True
+        wort = t.lower().replace("\u00e4", "ae").replace("\u00f6", "oe").replace("\u00fc", "ue").strip(".,!?")
+        return wort in self._KEIN_NAME
 
     def _braucht_benutzername(self) -> bool:
         """True, solange beim Erststart noch kein Benutzername gewaehlt ist. In einer Sandbox NIE
@@ -889,8 +919,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return
         self._benutzername_ok = True
         self._benutzername_wartet = False   # erledigt - ab jetzt gehen Nachrichten wieder an die KI
-        self._notice(f'Alles klar - ich merke mir den Benutzernamen "{name}". Jetzt kann es losgehen: '
-                     "schreib mir einfach.", "info")
+        weiter = ("Jetzt kann es losgehen: schreib mir einfach." if self.config.api_key else
+                  'Als Naechstes brauche ich noch den Schluessel fuer mein Gehirn - klick dazu auf '
+                  '"Jetzt einrichten".')
+        self._notice(f'Alles klar - ich merke mir den Benutzernamen "{name}". {weiter}', "info")
         self._state_changed()
         try:
             from .. import telemetrie as T
@@ -1466,7 +1498,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         # gespeichert. Gegengeprueft mit _braucht_benutzername(), falls inzwischen doch schon einer da ist.
         if (getattr(self, "_benutzername_wartet", False) and not text.startswith("/")
                 and self._braucht_benutzername()):
-            if text:
+            if text and self._sieht_nach_nachricht_aus(text):
+                # "Hallo" oder "Wie geht es dir?" ist kein Benutzername - frueher wurde es trotzdem gespeichert
+                self._notice("Das sieht nach einer Nachricht an mich aus. Vorher brauche ich nur kurz deinen "
+                             "Benutzernamen: einen frei erfundenen Spitznamen (kein Klarname), 3 bis 24 Zeichen, "
+                             "zum Beispiel Sternchen42 oder Nachteule_7. Schreib bitte nur den Namen.", "info")
+            elif text:
                 self.run_background(lambda: self._benutzername_aufnehmen(text))
             else:
                 self._notice(self._BENUTZERNAME_FRAGE, "info")
@@ -1822,7 +1859,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     quit_code = self._command(text)
                 elif not self.config.api_key:
                     self._user_message(text, images, client_id)
-                    self._notice(KEY_HINT.replace("\n  ", "\n- "), "warn")
+                    self._notice(KEY_HINT_APP, "warn")
                 else:
                     # Marke "Aufgabe laeuft": bleibt sie liegen (Update-Neustart, Absturz), bietet Nova
                     # beim naechsten Start das Weitermachen an. Nur die Haupt-Spur, nur echte Auftraege.
@@ -5054,7 +5091,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if failed:
             self._notice(failed, "warn")
         if not self.config.api_key:
-            self._notice(KEY_HINT.replace("\n  ", "\n- "), "warn")
+            self._notice(KEY_HINT_APP, "warn")
         elif self.config.provider_auto_switched:
             self._notice(f"Fuer {self.config.provider_auto_switched} ist kein Schluessel da - ich nutze deshalb "
                          f"{self.config.active_provider}. Wechseln: /gehirn")

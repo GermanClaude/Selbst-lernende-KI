@@ -80,6 +80,26 @@ bestimmten Build stecken, hängt vom Build-Rechner ab.
 
 ---
 
+## 2a. Beim ersten Gebrauch geladen (nicht in der `.exe`)
+
+Diese Teile liefert Nova **nicht** mit aus. Nova lädt sie erst, wenn du die Funktion nutzt, und zwar
+vom Original-Ort mit fest hinterlegter Prüfsumme (SHA-256). Abgelegt werden sie in deinem Benutzerordner.
+Ergänzt am 2026-12-12 (Version 2.70).
+
+| Teil | Herkunft | Lizenz |
+|---|---|---|
+| Whisper-Modelle (Transkription) | Hugging Face: `Systran/faster-whisper-*`, `mobiuslabsgmbh/faster-whisper-large-v3-turbo` (beruht auf OpenAI Whisper) | MIT |
+| NVIDIA cuBLAS (nur nach `/sprache gpu laden`) | PyPI `nvidia-cublas-cu12` 12.9.2.10; ausgepackt werden nur `cublas64_12.dll` und `cublasLt64_12.dll` | NVIDIA-Lizenz (CUDA EULA, Weitergabe mit Anwendungen nach Anhang A); Lizenztext liegt daneben als `NVIDIA-LICENSE.txt` |
+| Stimme **Kerstin** (Novas eigene Stimme) | `rhasspy/piper-voices`, `de_DE-kerstin-medium` | Aufnahmen CC0 (OHF-Voice/voice-datasets); trainiert ab dem Grundmodell **Hi-Fi TTS, Sprecherin 92 (Cori Samuel), CC BY 4.0**. Namensnennung: *„Kerstin“ beruht auf Hi-Fi TTS (Bakhturina et al.), Stimme Cori Samuel, CC BY 4.0* |
+| Stimme **Thorsten** (Novas eigene Stimme) | `rhasspy/piper-voices`, `de_DE-thorsten-medium` | Aufnahmen CC0 (Thorsten-Voice, Thorsten Müller); Grundmodell CC0 |
+| Optional: Piper-Motor (nur bei `voice.stimme_motor = piper`) | python.org (Python 3.14 embeddable), PyPI (numpy, onnxruntime, piper-tts 1.9.1, pathvalidate) | PSF / BSD-3-Clause / MIT / **GPL-3.0-or-later** (piper-tts mit espeak-ng) / MIT. Läuft als **eigenes Programm** in einem eigenen Prozess; Nova importiert es nicht. |
+
+**Novas eigene Sprach-Engine** (Standard für Novas Stimme) ist Novas eigener Code. Sie rechnet die
+Stimm-Modelle mit onnxruntime (MIT, siehe oben). Die Aussprache-Regeln sind Novas eigene; espeak oder
+GPL-Code wird nicht genutzt.
+
+---
+
 ## 3. Build-Werkzeug: PyInstaller (wichtig)
 
 Die `.exe` wird mit **PyInstaller** gepackt. PyInstaller steht unter **GPLv2-or-later – mit einer

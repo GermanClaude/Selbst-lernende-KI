@@ -76,3 +76,15 @@ def test_ohne_modell_keine_gpu_abfrage(monkeypatch):
     monkeypatch.setattr(voicemod, "_importable", lambda name: True)
     cap = voicemod.VoiceCapture(SimpleNamespace(erkennung="auto", whisper_modell="large-v3-turbo"))
     assert cap.backend() == "google"
+
+
+def test_sackgassen_stimmen_in_der_exe_ausgeblendet(monkeypatch):
+    """Piper (alt) und Kokoro lassen sich in der fertigen exe nicht nachinstallieren -> dort nicht anbieten,
+    ausser sie sind gerade gewaehlt. Im Quelltext (nicht frozen) bleiben sie sichtbar."""
+    monkeypatch.setattr(voicemod, "_importable", lambda name: False)
+    monkeypatch.setattr(voicemod.sys, "frozen", True, raising=False)
+    assert not voicemod.in_auswahl_zeigen("piper") and not voicemod.in_auswahl_zeigen("kokoro")
+    assert voicemod.in_auswahl_zeigen("piper", aktiv="piper")
+    assert voicemod.in_auswahl_zeigen("nova") and voicemod.in_auswahl_zeigen("frei")
+    monkeypatch.setattr(voicemod.sys, "frozen", False, raising=False)
+    assert voicemod.in_auswahl_zeigen("kokoro")

@@ -72,7 +72,7 @@ STIMMEN = {
                 "json": (6_390, "cf620f4fa16400f7e49d16b08fda3979d50f12d245870c0657e3b2e7ebf05081"),
                 "lizenz": "Aufnahmen CC0 (OHF-Voice/voice-datasets); Grundmodell hifi_tts_92 (Hi-Fi TTS, "
                           "CC BY 4.0, Sprecherin Cori Samuel)"},
-    "thorsten": {"titel": "Thorsten (maennlich)", "datei": "de_DE-thorsten-medium", "pfad": "thorsten/medium/",
+    "thorsten": {"titel": "Thorsten (m\u00e4nnlich)", "datei": "de_DE-thorsten-medium", "pfad": "thorsten/medium/",
                  "onnx": (63_221_984, "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f"),
                  "json": (6_455, "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9"),
                  "lizenz": "Aufnahmen CC0 (Thorsten-Voice, Thorsten Mueller); Grundmodell rdh (CC0)"},

@@ -16,7 +16,44 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nachtrag nach 2.71 (Claude, 12.12.2026, kommt mit dem nächsten Release) – Unterprozesse robust gegen Konsolen-Umlaute:** An 20 Stellen lief `subprocess.run/Popen(..., text=True)` ohne `errors=`. Unter deutschem Windows dekodiert Python 3.14 dann mit cp1252; ein „ü“ aus der Konsole (cp850 = 0x81) ist dort undefiniert und führt zu `UnicodeDecodeError` – der ganze Aufruf bricht ab. In `herunterfahren._shutdown` wurde der Fehler nicht einmal gefangen. Betroffen waren austausch, drucken3d (3), echtheit, gesang, hardware, medien (2), schnittstudio, selbststart (3), systeminfo, tonstudio (2), controller_zusammenarbeit (2), launcher und tools/herunterfahren. Jetzt überall `errors="replace"`. Wächter-Test `tests/test_unterprozess_text.py` prüft per AST alle Aufrufe; `voice.py`/`stimme_lokal.py` stehen noch in `NOCH_OFFEN` (Stimmen-Sitzung zieht nach).
+- **2.72 (1.172.0, 12.12.2026) – Bedien-Review + Fehler (Claude, Stimm-Sitzung; dazu die Fehlerrunde der Hauptsitzung):**
+  - **Bedien-Review:** frischer Stand ohne Schlüssel und Daten, im Browser wie ein neuer Nutzer bedient. Bericht im
+    Notizordner der Sitzungen (`nova-bedien-review.md`).
+  - **Modell-Fehler (`modelle.py`):**
+    - Ursache: `_section()` und `aktuelle_denktiefe()` kannten OpenRouter, Groq, Mammouth, Grok, NVIDIA, IONOS und
+      Strata nicht. Sie fielen auf `[claude]` zurück.
+    - Folge 1: Die Anzeige zeigte „claude-opus-5-5“.
+    - Folge 2: `waehle()` setzte `config.claude.model` im Speicher auf das gewählte Modell und speicherte die
+      Denk-Tiefe als `effort`.
+    - Jetzt gilt für jedes Gehirn außer Claude `config.<gehirn>`, Schlüssel `denken`.
+    - Test: `tests/test_modelle_gehirne.py`.
+  - **Erststart** (`app.js`, Funktion `ersteFragen`):
+    - Einwilligung, Alter und Autostart kommen nie über der Einrichtung und nie ohne Schlüssel
+      (`api_key_missing`).
+    - Alter und Autostart erst nach der ersten fertigen Antwort (`ersteAntwortDa`, Event `done`).
+    - Nach dem Schließen der Einrichtung wird erneut geprüft.
+  - **Benutzername-Falle** (`controller._sieht_nach_nachricht_aus`):
+    - Leerzeichen, Satzzeichen am Ende oder ein Gruß (`_KEIN_NAME`) gelten nicht als Name; Nova fragt freundlich
+      nach.
+    - Der Abschlusstext hängt vom Schlüssel ab.
+    - Test: `tests/test_benutzername_falle.py`.
+    - Offen für den Owner (nicht entschieden): Wer im Datenschutz-Dialog „Nein, danke“ sagt, liest danach
+      „Daran erkennt dich der Entwickler“.
+  - **„Alles erlauben“** (`auto_confirm`) schaltet sich nur nach `confirmDialog` ein, Ausschalten sofort.
+  - **Weitere Korrekturen:**
+    - `.msg.user .bubble`: `overflow-wrap: break-word` statt `anywhere`. Vorher wurde „Hallo“ zu „Hall/o“.
+    - Seitenleisten-Karte „API-Schlüssel fehlt“ entfernt; Banner und Gehirn-Karte bleiben.
+    - „aktiv“ und „ist gerade nicht aktiv“ in der Einrichtung nur, wenn das aktive Gehirn läuft.
+    - `KEY_HINT_APP` ohne `->`-Ausrichtung.
+  - **Stimmen:**
+    - `voice.in_auswahl_zeigen`: Piper (alt, in Novas Prozess) und Kokoro sind in der exe ausgeblendet, außer sie
+      sind gewählt.
+    - Nova-Stimme: Infotext kurz und mit Umlauten, „Thorsten (männlich)“.
+    - `DRITTLIZENZEN.md` Abschnitt 2a: Whisper-Modelle, cuBLAS, Stimmen mit Namensnennung für Kerstin, optionaler
+      Piper-Motor.
+  - **Unterprozesse:** `voice.py` (2×) und `stimme_lokal.py` haben jetzt `errors="replace"`.
+    `tests/test_unterprozess_text.py` prüft jetzt ohne Ausnahmen (`NOCH_OFFEN` leer).
+- **2.72 – Teil Hauptsitzung (Claude, 12.12.2026) – Unterprozesse robust gegen Konsolen-Umlaute:** An 20 Stellen lief `subprocess.run/Popen(..., text=True)` ohne `errors=`. Unter deutschem Windows dekodiert Python 3.14 dann mit cp1252; ein „ü“ aus der Konsole (cp850 = 0x81) ist dort undefiniert und führt zu `UnicodeDecodeError` – der ganze Aufruf bricht ab. In `herunterfahren._shutdown` wurde der Fehler nicht einmal gefangen. Betroffen waren austausch, drucken3d (3), echtheit, gesang, hardware, medien (2), schnittstudio, selbststart (3), systeminfo, tonstudio (2), controller_zusammenarbeit (2), launcher und tools/herunterfahren. Jetzt überall `errors="replace"`. Wächter-Test `tests/test_unterprozess_text.py` prüft per AST alle Aufrufe; `voice.py`/`stimme_lokal.py` hat die Stimmen-Sitzung in 2.72 nachgezogen.
 - **2.71 (1.171.0, 12.12.2026) – Ordner-Installation + wechselnder Ladebildschirm (Claude, Owner-Wunsch „schneller Start“):**
   - **Problem:** Die onefile-exe entpackte bei jedem Start ~330 MB (~6 s). `packaging/ki.spec` wurde mit Owner-OK geändert (eigentlich Novas Datei). Statt zwei onefile-EXE gibt es jetzt `exclude_binaries` + `COLLECT` → `dist/Nova-Programm/` (KI-App.exe, KI.exe, `_internal/`), ohne UPX.
   - **Starter:** `packaging/starter/NovaStarter.cs` (C# 5, .NET Framework 4.x, gebaut von `packaging/starter_bauen.py` mit dem Windows-eigenen `csc.exe`, Version und öffentlicher Schlüssel kommen aus Python, `Erzeugt.cs`).

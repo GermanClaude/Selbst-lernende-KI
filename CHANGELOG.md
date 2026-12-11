@@ -4,6 +4,25 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.172.0 – 2026-12-12
+
+- **Falsches Modell bei manchen Gehirnen behoben:** Bei OpenRouter, Groq, Grok, Strata, Mammouth, NVIDIA und IONOS stand in der Gehirn-Auswahl fälschlich „claude-opus-5-5“ als Modell.
+  - Schlimmer noch: Hast du bei einem dieser Gehirne ein Modell gewählt, hat Nova im Hintergrund das Modell von Claude verstellt. Bis zum nächsten Neustart lief Claude dann mit einem falschen Modell.
+  - Jetzt hat jedes Gehirn sein eigenes Modell, und deine Wahl gilt sofort.
+- **Ruhigerer erster Start:** Bisher kamen beim allerersten Öffnen vier Fenster nacheinander, mitten über der Einrichtung. Jetzt richtest du zuerst in Ruhe dein Gehirn ein.
+  - „Darf Nova etwas senden?“ fragt Nova erst danach.
+  - Alter und „Mit Windows starten?“ fragt Nova erst nach der ersten fertigen Antwort.
+- **Kein Benutzername „Hallo“ mehr:** Beim ersten Start wurde die allererste Nachricht als Benutzername gespeichert, auch ein einfaches „Hallo“ oder „Wie geht es dir?“. Jetzt erkennt Nova Begrüßungen und Fragen und bittet freundlich um einen echten Spitznamen. Ohne Schlüssel sagt Nova danach ehrlich, dass er noch fehlt, statt „Jetzt kann es losgehen“.
+- **„Alles erlauben“ nur nach Bestätigung:** Der Schalter in der Seitenleiste schaltet alle Rückfragen ab. Bisher reichte dafür ein einziger, auch versehentlicher Klick. Jetzt fragt Nova vorher kurz nach. Ausschalten geht weiterhin sofort.
+- **Kleinere Aufräumarbeiten:**
+  - Kurze Nachrichten wie „Hallo“ brechen in der Sprechblase nicht mehr mitten im Wort um.
+  - „Schlüssel fehlt“ steht nicht mehr dreimal gleichzeitig da.
+  - Die Einrichtung zeigt kein „aktiv“ mehr bei einem Gehirn ohne Schlüssel.
+  - Der Schlüssel-Hinweis im Chat ist übersichtlicher.
+  - Novas eigene Stimme hat jetzt einen kurzen Infotext mit richtigen Umlauten.
+  - Stimmen, die sich in der fertigen App gar nicht einrichten lassen (Piper alt, Kokoro), stehen nicht mehr in der Auswahl.
+- **Korrigiert – Umlaute brachten Befehle zum Absturz:** Wenn ein Windows-Programm, das Nova im Hintergrund aufruft (zum Beispiel beim Herunterfahren, bei der Prozessliste, beim 3D-Slicer oder beim Nachinstallieren), eine Meldung mit „ü“, „ä“ oder „ö“ ausgab, konnte der ganze Schritt mit einem Fehler abbrechen. Jetzt liest Nova solche Ausgaben robust – ein unlesbares Zeichen wird höchstens zu einem Fragezeichen.
+
 ## 1.171.0 – 2026-12-12
 
 - **Nova startet viel schneller:** Bisher hat sich die KI-App bei jedem Start erst einmal komplett ausgepackt – das dauerte rund 6 Sekunden, bevor überhaupt ein Fenster kam. Jetzt liegt Nova einmal fertig ausgepackt in deinem Benutzerordner, und die KI-App.exe auf deinem Desktop ist nur noch ein winziger Starter. Das Fenster ist dadurch in etwa einer Sekunde da. Deine Einstellungen, Gespräche und Dateien bleiben genau dort, wo sie sind.
