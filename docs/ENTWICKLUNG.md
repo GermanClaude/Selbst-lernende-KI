@@ -16,6 +16,19 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.76 (1.176.0, 12.12.2026) – Schutzschild abschaltbar + Rechte-Regler repariert (Claude):**
+  - **Owner-Wunsch:** „eine Option, dass man solche Fragen abstellen kann … auf eigenes Risiko“. Anlass war die Rückfrage „Schutzschild – bitte kurz prüfen: fenster(minimieren, Claude)“, die trotz Vollzugriff kam. Der Schutzschild fragt bewusst an `auto_confirm`/Vollzugriff vorbei. „Immer erlauben“ setzte bisher nur `auto_confirm` und meldete „Ab jetzt frage ich nicht mehr nach“, beim nächsten Bildschirmfoto kam die Frage aber wieder.
+  - **Neu:**
+    - `/schutzschild an|streng|aus` (Alias `/schild`), App-Schalter „Schutzschild“ unter „Sicherheit“ (`#sec-schild`, Warnung vor „Aus“), Status-Feld `schutzschild`, Toggle `schutzschild`.
+    - „Immer erlauben“ in einer Schutzschild-Frage (erkannt an `schutzschild.FRAGE_ANFANG`) fragt einmal ausdrücklich nach („auf eigenes Risiko?“) und stellt dann `[conversation] schutzschild = "aus"`. Ohne Ja gilt die Antwort nur dieses eine Mal; `auto_confirm` bleibt dabei unberührt.
+  - **Bewusste Grenze von „aus“** (`schutzschild.entscheiden(..., fremder_auftrag)`): Es gilt nur, wenn der Mensch da ist und selbst den Auftrag gibt. In diesen Fällen gilt weiter „auto“, sonst könnte ein Fremder über Nova den PC steuern:
+    - Auftrag einer Fremd-App: `extern_auftrag` setzt `schild_fremder_auftrag`.
+    - Dauer-Aktiv-Runde: `dauer_runde`.
+    - AFK.
+  - Die harten Sperren bleiben unabhängig davon: Novas Geheimnisse, Zugangsdaten-Befehle, selbstschutz.
+  - **Fehler behoben:** `/api/toggle` machte aus jedem Wert `bool()`. Der Rechte-Regler (Streng/Mittel/Alles) bekam deshalb `True` statt `"alles"` und änderte in der Oberfläche nie etwas, obwohl der Hinweis „Rechte-Modus: Alles“ kam. Jetzt reicht `server.TEXT_SCHALTER` (`rechte_modus`, `schutzschild`) den Text durch.
+  - Texte angepasst: Rechte-Modus „Alles“ (App und `/rechte`) sagt jetzt ehrlich, dass bei fremdem Inhalt zusätzlich der Schutzschild fragt.
+  - Tests: `tests/test_schutzschild_aus.py` (14), `test_extern_stufe23.py` (+1: Fremd-App wird auch bei „aus“ gefragt). In einer abgeschotteten Test-Nova im Browser durchgeklickt: Warnung, Speichern, Rechte-Regler kommt an.
 - **2.75 (1.175.0, 12.12.2026) – Benutzername änderbar + die beiden Nachträge darunter (Claude):**
   - **`/benutzername [neu]`** (`ui/cli.py`, auch im App-Chat; in der App als `=benutzername` in der Einrichtungsliste). Ohne Angabe wird der Name gezeigt. Mit Angabe läuft `benutzername.waehlen` wie beim Erststart (Form prüfen, Hash beim Server reservieren, lokal speichern). Ein vergebener Name wird abgelehnt, Leerzeichen werden abgelehnt statt still entfernt. Der alte Name bleibt dem Gerät zugeordnet.
   - **`telemetrie.bald_melden()`** löscht beide Ping-Zeitstempel, damit die nächste Hintergrundprüfung (≤ 10 min) den neuen Namen schickt.

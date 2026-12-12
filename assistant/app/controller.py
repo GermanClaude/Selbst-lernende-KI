@@ -90,6 +90,7 @@ COMMANDS = [
     ("/show", "Nova fuehrt dir live vor, was sie alles kann - als Simulation (fuehrt nichts wirklich aus)"),
     ("/stuetzraeder", "Stuetzraeder an/aus/alles (Vollzugriff)"),
     ("/rechte", "Rechte-Modus: streng | mittel | alles - wie viel Nova ohne Rueckfrage darf"),
+    ("/schutzschild", "Rueckfragen bei fremdem Inhalt (Webseite, Mail, Bildschirm): an | streng | aus (eigenes Risiko)"),
     ("/transkript start", "Ton lokal mitschreiben: System + Mikrofon zusammen - bis /transkript stop"),
     ("/protokoll an", "Aktivitaets-Protokoll: welche Apps/Fenster (kein Keylogger)"),
     ("/skill", "eigene Skills/Regeln (fuer alle Gehirne oder eins)"),
@@ -444,6 +445,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "jarvis_live": bool(self._jarvis_active() and self._live.ear.live),
             "stuetzraeder": self.training_wheels_state(),
             "rechte_modus": str(getattr(self.permissions.settings, "rechte_modus", "") or ""),  # streng|mittel|alles|""
+            "schutzschild": self._schutzschild_modus(),    # auto|streng|aus - Rueckfragen bei Fremdinhalt
             "full_access": bool(self.permissions.settings.allow_full_filesystem),
             "vollzugriff": bool(self.permissions.settings.vollzugriff),
             "autostart": self._autostart_an(),               # startet Nova mit Windows?
@@ -1206,6 +1208,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         super()._set_auto_confirm(value)
         self._state_changed()
 
+    def set_schutzschild(self, modus: str) -> str:
+        m = super().set_schutzschild(modus)
+        self._state_changed()
+        return m
+
     # -- Senden -----------------------------------------------------------------
     def send(self, text: str, model_text: str | None = None, live=None, bilder: list | None = None,
              images: list | None = None, client_id: str | None = None) -> tuple[bool, str]:
@@ -1316,6 +1323,11 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         finally:
             provider.wait_fn = alt
             provider.denk_fn = alt_denk
+
+    def _schutzschild_modus(self) -> str:
+        from ..schutzschild import normalisiere
+
+        return normalisiere(getattr(getattr(self.config, "conversation", None), "schutzschild", "auto"))
 
     def _autostart_an(self) -> bool:
         try:
@@ -4827,6 +4839,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     save_setting(self.config.project_root, "permissions", "vollzugriff", "false")
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("Einstellung nicht gespeichert: %s", exc)
+            self._state_changed()
+            return
+        if name == "schutzschild":  # auto|streng|aus - die Oberflaeche hat bei "aus" schon gewarnt
+            modus = str(value or "").strip().lower()
+            if modus in ("auto", "streng", "aus"):
+                self.set_schutzschild(modus)
             self._state_changed()
             return
         if name == "rechte_modus":  # 3-Stufen-Regler; die Oberflaeche hat bei mittel/alles schon gewarnt

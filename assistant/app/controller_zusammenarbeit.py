@@ -264,6 +264,7 @@ class ZusammenarbeitMixin:
             for weg in ("schild_freigabe", "werkzeug_beobachter", "schild_vorbelastung", "schild_vorbelastung_einmal"):
                 extra.pop(weg, None)
             extra["schild_quellen"] = [f"Fremd-App '{name}'"]
+            extra["schild_fremder_auftrag"] = True   # auch Schild "aus" gilt hier nicht: ein Fremder gibt den Auftrag
             ctx = ToolContext(permissions=pm, memory=haupt.memory, extra=extra)
             agent = build_provider(self.config, build_agent_prompt(self.config, "helfer"),
                                    subset(self.registry, namen), ctx, client=self.brain.provider.client)

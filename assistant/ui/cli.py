@@ -52,6 +52,7 @@ geht dort genauso.
                        einmalig Bot bei @BotFather anlegen, Token mit "/handy token <T>" setzen)
   /tutorial           - Nova stellt sich vor und zeigt, was sie kann
   /stuetzraeder an|aus|alles - an: fragt vor allem, nur Arbeitsordner; aus: darf alles; alles: Vollzugriff
+  /schutzschild an|streng|aus - Rueckfragen bei fremdem Inhalt (Webseite, Mail, Bildschirm); aus = eigenes Risiko
   /arbeitsordner [Pfad|oeffnen|zuruecksetzen] - Arbeitsordner zeigen/waehlen; dort legst du Dateien
                        fuer Nova ab (relative Pfade & Befehle beziehen sich darauf)
   /aussehen [vorlage <name>|hintergrund <pfad>|zuruecksetzen] - Aussehen der App: Vorlage (hacker,
@@ -350,8 +351,77 @@ class CLI:
         self.thinking.stop()
         answer = self._permission_answer(message, risk)
         if answer == "immer":
-            self._set_auto_confirm(True)
+            from .. import schutzschild as _schild
+
+            if _schild.ist_schild_frage(message):
+                # "Immer erlauben" in einer Schutzschild-Frage meint den Schild - auto_confirm allein
+                # wuerde hier nichts aendern (der Schild fragt bewusst an auto_confirm vorbei).
+                self._schild_immer_erlauben()
+            else:
+                self._set_auto_confirm(True)
         return answer in ("einmal", "immer")
+
+    _SCHILD_AUS_FRAGE = (
+        "Schutzschild ausschalten - auf eigenes Risiko? Dann frage ich NICHT mehr nach, auch wenn fremder "
+        "Inhalt im Spiel ist (Webseite, Mail, Chat, Bildschirmtext). Bequem, aber: Steht darin eine "
+        "versteckte Anweisung, koennte ich sie ausfuehren, ohne dich zu fragen - fuer Schaeden traegst du "
+        "die Verantwortung. Gibt mir eine fremde App oder eine fremde Telegram-/Discord-Nachricht einen "
+        "Auftrag, oder bist du weg (AFK), bleibt der Schutz trotzdem an. Zurueck jederzeit mit "
+        "/schutzschild an. [j/N] ")
+
+    def _schild_immer_erlauben(self) -> None:
+        """'Immer erlauben' in einer Schutzschild-Frage: einmal ausdruecklich bestaetigen lassen, dann den
+        Schild auf "aus" stellen. Ohne Bestaetigung gilt die Antwort nur fuer dieses eine Mal."""
+        if self._ask_yes(self._SCHILD_AUS_FRAGE):
+            self.set_schutzschild("aus")
+            print(_c("[Schutzschild aus: Ich frage nicht mehr nach, auch nicht bei fremdem Inhalt - auf dein "
+                     "Risiko. Zurueck mit /schutzschild an.]", GREEN))
+        else:
+            print(_c("[Nur dieses eine Mal erlaubt - der Schutzschild bleibt an.]", GREY))
+
+    def set_schutzschild(self, modus: str) -> str:
+        """Schutzschild-Modus setzen und dauerhaft speichern (auto | streng | aus). Gibt den Modus zurueck."""
+        from ..schutzschild import normalisiere
+
+        m = normalisiere(modus)
+        self.config.conversation.schutzschild = m
+        try:
+            save_setting(self.config.project_root, "conversation", "schutzschild", toml_string(m))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Einstellung nicht gespeichert: %s", exc)
+        return m
+
+    _SCHILD_ALIAS = {
+        "an": "auto", "ein": "auto", "auto": "auto", "normal": "auto", "standard": "auto",
+        "streng": "streng", "strikt": "streng",
+        "aus": "aus", "ab": "aus", "nie": "aus", "off": "aus",
+    }
+
+    def _schutzschild_command(self, args: list[str]) -> None:
+        from ..schutzschild import normalisiere
+
+        sub = self._SCHILD_ALIAS.get(args[0].lower() if args else "", "")
+        if not sub:
+            jetzt = normalisiere(getattr(self.config.conversation, "schutzschild", "auto"))
+            name = {"auto": "AN", "streng": "STRENG", "aus": "AUS"}[jetzt]
+            print(_c(f"Schutzschild: {name}. Umschalten: /schutzschild an | streng | aus", CYAN))
+            print(_c("  an     = steht fremder Inhalt im Gespraech (Webseite, Mail, Chat, Bildschirmtext), frage "
+                     "ich vor Aktionen mit Wirkung nach.", GREY))
+            print(_c("  streng = nach fremdem Inhalt nur noch Lesen und Arbeiten im Arbeitsordner.", GREY))
+            print(_c("  aus    = keine Rueckfragen mehr, auch bei fremdem Inhalt - auf eigenes Risiko. (Auftraege "
+                     "von fremden Apps/Nachrichten und AFK bleiben geschuetzt.)", GREY))
+            return
+        if sub == "aus" and not self._ask_yes(self._SCHILD_AUS_FRAGE):
+            return
+        self.set_schutzschild(sub)
+        if sub == "auto":
+            print(_c("Schutzschild an: Bei fremdem Inhalt frage ich vor Aktionen mit Wirkung nach.", GREEN))
+        elif sub == "streng":
+            print(_c("Schutzschild streng: Nach fremdem Inhalt lese ich nur noch und arbeite im Arbeitsordner "
+                     "- fuer den Rest des Gespraechs.", GREEN))
+        else:
+            print(_c("Schutzschild aus: Ich frage nicht mehr nach, auch nicht bei fremdem Inhalt - auf dein "
+                     "Risiko. Zurueck mit /schutzschild an.", GREEN))
 
     def _set_auto_confirm(self, value: bool) -> None:
         """Schaltet das Nachfragen dauerhaft an/aus (auch nach einem Neustart)."""
@@ -558,6 +628,8 @@ class CLI:
                      "Befehlen (Registry, Dienste, Datentraeger, Herunterfahren, Zugangsdaten).", GREY))
             print(_c("  alles  = Vollzugriff: ich frage NICHTS mehr - auch nicht vor Loeschen/Systemeingriffen. "
                      "Du traegst das Risiko.", GREY))
+            print(_c("  Bei fremdem Inhalt (Webseite, Mail, Bildschirm) fragt zusaetzlich der Schutzschild - "
+                     "abschalten mit /schutzschild aus.", GREY))
             return
         if sub == "mittel" and not self._ask_yes(
             "Rechte-Modus MITTEL? Dann arbeite ich ohne Rueckfrage durch - ich frage nur noch vor dem "
@@ -579,6 +651,11 @@ class CLI:
             print(_c("Rechte-Modus ALLES: Vollzugriff - ich frage nichts mehr. Du traegst das Risiko; fuer "
                      "Schaeden wird keine Haftung uebernommen. (Wenn du weg bist, bleibe ich trotzdem "
                      "vorsichtig.) Zurueck mit /rechte streng oder /rechte mittel.", GREEN))
+            from ..schutzschild import normalisiere
+
+            if normalisiere(getattr(self.config.conversation, "schutzschild", "auto")) != "aus":
+                print(_c("Hinweis: Steht fremder Inhalt im Gespraech (Webseite, Mail, Bildschirm), fragt der "
+                         "Schutzschild trotzdem nach. Wenn du das auch nicht willst: /schutzschild aus.", GREY))
 
     # -- Aussehen der App ------------------------------------------------------
     def _appearance_command(self, args: list[str]) -> None:
@@ -3597,6 +3674,8 @@ class CLI:
             self._training_wheels_command(cmd.split()[1:])
         elif base in ("/rechte", "/rechtemodus", "/rechte-modus"):
             self._rechte_command(cmd.split()[1:])
+        elif base in ("/schutzschild", "/schild"):
+            self._schutzschild_command(cmd.split()[1:])
         elif base in ("/sprachmodus", "/sprechen", "/jarvis"):
             self._jarvis_terminal()
         elif base == "/discord":

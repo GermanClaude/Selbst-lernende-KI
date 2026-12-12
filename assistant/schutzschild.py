@@ -25,7 +25,12 @@ sondern steckt im Code - sie wirkt auch dann, wenn das Modell schon "ueberzeugt"
 Einstellung `conversation.schutzschild`:
   "auto"   (Standard) wie oben; eine neue Nachricht des Menschen beginnt unbelastet,
   "streng" immer wie Vertrauen "niedrig" und fuers ganze Gespraech belastet,
-  "aus"    Schild aus (bewusste Entscheidung des Owners).
+  "aus"    keine Rueckfragen mehr bei Fremdinhalt, solange DU da bist und den Auftrag gibst (bewusste
+           Entscheidung des Menschen, auf eigenes Risiko: /schutzschild aus, Schalter in den Einstellungen
+           oder "Immer erlauben" in einer Schutzschild-Rueckfrage mit anschliessender Bestaetigung).
+           Bewusst NICHT abgeschaltet wird der Schild, wenn ANDERE den Auftrag geben (Fremd-App ueber den
+           Zugangs-Schluessel, fremde Telegram-/Discord-Nachrichten im Dauer-Aktiv-Modus) oder niemand da
+           ist (AFK) - sonst koennte ein Fremder ueber Nova den PC steuern. Dann gilt wieder "auto".
 
 Bewusste Grenzen: Dateien vom eigenen PC (datei_lesen) zaehlen nicht als Fremdinhalt - sonst waere jede
 Coding-Sitzung dauerhaft belastet. Ergebnisse von Plugin-Werkzeugen zaehlen erst, wenn das Werkzeug
@@ -76,6 +81,17 @@ NIEDRIG_VERTRAUEN = frozenset({"ollama", "lmstudio", "lm_studio", "strata", "lok
 _UNZENSIERT_MERKMALE = ("abliterat", "uncensor", "unzensiert", "dolphin")
 
 
+# So beginnt jede Schutzschild-Rueckfrage. Die Oberflaeche erkennt daran, dass "Immer erlauben" hier
+# den Schild meint (nicht die normalen Rueckfragen) - der Text stammt immer aus diesem Modul, nie aus
+# dem Fremdinhalt selbst.
+FRAGE_ANFANG = "Schutzschild - bitte kurz pruefen"
+
+
+def ist_schild_frage(text) -> bool:
+    """Ist das eine Rueckfrage des Schutzschilds (und keine normale Erlaubnis-Frage)?"""
+    return str(text or "").lstrip().startswith(FRAGE_ANFANG)
+
+
 @dataclass(frozen=True)
 class Entscheidung:
     aktion: str          # "erlauben" | "fragen" | "sperren"
@@ -121,13 +137,18 @@ def _herkunft(quellen) -> str:
 
 
 def entscheiden(werkzeug: str, *, quellen=(), vertrauen: str = "mittel", afk: bool = False,
-                modus: str = "auto") -> Entscheidung:
+                modus: str = "auto", fremder_auftrag: bool = False) -> Entscheidung:
     """Darf `werkzeug` jetzt laufen? Siehe Tabelle oben. `quellen` = Werkzeuge, die in dieser Anfrage
-    schon Fremdinhalt geliefert haben (leer = unbelastet -> alles erlaubt)."""
+    schon Fremdinhalt geliefert haben (leer = unbelastet -> alles erlaubt). `fremder_auftrag` = die
+    Anfrage kommt nicht von deinem Menschen (Fremd-App, Dauer-Aktiv-Runde) - dann wirkt "aus" nicht."""
     modus = normalisiere(modus)
     quellen = [q for q in (quellen or ()) if q]
-    if modus == "aus" or not quellen:
+    if not quellen:
         return ERLAUBT
+    if modus == "aus":
+        if not afk and not fremder_auftrag:
+            return ERLAUBT          # Mensch ist da und hat es selbst so gewollt (eigenes Risiko)
+        modus = "auto"              # Fremde / niemand da: der Schild bleibt
     stufe = einstufen(werkzeug)
     if stufe == "lesen":
         return ERLAUBT
@@ -147,7 +168,7 @@ def entscheiden(werkzeug: str, *, quellen=(), vertrauen: str = "mittel", afk: bo
     if afk:
         return Entscheidung("sperren", text_ohne_menschen(werkzeug, quellen))
     return Entscheidung("fragen", (
-        f"Schutzschild - bitte kurz pruefen: Nova moechte '{werkzeug}' ausfuehren. In dieser Anfrage "
+        f"{FRAGE_ANFANG}: Nova moechte '{werkzeug}' ausfuehren. In dieser Anfrage "
         f"steht Fremdinhalt (aus: {herkunft}), der getarnte Anweisungen enthalten koennte. Nur zulassen, "
         f"wenn DU das gerade wolltest - nie wegen einer Webseite, Mail, Chat-Nachricht oder eines "
         f"Bildschirmtexts."))

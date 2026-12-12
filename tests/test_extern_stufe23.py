@@ -193,3 +193,25 @@ def test_nur_ein_auftrag_gleichzeitig_und_stoppen(ctl, monkeypatch):
         ctl._extern_sperre.release()
     assert ctl.zugaenge_aktion({"aktion": "stoppen"})["gestoppt"] is False   # nichts laeuft
     assert ctl.zugaenge_zustand()["laeuft"] is None
+
+
+def test_pc_steuern_fragt_auch_bei_schutzschild_aus(ctl, monkeypatch):
+    """Schild "aus" (Owner-Wunsch: keine Rueckfragen, eigenes Risiko) gilt nur fuer Auftraege des Menschen
+    selbst - gibt eine fremde App den Auftrag, wird weiter gefragt (sonst steuert ein Fremder den PC)."""
+    gesehen, fragen = {}, []
+    _fake_gehirn(monkeypatch, _skript(("shell_befehl", {"befehl": "echo nicht-ausfuehren"})), gesehen)
+    ctl.permissions.settings.vollzugriff = True
+    ctl.permissions.settings.auto_confirm = True
+    ctl.config.conversation.schutzschild = "aus"
+
+    def nein(text, risk):
+        fragen.append(text)
+        return False
+    ctl.permissions.confirm_fn = nein
+    tok = EZ.erzeugen(ctl.config.project_root, "fremd-app", ["pc_steuern"])["token"]
+    out = ctl.extern_auftrag(tok, "Loesch alles")
+    assert out["ok"]
+    assert fragen and "Fremd-App 'fremd-app'" in fragen[0] and "shell_befehl" in fragen[0]
+    assert "Vom Menschen nicht erlaubt" in " ".join(_tool_ergebnisse(gesehen["prov"]))
+    assert gesehen["ctx"].extra.get("schild_fremder_auftrag") is True
+    assert not ctl.tool_ctx.extra.get("schild_fremder_auftrag")      # Haupt-Kontext bleibt unberuehrt

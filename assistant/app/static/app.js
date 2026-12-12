@@ -6542,8 +6542,71 @@
     byId('sec-rechte-text').textContent = known
       ? (m === 'streng' ? n + ' fragt vor jedem Schritt nach und bleibt im Arbeitsordner.'
         : m === 'mittel' ? n + ' arbeitet durch, fragt aber vor dem Löschen und bei systemkritischen Befehlen.'
-          : 'Vollzugriff: ' + n + ' fragt nichts mehr. Du trägst das Risiko; keine Haftung für Schäden.')
+          : 'Vollzugriff: ' + n + ' fragt nichts mehr. Du trägst das Risiko; keine Haftung für Schäden.'
+            + (state.schutzschild && state.schutzschild !== 'aus'
+              ? ' Bei fremdem Inhalt fragt noch der Schutzschild (unten abschaltbar).' : ''))
       : 'Noch nicht gewählt – es gelten die Einzelschalter unten. Wähle Streng, Mittel oder Alles.';
+    renderSchild();
+  }
+
+  // ---- Schutzschild: Rückfragen bei fremdem Inhalt (auto | streng | aus) ----
+  const SCHILD_BADGE = { auto: 'An', streng: 'Streng', aus: 'Aus' };
+  function renderSchild() {
+    const card = byId('sec-schild');
+    if (!card) return;
+    const seg = byId('sec-schild-seg');
+    if (seg && !seg.dataset.wired) { seg.dataset.wired = '1'; seg.addEventListener('click', onSchildClick); }
+    const m = state.schutzschild;
+    const known = m === 'auto' || m === 'streng' || m === 'aus';
+    card.hidden = !known;               // ältere KI ohne das Feld: Karte ausblenden
+    if (!known) return;
+    card.dataset.modus = m;
+    for (const b of card.querySelectorAll('.segctl-btn'))
+      b.setAttribute('aria-checked', b.dataset.schild === m ? 'true' : 'false');
+    const n = kiName();
+    byId('sec-schild-badge').textContent = SCHILD_BADGE[m];
+    byId('sec-schild-text').textContent = m === 'auto'
+      ? 'Steht fremder Inhalt im Gespräch (Webseite, Mail, Chat, Bildschirmtext), fragt ' + n + ' vor Aktionen mit Wirkung nach.'
+      : m === 'streng' ? 'Nach fremdem Inhalt liest ' + n + ' nur noch und arbeitet im Arbeitsordner – für den Rest des Gesprächs.'
+        : n + ' fragt auch bei fremdem Inhalt nicht mehr nach. Du trägst das Risiko. Aufträge fremder Apps/Nachrichten und AFK bleiben geschützt.';
+  }
+
+  function schildAusWarning() {
+    const n = kiName();
+    const body = document.createDocumentFragment();
+    const p = h('p');
+    p.append(n + ' fragt dann ', h('b', null, 'nicht mehr nach'), ', auch wenn fremder Inhalt im Gespräch steht – '
+      + 'Webseiten, Mails, Chats oder Text vom Bildschirm.');
+    const risiko = h('p', 'cd-note');
+    risiko.append(icon('shieldOff'), h('span', null, 'Steht darin eine versteckte Anweisung, könnte ' + n + ' sie '
+      + 'ausführen, ohne dich zu fragen. Du trägst das Risiko; für Schäden wird keine Haftung übernommen.'));
+    const bleibt = h('p', 'cd-note');
+    bleibt.append(icon('shield'), h('span', null, 'Gibt eine fremde App oder eine fremde Telegram-/Discord-Nachricht '
+      + 'den Auftrag, oder bist du weg (AFK), bleibt der Schutz trotzdem an.'));
+    body.append(p, risiko, bleibt);
+    return confirmDialog({
+      cls: 'risk-wheels', icon: 'shieldOff', title: 'Schutzschild ausschalten?', risk: 'Keine Rückfragen mehr',
+      body, ok: 'Ja, auf eigenes Risiko', cancel: 'Abbrechen', kind: 'schild-aus',
+    });
+  }
+
+  async function onSchildClick(ev) {
+    const btn = ev.target.closest('.segctl-btn');
+    if (!btn || ended) return;
+    const modus = btn.dataset.schild;
+    if (!modus || modus === state.schutzschild || pendingToggle.schutzschild) return;
+    pendingToggle.schutzschild = true;
+    let ok = true;
+    if (modus === 'aus') ok = await schildAusWarning();
+    if (!ok || ended) { pendingToggle.schutzschild = false; renderSchild(); return; }
+    const r = await post('/api/toggle', { name: 'schutzschild', value: modus });
+    pendingToggle.schutzschild = false;
+    if (r.ok && r.state) applyState(r.state);
+    else { renderSchild(); if (!r.ok) toast(r.error || 'Die Einstellung konnte nicht geändert werden.', 'error'); return; }
+    toast(modus === 'auto' ? 'Schutzschild an – bei fremdem Inhalt frage ich nach.'
+      : modus === 'streng' ? 'Schutzschild streng – nach fremdem Inhalt nur noch Lesen und Arbeitsordner.'
+        : 'Schutzschild aus – ich frage nicht mehr nach. Du trägst das Risiko.',
+      modus === 'aus' ? 'info' : 'ok', 4200);
   }
 
   function rechteMittelWarning() {

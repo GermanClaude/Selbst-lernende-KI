@@ -779,7 +779,27 @@
               <ul class="sec-list">
                 <li><b>Streng:</b> fragt vor jedem Schritt – auch beim Lesen.</li>
                 <li><b>Mittel:</b> arbeitet durch, fragt nur vor dem Löschen und bei systemkritischen Befehlen.</li>
-                <li><b>Alles:</b> Vollzugriff – fragt nichts mehr. Du trägst das Risiko.</li>
+                <li><b>Alles:</b> Vollzugriff – fragt nichts mehr. Du trägst das Risiko. (Bei fremdem Inhalt fragt zusätzlich der Schutzschild – siehe unten.)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="sec-card" id="sec-schild" data-modus="" hidden>
+            <div class="sec-ic" data-icon="shield"></div>
+            <div class="sec-main">
+              <div class="sec-top">
+                <span class="sec-title" id="sec-lbl-schild">Schutzschild</span>
+                <span class="sec-badge" id="sec-schild-badge">–</span>
+              </div>
+              <p class="sec-text" id="sec-schild-text">Rückfragen, wenn fremder Inhalt im Gespräch steht (Webseite, Mail, Chat, Bildschirmtext).</p>
+              <div class="segctl" id="sec-schild-seg" role="radiogroup" aria-label="Rückfragen bei fremdem Inhalt">
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-schild="auto">An</button>
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-schild="streng">Streng</button>
+                <button class="segctl-btn" type="button" role="radio" aria-checked="false" data-schild="aus">Aus</button>
+              </div>
+              <ul class="sec-list">
+                <li><b>An:</b> fragt vor Aktionen mit Wirkung, wenn fremder Inhalt versteckte Anweisungen enthalten könnte.</li>
+                <li><b>Streng:</b> nach fremdem Inhalt nur noch Lesen und Arbeiten im Arbeitsordner.</li>
+                <li><b>Aus:</b> keine Rückfragen mehr – auf eigenes Risiko. Aufträge fremder Apps oder Nachrichten und AFK bleiben geschützt.</li>
               </ul>
             </div>
           </div>

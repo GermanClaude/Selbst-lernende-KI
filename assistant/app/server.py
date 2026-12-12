@@ -51,6 +51,8 @@ _GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank",
 # (/api/events) schreibt alle 15 s ein Lebenszeichen und das Handy-Abholen wartet hoechstens 25 s - beide
 # bleiben weit darunter.
 _SOCKET_TIMEOUT = 60
+# /api/toggle: diese Regler haben mehrere Stufen und bekommen ihren Text-Wert (alle anderen ein Ja/Nein).
+TEXT_SCHALTER = frozenset({"rechte_modus", "schutzschild"})
 _MAX_VERWERFEN = 64 * 1024 * 1024             # zu grosse Anfrage bis hierhin noch lesen (sauberes 413)
 _MAX_BILD_DATEI = 30 * 1024 * 1024            # groesser liefert /api/bild nichts aus
 _BILD_ARTEN = ("h", "e", "s")                 # hochgeladen | erstellt | Spielbericht
@@ -1032,7 +1034,14 @@ class AppServer:
                 if url.path == "/api/voice":
                     return self._json(ctl.voice(str(body.get("action", ""))))
                 if url.path == "/api/toggle":
-                    ctl.toggle(str(body.get("name", "")), bool(body.get("value")))
+                    name, wert = str(body.get("name", "")), body.get("value")
+                    # Mehrstufige Regler bekommen ihren Text-Wert (z.B. "alles"), alle anderen ein Ja/Nein.
+                    # Frueher wurde auch hier bool() genommen - dann kam "alles" als True an und der
+                    # Rechte-Regler aenderte in der Oberflaeche gar nichts.
+                    if name in TEXT_SCHALTER and isinstance(wert, str):
+                        ctl.toggle(name, wert)
+                    else:
+                        ctl.toggle(name, bool(wert))
                     return self._json({"ok": True, "state": ctl.state()})
                 if url.path == "/api/profile":
                     try:

@@ -227,7 +227,8 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     """None = das Werkzeug darf laufen; sonst der Text fuer die KI (gesperrt bzw. vom Menschen abgelehnt).
 
     Liest aus ctx.extra: "schild_quellen" (wer hat in dieser Anfrage Fremdinhalt geliefert),
-    "modell_vertrauen" + "schild_modus" (setzt der Provider pro Aufruf) und optional "schild_freigabe"
+    "modell_vertrauen" + "schild_modus" (setzt der Provider pro Aufruf), "schild_fremder_auftrag" bzw.
+    "dauer_runde" (die Anfrage kommt nicht von deinem Menschen) und optional "schild_freigabe"
     (callable(name, eingabe) -> bool: eine vom Menschen vorab erteilte, eng begrenzte Freigabe - z.B. eine
     spaetere Antwort-Vertretung "antworte Lara, hoechstens 10 Nachrichten")."""
     extra = ctx.extra if isinstance(ctx.extra, dict) else {}
@@ -242,10 +243,13 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
         except Exception:  # noqa: BLE001 - eine kaputte Freigabe gibt nie etwas frei
             pass
     pm = ctx.permissions
+    # Auftrag von ANDEREN (Fremd-App, Dauer-Aktiv-Runde): dann wirkt auch Schild "aus" nicht.
+    fremder_auftrag = bool(extra.get("schild_fremder_auftrag") or extra.get("dauer_runde"))
     entscheidung = _schild.entscheiden(name, quellen=quellen,
                                        vertrauen=extra.get("modell_vertrauen") or "mittel",
                                        afk=bool(getattr(pm, "away", False)),
-                                       modus=extra.get("schild_modus") or "auto")
+                                       modus=extra.get("schild_modus") or "auto",
+                                       fremder_auftrag=fremder_auftrag)
     if entscheidung.aktion == "erlauben":
         return None
     if entscheidung.aktion == "sperren":

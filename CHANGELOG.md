@@ -4,6 +4,15 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.176.0 – 2026-12-12
+
+- **Rückfragen ganz abschaltbar – auf eigenes Risiko:** Nova fragte bisher auch mit Vollzugriff noch nach, sobald fremder Inhalt im Gespräch war (Webseite, Mail, Chat, Text vom Bildschirm), zum Beispiel schon beim Minimieren eines Fensters. Das kannst du jetzt abstellen:
+  - in den Einstellungen unter „Sicherheit“ → „Schutzschild“ → „Aus“,
+  - mit dem Befehl `/schutzschild aus`,
+  - oder direkt in so einer Rückfrage mit „Immer erlauben“; Nova fragt dann noch einmal, ob du das wirklich willst.
+  Danach fragt Nova nicht mehr nach – du trägst das Risiko. Gibt eine fremde App oder eine fremde Telegram-/Discord-Nachricht den Auftrag, oder bist du gerade weg, bleibt der Schutz trotzdem an. Einschalten geht jederzeit wieder mit `/schutzschild an`.
+- **Korrigiert:** Der Regler „Rechte-Modus“ (Streng / Mittel / Alles) in den Einstellungen hat bisher nichts verstellt, obwohl die Bestätigung kam. Jetzt wirkt er wirklich.
+
 ## 1.175.0 – 2026-12-12
 
 - **Benutzernamen ändern:** Mit `/benutzername` siehst du deinen Benutzernamen, mit `/benutzername NeuerName` änderst du ihn (zum Beispiel `/benutzername Nachteule_7`). Das geht im Chat der App genauso wie im Terminal. Nova prüft wie beim ersten Start, ob der Name noch frei ist. Hilfreich, falls beim ersten Start versehentlich etwas wie „Hallo“ als Name gespeichert wurde.
