@@ -16,6 +16,16 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Loop-Erkennung ohne Fehlalarm, Sperre statt Abbruch (Claude):**
+  - **Owner:** „denkt bei Vorgängen, die sich in Ansätzen wiederholen, es sei in einem Loop, hört auf und beendet die Nachricht – auch im AFK-Modus … mach, dass er trotzdem weitermacht.“
+  - **Befund in seinen Verläufen:** Die harte Notbremse („Ich habe hier angehalten: derselbe Werkzeugaufruf drehte sich …“) beendete zehn Antworten in drei Gesprächen, auch „mach weiter bis 17 Uhr ohne mich“. Ursache: `sackgasse.ergebnis_marke` verglich nur `str(output)`. Jedes Bildschirmfoto hat denselben Text (fester Pfad `bildschirmfoto.png`). Schon das 2. Foto einer Antwort bekam „du drehst dich im Kreis“, das 8. beendete die Antwort, obwohl sich der Bildschirm laufend änderte. Gezählt wurde außerdem über die ganze Antwort, nicht „hintereinander“.
+  - **Neu (`assistant/sackgasse.py`):**
+    - `ergebnis_marke` nimmt die Bilddaten (`ToolOutput.bilder`) mit in den Fingerabdruck.
+    - **Fortschritt setzt zurück:** Liefert irgendein Aufruf ein in dieser Antwort neues Ergebnis, werden Zähler und Sperren geleert.
+    - **Sperre statt Abbruch:** Nach `ABBRUCH = 8` identischen Wiederholungen ohne Fortschritt kommt die Signatur in `gesperrt`. `sperre_pruefen()` (Provider: `_sackgasse_gesperrt`, VOR dem Ausführen in `deepseek_provider`/`anthropic_provider`) liefert dann „Nicht ausgeführt … mach mit einem anderen Schritt weiter“, die Antwort läuft weiter.
+    - **Notbremse** (`abbruch`, Antwort endet mit `KREIS_ABBRUCH_NOTE`) nur noch nach `NOTBREMSE = 5` gesperrten Versuchen hintereinander ohne einen echten Schritt dazwischen.
+    - Hinweise sagen ausdrücklich „hör nicht auf, beende die Antwort nicht“. Sie hängen jetzt auch an Ergebnissen mit Bild (`sorgfalt.anhaengen`), vorher fielen sie dort weg.
+  - Tests: `tests/test_sackgasse_fortschritt.py` (12). `test_afk_schutz.test_kreis_abbruch_nach_genug_wiederholungen` auf die neue Regel umgestellt. Die Endlos-Loop-Tests in `test_kraftstufe` bestehen unverändert (Stopp jetzt nach 8 + 5).
 - **2.78 (1.178.0, 12.12.2026) – Sammel-Release (Stimm-Sitzung):** enthält die beiden Nachträge direkt darunter (`f94ffb3` Selbstprüfung/Auftrags-Mappe nur bei großen Aufgaben, `07186ac` Wachwort standardmäßig an + Lauscher-Start). Eigener Anteil nur Version, CHANGELOG (die vier Zeilen der Hauptsitzung wörtlich) und diese Zeile.
 - **Mit 2.78 ausgeliefert (12.12.2026) – Wachwort „Hey Nova“ standardmäßig an + Lauscher-Startfehler (Claude):**
   - **Owner:** „ein standardmäßiges Weckwort, Hey Nova“.

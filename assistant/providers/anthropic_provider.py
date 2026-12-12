@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..logging_setup import get_logger
+from ..sorgfalt import anhaengen as hinweis_anhaengen   # Hinweis auch an Ergebnisse mit Bild
 from .base import (
     BILD_ABGELEHNT,
     CONNECT_TIMEOUT,
@@ -193,6 +194,9 @@ class AnthropicProvider(LLMProvider):
             for i, block in enumerate(tool_uses):
                 if truncated and i == len(tool_uses) - 1:
                     output, is_error = TRUNCATED_TOOL_ERROR, True
+                elif (sperre := self._sackgasse_gesperrt(block.name, block.input)):
+                    # Drehte sich ohne Fortschritt im Kreis: nicht nochmal ausfuehren - die Antwort laeuft weiter.
+                    output, is_error = sperre, True
                 else:
                     # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
                     if i in vorab:
@@ -203,7 +207,7 @@ class AnthropicProvider(LLMProvider):
                     # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
                     hinweis = self._sackgasse_pruefen(block.name, block.input, output)
                     if hinweis:
-                        output = f"{output}{hinweis}" if isinstance(output, str) else output
+                        output = hinweis_anhaengen(output, hinweis)
                     # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
                     output = self._sorgfalt_anhaengen(output)
                 tool_results.append(

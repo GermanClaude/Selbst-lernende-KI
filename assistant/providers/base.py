@@ -29,9 +29,9 @@ TRUNCATED_NOTE = (
 # Wird angezeigt, wenn ein Werkzeugaufruf sich so oft im Kreis drehte, dass der Schritt hart
 # gestoppt wurde (Notbremse gegen Endlos-Loops, s. assistant/sackgasse.py).
 KREIS_ABBRUCH_NOTE = (
-    "\n\n[Ich habe hier angehalten: derselbe Werkzeugaufruf drehte sich immer wieder im Kreis "
-    "(gleiche Eingabe, gleiches Ergebnis). Statt endlos weiterzumachen, stoppe ich diesen Schritt "
-    "und arbeite mit dem weiter, was ich schon habe.]"
+    "\n\n[Ich habe hier angehalten: Ich habe mehrmals hintereinander nur noch einen Aufruf versucht, der "
+    "sich ohne jeden Fortschritt im Kreis drehte und deshalb gesperrt war. Statt endlos weiterzumachen, "
+    "stoppe ich diesen Schritt und arbeite mit dem weiter, was ich schon habe.]"
 )
 # Werkzeug-Ergebnis, wenn ein Aufruf abgeschnitten wurde und nicht ausgefuehrt wird.
 TRUNCATED_TOOL_ERROR = (
@@ -541,10 +541,17 @@ class LLMProvider(ABC):
         except Exception:  # noqa: BLE001
             return output
 
+    def _sackgasse_gesperrt(self, name, args) -> str | None:
+        """VOR dem Ausfuehren: ist genau dieser Aufruf gesperrt (drehte sich ohne Fortschritt im Kreis)?
+        Dann NICHT ausfuehren, sondern diesen Text als Ergebnis nehmen - die Antwort laeuft weiter."""
+        if self._sackgasse is None:
+            return None
+        return self._sackgasse.sperre_pruefen(name, args)
+
     def _sackgasse_abbruch(self) -> bool:
-        """True, wenn sich derselbe Aufruf so oft im Kreis drehte, dass der Schritt HART gestoppt
-        werden soll (statt nur einen Hinweis anzuhaengen). Die Werkzeug-Schleife bricht dann ab -
-        Notbremse gegen Endlos-Loops, vor allem ueber Nacht/AFK ohne Stopp-Knopf."""
+        """True, wenn die KI mehrmals HINTEREINANDER nur noch gesperrte Aufrufe versucht hat (siehe
+        Sackgasse.sperre_pruefen) - dann bricht die Werkzeug-Schleife ab. Letzte Notbremse gegen
+        Endlos-Loops (ueber Nacht/AFK ohne Stopp-Knopf); ein einzelner Kreis beendet nichts mehr."""
         return bool(self._sackgasse is not None and self._sackgasse.abbruch)
 
     def _schild_stand(self) -> None:

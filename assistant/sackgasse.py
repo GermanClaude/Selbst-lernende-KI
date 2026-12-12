@@ -11,9 +11,21 @@ im Kreis. Dann wird NICHT angehalten - stattdessen bekommt die KI einen klaren H
 Werkzeug-Ausgabe angehaengt: nicht noch einmal gleich, sondern den Ansatz wechseln und aktiv
 gegensteuern (anderes Werkzeug/andere Parameter, Aufgabe zerlegen, mehrere Agenten-Fenster
 (Dirigent) starten, ein anderes Programm zu Hilfe holen) - und der Lauf geht weiter. Das ist keine
-Obergrenze fuer die Menge an Arbeit, sondern nur ein Anstupser gegen das Im-Kreis-Drehen. Dreht
-sich derselbe Aufruf trotzdem immer weiter, greift ganz am Ende noch eine harte Notbremse, damit
-nie ein Endlos-Loop entsteht.
+Obergrenze fuer die Menge an Arbeit, sondern nur ein Anstupser gegen das Im-Kreis-Drehen.
+
+Owner 12.12.2026 ("denkt bei Vorgaengen, die sich in Ansaetzen wiederholen, es sei ein Loop, und
+beendet die Nachricht - auch im AFK-Modus"). Gemessen: Jedes Bildschirmfoto hat denselben Text
+(fester Pfad bildschirmfoto.png) - verglichen wurde nur der Text, also galt schon das 2. Foto als
+"im Kreis" und das 8. loeste die harte Notbremse aus, obwohl sich der Bildschirm laufend aenderte.
+Seitdem:
+  * Bilder zaehlen zum Ergebnis (ergebnis_marke): ein neues Foto ist ein neues Ergebnis.
+  * FORTSCHRITT setzt zurueck: Liefert irgendein Aufruf ein Ergebnis, das es in dieser Antwort noch
+    nicht gab, zaehlen fruehere Wiederholungen nicht mehr (auch Sperren fallen weg).
+  * Statt die Antwort zu beenden, wird ein Aufruf, der sich ABBRUCH-mal ohne Fortschritt wiederholt,
+    nur GESPERRT: er wird nicht mehr ausgefuehrt, die KI bekommt das als Ergebnis und arbeitet mit
+    einem anderen Schritt weiter.
+  * Harte Notbremse (Antwort endet) nur noch, wenn die KI NOTBREMSE-mal HINTEREINANDER nur gesperrte
+    Aufrufe versucht - dann haengt sie wirklich fest, und ein Endlos-Loop ueber Nacht bleibt aus.
 
 Reine Logik, keine Seiteneffekte - leicht testbar.
 """
@@ -33,6 +45,9 @@ WIEDERHOLUNGEN = 2
 # wo niemand den Stopp-Knopf druecken kann) - ein einzelner im Kreis drehender Aufruf darf keine
 # ganze Nachtschicht und kein Budget auffressen. Verschiedene Aufrufe loesen das NIE aus.
 ABBRUCH = 8
+# So viele gesperrte Aufrufe HINTEREINANDER (ohne einen einzigen echten Schritt dazwischen) - erst dann
+# endet die Antwort wirklich. Alles andere laeuft weiter.
+NOTBREMSE = 5
 
 
 def _kurz(text: str, grenze: int = 4000) -> str:
@@ -51,15 +66,23 @@ def signatur(name, args) -> str:
 
 
 def ergebnis_marke(output) -> str:
-    """Fingerabdruck des Ergebnisses/Fehlers (gekuerzt), um 'gleiches Ergebnis' zu erkennen."""
-    return hashlib.sha256(_kurz(output).encode("utf-8", "replace")).hexdigest()
+    """Fingerabdruck des Ergebnisses/Fehlers (gekuerzt), um 'gleiches Ergebnis' zu erkennen. Bilder
+    (ToolOutput.bilder) zaehlen mit: zwei Bildschirmfotos mit gleichem Text, aber anderem Bild sind
+    VERSCHIEDENE Ergebnisse - sonst sah jede Klick-Aufgabe wie ein Loop aus."""
+    h = hashlib.sha256(_kurz(output).encode("utf-8", "replace"))
+    for bild in getattr(output, "bilder", None) or ():
+        daten = getattr(bild, "data", None)
+        if isinstance(daten, (bytes, bytearray)):
+            h.update(b"\x00bild\x00")
+            h.update(hashlib.sha256(daten).digest())
+    return h.hexdigest()
 
 
 class Sackgasse:
     """Beobachtet die Werkzeugaufrufe EINER Antwort und meldet Sackgassen - ohne zu bremsen."""
 
     def __init__(self, aktiv: bool = True, schwelle: int = WIEDERHOLUNGEN,
-                 abbruch_schwelle: int = ABBRUCH):
+                 abbruch_schwelle: int = ABBRUCH, notbremse: int = NOTBREMSE):
         self.aktiv = bool(aktiv)
         # Mindestens 2: ein einzelner Wiederholer ist noch keine Sackgasse.
         self.schwelle = max(2, int(schwelle))
@@ -67,7 +90,28 @@ class Sackgasse:
         self.abbruch_schwelle = max(self.schwelle + 1, int(abbruch_schwelle))
         self._zaehler: dict[str, dict[str, int]] = {}   # signatur -> {ergebnis-marke: Anzahl}
         self.notizen: list[str] = []                     # was in dieser Antwort als Sackgasse auffiel
-        self.abbruch = False                             # True = derselbe Aufruf dreht sich zu oft -> hart stoppen
+        self.notbremse = max(1, int(notbremse))
+        self._gesehen: set[str] = set()                  # alle Ergebnisse dieser Antwort (fuer "Fortschritt")
+        self.gesperrt: set[str] = set()                  # Aufrufe, die bis zum naechsten Fortschritt nicht laufen
+        self.gesperrt_folge = 0                          # gesperrte Versuche hintereinander, ohne echten Schritt
+        self.abbruch = False                             # True = nur noch Gesperrtes versucht -> Antwort beenden
+
+    def sperre_pruefen(self, name, args) -> str | None:
+        """VOR dem Ausfuehren aufrufen. Ist genau dieser Aufruf gesperrt (drehte sich ohne Fortschritt
+        im Kreis), gibt es einen Text statt einer Ausfuehrung - die Antwort laeuft weiter. Erst wenn die KI
+        NOTBREMSE-mal hintereinander nur Gesperrtes versucht, wird self.abbruch gesetzt."""
+        if not self.aktiv or signatur(name, args) not in self.gesperrt:
+            return None
+        self.gesperrt_folge += 1
+        if self.gesperrt_folge >= self.notbremse:
+            self.abbruch = True
+        return (
+            f"[Nicht ausgefuehrt (Kreis-Sperre von Nova): '{name}' mit genau diesen Parametern lieferte schon "
+            "mehrmals exakt dasselbe, ohne dass sich dazwischen etwas getan hat - noch einmal bringt nichts. "
+            "Hoer NICHT auf und beende die Antwort nicht: mach mit einem ANDEREN Schritt weiter (anderes "
+            "Werkzeug, andere Parameter, anderer Weg zum Ziel). Sobald sich etwas aendert, ist der Aufruf "
+            "wieder frei.]"
+        )
 
     def beobachte(self, name, args, output) -> str | None:
         """NACH dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn
@@ -76,8 +120,14 @@ class Sackgasse:
         weiter. Verschiedene Aufrufe stoeren einander nicht."""
         if not self.aktiv:
             return None
+        self.gesperrt_folge = 0                          # ein echter Schritt lief
         sig = signatur(name, args)
         marke = ergebnis_marke(output)
+        if marke not in self._gesehen:
+            # FORTSCHRITT: etwas Neues ist passiert -> fruehere Wiederholungen und Sperren zaehlen nicht mehr.
+            self._gesehen.add(marke)
+            self._zaehler.clear()
+            self.gesperrt.clear()
         eimer = self._zaehler.setdefault(sig, {})
         eimer[marke] = eimer.get(marke, 0) + 1
         anzahl = eimer[marke]
@@ -85,14 +135,14 @@ class Sackgasse:
             return None
         self.notizen.append(f"{name}: {anzahl}x identisch (gleiche Parameter, gleiches Ergebnis)")
         if anzahl >= self.abbruch_schwelle:
-            # Notbremse: ab jetzt wird der Schritt hart gestoppt (der Aufrufer liest self.abbruch).
-            self.abbruch = True
+            # Sperre statt Abbruch: dieser Aufruf laeuft bis zum naechsten Fortschritt nicht mehr - die
+            # Antwort selbst geht weiter (sperre_pruefen meldet das bei jedem weiteren Versuch).
+            self.gesperrt.add(sig)
             return (
-                f"\n\n[KREIS-ABBRUCH (Notbremse von Nova): Der Aufruf '{name}' kam jetzt "
-                f"{anzahl}-mal HINTEREINANDER mit exakt denselben Parametern und demselben Ergebnis "
-                "zurueck - das dreht sich im Kreis und wird daher JETZT hart gestoppt, damit kein "
-                "Endlos-Loop (z.B. ueber Nacht) weiterlaeuft. Ich arbeite mit dem weiter, was ich "
-                "schon habe, und waehle einen ganz anderen Ansatz.]"
+                f"\n\n[KREIS-SPERRE von Nova: Der Aufruf '{name}' kam jetzt {anzahl}-mal mit exakt denselben "
+                "Parametern und demselben Ergebnis zurueck, ohne jeden Fortschritt dazwischen. Ich fuehre ihn "
+                "deshalb nicht noch einmal aus, bis sich etwas aendert. Die Aufgabe laeuft WEITER: hoer nicht auf, "
+                "sondern mach mit einem anderen Schritt oder Ansatz weiter.]"
             )
         if anzahl == self.schwelle:
             kopf = (f"Der Aufruf '{name}' kam jetzt {anzahl}-mal mit genau denselben Parametern UND "
@@ -107,5 +157,6 @@ class Sackgasse:
             "haengenden Aufgaben mehrere Agenten-Fenster (Dirigent) starten und Teilauftraege "
             "verteilen, ein anderes Programm zu Hilfe holen - oder mit dem weiterarbeiten, was du "
             "schon hast. Steckst du ganz fest, schreib kurz, woran es haengt, und mach mit dem "
-            "naechsten Schritt weiter.]"
+            "naechsten Schritt weiter. Hoer deswegen NICHT auf und beende die Antwort nicht - die "
+            "Aufgabe laeuft weiter.]"
         )

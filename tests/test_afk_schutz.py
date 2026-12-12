@@ -6,17 +6,22 @@
 """
 from assistant.config import PermissionSettings
 from assistant.permissions import PermissionManager, Risk, ist_loeschbefehl
-from assistant.sackgasse import ABBRUCH, Sackgasse
+from assistant.sackgasse import ABBRUCH, NOTBREMSE, Sackgasse
 
 
-# -- 1. Kreis-Abbruch (Notbremse gegen Endlos-Loops) ------------------------
+# -- 1. Kreis-Sperre + Notbremse gegen Endlos-Loops --------------------------
 def test_kreis_abbruch_nach_genug_wiederholungen():
+    # Seit 12.12.2026: nach ABBRUCH identischen Wiederholungen wird der Aufruf nur GESPERRT (die Antwort
+    # laeuft weiter). Hart gestoppt wird erst, wenn danach NOTBREMSE-mal hintereinander nur Gesperrtes kommt.
     s = Sackgasse(aktiv=True)
     msg = None
     for _ in range(ABBRUCH):
         msg = s.beobachte("shell_befehl", {"befehl": "gleich"}, "immer dasselbe")
+    assert s.abbruch is False
+    assert msg and "KREIS-SPERRE" in msg
+    for _ in range(NOTBREMSE):
+        assert s.sperre_pruefen("shell_befehl", {"befehl": "gleich"})
     assert s.abbruch is True
-    assert msg and "KREIS-ABBRUCH" in msg
 
 
 def test_hinweis_aber_kein_abbruch_unter_der_schwelle():

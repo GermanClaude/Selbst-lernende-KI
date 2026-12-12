@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 from ..logging_setup import get_logger
+from ..sorgfalt import anhaengen as hinweis_anhaengen   # Hinweis auch an Ergebnisse mit Bild
 from .base import (
     BILD_ABGELEHNT,
     CONNECT_TIMEOUT,
@@ -175,6 +176,9 @@ class DeepSeekProvider(LLMProvider):
                     # Fast immer: Antwort bei max_tokens abgeschnitten. Nicht mit
                     # leeren Argumenten ausfuehren, sondern der KI erklaeren, was los ist.
                     output = TRUNCATED_TOOL_ERROR
+                elif (sperre := self._sackgasse_gesperrt(tc["name"], parsed)):
+                    # Drehte sich ohne Fortschritt im Kreis: nicht nochmal ausfuehren - die Antwort laeuft weiter.
+                    output = sperre
                 else:
                     # Werkzeuge sind unbegrenzt: jeden angefragten Aufruf ausfuehren.
                     if idx in vorab:
@@ -184,8 +188,8 @@ class DeepSeekProvider(LLMProvider):
                         output, _is_error = self._exec_tool(tc["name"], parsed)
                     # Sackgasse? Hinweis an die Ausgabe anhaengen (kein Anhalten, nur Anstupsen).
                     hinweis = self._sackgasse_pruefen(tc["name"], parsed, output)
-                    if hinweis and isinstance(output, str):
-                        output = f"{output}{hinweis}"
+                    if hinweis:
+                        output = hinweis_anhaengen(output, hinweis)
                     # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
                     output = self._sorgfalt_anhaengen(output)
                 output, images = aufteilen(output)
