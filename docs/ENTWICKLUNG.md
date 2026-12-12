@@ -16,6 +16,13 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.74 (1.174.0, 12.12.2026) – Nemotron-Modelle ersetzt (Claude; dazu der Stimm-Nachtrag direkt darunter):**
+  - **Echter Test mit den Owner-Schlüsseln (Freigabe 12.12.):** Gemini funktioniert mit 2.73 (einfache Frage, früherer Werkzeugschritt, echte Werkzeugnutzung). NVIDIA antwortete auf beide bisherigen Modelle mit 410 „reached its end of life“: `llama-3.3-nemotron-super-49b-v1.5` (26.08.2026) und `nemotron-3-super-120b-a12b` (03.10.2026). Das war die eigentliche Ursache für „Nemotron geht nicht“.
+  - **Neu:** Standard `nvidia/nemotron-3.5-super-vl-120b-a12b`, dazu `nvidia/nemotron-3.5-lightning-30b-a3b` (Kurzname `lightning`). Beide sind über `NvidiaProvider` mit allen Werkzeugen echt geprüft.
+  - **Umstellung:** `modelle.ALTE_NVIDIA_NAMEN` stellt alte Einstellungen in `normalisiere_nvidia` beim Laden um.
+  - **Meldung:** `schluessel.classify` erkennt 410 mit „end of life/no longer available/deprecated“ bei jedem Anbieter als „Modell abgeschaltet“.
+  - Einrichtungstext in `app.js` angepasst.
+  - Tests in `tests/test_nvidia.py` (2 neu).
 - **Nachtrag nach 2.73 (Claude, Stimm-Sitzung, 12.12.2026, kommt mit dem nächsten Release) – Einstellungen lesbar:** Die Sprach-Einträge auf der Seite „Einstellungen“ (Spracherkennung, Genauigkeit der Transkription, Transkription rechnet auf, Motor für Novas Stimme) zeigen deutsche Namen statt der technischen Werte („Beste (large-v3-turbo, ideal mit Grafikkarte)“ statt „large-v3-turbo“). In `settings.toml` bleiben die technischen Werte. `einstellungen.SCHEMA` nutzt dafür die schon vorhandenen `{"wert", "label"}`-Optionen. `test_einstellungen.py` wurde auf Werte-Liste umgestellt.
 - **2.73 (1.173.0, 12.12.2026) – Nemotron und Gemini gingen „generell nicht“ (Owner-Meldung, Claude):**
   - **Gemini:** Nova schickt immer alle 106 Werkzeuge. Hat eines davon ein Objekt ohne feste Felder, lehnt Gemini JEDE Anfrage mit 400 ab („should be non-empty for OBJECT type“, bekannt aus dem Google-Forum). Betroffen waren `app_anpassen.farben`, `smarthome.daten` und `tonstudio…schlagzeug`; `_schema_saeubern` entfernte zusätzlich `additionalProperties`. Jetzt wandelt `gemini_provider._werkzeuge` freie Objekte in ein JSON-Text-Feld um (`_freie_objekte_als_text`). Die Rückwandlung erfolgt per `_argumente_anpassen` anhand des Original-Schemas (neuer Hook in `deepseek_provider`). Die 8 parameterlosen Werkzeuge bekommen gar kein Schema statt eines leeren.

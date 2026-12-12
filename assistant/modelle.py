@@ -210,17 +210,22 @@ GROK_MODELLE = [
 ]
 
 # NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel, Adresse https://integrate.api.nvidia.com/v1. NVIDIAs
-# eigene Nemotron-Reihe (werkzeugfaehig, teils mit Nachdenken). NVIDIA aendert den Katalog oefter - die IDs
-# hier sind der Stand Ende 2026; jede per Schluessel erreichbare ID ist erlaubt (eigene ID eintragbar).
+# eigene Nemotron-Reihe (werkzeugfaehig). NVIDIA schaltet Modelle ab (Fehler 410 "end of life") - Stand
+# 12.12.2026, beide mit Novas Werkzeugen echt geprueft. Jede per Schluessel erreichbare ID ist erlaubt.
 # Gratis-Stufe (nach Anfragen begrenzt), darum Preise 0.
 NVIDIA_MODELLE = [
-    {"id": "nvidia/llama-3.3-nemotron-super-49b-v1.5", "name": "Nemotron Super 49B (NVIDIA)", "kurz": "nemotron",
-     "info": "NVIDIAs werkzeugfaehiges Nemotron - stark bei Logik/Code, gratis Stufe - der Standard",
-     "tempo": "schnell", "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": True},
-    {"id": "nvidia/nemotron-3-super-120b-a12b", "name": "Nemotron 3 Super 120B (NVIDIA)", "kurz": "nemotron120",
-     "info": "groesseres, agentenstarkes Nemotron (Planen, Werkzeuge, Code)", "tempo": "schnell",
-     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": True},
+    {"id": "nvidia/nemotron-3.5-super-vl-120b-a12b", "name": "Nemotron 3.5 Super 120B (NVIDIA)", "kurz": "nemotron",
+     "info": "NVIDIAs grosses, werkzeugstarkes Nemotron - stark bei Logik/Code, gratis Stufe - der Standard",
+     "tempo": "schnell", "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
+    {"id": "nvidia/nemotron-3.5-lightning-30b-a3b", "name": "Nemotron 3.5 Lightning 30B (NVIDIA)", "kurz": "lightning",
+     "info": "kleineres, sehr flottes Nemotron fuer schnelle Antworten mit Werkzeugen", "tempo": "sehr schnell",
+     "preis": (0.0, 0.0, 0.0), "sieht_bilder": False, "denkt": False},
 ]
+# Von NVIDIA abgeschaltete Modelle (Fehler 410) -> Nachfolger; wird beim Laden der Einstellungen umgestellt.
+ALTE_NVIDIA_NAMEN = {
+    "nvidia/llama-3.3-nemotron-super-49b-v1.5": "nvidia/nemotron-3.5-super-vl-120b-a12b",   # Ende 26.08.2026
+    "nvidia/nemotron-3-super-120b-a12b": "nvidia/nemotron-3.5-super-vl-120b-a12b",          # Ende 03.10.2026
+}
 
 # IONOS AI Model Hub: OpenAI-kompatibel, Adresse https://openai.inference.de-txl.ionos.com/v1. Offene Modelle
 # (gpt-oss, Llama, Mistral, Qwen ...); jede per Token erreichbare ID ist erlaubt. Preise grob geschaetzt.
@@ -812,12 +817,13 @@ def normalisiere_grok(g) -> None:
 
 def normalisiere_nvidia(n) -> None:
     """Unsinnige Werte aus [nvidia] abfangen. Modell-IDs duerfen frei sein (jede per Schluessel erreichbare
-    NVIDIA-ID, z.B. 'nvidia/llama-3.3-nemotron-super-49b-v1.5'; IDs enthalten '/'). Adresse muss https:// sein."""
+    NVIDIA-ID, z.B. 'nvidia/nemotron-3.5-super-vl-120b-a12b'; IDs enthalten '/'). Adresse muss https:// sein.
+    Von NVIDIA abgeschaltete Modelle werden auf den Nachfolger umgestellt (sonst nur Fehler 410)."""
     from .config import DEFAULT_NVIDIA_MODEL, NVIDIA_BASE_URL
 
     if not isinstance(n.model, str) or not n.model.strip():
         n.model = DEFAULT_NVIDIA_MODEL
-    n.model = n.model.strip()
+    n.model = ALTE_NVIDIA_NAMEN.get(n.model.strip(), n.model.strip())
     n.denken = "aus"
     if not isinstance(n.base_url, str) or not n.base_url.startswith("https://"):
         n.base_url = NVIDIA_BASE_URL

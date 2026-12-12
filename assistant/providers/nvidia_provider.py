@@ -2,7 +2,7 @@
 
 Nur anders:
   * Schluessel NVIDIA_API_KEY (aus dem NVIDIA-Konto: https://build.nvidia.com), beginnt mit 'nvapi-'.
-  * Adresse https://integrate.api.nvidia.com/v1; Modell-ID z.B. 'nvidia/llama-3.3-nemotron-super-49b-v1.5'.
+  * Adresse https://integrate.api.nvidia.com/v1; Modell-ID z.B. 'nvidia/nemotron-3.5-super-vl-120b-a12b'.
     NVIDIA aendert den Katalog oefter - jede per Schluessel erreichbare ID ist erlaubt (notfalls
     build.nvidia.com pruefen; eigene Modell-ID eintragbar).
 """

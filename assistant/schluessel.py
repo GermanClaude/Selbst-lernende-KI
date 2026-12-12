@@ -280,12 +280,15 @@ def classify(exc: Exception, provider: str) -> tuple[str, str]:
                            "etwas auf - dann geht es sofort weiter.")
     if provider == "gemini" and ("location is not supported" in text or "user location" in text):
         return "forbidden", "Gemini ist in deinem Land (oder ueber deine Verbindung) leider nicht verfuegbar."
+    if status == 410 and ("end of life" in text or "no longer available" in text or "deprecated" in text):
+        return "model", (f"{name} hat das eingestellte Modell abgeschaltet (Fehler 410). Waehle unter "
+                         "\u201eGehirn\u201c ein anderes Modell - der Schluessel selbst stimmt.")
     if provider == "nvidia" and status == 410:
         return "forbidden", (
             "NVIDIA meldet 410 (Gone): Dein Konto darf die oeffentlichen API-Endpunkte gerade nicht "
             "nutzen - oder dieses Modell wurde abgeschaltet. Hol dir auf build.nvidia.com einen frischen "
             "API-Schluessel und schalte fuer deine Organisation die „Public API Endpoints“ frei; "
-            "sonst waehle ein anderes Modell (z.B. /modell nvidia nemotron120). Der Schluessel selbst "
+            "sonst waehle ein anderes Modell (z.B. /modell nvidia lightning). Der Schluessel selbst "
             "scheint zu stimmen.")
     if status == 403 or "permission" in kind_name:
         return "forbidden", f"{name} erlaubt diesem Schluessel das nicht (gesperrt oder nicht freigeschaltet)."

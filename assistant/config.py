@@ -49,7 +49,7 @@ GROK_BASE_URL = "https://api.x.ai/v1"
 # NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel, Adresse https://integrate.api.nvidia.com/v1, Schluessel
 # beginnt mit "nvapi-". Standard ist ein Nemotron-Modell (NVIDIAs eigene, werkzeugfaehige Reihe). NVIDIA
 # aendert den Katalog oefter - jede per Schluessel erreichbare ID ist erlaubt (eigene ID eintragbar).
-DEFAULT_NVIDIA_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"   # 49B/120B v3 hat NVIDIA 2026 abgeschaltet
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 # IONOS AI Model Hub: OpenAI-kompatibel, Adresse https://openai.inference.de-txl.ionos.com/v1, Zugang per
 # Token (aus dem IONOS Token-Manager). Offene Modelle (gpt-oss, Llama, Mistral, Qwen ...); jede per Token
@@ -255,8 +255,8 @@ class GrokSettings:
 @dataclass
 class NvidiaSettings:
     # NVIDIA NIM (build.nvidia.com): OpenAI-kompatibel. Adresse https://integrate.api.nvidia.com/v1. Modell-ID
-    # frei waehlbar (jede per Schluessel erreichbare ID, z.B. "nvidia/llama-3.3-nemotron-super-49b-v1.5" oder
-    # "nvidia/nemotron-3-super-120b-a12b"); Schluessel beginnt mit "nvapi-". Gratis-Stufe (nach Anfragen begrenzt).
+    # frei waehlbar (jede per Schluessel erreichbare ID, z.B. "nvidia/nemotron-3.5-super-vl-120b-a12b" oder
+    # "nvidia/nemotron-3.5-lightning-30b-a3b"); Schluessel beginnt mit "nvapi-". Gratis-Stufe (nach Anfragen begrenzt).
     model: str = DEFAULT_NVIDIA_MODEL
     base_url: str = NVIDIA_BASE_URL
     max_tokens: int = 8192

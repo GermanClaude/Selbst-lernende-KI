@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.174.0 – 2026-12-12
+
+- **NVIDIA (Nemotron) läuft wieder:** NVIDIA hat die beiden Nemotron-Modelle, die Nova bisher angeboten hat, im Herbst abgeschaltet – deshalb kam bei Nemotron nur noch eine Störung. Nova nutzt jetzt die neuen Modelle „Nemotron 3.5 Super“ (Standard) und „Nemotron 3.5 Lightning“ (schneller) und stellt eine alte Einstellung beim Start von selbst um. Mit einem echten NVIDIA-Schlüssel ausprobiert, auch mit Werkzeugen.
+- **Abgeschaltete Modelle werden erkannt:** Schaltet ein Anbieter ein Modell ab, sagt Nova das jetzt klar und bittet dich, unter „Gehirn“ ein anderes zu wählen – statt einer allgemeinen Störung.
+- Die Sprach-Einstellungen zeigen jetzt verständliche Namen statt technischer Werte (z. B. ‚Beste – ideal mit Grafikkarte‘ statt ‚large-v3-turbo‘).
+
 ## 1.173.0 – 2026-12-12
 
 - **Gemini und NVIDIA (Nemotron) funktionieren wieder:** Beide Gehirne lehnten Novas Anfragen ab – Gemini sogar jede einzelne, Nemotron ab dem ersten Werkzeug im Gespräch – und Nova zeigte dann immer nur „Störung“. Ursache waren Kleinigkeiten in der Art, wie Nova ihre Werkzeuge beschreibt und frühere Werkzeug-Schritte mitschickt; beides ist jetzt so, wie diese Anbieter es verlangen.

@@ -93,3 +93,23 @@ def test_schluessel_und_setup(tmp_path):
     finally:
         os.environ.pop("NVIDIA_API_KEY", None)    # globale Umgebung fuer andere Tests sauber halten
         os.environ.pop("NVIDIA_NIM_API_KEY", None)
+
+
+def test_abgeschaltete_nvidia_modelle_werden_umgestellt():
+    """NVIDIA hat Nemotron Super 49B v1.5 (26.08.2026) und Nemotron 3 Super 120B (03.10.2026) abgeschaltet -
+    danach nur noch Fehler 410. Alte Einstellungen landen automatisch beim Nachfolger."""
+    for alt in ("nvidia/llama-3.3-nemotron-super-49b-v1.5", "nvidia/nemotron-3-super-120b-a12b"):
+        m = types.SimpleNamespace(model=alt, base_url="https://integrate.api.nvidia.com/v1", max_tokens=8192,
+                                  temperature=0.7, denken="aus")
+        modelle.normalisiere_nvidia(m)
+        assert m.model == DEFAULT_NVIDIA_MODEL == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    assert all(e["id"] not in modelle.ALTE_NVIDIA_NAMEN for e in modelle.MODELLE["nvidia"])
+
+
+def test_abgeschaltetes_modell_bekommt_klare_meldung():
+    from assistant.schluessel import classify
+
+    exc = Exception("Error code: 410 - {'detail': \"The model 'x' has reached its end of life\"}")
+    exc.status_code = 410
+    art, text = classify(exc, "gemini")
+    assert art == "model" and "abgeschaltet" in text and "410" in text
