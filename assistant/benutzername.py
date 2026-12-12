@@ -156,6 +156,11 @@ def frei_pruefen(config, name: str, *, holen: Callable[[str], bytes] | None = No
         else:
             import urllib.request
 
+            from .feedback import testlauf_ohne_netz
+
+            if testlauf_ohne_netz():   # Tests reservieren keine echten Namen beim Server
+                raise OSError("Testlauf: kein Netz")
+
             roh = urllib.request.urlopen(voll, timeout=15).read()
         antwort = json.loads(roh)
     except Exception:  # noqa: BLE001 - offline / Server kennt die Aktion (noch) nicht
@@ -179,6 +184,11 @@ def reservieren(root, config, name: str, *, post: Callable[[str, bytes], bytes] 
             roh = post(url, koerper)
         else:
             import urllib.request
+
+            from .feedback import testlauf_ohne_netz
+
+            if testlauf_ohne_netz():   # Tests reservieren keine echten Namen beim Server
+                raise OSError("Testlauf: kein Netz")
 
             req = urllib.request.Request(url, data=koerper,
                                          headers={"Content-Type": "application/json"}, method="POST")

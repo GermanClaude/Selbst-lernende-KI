@@ -395,6 +395,12 @@ def run_native_window(server, ctl, title: str, storage: Path, on_quit_holder: di
         except Exception:  # noqa: BLE001 - aeltere pywebview: dann Browser-Ersatz
             pass
         on_quit_holder["close"] = window.destroy  # /beenden oder Neustart schliesst das Fenster
+        if os.environ.get("KI_SELBSTTEST"):
+            # Kurzer Fenster-Test (GitHub/Build-Pruefung, schliesst sich gleich selbst): nichts an den
+            # Entwickler senden - sonst landet jeder Test als erfundene Installation in der Nutzer-Uebersicht.
+            from .. import feedback
+
+            feedback.selbsttest_markieren()
         if not on_quit_holder.get("started"):
             on_quit_holder["started"] = True
             ctl.startup()

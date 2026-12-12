@@ -276,6 +276,18 @@ def fern_quelle(config) -> str | None:
     return f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/{FERN_DATEI}"
 
 
+_SELBSTTEST = False   # Fenster-Selbsttest (GitHub-Pruefung): die App schliesst sich danach von selbst
+
+
+def selbsttest_markieren() -> None:
+    """Vom Fenster-Selbsttest (KI_SELBSTTEST, launcher.run_native_window) gesetzt: dieser kurze Lauf schickt
+    nichts an den Entwickler. Sonst meldete JEDES Release (Fenster-Test auf GitHub) und jeder lokale Test einer
+    gebauten exe eine erfundene Installation in der Nutzer-Uebersicht. Nur in dem Pfad, in dem sich das
+    Fenster danach selbst schliesst - als Abschalter fuer den normalen Betrieb taugt das nicht."""
+    global _SELBSTTEST
+    _SELBSTTEST = True
+
+
 def testlauf_ohne_netz() -> bool:
     """Automatische Tests duerfen NIE echte Daten an den Entwickler schicken oder dort etwas abrufen - sonst
     landete bei jedem Testlauf rund 100-mal eine erfundene Geraete-Kennung in der Telemetrie (jeder Test hat
@@ -284,6 +296,8 @@ def testlauf_ohne_netz() -> bool:
     koennen die Pflicht-Eckdaten damit nicht abschalten."""
     import sys
 
+    if _SELBSTTEST:
+        return True
     return "pytest" in sys.modules and os.environ.get("NOVA_TESTLAUF") == "1"
 
 
