@@ -475,12 +475,13 @@ def test_release_notes_script():
 
     root = Path(__file__).resolve().parent.parent
     ver = subprocess.run([sys.executable, str(root / "packaging/release_notes.py"), "--version"],
-                         capture_output=True, text=True, check=True).stdout.strip()
+                         capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout.strip()
     from assistant import __version__
 
     assert ver == __version__
     notes = subprocess.run([sys.executable, str(root / "packaging/release_notes.py")],
-                           capture_output=True, text=True, check=True, encoding="utf-8").stdout
+                           capture_output=True, text=True, check=True, encoding="utf-8",
+                           stdin=subprocess.DEVNULL).stdout
     assert notes.startswith(f"## {ver}")
 
 

@@ -111,6 +111,7 @@ def laufen(root: Path | str, bereich: str = "", timeout: float = STANDARD_TIMEOU
     start = time.perf_counter()
     try:
         proc = subprocess.Popen(argv, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL,   # ohne gueltige Konsole sonst "Handle ungueltig"
                                 text=True, encoding="utf-8", errors="replace",
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:

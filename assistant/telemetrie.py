@@ -108,6 +108,15 @@ def flagge(root, grund: str) -> None:
     _speichern(root, d)
 
 
+def bald_melden(root) -> None:
+    """Die naechste Hintergrund-Pruefung (alle 10 Minuten) schickt die Eckdaten gleich, statt bis zu 3 Stunden zu
+    warten - z.B. nach einem neuen Benutzernamen, damit der Entwickler ihn bald in der Uebersicht sieht."""
+    d = _laden(root)
+    weg = [d.pop(k, None) for k in ("letzter_ping_ts", "pflicht_letzter_ts")]
+    if any(w is not None for w in weg):
+        _speichern(root, d)
+
+
 def ping_faellig(root, *, jetzt: float | None = None, abstand_min: int = PING_ABSTAND_MIN) -> bool:
     if not aktiv(root):
         return False

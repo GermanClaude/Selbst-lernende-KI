@@ -354,5 +354,5 @@ def test_lauscher_skript_ohne_syntaxfehler(tmp_path):
     pruefung = ("$f=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$null,[ref]$f);"
                 " $f | ForEach-Object { $_.Message + ' @' + $_.Extent.StartLineNumber }")
     r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", pruefung, str(pfad)],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
     assert r.stdout.strip() == "", r.stdout

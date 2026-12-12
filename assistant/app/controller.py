@@ -168,6 +168,7 @@ EINRICHTUNG = [
     ("=verknuepfung", "Symbol fuer die App auf den Desktop"),
     ("=lizenzserver", "Lizenzserver-Adresse fuers No-Code-Upgrade setzen/zeigen"),
     ("=mitteilen", "Zusaetzliche Daten (Spitzname, Hinweise) freiwillig senden - die Pflicht-Eckdaten gehen immer"),
+    ("=benutzername", "Deinen Benutzernamen zeigen oder aendern (z. B. =benutzername Nachteule_7)"),
     ("=drucker <adresse> [schluessel]", "3D-Drucker im Heimnetz einrichten (OctoPrint oder Klipper/Moonraker)"),
 ]
 _EINRICHTUNG_NAMEN = frozenset(c[1:].split()[0].lower() for c, _h in EINRICHTUNG)

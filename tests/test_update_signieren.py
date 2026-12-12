@@ -168,7 +168,8 @@ def test_skript_laeuft_als_befehl(schluessel, tmp_path):
     datei.write_bytes(b"MZ" + b"\0" * 5000)
     ergebnis = subprocess.run([sys.executable, str(WURZEL / "packaging/update_signieren.py"),
                                str(datei), "--schluessel", str(pfad), "--version", "1.96.0"],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL)
     assert ergebnis.returncode == 0, ergebnis.stderr
     sig = json.loads((tmp_path / "update.sig").read_text(encoding="utf-8"))
     assert sig["version"] == "1.96.0"
@@ -189,7 +190,8 @@ def test_release_modus_signiert_beide_fassungen(schluessel, tmp_path):
     (dist / "KI.exe").write_bytes(term)
     ergebnis = subprocess.run([sys.executable, str(WURZEL / "packaging/update_signieren.py"),
                                "--release", str(dist), "--schluessel", str(pfad), "--version", "1.117.0"],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL)
     assert ergebnis.returncode == 0, ergebnis.stderr
     from assistant.updater import sig_pruefen
     sig_app = json.loads((dist / "update.sig").read_text(encoding="utf-8"))

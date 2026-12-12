@@ -30,6 +30,7 @@ geht dort genauso.
   /lizenzserver [url] - Lizenzserver fuers No-Code-Upgrade setzen/zeigen
   /livecode [an|aus]  - Live-Coding-Fenster: sieh live, was ich schreibe (Premium)
   /mitteilen [an|aus] - freiwillig zusaetzliche Daten (Spitzname, Hinweise) senden (Standard aus)
+  /benutzername [neu] - deinen Benutzernamen zeigen oder aendern (kein Klarname)
   /versionen          - gesicherte alte Versionen anzeigen
   /zurueck <Nr>       - zu einer gesicherten alten Version zurueckkehren
   /autostart          - zeigen, was die KI automatisch startet (und es abstellen)
@@ -3568,6 +3569,8 @@ class CLI:
             self._livecode_command(cmd.split()[1:])
         elif base in ("/mitteilen", "/nutzerinfo"):
             self._mitteilen_command(cmd.split()[1:])
+        elif base in ("/benutzername", "/username", "/nutzername"):
+            self._benutzername_command(cmd.split()[1:])
         elif base in ("/automaton", "/automat"):
             self._automaton_command(cmd.split()[1:])
         elif base in ("/versionen", "/version"):
@@ -4707,6 +4710,37 @@ class CLI:
             except OSError:
                 continue
         return "", ""
+
+    def _benutzername_command(self, args: list) -> None:
+        """Pseudonymen Benutzernamen zeigen oder aendern. Vorher liess er sich nach dem Erststart nicht mehr
+        aendern - bis 2.71 wurde dort sogar ein Gruss wie "Hallo" als Name gespeichert (Owner-Wunsch 12.12.2026).
+        Der neue Name wird wie beim Erststart beim Server reserviert (nur als Hash); ein vergebener Name wird
+        abgelehnt. Der alte bleibt diesem Geraet zugeordnet (man kann jederzeit zu ihm zurueck)."""
+        from .. import benutzername as B
+        from .. import telemetrie as T
+
+        root = self.config.project_root
+        alt = B.lesen(root)
+        if not args:
+            print(_c(f"Dein Benutzername: {alt or '(noch keiner)'}", BOLD))
+            print(_c("Aendern mit: /benutzername <neuer Name> - 3 bis 24 Zeichen, Buchstaben, Ziffern und . _ - "
+                     "(ein frei erfundener Name, kein Klarname). Er gehoert zu den Eckdaten, die Nova immer "
+                     "verschluesselt an den Entwickler sendet.", GREY))
+            return
+        neu = " ".join(args).strip()
+        if any(c.isspace() for c in neu):        # nicht still "Nacht Eule" -> "NachtEule" machen
+            print(_c(B.MELDUNG_ZEICHEN, YELLOW))
+            return
+        if alt and B.schluessel(neu) == B.schluessel(alt) and B.normalisieren(neu) == alt:
+            print(_c(f"{alt} ist schon dein Benutzername.", GREY))
+            return
+        ok, meldung, name = B.waehlen(root, self.config, neu)
+        if not ok:
+            print(_c(meldung, YELLOW))
+            return
+        T.bald_melden(root)
+        print(_c(f"Erledigt: Dein Benutzername ist jetzt {name}." + (f" (vorher: {alt})" if alt else ""), GREEN))
+        print(_c("Der Entwickler sieht ihn mit der naechsten Meldung - spaetestens in ein paar Minuten.", GREY))
 
     def _mitteilen_command(self, args: list) -> None:
         """Opt-in: Nutzungs-Eckdaten an den Entwickler senden (fuer Verbesserungen/Kundendienst). Standard AUS."""

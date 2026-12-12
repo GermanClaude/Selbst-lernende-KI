@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.175.0 – 2026-12-12
+
+- **Benutzernamen ändern:** Mit `/benutzername` siehst du deinen Benutzernamen, mit `/benutzername NeuerName` änderst du ihn (zum Beispiel `/benutzername Nachteule_7`). Das geht im Chat der App genauso wie im Terminal. Nova prüft wie beim ersten Start, ob der Name noch frei ist. Hilfreich, falls beim ersten Start versehentlich etwas wie „Hallo“ als Name gespeichert wurde.
+- **Ehrlicher Datenschutz-Hinweis:** Beim ersten Start steht jetzt klar getrennt da, was Nova immer an den Entwickler sendet (z. B. Benutzername, Version, grobe Hardware – nie Name, IP oder Gespräche) und was nur mit deiner Zustimmung dazukommt (z. B. dein Spitzname). Gesendet wird genau dasselbe wie vorher – nur ehrlich beschrieben.
+- **Korrigiert:** Interne Testläufe zählten in der Nutzer-Übersicht des Entwicklers als echte Nutzer.
+- **Robuster:** Nova-interne Selbsttests starten jetzt auch ohne Konsolenfenster zuverlässig.
+
 ## 1.174.0 – 2026-12-12
 
 - **NVIDIA (Nemotron) läuft wieder:** NVIDIA hat die beiden Nemotron-Modelle, die Nova bisher angeboten hat, im Herbst abgeschaltet – deshalb kam bei Nemotron nur noch eine Störung. Nova nutzt jetzt die neuen Modelle „Nemotron 3.5 Super“ (Standard) und „Nemotron 3.5 Lightning“ (schneller) und stellt eine alte Einstellung beim Start von selbst um. Mit einem echten NVIDIA-Schlüssel ausprobiert, auch mit Werkzeugen.
