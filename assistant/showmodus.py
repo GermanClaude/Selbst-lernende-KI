@@ -199,7 +199,7 @@ _STATIONEN: list[tuple] = [
     ("Telegram-Konto", "/telegram konto verbindet dein eigenes Telegram - ich lese Chats nur auf Wunsch.", 5, "gekoppelt", {"cmd": "/telegram konto"}),
     ("Rechtliches & Lizenz", "/rechtliches, /lizenz, /datenschutz: alle Bedingungen offen und nachlesbar.", 5, "", {"cmd": "/rechtliches"}),
     ("Live-Coding-Fenster", "/livecode zeigt live, was ich gerade schreibe und aendere.", 5, "premium", {"cmd": "/livecode"}),
-    ("Mitteilen", "/mitteilen schickt freiwillig Eckdaten an den Entwickler - Standard aus.", 4, "", {"cmd": "/mitteilen"}),
+    ("Mitteilen", "/mitteilen schickt freiwillig zusaetzliche Daten (z. B. deinen Spitznamen) an den Entwickler - Standard aus. Die technischen Pflicht-Eckdaten gehen immer.", 4, "", {"cmd": "/mitteilen"}),
     ("Live-Sehen", "/sehen: ich schaue auf Bildschirm oder Webcam und helfe mit, was ich sehe.", 5, "", {"cmd": "/sehen"}),
     ("Spielmodus", "/spiel: ich spiele selbst, z.B. Manor Lords - starten, Nacht, stoppen.", 5, "", {"cmd": "/spiel"}),
     ("Automaton", "/automaton: ein Wirtschafts-Gedankenspiel, reine Simulation.", 5, "", {"werkzeug": "automaton"}),

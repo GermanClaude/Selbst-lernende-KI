@@ -167,7 +167,7 @@ EINRICHTUNG = [
     ("=arbeitsordner waehlen", "Arbeitsordner waehlen - dort legst du Dateien fuer Nova ab"),
     ("=verknuepfung", "Symbol fuer die App auf den Desktop"),
     ("=lizenzserver", "Lizenzserver-Adresse fuers No-Code-Upgrade setzen/zeigen"),
-    ("=mitteilen", "Freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)"),
+    ("=mitteilen", "Zusaetzliche Daten (Spitzname, Hinweise) freiwillig senden - die Pflicht-Eckdaten gehen immer"),
     ("=drucker <adresse> [schluessel]", "3D-Drucker im Heimnetz einrichten (OctoPrint oder Klipper/Moonraker)"),
 ]
 _EINRICHTUNG_NAMEN = frozenset(c[1:].split()[0].lower() for c, _h in EINRICHTUNG)
@@ -863,8 +863,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
     _BENUTZERNAME_FRAGE = (
         "Kurz zum Start: Wie moechtest du von Nova genannt werden? Schreib mir einfach einen frei "
         "erfundenen Benutzernamen (KEIN Klarname) - 3 bis 24 Zeichen, erlaubt sind Buchstaben, Ziffern "
-        "und . _ - , zum Beispiel Sternchen42 oder Nachteule_7. Daran erkennt dich der Entwickler, ohne "
-        "deinen echten Namen zu kennen."
+        "und . _ - , zum Beispiel Sternchen42 oder Nachteule_7. Der Benutzername gehoert zu den technischen "
+        "Eckdaten, die Nova immer verschluesselt an den Entwickler sendet - daran erkennt er dich, ohne deinen "
+        "echten Namen zu kennen."
     )
     # Erste Nachrichten, die sicher KEIN Benutzername sind, sondern eine Begruessung/Frage an Nova
     _KEIN_NAME = {"hallo", "hi", "hey", "moin", "servus", "huhu", "hello", "hola", "gutentag", "guten",

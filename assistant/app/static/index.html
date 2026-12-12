@@ -1212,22 +1212,27 @@
   </div>
 </div>
 
-<!-- Einwilligung beim ersten Start: darf Nova anonyme Eckdaten senden? (opt-in, einmalig) -->
+<!-- Einwilligung beim ersten Start: ehrlich getrennt in "immer" (Pflicht, siehe DATENSCHUTZ.md 3.9a) und
+     "nur mit Zustimmung" (opt-in, einmalig). Owner-Entscheidung 12.12.2026: der Text muss sagen, was wirklich geht. -->
 <div class="modal telmodal" id="telmodal" hidden>
   <div class="dialog" id="teldialog" role="dialog" aria-modal="true" aria-labelledby="tel-title" tabindex="-1">
     <div class="dlg-head">
-      <h2 class="dlg-title" id="tel-title">Darf Nova etwas senden?</h2>
+      <h2 class="dlg-title" id="tel-title">Was Nova an den Entwickler sendet</h2>
     </div>
     <div class="dlg-body">
-      <p>Damit der Entwickler Nova verbessern und dir bei Bedarf helfen kann, darf Nova – <b>wenn du möchtest</b> –
-        ab und zu ein paar <b>anonyme</b> Eckdaten senden: eine zufällige Geräte-Kennung, wie lange du Nova nutzt,
-        ob du schon eine Bewertung geschrieben hast, und den <b>Spitznamen</b>, mit dem du angesprochen werden
-        möchtest (z. B. „Chef“).</p>
-      <p><b>Kein echter Name, keine IP-Adresse, keine Gesprächsinhalte.</b> Alles wird verschlüsselt übertragen
-        und ist jederzeit abschaltbar (<code>/mitteilen aus</code>; nur den Spitznamen: <code>/mitteilen name aus</code>).</p>
+      <p><b>Immer</b> – nötig für Lizenz, Premium und Fehlersuche: dein selbst gewählter <b>Benutzername</b>
+        (kein echter Name), eine Geräte-Kennung, deine Stufe, wie lange du Nova nutzt, ob du schon bewertet hast,
+        die Version, das Betriebssystem und grobe Hardware-Angaben (Grafikkarte, Speicher, Prozessor). Tritt ein
+        Fehler auf, geht zusätzlich der bereinigte Fehlertext mit.</p>
+      <p><b>Nur wenn du zustimmst:</b> dazu dein <b>Spitzname</b>, mit dem Nova dich anspricht (z. B. „Chef“),
+        Sicherheits-Hinweise, falls Nova einen Missbrauchsversuch abgelehnt hat, und kurze Nachrichten vom
+        Entwickler, die Nova dir anzeigt. Jederzeit abschaltbar mit <code>/mitteilen aus</code>.</p>
+      <p><b>Nie:</b> dein echter Name, deine IP-Adresse oder deine Gesprächsinhalte. Alles wird verschlüsselt
+        übertragen. Mehr dazu in der Datenschutzerklärung.</p>
+      <p>Darf Nova das Zusätzliche senden?</p>
     </div>
     <div class="dlg-foot">
-      <button class="btn ghost" id="tel-nein" type="button">Nein, danke</button>
+      <button class="btn ghost" id="tel-nein" type="button">Nein, nur das Nötige</button>
       <span class="tour-gap"></span>
       <button class="btn primary" id="tel-ja" type="button">Ja, einverstanden</button>
     </div>

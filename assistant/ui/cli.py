@@ -29,7 +29,7 @@ geht dort genauso.
   /datenschutz        - Datenschutzerklaerung anzeigen
   /lizenzserver [url] - Lizenzserver fuers No-Code-Upgrade setzen/zeigen
   /livecode [an|aus]  - Live-Coding-Fenster: sieh live, was ich schreibe (Premium)
-  /mitteilen [an|aus] - freiwillig Nutzungs-Eckdaten an den Entwickler senden (Standard aus)
+  /mitteilen [an|aus] - freiwillig zusaetzliche Daten (Spitzname, Hinweise) senden (Standard aus)
   /versionen          - gesicherte alte Versionen anzeigen
   /zurueck <Nr>       - zu einer gesicherten alten Version zurueckkehren
   /autostart          - zeigen, was die KI automatisch startet (und es abstellen)
@@ -4717,15 +4717,18 @@ class CLI:
         if sub in ("an", "ein", "ja", "erlauben"):
             T.setzen(root, an=True)
             spitz = T.spitzname(root)
-            print(_c("Danke! Du teilst dem Entwickler jetzt ein paar Eckdaten mit (Geraete-Kennung, Spitzname, "
-                     "Stufe, Nutzungszeit, Version) - kein echter Name, keine IP. Jederzeit aus mit "
-                     "/mitteilen aus; nur den Spitznamen aus mit /mitteilen name aus.", GREEN))
+            print(_c("Danke! Zusaetzlich zu den Pflicht-Eckdaten bekommt der Entwickler jetzt deinen Spitznamen, "
+                     "Sicherheits-Hinweise und kann dir kurze Nachrichten schicken - kein echter Name, keine IP. "
+                     "Jederzeit aus mit /mitteilen aus; nur den Spitznamen aus mit /mitteilen name aus.", GREEN))
             if spitz:
                 print(_c(f"Dein Spitzname (aus dem Profil 'So soll sie mich nennen'): {spitz}", GREY))
             return
         if sub in ("aus", "nein", "widerrufen", "stop"):
             T.setzen(root, an=False)
-            print(_c("Aus. Es werden keine Nutzungsdaten mehr gesendet.", GREEN))
+            print(_c("Aus. Spitzname, Sicherheits-Hinweise und Entwickler-Nachrichten sind abgeschaltet. Die "
+                     "technischen Pflicht-Eckdaten (Benutzername, Geraete-Kennung, Stufe, Nutzungszeit, Version, "
+                     "grobe Hardware, bereinigte Fehlertexte) gehen weiter verschluesselt an den Entwickler - "
+                     "siehe DATENSCHUTZ.md, Abschnitt 3.9a.", GREEN))
             return
         if sub == "name":
             unter = (args[1].lower() if args[1:] else "")
@@ -4740,12 +4743,14 @@ class CLI:
             return
         st = T.status(root)
         spitz = T.spitzname(root)
-        print(_c(f"Nutzungsdaten an den Entwickler senden: {'AN' if st['an'] else 'AUS (Standard)'}", BOLD))
-        print(_c("Freiwillig. An: /mitteilen an   |   Aus: /mitteilen aus   |   Spitzname nicht senden: "
-                 "/mitteilen name aus", GREY))
-        print(_c(f"Gesendet werden Kennung, Spitzname ({spitz or 'keiner gesetzt'}, "
-                 f"{'wird gesendet' if T.name_teilen(root) else 'wird NICHT gesendet'}), Stufe, Nutzungszeit, "
-                 "Version - kein echter Name, keine IP.", GREY))
+        print(_c(f"Zusaetzliche Daten an den Entwickler senden: {'AN' if st['an'] else 'AUS (Standard)'}", BOLD))
+        print(_c("Immer (Pflicht): Benutzername, Geraete-Kennung, Stufe, Nutzungszeit, Bewertungs-Status, Version, "
+                 "Betriebssystem, grobe Hardware und bereinigte Fehlertexte - verschluesselt, kein echter Name, "
+                 "keine IP, keine Gespraeche (DATENSCHUTZ.md, 3.9a).", GREY))
+        print(_c(f"Nur mit /mitteilen an: dein Spitzname ({spitz or 'keiner gesetzt'}, "
+                 f"{'wird gesendet' if T.name_teilen(root) else 'wird NICHT gesendet'}), Sicherheits-Hinweise und "
+                 "Nachrichten vom Entwickler.", GREY))
+        print(_c("An: /mitteilen an   |   Aus: /mitteilen aus   |   Spitzname nicht senden: /mitteilen name aus", GREY))
 
     def _automaton_command(self, args: list) -> None:
         """Automaton-Modus: ein virtuelles Wirtschafts-Spiel. REINE SIMULATION - kein echtes Geld, kein
