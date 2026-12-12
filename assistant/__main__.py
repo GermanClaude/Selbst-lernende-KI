@@ -47,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
         # Merker fuer den Controller: gerade mit Windows hochgefahren -> einmal von selbst melden.
         os.environ["NOVA_AUTOSTART_BOOT"] = "1"
     cloud = args.cloud or os.environ.get("NOVA_CLOUD") == "1"
+    if cloud:
+        os.environ["NOVA_CLOUD"] = "1"   # auch bei --cloud: Update-Neustart & Co. erkennen den Cloud-Betrieb daran
     app_mode = args.app and not args.terminal and not cloud
 
     if app_mode and getattr(sys, "frozen", False) and sys.platform == "win32":
@@ -252,5 +254,22 @@ def _first_setup(config) -> None:
     print("\nTrage jetzt deinen Schluessel in .env ein (siehe .env.example) und starte: python -m assistant")
 
 
+def _beenden(code) -> None:
+    """Prozess-Ende. Cloud nach einem Update: nicht beenden, sondern im selben Prozess neu laden (sonst stirbt
+    der Container mit - siehe handy_server.cloud_neu_starten)."""
+    if code == 75:
+        from .app.handy_server import CLOUD_NEUSTART, cloud_modus, cloud_neu_starten
+
+        if code == CLOUD_NEUSTART and cloud_modus():
+            print("Starte die neue Version ...", flush=True)
+            try:
+                cloud_neu_starten()
+                return
+            except OSError as exc:   # exec ging nicht: dann wenigstens normal enden (der Anbieter startet neu)
+                print(f"Neustart im selben Prozess ging nicht ({exc}) - beende mich, der Anbieter startet neu.",
+                      flush=True)
+    sys.exit(code)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    _beenden(main())

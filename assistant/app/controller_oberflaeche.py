@@ -179,7 +179,8 @@ class OberflaecheMixin:
             elif aktion == "farben_weg":
                 aussehen.save(root, {"farben": None})
             elif aktion == "setzen":                   # schriftart, schriftgroesse, ecken, dichte, stil ...
-                erlaubt = ("schriftart", "schriftgroesse", "ecken", "dichte", "stil", "avatar", "bewegung")
+                erlaubt = ("schriftart", "schriftgroesse", "ecken", "dichte", "stil", "avatar", "bewegung",
+                           *aussehen.AUFBAU_KEYS)
                 aenderungen = {k: (body.get(k) if body.get(k) not in ("",) else None) for k in erlaubt if k in body}
                 if not aenderungen:
                     return {"ok": False, "error": "Nichts angegeben."}

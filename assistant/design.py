@@ -31,7 +31,9 @@ _MAX_CODE = 6000
 
 # Werte, die ein Design tragen darf (alles andere wird beim Pruefen entfernt)
 WERT_KEYS = ("farben", "akzentfarbe", "sphaere_farbe", "schriftart", "schriftgroesse", "ecken", "dichte",
-             "stil", "avatar", "bewegung", "calminium", "blase_ich", "blase_nova", "chat_hintergrund")
+             "stil", "avatar", "bewegung", "calminium", "blase_ich", "blase_nova", "chat_hintergrund",
+             "seitenleiste", "leistenbreite", "chatbreite", "nachrichten", "meine_seite", "antwort_gesicht",
+             "animationen")
 META_KEYS = ("name", "autor", "beschreibung")
 _NIE = ("css", "eigenes_css", "hintergrund", "bild", "begruessung", "beispiele", "script", "javascript")
 

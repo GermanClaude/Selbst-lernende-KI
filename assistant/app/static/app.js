@@ -1281,7 +1281,9 @@
     if (byId('neustart-overlay')) return;
     const text = grund === 'entzug'
       ? 'Dein Zugang wurde angepasst. Nova startet kurz neu, damit der neue Stand gilt …'
-      : 'Der Modus hat sich geändert. Nova startet kurz neu …';
+      : grund === 'update'
+        ? 'Die neue Version ist da. Nova startet kurz neu und ist gleich wieder da …'
+        : 'Der Modus hat sich geändert. Nova startet kurz neu …';
     const ov = document.createElement('div');
     ov.id = 'neustart-overlay';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;'
@@ -1292,6 +1294,30 @@
       + '<div>' + text + '</div></div>';
     document.body.appendChild(ov);
     try { setBusy(true); } catch (e) {}
+  }
+
+  // Cloud-Nova (Handy-App/Browser) laedt sich nach einem Update im selben Prozess neu: kurz ist der Server weg
+  // (Render antwortet dann mit 502). Die Seite wartet, bis /gesund wieder "ok" sagt, und laedt sich erst dann neu -
+  // sonst bliebe die Fehlerseite des Anbieters stehen.
+  let cloudNeustartLaeuft = false;
+  function cloudNeustartAbwarten() {
+    zeigeNeustart('update');
+    if (cloudNeustartLaeuft) return;
+    cloudNeustartLaeuft = true;
+    const start = Date.now();
+    let wegGewesen = false;
+    const pruefen = async () => {
+      let ok = false;
+      try {
+        const r = await fetch('/gesund', { cache: 'no-store' });
+        ok = r.ok && (await r.text()).trim() === 'ok';
+      } catch (e) { ok = false; }
+      if (!ok) wegGewesen = true;
+      // Neu laden erst, wenn Nova nach dem Neustart wieder antwortet (nie auf die Fehlerseite)
+      if (ok && (wegGewesen || Date.now() - start > 45000)) { location.reload(); return; }
+      setTimeout(pruefen, wegGewesen ? 2000 : 1000);
+    };
+    setTimeout(pruefen, 1200);
   }
 
   // Nova legt einen Anruf bereit: Dialer mit der Nummer oeffnen - der Mensch drueckt selbst auf Anrufen.
@@ -2520,6 +2546,25 @@
           (w) => aktion({ aktion: 'setzen', avatar: w === 'sphaere' ? '' : w }));
         dsChips(s5, [['ruhig', 'Ruhig'], ['normal', 'Normal'], ['lebhaft', 'Lebhaft']], e.bewegung || 'normal',
           (w) => aktion({ aktion: 'setzen', bewegung: w === 'normal' ? '' : w }));
+
+        // 5b) Aufbau & Chat: wo was steht und wie der Chat aussieht (Standard = leerer Wert)
+        const sA = sektion(body, 'Aufbau & Chat');
+        const aufbau = (label, key, wahl, standard) => {
+          sA.appendChild(h('div', 'ds-label', label));
+          dsChips(sA, wahl, e[key] || standard,
+            (w) => aktion({ aktion: 'setzen', [key]: w === standard ? '' : w }));
+        };
+        aufbau('Seitenleiste', 'seitenleiste', [['links', 'Links'], ['rechts', 'Rechts']], 'links');
+        aufbau('Breite der Seitenleiste', 'leistenbreite',
+          [['schmal', 'Schmal'], ['normal', 'Normal'], ['breit', 'Breit']], 'normal');
+        aufbau('Breite des Chats', 'chatbreite',
+          [['schmal', 'Schmal'], ['normal', 'Normal'], ['breit', 'Breit'], ['voll', 'Ganze Breite']], 'normal');
+        aufbau('Novas Antworten', 'nachrichten', [['blasen', 'In Blasen'], ['schlicht', 'Schlicht, ohne Kasten']], 'blasen');
+        aufbau('Deine Nachrichten', 'meine_seite', [['rechts', 'Rechts'], ['links', 'Links']], 'rechts');
+        aufbau('Novas Gesicht neben Antworten', 'antwort_gesicht', [['zeigen', 'Zeigen'], ['aus', 'Ausblenden']], 'zeigen');
+        aufbau('Animationen', 'animationen', [['an', 'An'], ['aus', 'Aus (ruhiger)']], 'an');
+        absatz(sA, 'Seitenleiste und ihre Breite wirken in breiten Fenstern. Am Handy und im Stil „Einfach“ '
+          + 'klappt die Leiste ohnehin über das Menü auf.');
 
         // 6) Themes aus dem Web
         const s6 = sektion(body, 'Themes aus dem Web');
@@ -16465,6 +16510,9 @@
         break;
       case 'premium_neustart': // Modus geaendert (entzogen/abgelaufen/hochgestuft): Fenster zu, neues auf
         zeigeNeustart(ev && ev.grund);
+        break;
+      case 'cloud_neustart': // Cloud-Nova startet nach einem Update neu: warten, dann die Seite neu laden
+        cloudNeustartAbwarten();
         break;
       case 'entwickler_nachricht': // Nachricht/Rundruf vom Entwickler: Pop-up
         zeigeEntwicklerNachricht(ev && ev.text);

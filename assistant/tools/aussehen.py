@@ -30,7 +30,11 @@ class AppAnpassenTool(Tool):
         "surface-2, surface-3, border, border-strong, text, text-2, text-3), schriftart standard|modern|"
         "technisch|serif|mono|handschrift, calminium an|aus = ruhiger Glas-Modus (durchscheinende, "
         "weichgezeichnete Flaechen ueber einem ruhigen Farbverlauf oder dem Hintergrundbild; glas_deckkraft "
-        "0.2-0.95, glas_unschaerfe 0-40 px), fensterglas aus|mica|acryl = echtes Windows-11-Glas fuer das "
+        "0.2-0.95, glas_unschaerfe 0-40 px), Aufbau: seitenleiste links|rechts, leistenbreite schmal|normal|breit, "
+        "chatbreite schmal|normal|breit|voll (wie breit der Chat-Verlauf wird), nachrichten blasen|schlicht "
+        "(schlicht = deine Antworten ohne Kasten), meine_seite rechts|links (wo die Nachrichten deines Menschen "
+        "stehen), antwort_gesicht zeigen|aus (dein Gesicht neben jeder Antwort), animationen an|aus, "
+        "fensterglas aus|mica|acryl = echtes Windows-11-Glas fuer das "
         "ganze App-Fenster (mica = ruhiger Schimmer aus dem Desktop-Hintergrund, acryl = milchiges Glas, durch das "
         "man verschwommen sieht, was dahinter liegt; nur im App-Fenster unter Windows 11)), 'design_import' (quelle = ein Nova-Design-Code, ein Theme als "
         "Text oder eine https-Adresse zu einer Theme-Datei: VS-Code-Theme, Windows-Terminal-Schema, Base16; "
@@ -75,6 +79,13 @@ class AppAnpassenTool(Tool):
             "glas_deckkraft": {"type": "number"},
             "fensterglas": {"type": "string", "enum": ["aus", "mica", "acryl"]},
             "glas_unschaerfe": {"type": "number"},
+            "seitenleiste": {"type": "string", "enum": ["links", "rechts"]},
+            "leistenbreite": {"type": "string", "enum": ["schmal", "normal", "breit"]},
+            "chatbreite": {"type": "string", "enum": ["schmal", "normal", "breit", "voll"]},
+            "nachrichten": {"type": "string", "enum": ["blasen", "schlicht"]},
+            "meine_seite": {"type": "string", "enum": ["rechts", "links"]},
+            "antwort_gesicht": {"type": "string", "enum": ["zeigen", "aus"]},
+            "animationen": {"type": "string", "enum": ["an", "aus"]},
             "quelle": {"type": "string"},
             "name": {"type": "string"},
             "autor": {"type": "string"},

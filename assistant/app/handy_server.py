@@ -28,6 +28,40 @@ APK_AKTIVITAET = "de.nova.handy/.MainActivity"
 
 from ..handy_steuerung import ist_termux  # noqa: E402,F401 - hier gebraucht und fuer andere Module
 
+# Rueckgabe von main(), wenn die Cloud-Nova sich nach einem Update (oder /zurueck, Moduswechsel) neu laden soll.
+CLOUD_NEUSTART = 75
+
+
+def cloud_modus() -> bool:
+    """Laeuft diese Nova als Cloud-Dienst (Container)? __main__ setzt NOVA_CLOUD auch fuer --cloud."""
+    return os.environ.get("NOVA_CLOUD") == "1"
+
+
+def cloud_neu_starten(execv=None) -> None:
+    """Die Cloud-Nova im SELBEN Prozess neu laden (exec) - nach einem Update laeuft danach der neue Code.
+
+    Im Container (Render, Docker) ist Nova Prozess 1. Frueher startete sie wie am PC einen zweiten Prozess und
+    beendete sich - damit endete der ganze Container samt dem neuen Prozess. Render zeigte dann minutenlang
+    "502 Bad Gateway", bis der Dienst von vorn hochfuhr (Owner 12.12.2026, Handy-App beim Updaten). Mit exec
+    bleibt der Prozess (und damit der Container) bestehen, nur der Port ist ein paar Sekunden zu."""
+    os.environ.pop("KI_NEUSTART_VON", None)   # gleiche PID: sonst wartet die neue Nova ewig auf sich selbst
+    os.environ["NOVA_CLOUD"] = "1"
+    try:
+        import logging
+
+        logging.shutdown()
+    except Exception:  # noqa: BLE001
+        pass
+    import sys
+
+    for strom in (sys.stdout, sys.stderr):
+        try:
+            strom.flush()
+        except Exception:  # noqa: BLE001
+            pass
+    os.chdir(Path(__file__).resolve().parents[2])   # "-m assistant" braucht den Programmordner als Startordner
+    (execv or os.execv)(sys.executable, [sys.executable, "-m", "assistant", "--cloud"])
+
 
 def fester_token(root) -> str:
     """Der dauerhafte Schluessel fuer den Server (wird einmal erzeugt, nur fuer dich lesbar)."""

@@ -29,7 +29,18 @@ CHOICES = {
     "bewegung": ("ruhig", "normal", "lebhaft"),   # wie lebendig die Sphaere sich bewegt
     "stil": ("cockpit", "neon", "einfach", "klassisch", "retro2000", "kali"),   # Gesamt-Stil der App (siehe app.css "STILE")
     "fensterglas": ("aus", "mica", "acryl"),      # echtes Windows-11-Glas fuers App-Fenster (app/fensterglas.py)
+    # Aufbau & Chat (Owner 12.12.2026: "weiter machen, dass man alles customisieren kann") - erster Wert bzw.
+    # "normal" = Standard. Umgesetzt als CSS in _aufbau_css (kommt nach allem anderen, gewinnt also).
+    "seitenleiste": ("links", "rechts"),                   # wo die Seitenleiste steht (breite Fenster)
+    "leistenbreite": ("schmal", "normal", "breit"),
+    "chatbreite": ("schmal", "normal", "breit", "voll"),   # wie breit der Chat-Verlauf hoechstens wird
+    "nachrichten": ("blasen", "schlicht"),                 # schlicht = Novas Antworten ohne Kasten, wie ein Text
+    "meine_seite": ("rechts", "links"),                    # wo deine eigenen Nachrichten stehen
+    "antwort_gesicht": ("zeigen", "aus"),                  # Novas kleines Gesicht neben jeder Antwort
+    "animationen": ("an", "aus"),                          # aus = ruhig, nur Ladeanzeigen bewegen sich noch
 }
+AUFBAU_KEYS = ("seitenleiste", "leistenbreite", "chatbreite", "nachrichten", "meine_seite", "antwort_gesicht",
+               "animationen")
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
 
 # Jede Grundfarbe der App einzeln (CSS-Variablen aus app.css). Reihenfolge = Reihenfolge auf der Design-Seite.
@@ -575,6 +586,47 @@ def _blasen_css(root: Path) -> str:
     return "".join(regeln)
 
 
+# -- Aufbau & Chat ------------------------------------------------------------------------
+_LEISTENBREITE = {"schmal": "232px", "breit": "340px"}
+_CHATBREITE = {"schmal": "660px", "breit": "1080px", "voll": "none"}
+
+
+def _aufbau_css(data: dict) -> str:
+    """Aufbau der Oberflaeche: Seitenleiste rechts/breiter/schmaler, Chat-Breite, schlichte Antworten, eigene
+    Nachrichten links, Gesicht neben Antworten aus, Animationen aus. Nur Werte aus CHOICES - nie freies CSS."""
+    def wert(key: str) -> str:
+        v = data.get(key)
+        return v if isinstance(v, str) and v in CHOICES[key] else ""
+
+    regeln = []
+    if wert("seitenleiste") == "rechts":
+        # Spiegeln ueber die Leserichtung des Rasters: Spalte 1 (Seitenleiste) steht dann rechts, ein offenes
+        # Werkzeug links - ohne die Spalten-Regeln der Stile anzufassen. Kinder lesen wieder normal.
+        # Nur breite Fenster; schmal (Handy) und im Stil "einfach" ist die Leiste ohnehin ein Ausklapp-Menue.
+        regeln.append('@media (min-width:801px){:root:not([data-stil="einfach"]) .app{direction:rtl}'
+                      ".app>*{direction:ltr}"
+                      ':root:not([data-stil="einfach"]) .sidebar{border-right:0;border-left:1px solid var(--border)}'
+                      ':root:not([data-stil="einfach"]) .werkzeug{border-left:0;border-right:1px solid var(--border)}}')
+    if wert("leistenbreite") in _LEISTENBREITE:
+        regeln.append(f":root{{--sidebar-w:{_LEISTENBREITE[wert('leistenbreite')]} !important}}")
+    if wert("chatbreite") in _CHATBREITE:
+        regeln.append(f":root{{--col-w:{_CHATBREITE[wert('chatbreite')]} !important}}")
+    if wert("nachrichten") == "schlicht":
+        regeln.append(".msg.ai .bubble{background:transparent !important;border-color:transparent !important;"
+                      "box-shadow:none !important;padding-left:2px !important;padding-right:2px !important}")
+    if wert("meine_seite") == "links":
+        regeln.append(".msg.user{justify-content:flex-start !important}"
+                      ".msg.user:not(.cmd) .bubble{border-radius:calc(var(--radius)*.5) calc(var(--radius)*1.5) "
+                      "calc(var(--radius)*1.5) calc(var(--radius)*1.5) !important}")
+    if wert("antwort_gesicht") == "aus":
+        regeln.append(".msg.ai .avatar{display:none !important}")
+    if wert("animationen") == "aus":
+        regeln.append("*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 "
+                      "!important;transition-duration:.01ms !important}"
+                      ".spinner{animation:spin 1.5s linear infinite !important}")
+    return "".join(regeln)
+
+
 # -- Eigene Grundfarben, Schriftart, Calminium -----------------------------------------
 def _farben_css(data: dict) -> str:
     """Selbst gewaehlte Grundfarben - gleiche Regeln wie eine Vorlage, kommen aber danach (gewinnen)."""
@@ -637,12 +689,12 @@ def _calminium_css(data: dict) -> str:
 
 def generated_css(root: Path) -> str:
     """Von Nova erzeugtes CSS (Vorlage, eigene Farben, Schrift, Calminium, Hintergrundbild, Nachrichten-
-    Farben - in dieser Reihenfolge, das Spaetere gewinnt). Kommt VOR dem eigenen CSS des Nutzers, damit
+    Farben, Aufbau - in dieser Reihenfolge, das Spaetere gewinnt). Kommt VOR dem eigenen CSS des Nutzers, damit
     sein handgeschriebenes CSS gewinnt."""
     data = load(root)
     thema = str(data.get("thema") or "")
     teile = (_thema_css(thema), _farben_css(data), _schrift_css(data), _calminium_css(data),
-             _hintergrund_css(root), _blasen_css(root))
+             _hintergrund_css(root), _blasen_css(root), _aufbau_css(data))
     return "\n".join(t for t in teile if t)
 
 

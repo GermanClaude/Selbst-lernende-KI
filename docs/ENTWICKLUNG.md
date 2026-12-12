@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Cloud-Update ohne „502 Bad Gateway“ + Aufbau & Chat anpassbar (Claude):**
+  - **Owner:** Screenshot aus der Handy-App: Render-Seite „502 Bad Gateway“ beim Updaten auf die neueste Version. Dazu: „Mach zudem weiter, dass man alles customisieren kann.“
+  - **Ursache 502:** Die Handy-App ist eine WebView auf die Cloud-Nova (Render, `exec python -m assistant --cloud` → Nova ist **Prozess 1** im Container). Nach `/update` (Quellcode-Update) rief `AppController._restart` wie am PC `Popen([python, -m, assistant, --app])` auf und beendete sich. Mit Prozess 1 endete der ganze Container samt neuem Prozess. Render zeigte die 502-Seite, bis der Dienst neu hochfuhr, und zwar mit dem **alten** Abbild. Das Update war danach wieder weg.
+  - **Lösung:** In der Cloud (`handy_server.cloud_modus()`, `NOVA_CLOUD=1`, das `__main__` jetzt auch bei `--cloud` setzt) startet `_restart` keinen zweiten Prozess. Es sendet das Ereignis `cloud_neustart`, setzt `exit_code = CLOUD_NEUSTART` (75) und fährt sauber herunter. `__main__._beenden` lädt das Programm dann mit `handy_server.cloud_neu_starten()` **im selben Prozess** neu (`os.execv`, gleiche PID; `KI_NEUSTART_VON` wird entfernt, sonst wartet die neue Nova auf sich selbst). Wenn exec fehlschlägt, endet Nova normal. Gilt auch für `/zurueck` und den Premium-Neustart. Die Seite (`app.js` `cloudNeustartAbwarten`) zeigt „Nova startet kurz neu …“. Sie fragt `/gesund` ab und lädt sich erst neu, wenn der Server wieder „ok“ sagt, damit nie die Fehlerseite des Anbieters stehen bleibt. Hinweis nach dem Quellcode-Update in der Cloud: Dauerhaft wird der neue Stand erst, wenn Render neu baut (Manual Deploy oder Auto-Deploy), denn das Programm steckt im Abbild.
+  - **Aufbau & Chat** (neuer Bereich auf der Design-Seite, nach „Schrift & Form“). Neue Werte in `aussehen.CHOICES` / `AUFBAU_KEYS`:
+    - `seitenleiste` links|rechts: Raster per `direction:rtl` gespiegelt, Kinder `ltr`. Nur ab 801 px und nicht im Stil „einfach“; dort und am Handy ist die Leiste ein Ausklapp-Menü. Ein offenes Werkzeug steht dann links.
+    - `leistenbreite` schmal|normal|breit (232/340 px).
+    - `chatbreite` schmal|normal|breit|voll (`--col-w` mit `!important`, weil die Stile es spezifischer setzen).
+    - `nachrichten` blasen|schlicht.
+    - `meine_seite` rechts|links.
+    - `antwort_gesicht` zeigen|aus.
+    - `animationen` an|aus (Ladeanzeigen drehen weiter).
+  - CSS dafür: `aussehen._aufbau_css`, als Letztes in `generated_css` (gewinnt).
+  - Weitere Stellen: Werkzeug `app_anpassen` (Beschreibung + Schema mit enums), Design-Seiten-Aktion `setzen` und geteilte/gesicherte Designs (`design.WERT_KEYS`). Ein reines Farbthema lässt den Aufbau stehen.
+  - **Geprüft** im Browser-Fenster mit der echten `index.html`/`app.css` und dem erzeugten CSS: Leiste rechts 340 px, Chat volle Breite, Antworten ohne Kasten, eigene Nachrichten links, kein Gesicht, Text weiter von links nach rechts. Bei 390 px Breite unverändert (Ausklapp-Menü). `cloudNeustartAbwarten` mit nachgestellten Antworten (ok → 502 → 502 → ok) lädt genau einmal neu. Den echten Neustart im Render-Container konnte ich hier nicht ausführen.
+  - Tests: `tests/test_cloud_neustart.py` (8), `tests/test_aufbau_anpassen.py` (11).
 - **Nach 2.78, noch ohne eigene Version (12.12.2026) – Loop-Erkennung ohne Fehlalarm, Sperre statt Abbruch (Claude):**
   - **Owner:** „denkt bei Vorgängen, die sich in Ansätzen wiederholen, es sei in einem Loop, hört auf und beendet die Nachricht – auch im AFK-Modus … mach, dass er trotzdem weitermacht.“
   - **Befund in seinen Verläufen:** Die harte Notbremse („Ich habe hier angehalten: derselbe Werkzeugaufruf drehte sich …“) beendete zehn Antworten in drei Gesprächen, auch „mach weiter bis 17 Uhr ohne mich“. Ursache: `sackgasse.ergebnis_marke` verglich nur `str(output)`. Jedes Bildschirmfoto hat denselben Text (fester Pfad `bildschirmfoto.png`). Schon das 2. Foto einer Antwort bekam „du drehst dich im Kreis“, das 8. beendete die Antwort, obwohl sich der Bildschirm laufend änderte. Gezählt wurde außerdem über die ganze Antwort, nicht „hintereinander“.

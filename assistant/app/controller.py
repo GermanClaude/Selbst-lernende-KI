@@ -5234,6 +5234,20 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from .. import unterbrechung
 
         unterbrechung.neustart_markieren()
+        from .handy_server import CLOUD_NEUSTART, cloud_modus
+
+        if kind != "exe" and cloud_modus():
+            # Cloud (Container): KEINEN zweiten Prozess starten und sich beenden - Nova ist dort Prozess 1, der
+            # ganze Container ginge mit (Render: minutenlang "502 Bad Gateway", danach wieder der alte Stand).
+            # Sauber herunterfahren; __main__ laedt das Programm dann im selben Prozess neu (exec).
+            self._event({"type": "cloud_neustart"})   # Seite: Hinweis zeigen, nach dem Neustart selbst neu laden
+            time.sleep(1.0)                            # dem Hinweis Zeit geben, bevor die Verbindung kurz weg ist
+            print("Starte die neue Version ... (gleich wieder da)")
+            if kind == "quelle":   # das Programm steckt im Abbild des Anbieters - ein Neustart dort holt das alte
+                print("Damit sie auch nach dem naechsten Neustart des Dienstes bleibt: beim Anbieter neu bauen "
+                      "lassen (Render: Manual Deploy -> Deploy latest commit, oder Auto-Deploy einschalten).")
+            self.exit_code = CLOUD_NEUSTART
+            return True
         if kind == "exe":
             from ..updater import UpdateError
 
