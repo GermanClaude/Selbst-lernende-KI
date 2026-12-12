@@ -145,12 +145,18 @@ def loesch_skript(root, teile: list[Path], warte_pid: int) -> str:
             "[ -n \"$PREFIX\" ] && rm -f \"$PREFIX/bin/nova\"; true")
 
 
+def _ps_start_flags() -> int:
+    """Unsichtbares PowerShell, das Nova ueberlebt. NICHT DETACHED_PROCESS: ohne eigene Konsole beendet sich
+    powershell.exe sofort und fuehrt das Loesch-Skript nie aus (siehe wachwort.ps_start_flags)."""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
 def loeschen_starten(root, teile: list[Path], popen=subprocess.Popen) -> None:
     skript = loesch_skript(root, teile, os.getpid())
     if sys.platform == "win32":
         popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", skript],
               cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0))
+              creationflags=_ps_start_flags())
     else:
         popen(["sh", "-c", skript], cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
               stderr=subprocess.DEVNULL, start_new_session=True)

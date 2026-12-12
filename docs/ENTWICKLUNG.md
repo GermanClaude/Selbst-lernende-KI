@@ -16,6 +16,17 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.77, noch ohne eigene Version (12.12.2026) – Wachwort „Hey Nova“ standardmäßig an + Lauscher-Startfehler (Claude):**
+  - **Owner:** „ein standardmäßiges Weckwort, Hey Nova“.
+  - **Befund beim Owner:** `data/wachwort.json` stand auf an, aber kein Lauscher lief. Laut Windows-PowerShell-Protokoll (Ereignis 400) gab es heute nur einen echten Lauscher-Start, um 11:55, vom Run-Eintrag beim Anmelden. Bei den Nova-Starts 12:00/15:46/18:50/19:01 lief PowerShell gar nicht an. Nachgestellt: `powershell.exe` mit `DETACHED_PROCESS` beendet sich sofort mit Code 0 und führt nichts aus. Mit nur `CREATE_NO_WINDOW` läuft es. `wachwort.lauscher_starten` startete also aus Nova heraus NIE.
+  - **Folgefehler, gleiche Ursache:** `deinstallieren.loeschen_starten` startete das Aufräum-Skript genauso, es lief also nie. Die übrigen `DETACHED_PROCESS`-Stellen (`app/launcher`, `sandbox`, `austausch`-Helfer) starten Nova selbst, nicht PowerShell. Die funktionieren nachweislich, z.B. Updates.
+  - **Neu:**
+    - `wachwort.ps_start_flags()` und `deinstallieren._ps_start_flags()` = `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`.
+    - `wachwort.STANDARD["an"] = True`. `standard_uebernehmen(root)` schreibt beim ersten Start ohne eigene Datei den Standard fest. `_wachwort_beim_start` setzt dann einmal den Autostart (wie `/wachwort an`) und zeigt einmal den Hinweis `_WACHWORT_NEU` („… Ausschalten: /wachwort aus“). Eine gespeicherte Einstellung mit „aus“ bleibt aus. Das Werkzeug `wachwort` fragt beim Einschalten durch die KI weiter nach.
+    - **Test-Sperren:** Vorher war der Start ein Leerlauf, jetzt funktioniert er. Im Testlauf oder Selbsttest (`feedback.testlauf_ohne_netz`) passiert deshalb nichts Echtes: `_wachwort_beim_start` kehrt sofort zurück, `autostart()` fasst die Registry nicht an, `lauscher_starten()` mit echtem Popen startet nichts.
+    - Texte: Tutorial und „=“-Menü (`=wachwort aus`).
+  - Windows zeigt bei laufendem Lauscher das Mikrofon-Symbol. Erkannt wird offline mit System.Speech, nichts geht ins Netz.
+  - Tests: `tests/test_wachwort_standard.py` (12, davon einer mit einem echten, harmlosen PowerShell-Start in tmp_path). `test_ueberall.test_wachwort_einstellungen` erwartet jetzt Standard an.
 - **Nach 2.77, noch ohne eigene Version (12.12.2026) – Selbstprüfung/Auftrags-Mappe nur bei großen Aufgaben (Claude):**
   - **Owner:** „Ja, weglassen“ auf die Frage, ob die beiden bei kleinen Aufgaben wegfallen sollen (Teil des Tempo-Wunschs von 2.77).
   - Die Blöcke „SELBSTPRUEFUNG IST AN“ und „AUFTRAGS-MAPPE IST AN“ stehen nicht mehr im System-Prompt (`personality.py`). Neu `assistant/sorgfalt.py`: Ab `GROSSE_AUFGABE_AB = 12` Werkzeugaufrufen in einer Antwort hängt der Anbieter EINMAL einen kurzen Hinweis an die Werkzeug-Ausgabe (auch an ein `ToolOutput` mit Bild). Kleine Aufgaben sehen ihn nie. Die Mappe entfällt bei reinen Bedien-Aufgaben.

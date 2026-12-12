@@ -20,9 +20,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-STANDARD = {"an": False, "wort": "Hey Nova", "sprechen": True, "empfindlich": 0.55}
+# Standard AN (Owner-Wunsch 12.12.2026: "ein standardmaessiges Wachwort, Hey Nova"). Wer es nie eingestellt
+# hat, bekommt es beim naechsten Start eingerichtet (standard_uebernehmen); ein gespeichertes "an": false bleibt.
+STANDARD = {"an": True, "wort": "Hey Nova", "sprechen": True, "empfindlich": 0.55}
 RUN_SCHLUESSEL = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "Nova-Wachwort"
+_ECHTES_POPEN = subprocess.Popen   # fuer die Test-Sperre, auch wenn ein Test Popen ersetzt
 
 
 class WachwortFehler(RuntimeError):
@@ -43,6 +46,16 @@ def laden(root) -> dict:
     if isinstance(daten, dict):
         e.update({k: daten[k] for k in STANDARD if k in daten})
     return e
+
+
+def standard_uebernehmen(root) -> bool:
+    """Erster Start ohne eigene Einstellung: den Standard (an, 'Hey Nova') festschreiben. True = gerade neu
+    eingerichtet (dann einmal Autostart setzen und Bescheid sagen). Eine vorhandene Datei bleibt unberuehrt -
+    wer das Wachwort ausgeschaltet hat, bekommt es nicht wieder."""
+    if _pfad(root).exists():
+        return False
+    speichern(root)
+    return True
 
 
 def speichern(root, **neu) -> dict:
@@ -325,10 +338,22 @@ def erkenner(lauf=subprocess.run) -> list[str]:
     return [k for k in (r.stdout or "").strip().split(",") if k]
 
 
+def _testlauf() -> bool:
+    """pytest oder der App-Selbsttest laeuft (assistant/feedback.testlauf_ohne_netz)."""
+    try:
+        from .feedback import testlauf_ohne_netz
+
+        return testlauf_ohne_netz()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def autostart(an: bool, root=None) -> None:
     """Lauscher beim Anmelden starten (HKCU Run) - oder den Eintrag entfernen."""
     if sys.platform != "win32":
         raise WachwortFehler("Das Wachwort gibt es nur unter Windows.")
+    if _testlauf():
+        return                          # Tests fassen den echten Autostart nie an
     import winreg
 
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_SCHLUESSEL, 0, winreg.KEY_SET_VALUE) as k:
@@ -342,14 +367,23 @@ def autostart(an: bool, root=None) -> None:
                 pass
 
 
+def ps_start_flags() -> int:
+    """Startflags fuer ein unsichtbares PowerShell im Hintergrund. NICHT DETACHED_PROCESS: ohne eigene Konsole
+    beendet sich powershell.exe (5.1) sofort mit Code 0 und fuehrt NICHTS aus (gemessen 12.12.2026 - daran lag
+    es, dass der Lauscher aus Nova heraus nie startete). CREATE_NO_WINDOW gibt eine eigene, unsichtbare Konsole;
+    der Prozess laeuft trotzdem weiter, wenn Nova sich beendet."""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
 def lauscher_starten(root, popen=subprocess.Popen) -> None:
     """Jetzt gleich im Hintergrund starten (ohne Fenster). Ein zweiter Start beendet sich selbst (Mutex)."""
     from .geheimnisse import umgebung_ohne_geheimnisse
 
+    if popen in (_ECHTES_POPEN, subprocess.Popen) and _testlauf():
+        return                          # Tests starten nie den echten Lauscher (Mikrofon)
     env = dict(umgebung_ohne_geheimnisse(), NOVA_ROOT=str(Path(root).resolve()))
     popen(ps_befehl(root), cwd=str(root), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-          stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-          | getattr(subprocess, "DETACHED_PROCESS", 0))
+          stderr=subprocess.DEVNULL, creationflags=ps_start_flags())
 
 
 def einschalten(root, popen=subprocess.Popen) -> None:

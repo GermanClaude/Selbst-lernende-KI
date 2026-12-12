@@ -321,7 +321,7 @@ def test_bildschirm_ohne_spiel():
 
 
 def test_wachwort_einstellungen(tmp_path):
-    assert W.laden(tmp_path)["sprechen"] is True and W.laden(tmp_path)["an"] is False   # Standard
+    assert W.laden(tmp_path)["sprechen"] is True and W.laden(tmp_path)["an"] is True   # Standard (seit 12.12.2026 an)
     W.speichern(tmp_path, sprechen=False, empfindlich=5)
     e = W.laden(tmp_path)
     assert e["sprechen"] is False and e["empfindlich"] == 0.95

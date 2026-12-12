@@ -112,7 +112,7 @@ STEPS_AUSFUEHRLICH = [
              "an - und du kannst mir am Telefon Auftraege geben. In der Cloud laufe ich rund um die Uhr, auch "
              "wenn dein PC aus ist. Mehr dazu mit Schraegstrich handy, Schraegstrich anruf und der Anleitung."},
     {"id": "a_wachwort", "titel": "Wachwort und Zeitplan", "ziel": None, "zeigen": None,
-     "text": "Mit Schraegstrich wachwort hoere ich auf 'Hey Nova' und komme von selbst nach vorne. Und mit "
+     "text": "Sag einfach 'Hey Nova', dann komme ich von selbst nach vorne - einstellen oder ausschalten mit Schraegstrich wachwort. Und mit "
              "Schraegstrich zeitplan erledige ich Aufgaben zu einer Uhrzeit - zum Beispiel dich morgens "
              "erinnern oder dich um acht anrufen."},
     {"id": "a_befehle", "titel": "Alle Befehle auf einen Blick", "ziel": None, "zeigen": None,

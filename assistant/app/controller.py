@@ -162,7 +162,7 @@ EINRICHTUNG = [
     ("=anruf persona", "Vorstellungs-Skript der Telefon-KI anpassen"),
     ("=sprache einrichten", "Spracheingabe installieren"),
     ("=stimme", "Stimme waehlen: gratis oder realistisch"),
-    ("=wachwort an", "Wachwort ('Hey Nova') einschalten - startet beim Anmelden mit"),
+    ("=wachwort aus", "Wachwort ('Hey Nova', Standard an) ausschalten - hoert dann nicht mehr zu"),
     ("=wachwort sprechen aus", "Beim Aufwachen NICHT gleich die Spracheingabe oeffnen"),
     ("=codewort", "sensible Aktionen mit einem Codewort schuetzen"),
     ("=arbeitsordner waehlen", "Arbeitsordner waehlen - dort legst du Dateien fuer Nova ab"),
@@ -2226,14 +2226,31 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return
         from .. import wachwort as W
 
+        from ..feedback import testlauf_ohne_netz
+
+        if testlauf_ohne_netz():   # Tests/Selbsttest: nie echten Autostart setzen oder das Mikrofon belauschen
+            return
         root = self.config.project_root
+        try:
+            neu = W.standard_uebernehmen(root)   # Standard "an": beim ersten Start einrichten
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Wachwort: Standard nicht gespeichert: %s", exc)
+            neu = False
         if not W.laden(root)["an"]:
             return
         try:
             W.skript_schreiben(root)
+            if neu:
+                W.autostart(True, root)    # wie /wachwort an: auch nach dem Anmelden da, wenn Nova zu ist
             W.lauscher_starten(root)       # laeuft er schon, beendet sich der neue sofort (Mutex)
         except Exception as exc:  # noqa: BLE001
             logger.info("Wachwort-Lauscher nicht gestartet: %s", exc)
+            return
+        if neu:
+            self._notice(self._WACHWORT_NEU, "info")
+
+    _WACHWORT_NEU = ("Neu: Sag 'Hey Nova' - dann komme ich nach vorne und hoere zu, auch wenn ich gerade zu bin. "
+                     "Das erkennt Windows direkt auf deinem PC, nichts geht ins Internet. Ausschalten: /wachwort aus.")
 
     # -- Telefon-Gespraech (assistant/anruf_gespraech.py): Auftraege am Telefon, Nova handelt ----------
     _TELEFON_HINWEIS = ("[Das hat dein Mensch gerade am TELEFON gesagt (Spracherkennung, kann Hoerfehler haben). "
