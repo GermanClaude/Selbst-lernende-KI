@@ -10,14 +10,16 @@ def test_standard_ist_an(tmp_path):
     assert load_config(tmp_path).conversation.selbstpruefung is True   # auf Owner-Wunsch default an
 
 
-def test_prompt_block_folgt_dem_schalter(tmp_path):
+def test_nicht_mehr_im_prompt_sondern_als_hinweis(tmp_path):
     cfg = load_config(tmp_path)
     mem = Memory(tmp_path / "m.sqlite3")
     try:
-        cfg.conversation.selbstpruefung = False
-        assert "SELBSTPRUEFUNG IST AN" not in build_system_prompt(cfg, mem)
+        # Seit 12.12.2026 nie mehr fest im System-Prompt - nur noch als Hinweis bei grossen
+        # Aufgaben (assistant/sorgfalt.py, tests/test_sorgfalt_gross.py).
+        from assistant.sorgfalt import hinweis_text
         cfg.conversation.selbstpruefung = True
-        assert "SELBSTPRUEFUNG IST AN" in build_system_prompt(cfg, mem)
+        assert "SELBSTPRUEFUNG IST AN" not in build_system_prompt(cfg, mem)
+        assert hinweis_text(cfg)
     finally:
         mem.close()
 

@@ -250,6 +250,9 @@ class LLMProvider(ABC):
     """Oberklasse fuer ein 'Gehirn'. Jeder Provider verwaltet seinen eigenen Verlauf."""
 
     name: str = "unbekannt"
+    # Selbstpruefung/Auftrags-Mappe als Hinweis erst bei GROSSEN Aufgaben (assistant/sorgfalt.py).
+    # Nur das Hauptgespraech setzt das (Brain.respond) - Agenten, Spielmodus usw. bleiben ohne.
+    sorgfalt_aktiv: bool = False
 
     # -- API-Client: im Hintergrund bauen, damit der Start nicht wartet ----------------------------
     @property
@@ -505,6 +508,13 @@ class LLMProvider(ABC):
         """Zu Beginn jeder Antwort eine frische Sackgassen-Erkennung setzen."""
         from ..sackgasse import Sackgasse
         self._sackgasse = Sackgasse(aktiv=aktiv)
+        # Pro Antwort frisch: Werkzeugschritte fuer den Sorgfalts-Hinweis bei grossen Aufgaben zaehlen.
+        try:
+            from .. import sorgfalt as _sorgfalt
+            text = _sorgfalt.hinweis_text(self.config) if self.sorgfalt_aktiv else ""
+            self._sorgfalt = _sorgfalt.Sorgfalt(text)
+        except Exception:  # noqa: BLE001 - der Hinweis ist Beiwerk, die Antwort geht immer vor
+            self._sorgfalt = None
 
     def _sackgasse_pruefen(self, name, args, output) -> str | None:
         """Nach dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn genau
@@ -512,6 +522,24 @@ class LLMProvider(ABC):
         if self._sackgasse is None:
             return None
         return self._sackgasse.beobachte(name, args, output)
+
+    def _sorgfalt_anhaengen(self, output):
+        """Nach jedem ausgefuehrten Werkzeug: ist die Aufgabe gerade gross geworden, einmal den
+        Selbstpruefungs-/Auftrags-Mappen-Hinweis an die Ausgabe haengen. Kleine Aufgaben: unveraendert."""
+        sorg = getattr(self, "_sorgfalt", None)
+        if sorg is None:
+            return output
+        try:
+            text = sorg.beobachte()
+            if not text:
+                return output
+            from .. import sorgfalt as _sorgfalt
+            neu = _sorgfalt.anhaengen(output, text)
+            if neu is not output:
+                sorg.erledigt()
+            return neu
+        except Exception:  # noqa: BLE001
+            return output
 
     def _sackgasse_abbruch(self) -> bool:
         """True, wenn sich derselbe Aufruf so oft im Kreis drehte, dass der Schritt HART gestoppt

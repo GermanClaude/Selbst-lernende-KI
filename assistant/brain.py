@@ -118,6 +118,12 @@ class Brain:
         # Einzige Bremse ist die Sackgassen-Erkennung, die NIE anhaelt (sie haengt nur einen Hinweis
         # an die Werkzeug-Ausgabe, wenn sich derselbe Aufruf im Kreis dreht). Abschaltbar.
         sackgasse_an = bool(getattr(conv, "sackgasse", True))
+        # Hauptgespraech: Selbstpruefung/Auftrags-Mappe kommen nur bei grossen Aufgaben als Hinweis
+        # (assistant/sorgfalt.py). Hier gesetzt, damit es auch nach einem Gehirn-Wechsel gilt.
+        try:
+            self.provider.sorgfalt_aktiv = True
+        except Exception:  # noqa: BLE001
+            pass
         parts: list[str] = []
         text = user_text
         for part in range(extra + 1):

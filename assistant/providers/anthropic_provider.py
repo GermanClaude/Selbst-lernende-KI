@@ -204,6 +204,8 @@ class AnthropicProvider(LLMProvider):
                     hinweis = self._sackgasse_pruefen(block.name, block.input, output)
                     if hinweis:
                         output = f"{output}{hinweis}" if isinstance(output, str) else output
+                    # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
+                    output = self._sorgfalt_anhaengen(output)
                 tool_results.append(
                     {
                         "type": "tool_result",

@@ -293,13 +293,9 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "wenn klar ist, was stimmt.\n\n"
     ) if getattr(config.conversation, "widerspruch_melden", False) else ""
 
-    selbstpruef_block = (
-        "=== SELBSTPRUEFUNG IST AN ===\n"
-        "Bevor du eine groessere Aufgabe als fertig meldest, pruefe dein Ergebnis in einem zweiten Durchgang "
-        "gegen die urspruengliche Aufgabe: Ist wirklich alles erledigt, was gefragt war? Stimmt es? Nenne "
-        "kurz, was du geprueft hast (Beleg), oder was noch offen oder unsicher ist. Bei Code oder Dateien "
-        "heisst das: nochmal gegen die Anforderung lesen, nicht nur 'sieht gut aus'.\n\n"
-    ) if getattr(config.conversation, "selbstpruefung", False) else ""
+    # Selbstpruefung und Auftrags-Mappe stehen NICHT mehr im System-Prompt: sie kommen nur bei grossen
+    # Aufgaben als einmaliger Hinweis an eine Werkzeug-Ausgabe (assistant/sorgfalt.py, Owner-Wunsch
+    # 12.12.2026) - kleine Aufgaben bleiben so schnell und ohne Zusatzschritte.
 
     from . import kraftstufe as _kstufe
     kraftstufe_block = _kstufe.prompt_block(getattr(config.conversation, "kraftstufe", "normal"))
@@ -309,15 +305,6 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         getattr(config.conversation, "folgefehler", "auto"),
         getattr(config.permissions, "vollzugriff", False),
     )
-
-    auftrag_block = (
-        "=== AUFTRAGS-MAPPE IST AN ===\n"
-        "Bei groesseren oder mehrstufigen Auftraegen leg im Arbeitsordner eine eigene Mappe an (z.B. "
-        "'auftrag-<kurzname>/') und halte darin fest: die Aufgabe (auftrag.md), Zwischenstaende und "
-        "Entscheidungen waehrend der Arbeit (zwischenstand.md) und am Ende das Ergebnis mit Belegen "
-        "(ergebnis.md). So bleibt nachvollziehbar, was du getan hast, und du kannst spaeter daran "
-        "anknuepfen. Bei kleinen Aufgaben ist das nicht noetig.\n\n"
-    ) if getattr(config.conversation, "auftrags_mappe", False) else ""
 
     from . import sprachen as _sprachen
     # Oberflaechen-Sprache: Nova soll in der eingestellten Sprache antworten (leer bei Deutsch, der Quelle).
@@ -339,8 +326,6 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + still_block
         + geld_block
         + widerspruch_block
-        + selbstpruef_block
-        + auftrag_block
         + kraftstufe_block
         + folgefehler_block
         + _MENSCHLICHER_TON

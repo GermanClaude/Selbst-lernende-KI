@@ -16,6 +16,12 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.77, noch ohne eigene Version (12.12.2026) – Selbstprüfung/Auftrags-Mappe nur bei großen Aufgaben (Claude):**
+  - **Owner:** „Ja, weglassen“ auf die Frage, ob die beiden bei kleinen Aufgaben wegfallen sollen (Teil des Tempo-Wunschs von 2.77).
+  - Die Blöcke „SELBSTPRUEFUNG IST AN“ und „AUFTRAGS-MAPPE IST AN“ stehen nicht mehr im System-Prompt (`personality.py`). Neu `assistant/sorgfalt.py`: Ab `GROSSE_AUFGABE_AB = 12` Werkzeugaufrufen in einer Antwort hängt der Anbieter EINMAL einen kurzen Hinweis an die Werkzeug-Ausgabe (auch an ein `ToolOutput` mit Bild). Kleine Aufgaben sehen ihn nie. Die Mappe entfällt bei reinen Bedien-Aufgaben.
+  - Haken in `providers/base._sorgfalt_anhaengen` (Zähler wird in `_sackgasse_start` pro Antwort frisch gesetzt), aufgerufen in den Werkzeug-Schleifen von `deepseek_provider` und `anthropic_provider`. Nur wenn `provider.sorgfalt_aktiv` gesetzt ist – das macht `Brain.respond` fürs Hauptgespräch. Agenten, Spielmodus, Nebenantworten bleiben ohne (die hatten die Blöcke auch vorher nicht).
+  - Schalter `conversation.selbstpruefung`/`auftrags_mappe` bleiben (Standard an) und steuern den Hinweistext. Einstellungs-Beschriftung sagt jetzt „nur bei größeren Aufgaben“.
+  - Fährt mit dem nächsten Release mit (Releases bündeln). Tests: `tests/test_sorgfalt_gross.py` (15), `test_selbstpruefung.py`/`test_auftrags_mappe.py` angepasst.
 - **2.77 (1.177.0, 12.12.2026) – Tempo bei Bildschirm-Aufgaben (Claude):**
   - **Owner:** „Nova braucht teilweise länger für eine Aufgabe, als wenn man sie alleine macht.“
   - **Gemessen am echten Verlauf** (Desktop-Nova, DeepSeek Flash, Steam-Bibliothek per Klick):

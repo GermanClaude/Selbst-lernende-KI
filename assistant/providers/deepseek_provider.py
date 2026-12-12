@@ -186,6 +186,8 @@ class DeepSeekProvider(LLMProvider):
                     hinweis = self._sackgasse_pruefen(tc["name"], parsed, output)
                     if hinweis and isinstance(output, str):
                         output = f"{output}{hinweis}"
+                    # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
+                    output = self._sorgfalt_anhaengen(output)
                 output, images = aufteilen(output)
                 if images:
                     if self._sees_images():
