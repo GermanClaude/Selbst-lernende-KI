@@ -229,6 +229,7 @@ class Usage:
     # True = die Kosten wurden beim Zaehlen schon berechnet (auch 0 bei Ollama) - dann nie
     # nachtraeglich mit einem anderen Preis schaetzen (sonst kosten kostenlose Token ploetzlich Geld).
     bepreist: bool = False
+    gespart_usd: float = 0.0    # Sparmodus: geschaetzt gespart (alte Zwischenschritte verdichtet)
 
     def add(self, input_full: int = 0, cache_hit: int = 0, output: int = 0, usd: float = 0.0,
             bepreist: bool = False) -> None:
@@ -508,6 +509,7 @@ class LLMProvider(ABC):
         """Zu Beginn jeder Antwort eine frische Sackgassen-Erkennung setzen."""
         from ..sackgasse import Sackgasse
         self._sackgasse = Sackgasse(aktiv=aktiv)
+        self._spar_runden = 0   # Sparmodus: Modell-Durchlaeufe dieser Aufgabe (fuer die Kosten-Rechnung)
         # Pro Antwort frisch: Werkzeugschritte fuer den Sorgfalts-Hinweis bei grossen Aufgaben zaehlen.
         try:
             from .. import sorgfalt as _sorgfalt
@@ -515,6 +517,20 @@ class LLMProvider(ABC):
             self._sorgfalt = _sorgfalt.Sorgfalt(text)
         except Exception:  # noqa: BLE001 - der Hinweis ist Beiwerk, die Antwort geht immer vor
             self._sorgfalt = None
+
+    def _sparmodus_runde(self) -> None:
+        """Vor jedem Modell-Durchlauf: alte, erledigte Zwischenschritte verdichten - nur wenn es sich mit den
+        Preisen und dem Cache dieses Gehirns rechnet (assistant/sparmodus.py). Stoert nie eine Antwort."""
+        self._spar_runden = int(getattr(self, "_spar_runden", 0) or 0) + 1
+        try:
+            from .. import sparmodus
+
+            weg = sparmodus.runde(self)
+            if weg:
+                logger.info("Sparmodus: %d Zeichen alter Zwischenschritte verdichtet (Durchlauf %d)", weg,
+                            self._spar_runden)
+        except Exception as exc:  # noqa: BLE001 - Sparen ist Beiwerk, die Antwort geht immer vor
+            logger.info("Sparmodus uebersprungen: %s", exc)
 
     def _sackgasse_pruefen(self, name, args, output) -> str | None:
         """Nach dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn genau

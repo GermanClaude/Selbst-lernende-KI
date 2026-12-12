@@ -382,6 +382,8 @@ class EconomySettings:
     knapp_antworten: bool = True        # System-Prompt bittet um knappe Antworten
     max_werkzeug_ausgabe: int = 6000    # Werkzeug-Ausgaben kuerzen (Zeichen)
     verlauf_kompakt_nach: int = 24      # nach so vielen DEINER Nachrichten zusammenfassen (0 = aus)
+    # Wie stark gespart wird (assistant/sparmodus.py): aus | sanft | ausgewogen | stark. "aus" = aktiv false.
+    stufe: str = "ausgewogen"
 
 
 @dataclass
@@ -898,6 +900,11 @@ class Config:
         path = Path(root).expanduser() if root else self.project_root / "workspace"
         path.mkdir(parents=True, exist_ok=True)
         return path.resolve()
+
+    @property
+    def sparsam(self) -> EconomySettings:
+        """[sparsam] in settings.toml heisst im Programm economy (Einstellungs-Seite: sparsam.stufe)."""
+        return self.economy
 
     def cost_estimate(self, input_full: int, cache_hit: int, output: int,
                       provider: str | None = None, model: str | None = None,

@@ -53,6 +53,11 @@ SCHEMA = [
     ("conversation", "selbstpruefung", "Selbstprüfung (nur bei größeren Aufgaben: Ergebnis ein zweites Mal gegen die Aufgabe prüfen)", "bool", None),
     ("conversation", "auftrags_mappe", "Auftrags-Mappe (nur bei großen Aufträgen: Ordner mit Aufgabe/Stand/Ergebnis)", "bool", None),
     ("conversation", "fallback_kette", "Fallback-Kette bei Limit (Gehirne der Reihe nach, z.B. „deepseek ollama“)", "text", None),
+    ("sparsam", "stufe", "Sparmodus (spart Geld, ohne die Arbeit zu verschlechtern)", "choice", [
+        {"wert": "aus", "label": "Aus"},
+        {"wert": "sanft", "label": "Sanft (knappe Antworten, lange Ausgaben gek\u00fcrzt)"},
+        {"wert": "ausgewogen", "label": "Ausgewogen (empfohlen: alte Zwischenschritte verdichten, wenn es spart)"},
+        {"wert": "stark", "label": "Stark (fr\u00fcher verdichten, die letzten 4 Schritte bleiben ganz)"}]),
     ("conversation", "kosten_warnung_eur", "Kosten-Warnung ab … Euro pro Tag (0 = aus) – nur Warnung, kein Stopp", "float", None),
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
     ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),
@@ -71,6 +76,9 @@ SCHEMA = [
 
 
 def _wert(config, section: str, key: str):
+    if section == "sparsam" and key == "stufe":   # [sparsam] heisst im Programm config.economy
+        from . import sparmodus
+        return sparmodus.stufe_von(config)
     try:
         return getattr(getattr(config, section), key)
     except AttributeError:
@@ -110,6 +118,10 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
         return {"ok": True, "wert": stufe, "label": kstufe.label(stufe)}
+
+    # Sparmodus: Stufe + "aktiv" passend mitsetzen ([sparsam] heisst im Programm config.economy).
+    if section == "sparsam" and key == "stufe":
+        return sparmodus_setzen(root, config, wert)
 
     # Erfahrungsstufe: Aliasse wie "mittel" oder "Profi" freundlich abbilden.
     if section == "conversation" and key == "stufe":
@@ -167,3 +179,22 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
     return {"ok": True, "wert": neu}
+
+
+def sparmodus_setzen(root, config, wert) -> dict:
+    """Sparmodus-Stufe setzen (aus | sanft | ausgewogen | stark, Aliasse wie "mittel" oder "0".."3")."""
+    from . import sparmodus
+    from .config import save_setting, toml_string
+
+    stufe = sparmodus.normalisieren(wert)
+    if not stufe:
+        return {"ok": False, "error": "Erlaubt: " + ", ".join(sparmodus.STUFEN) + "."}
+    try:
+        if stufe != "aus":
+            save_setting(root, "sparsam", "stufe", toml_string(stufe))
+            config.economy.stufe = stufe
+        save_setting(root, "sparsam", "aktiv", "false" if stufe == "aus" else "true")
+        config.economy.aktiv = stufe != "aus"
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
+    return {"ok": True, "wert": stufe, "label": sparmodus.LABEL[stufe]}

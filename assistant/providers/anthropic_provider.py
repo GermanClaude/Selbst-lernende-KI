@@ -136,6 +136,7 @@ class AnthropicProvider(LLMProvider):
         self.hit_limit = False
 
         for _ in range(rounds):
+            self._sparmodus_runde()   # alte Zwischenschritte verdichten, wenn es Geld spart (sparmodus.py)
             self._waiting()
             response = self._one_turn(on_text, allow_tools)
             if response is None:

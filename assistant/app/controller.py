@@ -72,6 +72,7 @@ COMMANDS = [
     ("/proaktiv", "proaktive Meldungen an/aus (Premium)"),
     ("/gedaechtnis", "was die KI gelernt hat"),
     ("/kosten", "Token-Verbrauch & Kosten"),
+    ("/sparmodus", "Sparmodus: aus | sanft | ausgewogen | stark"),
     ("/freigabe", "Rechte auf Zeit geben (laeuft automatisch ab)"),
     ("/kontingent", "Kosten-Warnung pro Tag setzen"),
     ("/journal", "Datei-Aenderungen ansehen / zuruecknehmen"),
@@ -425,6 +426,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "voice_problem": problem,
             "tokens": usage.total_tokens,
             "eur": round(eur, 4),
+            "sparmodus": self._sparmodus_stand(),
             "kostenlos": bool(self.config.kostenlos),
             "ollama_pull": self.ollama_lader.zustand() if hasattr(self, "ollama_lader") else None,
             "api_key_missing": not self.config.api_key,
@@ -4913,6 +4915,18 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if getattr(self, "_checking_update", False):
             status["state"] = "pruefe"
         return status
+
+    def _sparmodus_stand(self) -> dict:
+        """Fuer die Kosten-Karte: eingestellte Stufe und geschaetzte Ersparnis dieser Sitzung (EUR)."""
+        try:
+            from .. import sparmodus
+
+            gespart = float(getattr(self.brain.usage, "gespart_usd", 0.0) or 0.0)
+            stufe = sparmodus.stufe_von(self.config)
+            return {"stufe": stufe, "label": sparmodus.LABEL[stufe],
+                    "gespart_eur": round(max(0.0, gespart) * self.config.prices.usd_zu_eur, 4)}
+        except Exception:  # noqa: BLE001 - Anzeige-Beiwerk
+            return {"stufe": "", "label": "", "gespart_eur": 0.0}
 
     def check_update_now(self) -> dict:
         """Knopf 'Jetzt pruefen': nur nachschauen (installiert nichts - dafuer /update)."""

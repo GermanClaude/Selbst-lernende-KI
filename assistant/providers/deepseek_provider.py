@@ -113,6 +113,7 @@ class DeepSeekProvider(LLMProvider):
 
         for _ in range(rounds):
             self._finish_reason = None
+            self._sparmodus_runde()   # alte Zwischenschritte verdichten, wenn es Geld spart (sparmodus.py)
             self._waiting()
             text, tool_calls, reasoning = self._one_turn(on_text, tool_choice="auto" if allow_tools else "none")
             if text is None:

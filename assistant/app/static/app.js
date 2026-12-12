@@ -1210,6 +1210,33 @@
 
   const PROVIDERS = { deepseek: 'DeepSeek', anthropic: 'Claude (Anthropic)', claude: 'Claude (Anthropic)', gemini: 'Gemini (Google)', google: 'Gemini (Google)', openai: 'ChatGPT (OpenAI)', chatgpt: 'ChatGPT (OpenAI)', abliteration: 'Abliteration AI', venice: 'Venice AI', nanogpt: 'NanoGPT', openrouter: 'OpenRouter', groq: 'Groq (gratis & schnell)', mammouth: 'Mammouth AI (viele Modelle)', grok: 'Grok (xAI)', nvidia: 'NVIDIA (Nemotron)', ionos: 'IONOS', strata: 'Strata (lokal, gratis)', ollama: 'Ollama (kostenlos)' };
   const fmtInt = (n) => (Number(n) || 0).toLocaleString('de-DE');
+  // Sparmodus-Regler in der Kosten-Karte: Stufe zeigen/aendern, geschaetzte Ersparnis dieser Sitzung
+  function sparmodusZeigen(sp) {
+    const sel = byId('sb-spar');
+    if (!sel || !sp || !sp.stufe) return;
+    if (document.activeElement !== sel && !sel.dataset.sendet) sel.value = sp.stufe;
+    const g = byId('sb-gespart');
+    const eur = Number(sp.gespart_eur) || 0;
+    if (g) { g.hidden = !(eur > 0); g.textContent = eur > 0 ? 'gespart ' + fmtEur(eur) : ''; }
+  }
+  (function sparmodusRegler() {
+    const sel = byId('sb-spar');
+    if (!sel) return;
+    sel.addEventListener('change', async () => {
+      const wert = sel.value;
+      sel.dataset.sendet = '1';
+      let r = null;
+      try { r = await post('/api/einstellungen', { section: 'sparsam', key: 'stufe', wert }); } catch (e) { r = null; }
+      delete sel.dataset.sendet;
+      if (r && r.ok) {
+        toast(wert === 'aus' ? 'Sparmodus aus – alles wird vollständig mitgeschickt.'
+          : 'Sparmodus: ' + (r.label || wert) + ' – spart, ohne die Arbeit zu verschlechtern.', 'ok');
+      } else {
+        toast((r && r.error) || 'Der Sparmodus ließ sich nicht umstellen.', 'warn');
+      }
+    });
+  })();
+
   function fmtEur(v) {
     v = Number(v) || 0;
     const d = v > 0 && v < 0.1 ? 4 : 2;
@@ -6433,6 +6460,7 @@
     byId('sb-eur').textContent = s.kostenlos === true && !(Number(s.eur) > 0) ? 'kostenlos' : fmtEur(s.eur);
     if (s.ollama_pull !== undefined) soStatePull(s.ollama_pull);
     byId('sb-tokens').textContent = fmtInt(s.tokens) + ' Token';
+    sparmodusZeigen(s.sparmodus);
 
     // Schalter (Seitenleiste und Reiter "Sicherheit")
     renderSwitches();

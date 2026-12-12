@@ -192,6 +192,11 @@ emojis = "aus"         # aus | an
 # ----------------------------------------------------------------------------
 [sparsam]
 aktiv = true
+# Sparmodus-Stufe (auch in der App unter "Kosten" oder mit /sparmodus):
+#   aus | sanft (nur knappe Antworten + lange Ausgaben kuerzen) | ausgewogen (Standard: dazu alte,
+#   erledigte Zwischenschritte verdichten - nur wenn es mit den Preisen und dem Cache wirklich spart) |
+#   stark (wie ausgewogen, aber frueher; die letzten 4 Schritte bleiben vollstaendig)
+stufe = "ausgewogen"
 # Bittet die KI im System-Prompt, knapp und ohne Fuellsaetze zu antworten.
 knapp_antworten = true
 # Werkzeug-Ausgaben (z.B. Shell, Webseiten) auf so viele Zeichen kuerzen.

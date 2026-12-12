@@ -16,6 +16,39 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Sparmodus mit Regler, ohne schlechtere Arbeit (Claude):**
+  - **Owner:** „Token/Kosten etwas zu hoch … ein Sparmodus, den man einschalten bzw. regulieren kann, der sich nicht negativ auf das Ergebnis auswirkt.“
+  - **Befund** (`Desktop/data/verbrauch.json`, Gesprächsdateien):
+    - Teuer ist der Verlauf, der bei JEDEM Werkzeugschritt neu mitgeschickt wird. DeepSeek Flash am 12.12.: 106 Mio. Cache-Token in 757 Durchläufen, also ~140k Token je Durchlauf. Das waren 45 % der Kosten, Output 33 %.
+    - Eine Programmier-Aufgabe (`8e7ffecec0b5`, 76 Durchläufe) wuchs auf 438k Zeichen. Darin steckten 105k Zeichen bereits geschriebener Dateiinhalt in alten `datei_schreiben`-Aufrufen, 133k alte Werkzeug-Ausgaben und 77k alte Denk-Texte. Bei ~400k Zeichen fasst Nova den Verlauf zusammen und verliert dabei Einzelheiten.
+    - Teure Tage: Claude Opus 32 $ (04.12.), Gemini 10,6 $ (10.12., kaum Cache-Treffer).
+  - **Neu: `assistant/sparmodus.py`.** Stufen `aus | sanft | ausgewogen (Standard) | stark` in `[sparsam] stufe`; `aktiv = false` gilt als „aus“, `config.sparsam` ist ein Alias auf `economy`.
+    - „sanft“ = das bisherige Verhalten (knappe Antworten, Werkzeug-Ausgaben ≤ 6000 Zeichen).
+    - „ausgewogen“/„stark“ verdichten zusätzlich alte, erledigte Zwischenschritte:
+      - Werkzeug-Ausgaben behalten Kopf und Ende, die Mitte wird „[… N Zeichen … Sparmodus: ausgelassen …]“.
+      - Lange Textwerte in alten Werkzeugaufrufen (z. B. geschriebener Dateiinhalt) werden ebenso gekürzt.
+      - Alte DeepSeek-Denk-Texte werden gekürzt.
+      - Die letzten 8 (stark: 4) Werkzeug-Ergebnisse samt Aufruf bleiben vollständig.
+      - Nachrichten des Menschen und Novas Antworttexte werden nie angefasst.
+      - Nie geändert werden Claude-Nachrichten mit (signierten) Denk-Blöcken und Aufrufe mit Gemini-Denk-Signatur (`extra_content`).
+      - Was schon gekürzt ist (Marke), wird nicht noch einmal gekürzt.
+  - **Cache-Rechnung (`lohnt`):** Der Cache macht den wiederholten Verlauf 20–50× billiger, und jede Änderung an alten Nachrichten macht den Rest einmal voll teuer. Gekürzt wird deshalb nur gebündelt (≥ 6000/4000 Zeichen) und nur dann, wenn `Runden bisher × gesparte Token × Cache-Preis ≥ Faktor (1,5/1,0) × Rest-Token × (Vollpreis × Schreib-Aufschlag − Cache-Preis)`.
+    - Ohne wirksamen Cache (aus dem echten Verbrauch: < 30 % Treffer, z. B. Gemini hier) oder nach mehr als 5 Minuten Pause bei Claude (Cache abgelaufen) wird sofort gekürzt.
+    - Bei kostenlosen Modellen wird nie gekürzt.
+  - **Anbindung:**
+    - `providers/base._sparmodus_runde()` läuft vor jedem Modell-Durchlauf in beiden Schleifen (`deepseek_provider`, `anthropic_provider`). Fehler dort stören nie eine Antwort.
+    - Die geschätzte Ersparnis steht in `Usage.gespart_usd` (pro Durchlauf: noch fehlende Zeichen × wirksamer Preis, minus der einmaligen Cache-Kosten).
+    - Bedienung: Regler in der Kosten-Karte der Seitenleiste (`#sb-spar`, darunter „gespart ≈ … €“), Einstellungs-Seite, `/sparmodus [stufe]`, `/kosten` und `/status`.
+  - **Nachgerechnet am echten Verlauf `8e7ffecec0b5`** (Eingabekosten, Cache wie beim Anbieter):
+
+    | Gehirn | ausgewogen | stark |
+    |---|---|---|
+    | DeepSeek Flash | −12 % | −15 % |
+    | Claude Opus | −17 % | −26 % |
+    | Gemini ohne Cache | −48 % | −55 % |
+
+    Der Verlauf blieb bei 200–260k statt 438k Zeichen, das Zusammenfassen bei ~400k fiel also weg. Output-Kosten bleiben gleich, weil Antworten und Denk-Tiefe nicht angefasst werden.
+  - Tests: `tests/test_sparmodus.py` (18, mit echter DeepSeek- und Claude-Schleife über Fake-Clients).
 - **Nach 2.78, noch ohne eigene Version (12.12.2026) – Cloud-Update ohne „502 Bad Gateway“ + Aufbau & Chat anpassbar (Claude):**
   - **Owner:** Screenshot aus der Handy-App: Render-Seite „502 Bad Gateway“ beim Updaten auf die neueste Version. Dazu: „Mach zudem weiter, dass man alles customisieren kann.“
   - **Ursache 502:** Die Handy-App ist eine WebView auf die Cloud-Nova (Render, `exec python -m assistant --cloud` → Nova ist **Prozess 1** im Container). Nach `/update` (Quellcode-Update) rief `AppController._restart` wie am PC `Popen([python, -m, assistant, --app])` auf und beendete sich. Mit Prozess 1 endete der ganze Container samt neuem Prozess. Render zeigte die 502-Seite, bis der Dienst neu hochfuhr, und zwar mit dem **alten** Abbild. Das Update war danach wieder weg.

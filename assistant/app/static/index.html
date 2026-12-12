@@ -126,6 +126,17 @@
         <div class="sb-label"><span data-icon="coins"></span>Kosten</div>
         <div class="sb-value big num" id="sb-eur">≈ 0,00 €</div>
         <div class="sb-sub num" id="sb-tokens">0 Token</div>
+        <!-- Sparmodus: spart Geld, ohne die Arbeit zu verschlechtern (assistant/sparmodus.py) -->
+        <label class="sb-spar" title="Sparmodus: Nova verdichtet alte, erledigte Zwischenschritte – nur wenn es wirklich Geld spart. Die Arbeit bleibt gleich gut.">
+          <span class="sb-spar-l">Sparmodus</span>
+          <select id="sb-spar" aria-label="Sparmodus">
+            <option value="aus">Aus</option>
+            <option value="sanft">Sanft</option>
+            <option value="ausgewogen" selected>Ausgewogen</option>
+            <option value="stark">Stark</option>
+          </select>
+        </label>
+        <div class="sb-sub num sb-gespart" id="sb-gespart" hidden></div>
       </div>
     </div>
 

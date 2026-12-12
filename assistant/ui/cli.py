@@ -3617,6 +3617,8 @@ class CLI:
             self._print_memory()
         elif base in ("/kosten", "/cost"):
             self._print_cost_detail()
+        elif base in ("/sparmodus", "/sparen", "/spar"):
+            self._sparmodus_command(cmd.split()[1:])
         elif base in ("/statistik", "/stats", "/verbrauch"):
             from .. import verbrauch
             print(_c(verbrauch.text(self.config.project_root, self.config.prices.usd_zu_eur), CYAN))
@@ -5113,6 +5115,24 @@ class CLI:
             )
         )
 
+    def _sparmodus_command(self, args: list) -> None:
+        """/sparmodus [aus|sanft|ausgewogen|stark] - zeigen oder umstellen (gilt sofort)."""
+        from .. import einstellungen, sparmodus
+
+        if not args:
+            jetzt = sparmodus.stufe_von(self.config)
+            print(_c(f"Sparmodus: {sparmodus.LABEL[jetzt]}", BOLD))
+            for s in sparmodus.STUFEN:
+                zeichen = ">" if s == jetzt else " "
+                print(f" {zeichen} {sparmodus.LABEL[s]:<11} {sparmodus.BESCHREIBUNG[s]}")
+            print(_c("Umstellen: /sparmodus aus | sanft | ausgewogen | stark", GREY))
+            return
+        erg = einstellungen.sparmodus_setzen(self.config.project_root, self.config, " ".join(args))
+        if not erg.get("ok"):
+            print(_c(erg.get("error") or "Nicht geaendert.", YELLOW))
+            return
+        print(_c(f"Sparmodus: {erg['label']} - {sparmodus.BESCHREIBUNG[erg['wert']]}", GREEN))
+
     def _print_cost_detail(self) -> None:
         u = self.brain.usage
         usd, eur = self.brain.cost()
@@ -5123,6 +5143,12 @@ class CLI:
         print(f"  Output:          {u.output_tokens} Token")
         print(f"  Gesamt:          {u.total_tokens} Token")
         print(f"  Geschaetzt:      {usd:.4f} USD  (~{eur:.4f} EUR)")
+        from .. import sparmodus
+
+        gespart = float(getattr(u, "gespart_usd", 0.0) or 0.0)
+        print(f"  Sparmodus:       {sparmodus.LABEL[sparmodus.stufe_von(self.config)]}"
+              + (f" - gespart ~{gespart * self.config.prices.usd_zu_eur:.4f} EUR" if gespart > 0 else "")
+              + "  (aendern: /sparmodus aus|sanft|ausgewogen|stark)")
         if self.config.kostenlos:
             print(_c("  Ollama laeuft auf deinem PC - das kostet nichts.", GREEN))
         print(_c("  (Preise anpassbar in config/settings.toml unter [preise].)", GREY))
@@ -5137,7 +5163,9 @@ class CLI:
         print(f"  Provider:        {provider}")
         print(f"  Modell:          {modell_name(provider, self.config.active_model)} ({self.config.active_model})")
         print(f"  Denk-Tiefe:      {denktiefe_name(provider, level)} ({level})")
-        print(f"  Sparmodus:       {'AN' if self.config.economy.aktiv else 'aus'}")
+        from .. import sparmodus
+
+        print(f"  Sparmodus:       {sparmodus.LABEL[sparmodus.stufe_von(self.config)]}")
         print(f"  Arbeitsordner:   {self.config.workspace_path}")
         print(f"  Safe Mode:       {'AN (gefaehrliche Aktionen gesperrt)' if p.safe_mode else 'AUS'}")
         print(f"  Auto-Bestaetigen: {'AN' if p.auto_confirm else 'AUS (fragt nach)'}")
