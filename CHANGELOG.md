@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.178.0 – 2026-12-12
+
+- **„Hey Nova“ ist jetzt von Anfang an dabei:** Sag „Hey Nova“, dann kommt Nova nach vorne und hört zu – auch wenn sie gerade zu ist. Das erkennt Windows direkt auf deinem PC, nichts geht ins Internet. Wer das nicht möchte: `/wachwort aus`. Hattest du es schon ausgeschaltet, bleibt es aus.
+- **Wachwort repariert:** Nova konnte den Lauscher für „Hey Nova“ bisher nicht selbst starten. Er lief nur nach einer neuen Windows-Anmeldung. Jetzt startet er mit Nova.
+- **Deinstallieren räumt wieder auf:** Das Aufräumen nach dem Deinstallieren startete bisher gar nicht. Jetzt läuft es an.
+- **Weniger Umwege bei kleinen Aufgaben:** Selbstprüfung und Auftrags-Mappe gibt es nur noch bei großen Aufträgen. Bei einer kurzen Frage oder ein paar Klicks legt Nova keine Mappe mehr an und prüft nicht doppelt – das spart Zeit.
+
 ## 1.177.0 – 2026-12-12
 
 - **Deutlich schneller bei Aufgaben am Bildschirm:** Klickt sich Nova durch ein Programm (z. B. Steam), schickte sie bisher bei jedem Schritt alle früheren Bildschirmfotos erneut an ihr Gehirn mit – nach ein paar Klicks über eine Million Zeichen pro Schritt. Jetzt geht nur noch das neueste Foto mit. Ältere werden durch einen kurzen Hinweis ersetzt; Bilder, die du selbst schickst, bleiben.
