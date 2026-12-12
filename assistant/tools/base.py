@@ -196,7 +196,7 @@ class ToolRegistry:
         _beobachten(ctx, name, raw_input)
         try:
             result = tool.run(ctx, **raw_input)
-            _fremdinhalt_merken(ctx, name, tool)
+            _fremdinhalt_merken(ctx, name, tool, result)
             if isinstance(result, ToolOutput):
                 return (result, False)
             from ..geheimnisse import werte_schwaerzen
@@ -269,9 +269,12 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     return None if ja else _schild.text_abgelehnt(name)
 
 
-def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool) -> None:
-    """Nach einem Werkzeug, das Fremdinhalt liefert, gilt die laufende Anfrage als belastet."""
-    if not _schild.ist_fremdquelle(name, tool) or not isinstance(ctx.extra, dict):
+def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool, result: Any = None) -> None:
+    """Nach einem Werkzeug, das Fremdinhalt liefert, gilt die laufende Anfrage als belastet. Dazu zaehlt
+    auch ein mitgeliefertes Bildschirmfoto (maus_klick & Co. mit foto, Attribut `bild_ist_fremdinhalt`)."""
+    bild_dabei = (bool(getattr(tool, "bild_ist_fremdinhalt", False)) and isinstance(result, ToolOutput)
+                  and bool(result.bilder))
+    if not (_schild.ist_fremdquelle(name, tool) or bild_dabei) or not isinstance(ctx.extra, dict):
         return
     quellen = ctx.extra.get("schild_quellen")
     if not isinstance(quellen, list):

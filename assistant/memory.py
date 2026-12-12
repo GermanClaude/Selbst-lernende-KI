@@ -87,6 +87,17 @@ def _kurz(text: str, n: int = 70) -> str:
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
+# Gespraechs-Zusammenfassungen im System-Prompt: je hoechstens so viele Zeichen. Voll waren es beim Owner
+# ~4.000 Zeichen je Gespraech (21.000 fuer fuenf) - bei JEDER Anfrage mitgeschickt. Den vollen Text findet
+# 'erinnern' (search_episodes).
+EPISODE_PROMPT_ZEICHEN = 600
+
+
+def _episode_kurz(text: str, n: int = EPISODE_PROMPT_ZEICHEN) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "\u2026"
+
+
 def _locked(method):
     """Fuehrt die Methode unter dem Datenbank-Schloss aus (mehrere Threads)."""
     import functools
@@ -332,6 +343,24 @@ class Memory:
         return [r["summary"] for r in rows]
 
     @_locked
+    def search_episodes(self, query: str, limit: int = 3, umfeld: int = 400) -> list[str]:
+        """Sucht in den Gespraechs-Zusammenfassungen (neueste zuerst) und gibt je Treffer einen Ausschnitt
+        rund um die Fundstelle zurueck - im System-Prompt stehen sie nur gekuerzt (Tempo)."""
+        query = (query or "").strip()
+        if not query:
+            return []
+        rows = self._conn.execute(
+            "SELECT summary FROM episodes WHERE summary LIKE ? ORDER BY created_at DESC LIMIT ?",
+            (f"%{query}%", limit)).fetchall()
+        raus = []
+        for r in rows:
+            text = str(r["summary"] or "")
+            pos = text.lower().find(query.lower())
+            anfang, ende = max(0, pos - umfeld), min(len(text), pos + len(query) + umfeld)
+            raus.append(("\u2026" if anfang else "") + text[anfang:ende].strip() + ("\u2026" if ende < len(text) else ""))
+        return raus
+
+    @_locked
     def count_facts(self) -> int:
         return int(self._conn.execute("SELECT COUNT(*) AS n FROM facts").fetchone()["n"])
 
@@ -378,9 +407,10 @@ class Memory:
             for f in index:
                 parts.append(f"  - [{_kurz(f.category, 30)}] {_kurz(f.content)}")
         if episodes:
-            parts.append("\nWorum es in letzten Gespraechen ging:")
+            parts.append("\nWorum es in letzten Gespraechen ging (gekuerzt - Einzelheiten mit 'erinnern "
+                         "<stichwort>'):")
             for e in episodes:
-                parts.append(f"  - {e}")
+                parts.append(f"  - {_episode_kurz(e)}")
         return "\n".join(parts)
 
     @_locked

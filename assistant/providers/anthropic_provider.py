@@ -20,7 +20,9 @@ from .base import (
     StreamFn,
     aufteilen,
     NIE_BEENDET,
+    WERKZEUG_BILDER_BEHALTEN,
     werkzeug_ankuendigen,
+    altes_bild_text,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -211,6 +213,7 @@ class AnthropicProvider(LLMProvider):
                     }
                 )
             self.messages.append({"role": "user", "content": tool_results})
+            alte_werkzeugbilder_entfernen(self.messages)   # nur das neueste Bild weiter mitschicken
             # Notbremse: derselbe Aufruf dreht sich im Kreis -> Schritt hart stoppen (kein Endlos-Loop).
             if self._sackgasse_abbruch():
                 final_parts.append(KREIS_ABBRUCH_NOTE.strip())
@@ -427,6 +430,44 @@ def _bild_block(bild: Any) -> BildTeil:
         {"type": "image", "source": {"type": "base64", "media_type": bild.mime, "data": bild.b64()}},
         bild_name=bild.name,
     )
+
+
+def _werkzeugbilder_in(message: Any) -> bool:
+    """Eine Nachricht mit tool_result-Bloecken, in denen ein Bild steckt?"""
+    if not isinstance(message, dict) or message.get("role") != "user" or not isinstance(message.get("content"), list):
+        return False
+    for block in message["content"]:
+        if _field(block, "type") == "tool_result" and isinstance(_field(block, "content"), list):
+            if any(_field(b, "type") == "image" for b in _field(block, "content")):
+                return True
+    return False
+
+
+def alte_werkzeugbilder_entfernen(messages: list, behalten: int = WERKZEUG_BILDER_BEHALTEN) -> int:
+    """Ersetzt Bilder in aelteren Werkzeug-Ergebnissen durch einen kurzen Text; die neuesten `behalten`
+    Nachrichten mit Bild bleiben. Bilder des Menschen (eigene Nachricht) bleiben immer."""
+    gesehen, ersetzt = 0, 0
+    for message in reversed(messages):
+        if not _werkzeugbilder_in(message):
+            continue
+        gesehen += 1
+        if gesehen <= behalten:
+            continue
+        for block in message["content"]:
+            if not isinstance(block, dict) or block.get("type") != "tool_result":
+                continue
+            inhalt = block.get("content")
+            if not isinstance(inhalt, list):
+                continue
+            neu = []
+            for b in inhalt:
+                if _field(b, "type") == "image":
+                    neu.append({"type": "text", "text": altes_bild_text(b)})
+                    ersetzt += 1
+                else:
+                    neu.append(b)
+            block["content"] = neu
+    return ersetzt
 
 
 def _tool_content(output: Any) -> Any:

@@ -66,6 +66,12 @@ SUMMARY_INSTRUCTION = (
 # nie die Groessengrenze der API sprengt (400 000 Zeichen ~ hoechstens ~25 MB Bilddaten).
 BILD_ZEICHEN = 6000
 _BILD_BYTES_PRO_ZEICHEN = 64
+# Bilder von Werkzeugen (Bildschirmfotos, Live-Sehen, Handy-Bildschirm ...): nur die neuesten bleiben als Bild
+# im Verlauf. Aeltere werden durch einen kurzen Text ersetzt. Sonst schickt Nova bei jedem Schritt einer
+# Klick-Aufgabe ALLE bisherigen Bildschirmfotos erneut mit (je ~300.000 Zeichen) - nach ein paar Klicks
+# ueber 1 Mio. Zeichen pro Anfrage. Das machte Bildschirm-Aufgaben quaelend langsam (Owner, 12.12.2026).
+# Bilder, die der Mensch selbst schickt, bleiben immer.
+WERKZEUG_BILDER_BEHALTEN = 1
 # Text, wenn jemand nur ein Bild ohne Worte schickt (die APIs wollen keinen leeren Text).
 LEER_EIN_BILD = "Schau dir das Bild an."
 LEER_BILDER = "Schau dir die Bilder an."
@@ -178,6 +184,12 @@ def ist_wortmeldung(message: Any) -> bool:
 def bild_platzhalter(block: Any) -> str:
     name = getattr(block, "bild_name", "") or ""
     return f"[Bild: {name}]" if name else "[Bild]"
+
+
+def altes_bild_text(block: Any) -> str:
+    """Ersatz-Text fuer ein aelteres Werkzeug-Bild, das nicht mehr mitgeschickt wird."""
+    return (f"{bild_platzhalter(block)} (aelteres Bild nicht mehr mitgeschickt, damit es schneller geht - "
+            f"bei Bedarf neu aufnehmen)")
 
 
 def bild_gewicht(base64_laenge: int) -> int:

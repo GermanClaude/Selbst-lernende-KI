@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.177.0 – 2026-12-12
+
+- **Deutlich schneller bei Aufgaben am Bildschirm:** Klickt sich Nova durch ein Programm (z. B. Steam), schickte sie bisher bei jedem Schritt alle früheren Bildschirmfotos erneut an ihr Gehirn mit – nach ein paar Klicks über eine Million Zeichen pro Schritt. Jetzt geht nur noch das neueste Foto mit. Ältere werden durch einen kurzen Hinweis ersetzt; Bilder, die du selbst schickst, bleiben.
+- **Ein Schritt weniger pro Klick:** Nach einem Mausklick liefert Nova das neue Bildschirmfoto gleich mit, statt danach extra eines zu machen. Beim Tippen und bei Tastenkürzeln geht das auf Wunsch auch.
+- **Schlankere Grundanweisung:** Die Zusammenfassungen deiner letzten Gespräche gehen nur noch gekürzt bei jeder Anfrage mit. Die Einzelheiten findet Nova bei Bedarf weiterhin in ihrem Gedächtnis.
+
 ## 1.176.0 – 2026-12-12
 
 - **Rückfragen ganz abschaltbar – auf eigenes Risiko:** Nova fragte bisher auch mit Vollzugriff noch nach, sobald fremder Inhalt im Gespräch war (Webseite, Mail, Chat, Text vom Bildschirm), zum Beispiel schon beim Minimieren eines Fensters. Das kannst du jetzt abstellen:

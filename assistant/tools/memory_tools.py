@@ -71,8 +71,9 @@ class RememberTool(Tool):
 class RecallTool(Tool):
     name = "erinnern"
     description = ("Holt die vollen Gedaechtnis-Eintraege zu einem Stichwort (lokale Suche, kein extra "
-                   "Modellaufruf). Nutze es, wenn im Stichwortverzeichnis oben ein Thema zur Frage passt und "
-                   "du den vollen Wortlaut brauchst.")
+                   "Modellaufruf) - auch Einzelheiten aus frueheren Gespraechen. Nutze es, wenn im "
+                   "Stichwortverzeichnis oder bei den letzten Gespraechen oben ein Thema zur Frage passt und du "
+                   "den vollen Wortlaut brauchst.")
     input_schema = {
         "type": "object",
         "properties": {"stichwort": {"type": "string"}},
@@ -84,9 +85,18 @@ class RecallTool(Tool):
         if ctx.memory is None:
             return "Kein Gedaechtnis verfuegbar."
         facts = ctx.memory.search(stichwort)
-        if not facts:
+        suche = getattr(ctx.memory, "search_episodes", None)
+        try:
+            episoden = suche(stichwort) if callable(suche) else []
+        except Exception:  # noqa: BLE001 - Gespraechs-Suche ist nur eine Zugabe
+            episoden = []
+        if not facts and not episoden:
             return f"Nichts zu '{stichwort}' gefunden."
-        return "\n".join(f"#{f.id} [{f.category}] {f.content}" for f in facts)
+        zeilen = [f"#{f.id} [{f.category}] {f.content}" for f in facts]
+        if episoden:
+            zeilen.append("Aus frueheren Gespraechen:")
+            zeilen.extend(f"  - {e}" for e in episoden)
+        return "\n".join(zeilen)
 
 
 class ForgetTool(Tool):

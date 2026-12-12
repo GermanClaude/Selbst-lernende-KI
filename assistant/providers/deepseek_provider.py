@@ -27,7 +27,9 @@ from .base import (
     StreamFn,
     aufteilen,
     NIE_BEENDET,
+    WERKZEUG_BILDER_BEHALTEN,
     werkzeug_ankuendigen,
+    altes_bild_text,
     bild_gewicht,
     bild_platzhalter,
     leerer_bildtext,
@@ -198,6 +200,7 @@ class DeepSeekProvider(LLMProvider):
                 # Erst wenn alle Werkzeugaufrufe beantwortet sind (sonst lehnt die API ab):
                 # die Bilder als Nachricht hinterher - nur dort duerfen bei DeepSeek Bilder stehen.
                 self.messages.append({"role": "user", "content": _tool_image_content(tool_images)})
+                alte_werkzeugbilder_entfernen(self.messages)   # nur das neueste Bild weiter mitschicken
             # Notbremse: derselbe Aufruf dreht sich im Kreis -> Schritt hart stoppen (kein Endlos-Loop).
             if self._sackgasse_abbruch():
                 final_parts.append(KREIS_ABBRUCH_NOTE.strip())
@@ -605,9 +608,47 @@ def _image_part(bild: Any) -> BildTeil:
 def _tool_image_content(tool_images: list[tuple[str, list]]) -> _ToolImages:
     content = _ToolImages()
     for name, images in tool_images:
-        content.append({"type": "text", "text": f"Bild vom Werkzeug {name}:"})
+        content.append({"type": "text", "text": f"{_WERKZEUGBILD_ANFANG}{name}:"})
         content.extend(_image_part(b) for b in images)
     return content
+
+
+_WERKZEUGBILD_ANFANG = "Bild vom Werkzeug "
+
+
+def _ist_werkzeugbild_nachricht(message: Any) -> bool:
+    """Bilder-Nachricht eines Werkzeugs (nicht vom Menschen) - auch nach dem Laden eines gespeicherten
+    Gespraechs erkennbar, wenn aus _ToolImages wieder eine normale Liste geworden ist."""
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return False
+    content = message.get("content")
+    if isinstance(content, _ToolImages):
+        return True
+    return (isinstance(content, list) and bool(content) and isinstance(content[0], dict)
+            and content[0].get("type") == "text"
+            and str(content[0].get("text") or "").startswith(_WERKZEUGBILD_ANFANG))
+
+
+def alte_werkzeugbilder_entfernen(messages: list, behalten: int = WERKZEUG_BILDER_BEHALTEN) -> int:
+    """Ersetzt die Bilder in aelteren Werkzeug-Bildnachrichten durch einen kurzen Text; die neuesten
+    `behalten` Nachrichten mit Bild bleiben. Gibt die Zahl der ersetzten Bilder zurueck."""
+    gesehen, ersetzt = 0, 0
+    for message in reversed(messages):
+        if not _ist_werkzeugbild_nachricht(message) or not _has_image_parts(message):
+            continue
+        gesehen += 1
+        if gesehen <= behalten:
+            continue
+        alt = message["content"]
+        neu = type(alt)() if isinstance(alt, _ToolImages) else []
+        for teil in alt:
+            if isinstance(teil, dict) and teil.get("type") == "image_url":
+                neu.append({"type": "text", "text": altes_bild_text(teil)})
+                ersetzt += 1
+            else:
+                neu.append(teil)
+        message["content"] = neu
+    return ersetzt
 
 
 def _has_image_parts(message: dict[str, Any]) -> bool:

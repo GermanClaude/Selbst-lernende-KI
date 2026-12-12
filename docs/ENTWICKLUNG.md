@@ -16,6 +16,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.77 (1.177.0, 12.12.2026) – Tempo bei Bildschirm-Aufgaben (Claude):**
+  - **Owner:** „Nova braucht teilweise länger für eine Aufgabe, als wenn man sie alleine macht.“
+  - **Gemessen am echten Verlauf** (Desktop-Nova, DeepSeek Flash, Steam-Bibliothek per Klick):
+    - Jedes Bildschirmfoto (~290.000 Zeichen Base64) blieb für immer im Verlauf. Nach vier Klicks gingen über 1 Mio. Zeichen pro Anfrage raus, dazu häufiges „Kompaktiere Verlauf (~415.000 Zeichen)“ mit einem eigenen Modellaufruf.
+    - Jeder Klick brauchte zwei Runden zum Gehirn: `maus_klick`, dann extra `bildschirmfoto`.
+    - Der System-Prompt hatte 77.000 Zeichen. Davon 45.000 „Was du bereits gelernt hast“, darin ~21.000 für fünf volle Gesprächs-Zusammenfassungen und ~18.000 kritische Fakten/Regeln.
+  - **Neu:**
+    - **Nur das neueste Werkzeug-Bild bleibt im Verlauf:** `providers/base.WERKZEUG_BILDER_BEHALTEN = 1`, `alte_werkzeugbilder_entfernen()` in `deepseek_provider` (alle OpenAI-artigen Gehirne inkl. Gemini/NVIDIA/Ollama) und `anthropic_provider`. Ältere Werkzeug-Bilder werden zu „[Bild: name] (älteres Bild nicht mehr mitgeschickt …)“. Bilder des Menschen bleiben immer. Gespeicherte Gespräche werden am Text „Bild vom Werkzeug …“ erkannt. Der Claude-Verlauf ist damit für alte Werkzeug-Bilder nicht mehr streng append-only. Der Cache bricht nur hinter dem ausgedünnten Bild; System-Prompt und Werkzeuge bleiben gecacht.
+    - **Klick mit Foto:** `maus_klick` liefert nach 0,6 s gleich ein neues Bildschirmfoto mit (`foto`, Standard an). `tastatur_tippen` und `tastenkombination` tun das mit `foto=true`. Das Foto zählt für den Schutzschild als Fremdinhalt (`bild_ist_fremdinhalt`, `tools/base._fremdinhalt_merken(..., result)`). Scheitert das Foto, bleibt es beim Klick-Text.
+    - **Gesprächs-Zusammenfassungen** stehen im System-Prompt nur noch mit je 600 Zeichen (`memory.EPISODE_PROMPT_ZEICHEN`). `erinnern` sucht jetzt auch darin (`Memory.search_episodes`, Ausschnitt um die Fundstelle).
+    - Kritische Fakten/Regeln bleiben bewusst voll drin (Sicherheitsventil G3).
+  - **Geschätzt, nicht live gemessen:** Eine Anfrage bei einer Klick-Aufgabe schrumpft von >1 Mio. auf ~350.000 Zeichen. Pro Klick fällt eine Runde weg. Kompaktieren kommt viel seltener.
+  - DeepSeek stand beim Owner schon auf Flash ohne Nachdenken; daran lag es nicht.
+  - Tests: `tests/test_tempo_bilder.py` (9).
 - **2.76 (1.176.0, 12.12.2026) – Schutzschild abschaltbar + Rechte-Regler repariert (Claude):**
   - **Owner-Wunsch:** „eine Option, dass man solche Fragen abstellen kann … auf eigenes Risiko“. Anlass war die Rückfrage „Schutzschild – bitte kurz prüfen: fenster(minimieren, Claude)“, die trotz Vollzugriff kam. Der Schutzschild fragt bewusst an `auto_confirm`/Vollzugriff vorbei. „Immer erlauben“ setzte bisher nur `auto_confirm` und meldete „Ab jetzt frage ich nicht mehr nach“, beim nächsten Bildschirmfoto kam die Frage aber wieder.
   - **Neu:**
