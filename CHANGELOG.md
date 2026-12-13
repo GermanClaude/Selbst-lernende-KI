@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.179.0 – 2026-12-13
+
+- **Nova hört nicht mehr grundlos mitten in der Arbeit auf:** Bei Aufgaben am Bildschirm hielt Nova jedes neue Foto für eine Wiederholung und brach nach ein paar Schritten mit „ich drehe mich im Kreis“ ab, auch im AFK-Modus. Jetzt erkennt sie, wenn sich etwas tut, und arbeitet weiter. Dreht sich ein Schritt wirklich im Kreis, lässt sie nur diesen einen weg und macht anders weiter.
+- **Handy-App: Updaten ohne „502 Bad Gateway“:** Beim Aktualisieren der Cloud-Nova kam bisher minutenlang eine Fehlerseite. Jetzt startet Nova kurz neu und ist nach ein paar Sekunden wieder da. Die Seite lädt sich von selbst neu, sobald sie wieder antwortet.
+- **Aufbau & Chat selbst einstellen:** Auf der Design-Seite gibt es einen neuen Bereich. Dort stellst du ein, ob die Seitenleiste links oder rechts steht und wie breit sie ist, wie breit der Chat wird (bis zur ganzen Breite), ob Novas Antworten in Blasen oder schlicht ohne Kasten erscheinen, ob deine Nachrichten rechts oder links stehen, ob Novas Gesicht neben den Antworten erscheint und ob sich etwas bewegt. Du kannst Nova auch einfach sagen, was sie umstellen soll.
+- **Sparmodus zum Einstellen:** In der Kosten-Karte links wählst du Aus, Sanft, Ausgewogen oder Stark. Nova schickt bei langen Aufgaben nicht mehr jeden alten, längst erledigten Zwischenschritt immer wieder vollständig mit. Sie verdichtet ihn, aber nur, wenn das wirklich Geld spart. Die letzten Schritte, deine Nachrichten und ihre Antworten bleiben vollständig, die Arbeit wird also nicht schlechter. Darunter siehst du, wie viel schon gespart wurde. Bei einer langen Programmier-Aufgabe sind das je nach Gehirn etwa 12 bis 55 Prozent der Eingabekosten.
+
 ## 1.178.0 – 2026-12-12
 
 - **„Hey Nova“ ist jetzt von Anfang an dabei:** Sag „Hey Nova“, dann kommt Nova nach vorne und hört zu – auch wenn sie gerade zu ist. Das erkennt Windows direkt auf deinem PC, nichts geht ins Internet. Wer das nicht möchte: `/wachwort aus`. Hattest du es schon ausgeschaltet, bleibt es aus.

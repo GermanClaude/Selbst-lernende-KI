@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Sparmodus mit Regler, ohne schlechtere Arbeit (Claude):**
+- **2.79 (1.179.0, 13.12.2026) – Sammel-Release (Hauptsitzung):** enthält die drei Nachträge direkt darunter (`b9d2f08` Sparmodus, `094d788` Cloud-Update ohne 502 + Aufbau & Chat, `85bbe7d` Loop-Erkennung ohne Fehlalarm). CHANGELOG-Zeilen wörtlich aus KOORDINATION-NOVA.md. Wichtig für die Cloud: das 502-Fix wirkt erst ab dem Update NACH 2.79 (der Neustart nach dem Update auf 2.79 läuft noch mit dem alten Code) und dauerhaft erst nach einem Render-Neubau.
+- **Mit 2.79 ausgeliefert (12.12.2026) – Sparmodus mit Regler, ohne schlechtere Arbeit (Claude):**
   - **Owner:** „Token/Kosten etwas zu hoch … ein Sparmodus, den man einschalten bzw. regulieren kann, der sich nicht negativ auf das Ergebnis auswirkt.“
   - **Befund** (`Desktop/data/verbrauch.json`, Gesprächsdateien):
     - Teuer ist der Verlauf, der bei JEDEM Werkzeugschritt neu mitgeschickt wird. DeepSeek Flash am 12.12.: 106 Mio. Cache-Token in 757 Durchläufen, also ~140k Token je Durchlauf. Das waren 45 % der Kosten, Output 33 %.
@@ -49,7 +50,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 
     Der Verlauf blieb bei 200–260k statt 438k Zeichen, das Zusammenfassen bei ~400k fiel also weg. Output-Kosten bleiben gleich, weil Antworten und Denk-Tiefe nicht angefasst werden.
   - Tests: `tests/test_sparmodus.py` (18, mit echter DeepSeek- und Claude-Schleife über Fake-Clients).
-- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Cloud-Update ohne „502 Bad Gateway“ + Aufbau & Chat anpassbar (Claude):**
+- **Mit 2.79 ausgeliefert (12.12.2026) – Cloud-Update ohne „502 Bad Gateway“ + Aufbau & Chat anpassbar (Claude):**
   - **Owner:** Screenshot aus der Handy-App: Render-Seite „502 Bad Gateway“ beim Updaten auf die neueste Version. Dazu: „Mach zudem weiter, dass man alles customisieren kann.“
   - **Ursache 502:** Die Handy-App ist eine WebView auf die Cloud-Nova (Render, `exec python -m assistant --cloud` → Nova ist **Prozess 1** im Container). Nach `/update` (Quellcode-Update) rief `AppController._restart` wie am PC `Popen([python, -m, assistant, --app])` auf und beendete sich. Mit Prozess 1 endete der ganze Container samt neuem Prozess. Render zeigte die 502-Seite, bis der Dienst neu hochfuhr, und zwar mit dem **alten** Abbild. Das Update war danach wieder weg.
   - **Lösung:** In der Cloud (`handy_server.cloud_modus()`, `NOVA_CLOUD=1`, das `__main__` jetzt auch bei `--cloud` setzt) startet `_restart` keinen zweiten Prozess. Es sendet das Ereignis `cloud_neustart`, setzt `exit_code = CLOUD_NEUSTART` (75) und fährt sauber herunter. `__main__._beenden` lädt das Programm dann mit `handy_server.cloud_neu_starten()` **im selben Prozess** neu (`os.execv`, gleiche PID; `KI_NEUSTART_VON` wird entfernt, sonst wartet die neue Nova auf sich selbst). Wenn exec fehlschlägt, endet Nova normal. Gilt auch für `/zurueck` und den Premium-Neustart. Die Seite (`app.js` `cloudNeustartAbwarten`) zeigt „Nova startet kurz neu …“. Sie fragt `/gesund` ab und lädt sich erst neu, wenn der Server wieder „ok“ sagt, damit nie die Fehlerseite des Anbieters stehen bleibt. Hinweis nach dem Quellcode-Update in der Cloud: Dauerhaft wird der neue Stand erst, wenn Render neu baut (Manual Deploy oder Auto-Deploy), denn das Programm steckt im Abbild.
@@ -65,7 +66,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
   - Weitere Stellen: Werkzeug `app_anpassen` (Beschreibung + Schema mit enums), Design-Seiten-Aktion `setzen` und geteilte/gesicherte Designs (`design.WERT_KEYS`). Ein reines Farbthema lässt den Aufbau stehen.
   - **Geprüft** im Browser-Fenster mit der echten `index.html`/`app.css` und dem erzeugten CSS: Leiste rechts 340 px, Chat volle Breite, Antworten ohne Kasten, eigene Nachrichten links, kein Gesicht, Text weiter von links nach rechts. Bei 390 px Breite unverändert (Ausklapp-Menü). `cloudNeustartAbwarten` mit nachgestellten Antworten (ok → 502 → 502 → ok) lädt genau einmal neu. Den echten Neustart im Render-Container konnte ich hier nicht ausführen.
   - Tests: `tests/test_cloud_neustart.py` (8), `tests/test_aufbau_anpassen.py` (11).
-- **Nach 2.78, noch ohne eigene Version (12.12.2026) – Loop-Erkennung ohne Fehlalarm, Sperre statt Abbruch (Claude):**
+- **Mit 2.79 ausgeliefert (12.12.2026) – Loop-Erkennung ohne Fehlalarm, Sperre statt Abbruch (Claude):**
   - **Owner:** „denkt bei Vorgängen, die sich in Ansätzen wiederholen, es sei in einem Loop, hört auf und beendet die Nachricht – auch im AFK-Modus … mach, dass er trotzdem weitermacht.“
   - **Befund in seinen Verläufen:** Die harte Notbremse („Ich habe hier angehalten: derselbe Werkzeugaufruf drehte sich …“) beendete zehn Antworten in drei Gesprächen, auch „mach weiter bis 17 Uhr ohne mich“. Ursache: `sackgasse.ergebnis_marke` verglich nur `str(output)`. Jedes Bildschirmfoto hat denselben Text (fester Pfad `bildschirmfoto.png`). Schon das 2. Foto einer Antwort bekam „du drehst dich im Kreis“, das 8. beendete die Antwort, obwohl sich der Bildschirm laufend änderte. Gezählt wurde außerdem über die ganze Antwort, nicht „hintereinander“.
   - **Neu (`assistant/sackgasse.py`):**
