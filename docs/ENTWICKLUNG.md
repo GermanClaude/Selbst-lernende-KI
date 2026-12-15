@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.80, noch ohne eigene Version (15.12.2026) – Kreis: Eskalation statt Abbruch + Adblocker-Live-Demo (Claude):**
+- **2.81 (1.181.0, 15.12.2026) – Release (Hauptsitzung):** enthält `8a8c2de` (schlanke Werkzeugliste, Sofort-Aktionen) und `5c3195f` (Kreis-Eskalation statt Abbruch, Adblocker-Live-Demo). Die Telefon-Arbeit der Parallel-Sitzung (SIM-Stick) ist NICHT dabei, sie kommt mit 1.182.0.
+- **Mit 2.81 ausgeliefert (15.12.2026) – Kreis: Eskalation statt Abbruch + Adblocker-Live-Demo (Claude):**
   - **Owner (Screenshot mit „Befehl ausführen ×26“ und „[Ich habe hier angehalten …]“):** „Das soll weg, es nervt, wenn es die ganze Zeit kommt, auch bei größeren Aufträgen.“
     - Befund im Gespräch `72b15dbd1d2d`: derselbe Prüf-Befehl (`py -3 -c "s=open('vorlage.html'…`) kam 42- bzw. 33-mal identisch. Das Gehirn hing also wirklich fest; bisher endete die Antwort nach 5 gesperrten Versuchen.
   - **Neu (`sackgasse.py`, `providers/base._kreis_eskalation`, `brain._kreis_hilfe`):**
@@ -32,7 +33,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - `test_gehirnwahl.py`: Übernahme durch ein anderes Gehirn.
     - `test_adblocker_demo.py` (3).
     - Volltest 4038 bestanden (ohne die Telefon-Tests der Parallel-Sitzung).
-- **Nach 2.80, noch ohne eigene Version (15.12.2026) – Tempo Teil 2: schlanke Werkzeugliste + Sofort-Aktionen (Claude):**
+- **Mit 2.81 ausgeliefert (15.12.2026) – Tempo Teil 2: schlanke Werkzeugliste + Sofort-Aktionen (Claude):**
   - **Owner:** „optimiere weiter“.
   - **Befund:**
     - Pro Anfrage gingen alle 106 Werkzeuge mit, zusammen 114.290 Zeichen (mehr als der System-Prompt).

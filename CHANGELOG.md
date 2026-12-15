@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.181.0 – 2026-12-15
+
+- **Nova hört nicht mehr mitten in großen Aufgaben auf:** Drehte sich Nova bei einem Schritt im Kreis, brach sie bisher mit „Ich habe hier angehalten …“ ab. Jetzt denkt sie an so einer Stelle zuerst gründlich nach. Hilft das nicht, übernimmt ein anderes eingerichtetes Gehirn mit frischem Blick und arbeitet weiter. Warten, zum Beispiel bis ein Download fertig ist, gilt nicht mehr als Kreis.
+- **Noch schneller, weniger Ballast:** Nova schickt bei jeder Anfrage nur noch die Werkzeuge voll mit, die du wirklich brauchst. Die seltenen stehen in einer kurzen Liste und werden bei Bedarf nachgeholt. Jede Anfrage ist dadurch etwa zwei Drittel kürzer.
+- **Sofort erledigt:** „Öffne Steam“, „mach Spotify auf“, „wie spät ist es“ oder „welcher Tag ist heute“ erledigt Nova jetzt ohne Denkpause.
+- **Adblocker zum Zusehen:** Im Adblocker-Reiter gibt es eine Live-Demo. Nova fragt nacheinander bekannte Werbe- und Tracker-Adressen ab, und du siehst Zeile für Zeile, wie jede ins Leere läuft. Dazu kannst du zwei öffentliche Testseiten voller Werbung öffnen und selbst sehen, dass die Werbeflächen leer bleiben.
+
 ## 1.180.0 – 2026-12-15
 
 - **Deutlich schneller – der Gehirn-Autopilot:** Nova erkennt jetzt bei jeder Nachricht, was du willst (plaudern, schreiben, programmieren, PC bedienen, recherchieren, nachdenken), und denkt nur so lange nach, wie es nötig ist. Kurze Fragen und Alltagsaufträge beantwortet sie sofort statt nach einer langen Denkpause, beim Programmieren denkt sie weiter gründlich. Ein- und ausschalten kannst du das links in der Seitenleiste unter „Autopilot“.
