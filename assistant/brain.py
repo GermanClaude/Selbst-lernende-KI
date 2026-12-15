@@ -227,6 +227,66 @@ class Brain:
         nachbesserung = self.provider.respond(ergebnis.auftrag_an_nova, on_text=on_text, sackgasse=True)
         return "\n\n".join(x for x in (antwort, ergebnis.anzeige, nachbesserung) if x)
 
+    def _kreis_hilfe_vorbereiten(self, wahl) -> None:
+        """Darf bei einem Kreis ein anderes Gehirn uebernehmen? (Autopilot an und ein zweites gesundes Gehirn da)"""
+        from .gehirnwahl import ausweich_gehirn
+
+        moeglich = False
+        if self._autopilot_an():
+            try:
+                art = wahl.art if wahl is not None else "denken"
+                moeglich = bool(ausweich_gehirn(self.config, getattr(self.provider, "name", ""), art,
+                                                self._gesundheit()))
+            except Exception:  # noqa: BLE001
+                moeglich = False
+        try:
+            self.provider.kreis_hilfe_moeglich = moeglich
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _kreis_hilfe(self, antwort: str, wahl, on_text: StreamFn | None, **kw) -> str:
+        """Das Gehirn drehte sich im Kreis (gesperrter Aufruf immer wieder): ein ANDERES Gehirn uebernimmt mit dem
+        ganzen Verlauf und frischem Blick und arbeitet weiter - statt die Antwort abzubrechen (Owner 15.12.2026)."""
+        try:
+            self.provider.kreis_zuruecksetzen()
+        except Exception:  # noqa: BLE001
+            pass
+        if not getattr(self.provider, "kreis_hilfe", False):
+            return antwort
+        from .gehirnwahl import ausweich_gehirn
+        from .team import gehirn_label
+
+        alt = getattr(self.provider, "name", "")
+        sackgasse = getattr(self.provider, "_sackgasse", None)
+        schritt = getattr(sackgasse, "letzter_gesperrter", "") or "derselbe Schritt"
+        art = wahl.art if wahl is not None else "denken"
+        neu = ausweich_gehirn(self.config, alt, art, self._gesundheit())
+        if not neu or not self._gehirn_wechseln(
+                neu, f"{gehirn_label(alt)} h\u00e4ngt an einer Stelle fest \u2013 {gehirn_label(neu)} \u00fcbernimmt "
+                     "mit frischem Blick", on_text):
+            return antwort
+        auftrag = (f"Du uebernimmst eine laufende Aufgabe von einem anderen Gehirn. Es hat sich im Kreis gedreht: "
+                   f"Es hat immer wieder denselben Schritt ('{schritt}') versucht, der jedes Mal genau dasselbe "
+                   "ergab. Lies den Verlauf, finde heraus, warum es dort nicht weiterging, und erledige die Aufgabe "
+                   "auf einem ANDEREN Weg. Hoer erst auf, wenn die Aufgabe erledigt ist oder du klar sagen kannst, "
+                   "was noch fehlt.")
+        if getattr(self.provider, "effort_override", None) is None:
+            self.provider.effort_override = "high"
+            gesetzt = True
+        else:
+            gesetzt = False
+        try:
+            self.provider.kreis_hilfe_moeglich = False      # nur einmal pro Antwort uebergeben
+            weiter = self.provider.respond(auftrag, on_text=on_text, **kw)
+        finally:
+            try:
+                self.provider.kreis_zuruecksetzen()
+                if gesetzt:
+                    self.provider.effort_override = None
+            except Exception:  # noqa: BLE001
+                pass
+        return "\n\n".join(x for x in (antwort, weiter) if x)
+
     def _kompaktierung_abwarten(self) -> None:
         t = self._kompakt_faden
         if t is not None and t.is_alive():
@@ -316,6 +376,7 @@ class Brain:
                 mit_bildern = {"bilder": list(bilder)} if bilder and part == 0 else {}
                 snapshot = len(getattr(self.provider, "messages", []) or [])
                 self._runde_ok, self._runde_status = None, None
+                self._kreis_hilfe_vorbereiten(wahl)
                 answer = self.provider.respond(
                     text,
                     on_text=on_text,
@@ -330,6 +391,8 @@ class Brain:
                                               announce_limit=(part == extra), sackgasse=sackgasse_an, **mit_bildern)
                     if ersatz is not None:
                         answer = ersatz
+                answer = self._kreis_hilfe(answer, wahl, on_text, max_tool_rounds=rounds_limit,
+                                           announce_limit=(part == extra), sackgasse=sackgasse_an)
                 parts.append(answer)
                 if not getattr(self.provider, "hit_limit", False) or part == extra:
                     break

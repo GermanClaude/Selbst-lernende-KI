@@ -3990,6 +3990,71 @@
       });
       const testBox = h('div', 'ab-test'); testSek.appendChild(testBox);
 
+      // Live-Demo: Nova fragt Zeile für Zeile bei bekannten Werbe-Adressen nach (wie ein Browser beim Laden einer
+      // Werbeseite) – man sieht live, was ins Leere läuft. Dazu feste, öffentliche Testseiten zum Selbst-Ansehen.
+      const demoSek = sektion(body, 'Live-Demo: so blockt ' + kiName() + ' Werbung');
+      absatz(demoSek, 'Eine Seite voller Werbung fragt beim Laden Dutzende Werbe- und Tracker-Adressen ab. '
+        + kiName() + ' macht das hier live nach: Jede Adresse, die ins Leere läuft, ist geblockt – die Werbung kommt gar nicht erst an. '
+        + 'Danach kannst du eine öffentliche Testseite öffnen und selbst sehen, dass die Werbeflächen leer bleiben.');
+      const demoZeile = h('div', 'ab-knoepfe'); demoSek.appendChild(demoZeile);
+      const demoKnopf = knopf(demoZeile, 'Live-Demo starten', 'primary', 'play', async () => {
+        demoKnopf.disabled = true;
+        const r = await post('/api/adblocker', { aktion: 'demo' });
+        if (!r || !r.ok) { demoKnopf.disabled = false; toast((r && r.error) || 'Die Demo ging nicht.', 'error'); }
+      });
+      const demoBox = h('div', 'ab-demo'); demoSek.appendChild(demoBox);
+      const seitenBox = h('div', 'ab-demo-seiten'); demoSek.appendChild(seitenBox);
+      let demoListe = null, demoBalken = null, demoFazit = null;
+      function demoSeitenZeigen(seiten) {
+        seitenBox.replaceChildren();
+        for (const s of (seiten || [])) {
+          const z = h('div', 'ab-demo-seite');
+          const k = knopf(z, 'Öffnen: ' + s.name, 'secondary', 'globe', async () => {
+            k.disabled = true;
+            const r = await post('/api/adblocker', { aktion: 'demo_seite', seite: s.id });
+            k.disabled = false;
+            if (r && r.ok && !r.geoeffnet && r.url) window.open(r.url, '_blank', 'noopener');
+            else if (r && r.ok) toast('Im Browser geöffnet – achte auf die leeren Werbeflächen.', 'ok');
+            else toast((r && r.error) || 'Ließ sich nicht öffnen.', 'error');
+          });
+          z.appendChild(h('div', 'ab-klein', s.was || ''));
+          seitenBox.appendChild(z);
+        }
+      }
+      function demoEreignis(ev) {
+        if (ev.phase === 'start') {
+          demoBox.replaceChildren();
+          demoBalken = h('div', 'ab-demo-balken'); demoBalken.appendChild(h('span'));
+          demoListe = h('div', 'ab-demo-liste');
+          demoFazit = h('div', 'ab-fazit');
+          demoBox.append(demoBalken, demoListe, demoFazit);
+          demoFazit.textContent = 'Frage ' + (ev.gesamt || 0) + ' Werbe-Adressen ab …';
+          return;
+        }
+        if (!demoListe) return;
+        if (ev.phase === 'zeile') {
+          const z = h('div', 'ab-demo-zeile ab-' + ev.ergebnis);
+          z.appendChild(h('span', 'ab-demo-ic', ev.ergebnis === 'geblockt' ? '🛡' : ev.ergebnis === 'offen' ? '⚠' : '…'));
+          z.appendChild(h('span', 'ab-dom', ev.domain));
+          z.appendChild(h('span', 'ab-erg ab-' + ev.ergebnis, ev.ergebnis === 'geblockt' ? 'geblockt – läuft ins Leere'
+            : ev.ergebnis === 'offen' ? 'kommt durch' : 'keine Antwort'));
+          demoListe.prepend(z);
+          const pz = Math.round(100 * (Number(ev.nr) || 0) / Math.max(1, Number(ev.gesamt) || 1));
+          if (demoBalken) demoBalken.firstChild.style.width = pz + '%';
+          return;
+        }
+        if (ev.phase === 'fertig') {
+          demoKnopf.disabled = false;
+          const g = Number(ev.geblockt) || 0, n = Number(ev.gesamt) || 0;
+          demoFazit.className = 'ab-fazit ab-' + (g === n ? 'ja' : g ? 'unklar' : 'nein');
+          demoFazit.textContent = g === n ? '✓ Alle ' + n + ' Werbe-Adressen geblockt – diese Werbung kommt nicht an.'
+            : g ? g + ' von ' + n + ' Werbe-Adressen geblockt.'
+              + (ev.offen ? ' ' + ev.offen + ' kommen durch (nicht auf der Liste – „Große Liste laden“ blockt mehr).' : '')
+              : (ev.aktiv ? 'Nichts geblockt – evtl. umgeht dein Browser die hosts-Datei (sicheres DNS).'
+                : 'Der Adblocker ist aus – schalte ihn oben ein und starte die Demo nochmal.');
+        }
+      }
+
       const pruefSek = sektion(body, 'Domain prüfen');
       const pruefZeile = h('div', 'ab-pruef'); pruefSek.appendChild(pruefZeile);
       const feld = h('input', 'input'); feld.type = 'text'; feld.maxLength = 300;
@@ -4076,8 +4141,12 @@
         const r = await getJson('/api/adblocker');
         if (!r || !r.ok) { stand.textContent = 'Konnte den Adblocker-Stand nicht laden.'; return; }
         fuellen(r);
+        demoSeitenZeigen(r.demo_seiten);
       }
-      adblockerRef = () => { laden(); if (feld.value.trim()) pruefen(); };
+      adblockerRef = (ev) => {
+        if (ev && ev.type === 'adblocker_demo') { demoEreignis(ev); return; }
+        laden(); if (feld.value.trim()) pruefen();
+      };
       laden();
     }
 
@@ -5856,6 +5925,63 @@
       })();
     }
 
+    // Nova-Telefon (assistant/sim_telefon.py): eigener SIM-Stick – Stand, Anrufliste, Testanruf. Nur Anzeige + Klick.
+    function renderTelefon(body) {
+      const kopf = sektion(body, 'Nova-Telefon');
+      absatz(kopf, 'Mit einem USB-LTE-Stick mit Sprachfunktion und einer eigenen SIM-Karte bekommt Nova eine echte '
+        + 'Telefonnummer. Sie ruft an, nimmt ab, hört zu und antwortet mit ihrer eigenen Stimme – ganz ohne '
+        + 'Telefonie-Dienst. Steck den Stick einfach an, Nova findet ihn von selbst.');
+      const standEl = h('div', 'tel-stand'); kopf.appendChild(standEl);
+      const knoepfe = h('div', 'tel-knoepfe'); kopf.appendChild(knoepfe);
+      const listeSek = sektion(body, 'Anrufe');
+      const liste = h('div', 'tel-liste'); listeSek.appendChild(liste);
+      notiz(body, 'Schutz: Notrufe, Sonder- und Mehrwertnummern wählt Nova nie. Fremde Nummern ruft sie nur nach '
+        + 'deiner Zustimmung an und sagt dort klar, dass eine KI spricht. Eingehend sprechen nur deine eigenen '
+        + 'Nummern mit Nova – und auch dann nur mit lesenden Werkzeugen, weil sich Rufnummern fälschen lassen. Alle '
+        + 'anderen bekommen den Anrufbeantworter. Die PIN der SIM gehört in die .env (TELEFON_SIM_PIN).');
+      const zeit = (t) => { try { return new Date(Number(t) * 1000).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); } catch (_) { return ''; } };
+      async function tun(btn, aktion) {
+        if (btn) btn.disabled = true;
+        const r = await post('/api/telefon', { aktion });
+        if (btn && btn.isConnected) btn.disabled = false;
+        if (r && r.ok === false && r.error) toast(r.error, 'error'); else if (r && r.text) toast(r.text, 'ok');
+        if (r && r.zustand) fuellen(r.zustand);
+      }
+      function fuellen(r) {
+        if (!r || !r.ok) return;
+        const s = r.stand || {};
+        standEl.replaceChildren();
+        const bereit = s.gefunden && !s.fehler;
+        statusPille(standEl, bereit, s.im_anruf ? 'Im Gespräch …' : 'Bereit', s.gefunden ? 'Stick gefunden – nicht bereit' : 'Kein Stick');
+        const zeilen = [];
+        if (s.fehler) zeilen.push(s.fehler);
+        if (s.modell || s.art) zeilen.push('Stick: ' + (s.modell || s.art) + (s.port ? ' (' + s.port + (s.ton_port ? ', Ton ' + s.ton_port : '') + ')' : ''));
+        if (s.netz) zeilen.push('Netz: ' + s.netz + (s.roaming ? ' (Roaming)' : '') + ' · Signal ' + '▮'.repeat(s.signal || 0) + '▯'.repeat(4 - (s.signal || 0)));
+        if (s.nummer) zeilen.push('Novas Nummer: ' + s.nummer);
+        if (!r.pin_gesetzt) zeilen.push('SIM-PIN: keine in der .env (nur nötig, wenn die SIM eine PIN hat)');
+        for (const z of zeilen) standEl.appendChild(h('div', 'tel-zeile', z));
+        knoepfe.replaceChildren();
+        knopf(knoepfe, 'Stick suchen', 'secondary', 'search', (ev) => tun(ev.currentTarget, 'suchen'));
+        if (bereit && !s.im_anruf) knopf(knoepfe, 'Testanruf an mich', 'primary', 'smartphone', (ev) => tun(ev.currentTarget, 'testanruf'));
+        if (s.im_anruf) knopf(knoepfe, 'Auflegen', 'secondary', 'x', (ev) => tun(ev.currentTarget, 'auflegen'));
+        liste.replaceChildren();
+        const anrufe = r.anrufe || [];
+        if (!anrufe.length) { liste.appendChild(h('div', 'vs-leer', 'Noch keine Anrufe.')); return; }
+        for (const a of anrufe) {
+          const k = h('details', 'tel-anruf');
+          const wer = (a.richtung === 'eingehend' ? '↙ von ' : '↗ an ') + (a.nummer || 'unbekannt');
+          const was = a.rolle === 'anrufbeantworter' ? ' · Anrufbeantworter' : (a.ergebnis && a.ergebnis !== 'beendet' ? ' · ' + a.ergebnis : '');
+          k.appendChild(h('summary', null, zeit(a.zeit) + ' · ' + wer + was + (a.dauer ? ' · ' + a.dauer + ' s' : '')));
+          const ul = h('ul');
+          for (const [wer2, text] of (a.verlauf || [])) ul.appendChild(h('li', null, (wer2 === 'nova' ? kiName() : wer2 === 'du' ? 'Du' : 'Anrufer') + ': ' + text));
+          if (!ul.children.length) ul.appendChild(h('li', null, '(keine Mitschrift)'));
+          k.appendChild(ul);
+          liste.appendChild(k);
+        }
+      }
+      (async () => { fuellen(await getJson('/api/telefon')); })();
+    }
+
     const MODI = {
       modi: { icon: 'sparkles', titel: 'Themen-Modi', sub: 'Nova schlüpft in eine Fach-Rolle', render: renderModi },
       tagesbrief: { icon: 'sun', titel: 'Tagesbrief', sub: 'Zeit, Datum, Wetter & deine Tagesregeln – gratis', render: renderTagesbrief },
@@ -5882,6 +6008,7 @@
       design: { icon: 'sparkles', titel: 'Design', sub: 'Alles am Aussehen – Farben, Glas, Themes, Teilen', render: renderDesign },
       wegwerfmail: { icon: 'mail', titel: 'Wegwerf-Mail', sub: 'Temporäre Adresse für Anmeldungen', render: renderWegwerfmail },
       discord: { icon: 'discord', titel: 'Discord-Sicherung', sub: 'Lokale Kopie deiner Discord-Kanäle + Auto-Check', render: renderDiscord },
+      telefon: { icon: 'smartphone', titel: 'Nova-Telefon', sub: 'Eigene Nummer per SIM-Stick – ohne Telefonie-Dienst', render: renderTelefon },
       kopplung: { icon: 'smartphone', titel: 'Handy & PC live', sub: 'Live zusehen und eingreifen – im Heim-WLAN', render: renderKopplung },
       schutz: { icon: 'shield', titel: 'Schutzwächter', sub: 'Last, Schadensgefahr & Schadsoftware im Blick', render: renderSchutz },
     };
@@ -6035,7 +6162,7 @@
     function werkstattLive() { if (aktiv === 'werkstatt' && werkstattLadenRef) werkstattLadenRef(); }
     function waechterLive() { if (aktiv === 'waechter' && waechterLadenRef) waechterLadenRef(); }
     function virenscanLive(ev) { if (aktiv === 'virenscan' && virenscanRef) virenscanRef(ev); }
-    function adblockerLive() { if (aktiv === 'adblocker' && adblockerRef) adblockerRef(); }
+    function adblockerLive(ev) { if (aktiv === 'adblocker' && adblockerRef) adblockerRef(ev); }
     function lernenLive() { if (aktiv === 'lernen' && lernenRef) lernenRef(); }
     function geraeteLive() { if (aktiv === 'geraete' && geraeteRef) geraeteRef(); }
     function webcrawlerLive(ev) {   // offener Reiter: live nachführen; sonst nur den Knopf in der Seitenleiste markieren
@@ -16918,6 +17045,9 @@
         break;
       case 'webcrawler': // Webcrawler: besuchte Seite / Fund / Start / Ende -> offenen Reiter live nachführen
         Werkzeug.webcrawlerLive(ev);
+        break;
+      case 'adblocker_demo': // Live-Demo im Adblocker-Reiter: Zeile für Zeile
+        Werkzeug.adblockerLive(ev);
         break;
       case 'adblocker': // Adblocker an/aus/Liste geändert (Reiter oder Nova im Chat) -> offenen Reiter neu laden
         Werkzeug.adblockerLive();

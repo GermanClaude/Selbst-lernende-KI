@@ -4480,6 +4480,26 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
         return adblocker.standard_hosts()
 
+    def _adblocker_demo(self, hosts) -> dict:
+        """Live-Demo im Hintergrund: jede gepruefte Werbe-Adresse kommt sofort als Ereignis in den Reiter."""
+        from .. import adblocker
+
+        if getattr(self, "_adblock_demo_laeuft", False):
+            return {"ok": False, "error": "Die Demo l\u00e4uft schon."}
+        self._adblock_demo_laeuft = True
+
+        def los() -> None:
+            try:
+                self._event({"type": "adblocker_demo", "phase": "start", "gesamt": len(adblocker.DEMO_DOMAINS)})
+                erg = adblocker.demo_lauf(hosts, lambda z: self._event({"type": "adblocker_demo", "phase": "zeile",
+                                                                       **z}))
+                self._event({"type": "adblocker_demo", "phase": "fertig", **erg})
+            finally:
+                self._adblock_demo_laeuft = False
+
+        threading.Thread(target=los, name="adblock-demo", daemon=True).start()
+        return {"ok": True, "seiten": [{k: s[k] for k in ("id", "name", "was")} for s in adblocker.DEMO_SEITEN]}
+
     def adblocker_zustand(self) -> dict:
         from .. import adblocker
 
@@ -4487,7 +4507,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         st = adblocker.status(hosts)
         root = self.config.project_root
         return {"ok": True, **st, "erlaubt": adblocker.erlaubt_laden(root), "eigene": adblocker.gesperrt_laden(root),
-                "standard_anzahl": len(adblocker.STANDARD_DOMAINS), "hosts": str(hosts)}
+                "standard_anzahl": len(adblocker.STANDARD_DOMAINS), "hosts": str(hosts),
+                "demo_seiten": [{k: s[k] for k in ("id", "name", "was")} for s in adblocker.DEMO_SEITEN]}
 
     def adblocker_aktion(self, body: dict) -> dict:
         """an/aus/liste aendern die System-hosts-Datei (umkehrbar, nur Novas markierter Block) - das loest
@@ -4504,6 +4525,23 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return {"ok": True, **adblocker.domain_info(hosts, root, str(b.get("domain") or "")[:300])}
         if akt == "test":
             return {"ok": True, **adblocker.wirkt_test(domains=adblocker.test_kandidaten(hosts))}
+        if akt == "demo":           # Live-Demo: nur nachfragen (lesen), Zeile fuer Zeile als Ereignis
+            return self._adblocker_demo(hosts)
+        if akt == "demo_seite":     # eine der FESTEN oeffentlichen Testseiten im Browser oeffnen (nur auf Klick)
+            seite = adblocker.demo_seite(str(b.get("seite") or ""))
+            if seite is None:
+                return {"ok": False, "error": "Unbekannte Testseite."}
+            geoeffnet = False
+            from .handy_server import cloud_modus
+
+            if not cloud_modus():                    # in der Cloud oeffnet die Oberflaeche die Seite selbst
+                try:
+                    import webbrowser
+
+                    geoeffnet = bool(webbrowser.open(seite["url"]))
+                except Exception:  # noqa: BLE001
+                    geoeffnet = False
+            return {"ok": True, "url": seite["url"], "geoeffnet": geoeffnet}
         if akt == "an":
             r = adblocker.einschalten(hosts, erlaubt=erlaubt, dazu=eigene)
         elif akt == "liste":

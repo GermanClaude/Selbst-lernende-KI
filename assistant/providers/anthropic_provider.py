@@ -222,8 +222,12 @@ class AnthropicProvider(LLMProvider):
                 )
             self.messages.append({"role": "user", "content": tool_results})
             alte_werkzeugbilder_entfernen(self.messages)   # nur das neueste Bild weiter mitschicken
-            # Notbremse: derselbe Aufruf dreht sich im Kreis -> Schritt hart stoppen (kein Endlos-Loop).
-            if self._sackgasse_abbruch():
+            # Haengt die KI an gesperrten Aufrufen? Erst gruendlich denken, dann ein anderes Gehirn, und nur wenn
+            # gar nichts hilft, mit einer kurzen Bitte um einen Tipp anhalten (sackgasse.py).
+            eskalation = self._kreis_eskalation()
+            if eskalation == "hilfe":
+                break
+            if eskalation == "ende":
                 final_parts.append(KREIS_ABBRUCH_NOTE.strip())
                 if on_text:
                     on_text(KREIS_ABBRUCH_NOTE)

@@ -141,14 +141,17 @@ def test_deepseek_viele_werkzeuge_laufen_ohne_stopp(tmp_path):
 def test_deepseek_kreis_abbruch_stoppt_endlos_loop(tmp_path):
     # DERSELBE Aufruf im Kreis (gleiches Stichwort -> gleiches Ergebnis) -> Notbremse haelt hart an,
     # bevor alle 20 Runden durch sind. So frisst ein haengengebliebener Loop nachts nichts auf.
-    scripted = [_ds_tool_turn(stichwort="immer_gleich") for _ in range(20)] + \
+    # Seit 15.12.2026: erst gruendlich nachdenken (Denk-Tiefe high), Notbremse erst nach 15 gesperrten Versuchen.
+    scripted = [_ds_tool_turn(stichwort="immer_gleich") for _ in range(40)] + \
                [[ds_text_chunk("nie erreicht"), ds_usage_chunk()]]
     prov, mem = _ds(tmp_path, scripted)
     out = prov.respond("dreh dich im kreis", sackgasse=True)
     tool_msgs = [m for m in prov.messages if m.get("role") == "tool"]
-    assert prov._sackgasse.abbruch is True
-    assert 0 < len(tool_msgs) < 20              # hart gestoppt, NICHT alle 20 Runden
-    assert "nie erreicht" not in out            # Schlusstext wurde nie erreicht
+    assert prov._sackgasse.abbruch is True and prov._kreis_denken and prov.effort_override == "high"
+    assert 0 < len(tool_msgs) < 40              # hart gestoppt, NICHT alle 40 Runden
+    assert "nie erreicht" not in out and "Gib mir kurz einen Tipp" in out
+    prov.kreis_zuruecksetzen()
+    assert prov.effort_override is None and not prov._kreis_denken
     mem.close()
 
 
@@ -194,10 +197,34 @@ def test_anthropic_kreis_abbruch_stoppt_endlos_loop(tmp_path):
     tool_turn = (anthro_msg([tool_use_block("erinnern", "t", {"stichwort": "immer_gleich"})],
                             stop_reason="tool_use"), [])
     end_turn = (anthro_msg([text_block("nie erreicht")], stop_reason="end_turn"), [])
-    scripted = [tool_turn for _ in range(20)] + [end_turn]
+    scripted = [tool_turn for _ in range(40)] + [end_turn]
     prov, mem = _anth(tmp_path, scripted)
     out = prov.respond("dreh dich im kreis", sackgasse=True)
-    assert prov._sackgasse.abbruch is True
-    assert 0 < prov.client.messages.calls < 21    # hart gestoppt, nicht alle 20 Runden + Schluss
+    assert prov._sackgasse.abbruch is True and prov.effort_override == "high"
+    assert 0 < prov.client.messages.calls < 41    # hart gestoppt, nicht alle 40 Runden + Schluss
     assert "nie erreicht" not in out
     mem.close()
+
+
+def test_deepseek_kreis_uebergibt_an_anderes_gehirn_statt_abzubrechen(tmp_path):
+    # Mit Gehirn-Autopilot + zweitem Gehirn: nach sackgasse.KREIS_HILFE gesperrten Versuchen endet nur die RUNDE
+    # (ohne Abbruch-Text) - das Gehirn uebernimmt dann ein anderes (Brain._kreis_hilfe).
+    scripted = [_ds_tool_turn(stichwort="immer_gleich") for _ in range(40)] + \
+               [[ds_text_chunk("nie erreicht"), ds_usage_chunk()]]
+    prov, mem = _ds(tmp_path, scripted)
+    prov.kreis_hilfe_moeglich = True
+    out = prov.respond("dreh dich im kreis", sackgasse=True)
+    assert prov.kreis_hilfe and not prov._sackgasse.abbruch
+    assert "Tipp" not in out and "angehalten" not in out
+    mem.close()
+
+
+def test_warten_ist_kein_kreis():
+    from assistant.sackgasse import Sackgasse, ist_warten
+
+    assert ist_warten("shell_befehl", {"befehl": "Start-Sleep 10; Get-Process steam"})
+    assert not ist_warten("shell_befehl", {"befehl": "Get-Process steam"})
+    s = Sackgasse()
+    for _ in range(20):
+        assert s.beobachte("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}, "laeuft noch") is None
+    assert not s.gesperrt

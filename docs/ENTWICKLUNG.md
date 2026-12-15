@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.80, noch ohne eigene Version (15.12.2026) – Kreis: Eskalation statt Abbruch + Adblocker-Live-Demo (Claude):**
+  - **Owner (Screenshot mit „Befehl ausführen ×26“ und „[Ich habe hier angehalten …]“):** „Das soll weg, es nervt, wenn es die ganze Zeit kommt, auch bei größeren Aufträgen.“
+    - Befund im Gespräch `72b15dbd1d2d`: derselbe Prüf-Befehl (`py -3 -c "s=open('vorlage.html'…`) kam 42- bzw. 33-mal identisch. Das Gehirn hing also wirklich fest; bisher endete die Antwort nach 5 gesperrten Versuchen.
+  - **Neu (`sackgasse.py`, `providers/base._kreis_eskalation`, `brain._kreis_hilfe`):**
+    - Ab 2 gesperrten Versuchen hintereinander denkt das Gehirn gründlich nach (`effort_override = "high"`; `kreis_zuruecksetzen` stellt nach der Antwort zurück).
+    - Ab 4 übernimmt mit Autopilot und zweitem gesundem Gehirn ein ANDERES Gehirn: Die Runde endet ohne Abbruch-Text, `Brain._kreis_hilfe` wechselt mit Verlauf und gibt den Auftrag mit, einen anderen Weg zu finden. Einmal pro Antwort.
+    - Erst nach 15 gesperrten Versuchen (`NOTBREMSE`, vorher 5) eine kurze Bitte um einen Tipp statt der alten Meldung. Das bleibt als Schutz vor teuren Endlos-Loops.
+    - Warte-Befehle (`Start-Sleep`, `timeout /t`, `Wait-Process`, `ping -n` …) zählen nie als Kreis.
+  - **Adblocker-Live-Demo** (`adblocker.demo_lauf`/`DEMO_SEITEN`/`DEMO_DOMAINS`, Controller-Aktionen `demo`/`demo_seite`, Ereignis `adblocker_demo`):
+    - Fragt 20 bekannte Werbe-/Tracker-Adressen live ab; der Reiter zeigt Zeile für Zeile „geblockt – läuft ins Leere“ mit Balken und Fazit.
+    - Zwei feste, öffentliche Testseiten (d3ward Adblock-Test, canyoublockit Extreme-Test) öffnet Nova nur auf Klick im Standardbrowser, in der Cloud über die Oberfläche. Nie eine beliebige Adresse.
+  - **Tests:**
+    - `test_kraftstufe.py`: Notbremse jetzt bei 40 Runden, dazu „gründlich denken“, „anderes Gehirn“ und „Warten ist kein Kreis“.
+    - `test_gehirnwahl.py`: Übernahme durch ein anderes Gehirn.
+    - `test_adblocker_demo.py` (3).
+    - Volltest 4038 bestanden (ohne die Telefon-Tests der Parallel-Sitzung).
 - **Nach 2.80, noch ohne eigene Version (15.12.2026) – Tempo Teil 2: schlanke Werkzeugliste + Sofort-Aktionen (Claude):**
   - **Owner:** „optimiere weiter“.
   - **Befund:**

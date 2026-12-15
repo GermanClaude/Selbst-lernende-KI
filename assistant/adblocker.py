@@ -393,3 +393,58 @@ def wirkt_test(aufloesen=None, domains=TEST_DOMAINS) -> dict:
     ergebnisse = {g["ergebnis"] for g in geprueft}
     wirkt = "ja" if ergebnisse == {"geblockt"} else ("nein" if "offen" in ergebnisse else "unklar")
     return {"wirkt": wirkt, "geprueft": geprueft}
+
+
+# ===================================================================================== Live-Demo (Owner 15.12.2026)
+# "Eine oeffentliche Beispielseite, bei der bekannt ist, dass viel Werbung kommt - und man sieht, wie Nova die
+# Werbung aktiv blockt." Zwei Teile: (1) Nova fragt live bei bekannten Werbe-/Tracker-Adressen nach und zeigt
+# Zeile fuer Zeile, welche ins Leere laufen; (2) feste, oeffentliche Testseiten zum Selbst-Ansehen.
+DEMO_SEITEN = (
+    {"id": "test", "name": "Adblock-Test", "url": "https://d3ward.github.io/toolz/adblock.html",
+     "was": "\u00d6ffentliche Testseite: l\u00e4dt absichtlich Werbung und Tracker von \u00fcber hundert Adressen und "
+            "z\u00e4hlt, wie viele davon blockiert werden."},
+    {"id": "voll", "name": "Seite voller Werbung", "url": "https://canyoublockit.com/extreme-test/",
+     "was": "\u00d6ffentliche Testseite voller Werbebanner, Pop-ups und Video-Werbung \u2013 mit Blocker bleiben die "
+            "Werbefl\u00e4chen leer."},
+)
+DEMO_DOMAINS = (
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "adnxs.com",
+    "amazon-adsystem.com", "criteo.com", "taboola.com", "outbrain.com", "pubmatic.com", "rubiconproject.com",
+    "openx.net", "adform.net", "smartadserver.com", "media.net", "scorecardresearch.com", "google-analytics.com",
+    "hotjar.com", "quantserve.com", "moatads.com",
+)
+
+
+def demo_seite(seite_id: str) -> dict | None:
+    """Nur Seiten aus der festen Liste (nie eine beliebige Adresse)."""
+    return next((s for s in DEMO_SEITEN if s["id"] == seite_id), None)
+
+
+def demo_lauf(hosts: Path, melden, aufloesen=None, domains=DEMO_DOMAINS, pause: float = 0.12,
+              schlafen=None) -> dict:
+    """Fragt Adresse fuer Adresse nach (wie ein Browser beim Laden einer Werbeseite) und meldet jede Zeile LIVE:
+    melden({"domain", "ergebnis": geblockt|offen|unklar, "nr", "gesamt", "art"}). -> Zusammenfassung."""
+    import time as _time
+
+    fn = aufloesen or _aufloesen
+    warten = schlafen or _time.sleep
+    zahlen = {"geblockt": 0, "offen": 0, "unklar": 0}
+    for i, d in enumerate(domains, 1):
+        try:
+            ips = fn(d)
+        except Exception:  # noqa: BLE001
+            ips = None
+        if not ips:
+            erg = "unklar"
+        elif all(ip in _NULL_ADRESSEN for ip in ips):
+            erg = "geblockt"
+        else:
+            erg = "offen"
+        zahlen[erg] += 1
+        try:
+            melden({"domain": d, "ergebnis": erg, "nr": i, "gesamt": len(domains), "art": urteil(d)["kategorie"]})
+        except Exception:  # noqa: BLE001 - die Anzeige darf die Demo nie anhalten
+            pass
+        if pause:
+            warten(pause)
+    return {"gesamt": len(domains), **zahlen, "aktiv": status(hosts).get("aktiv", False)}

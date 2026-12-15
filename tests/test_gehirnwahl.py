@@ -259,3 +259,27 @@ def test_gruendlich_laesst_anderes_gehirn_pruefen_und_bessert_nach(tmp_path, mon
     assert "Gegenprüfung durch Gemini" in antwort and "Fehlerbehandlung" in antwort
     assert erst.messages[-2]["content"].startswith("Gegenpruefung durch Gemini")   # Nova bessert einmal nach
     mem.close()
+
+
+def test_kreis_anderes_gehirn_uebernimmt(tmp_path, monkeypatch):
+    brain, erst, gebaut, mem, team = _brain(tmp_path)
+    monkeypatch.setattr(team, "verfuegbare_gehirne", lambda cfg: ["deepseek", "gemini"])
+    echt_respond = erst.respond
+
+    def haengt_fest(user_text, on_text=None, **kw):
+        assert erst.kreis_hilfe_moeglich is True                 # Brain hat es vorher erlaubt
+        echt_respond(user_text, on_text=on_text, **kw)
+        erst.kreis_hilfe = True                                  # Provider meldet: dreht sich im Kreis
+        erst._sackgasse = type("S", (), {"letzter_gesperrter": "shell_befehl"})()
+        return "Teil eins"
+
+    erst.respond = haengt_fest
+    gezeigt = []
+    antwort = brain.respond("Bau mir ein Python-Skript fuer Backups", on_text=gezeigt.append)
+    assert brain.provider.name == "gemini" and gebaut[0].name == "gemini"
+    assert antwort.startswith("Teil eins") and antwort.endswith("Antwort von gemini")
+    assert any("frischem Blick" in g for g in gezeigt)
+    uebergabe = [m["content"] for m in gebaut[0].messages if m["role"] == "user"][-1]
+    assert "shell_befehl" in uebergabe and "ANDEREN Weg" in uebergabe
+    assert gebaut[0].effort_override is None                     # danach wieder zurueckgesetzt
+    mem.close()

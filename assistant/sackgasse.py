@@ -27,12 +27,24 @@ Seitdem:
   * Harte Notbremse (Antwort endet) nur noch, wenn die KI NOTBREMSE-mal HINTEREINANDER nur gesperrte
     Aufrufe versucht - dann haengt sie wirklich fest, und ein Endlos-Loop ueber Nacht bleibt aus.
 
+Owner 15.12.2026 ("das soll weg, es nervt, wenn es die ganze Zeit kommt, auch bei groesseren Auftraegen") -
+gemessen: derselbe Pruef-Befehl kam 42-mal identisch, das Gehirn hing wirklich fest. Seitdem endet die Antwort
+nicht mehr nach 5 gesperrten Versuchen, sondern Nova ESKALIERT (providers/base._kreis_eskalation):
+  * ab 2 gesperrten Versuchen hintereinander denkt das Gehirn gruendlich nach (Denk-Tiefe "high"),
+  * ab KREIS_HILFE uebernimmt - mit Gehirn-Autopilot und einem zweiten Gehirn - ein ANDERES Gehirn mit frischem
+    Blick und arbeitet weiter (brain._kreis_hilfe),
+  * nur wenn das alles nicht hilft (NOTBREMSE = 15 gesperrte Versuche HINTEREINANDER) endet der Schritt mit
+    einer kurzen Bitte um einen Tipp - Schutz vor einem teuren Endlos-Loop.
+  * Warte-Befehle (Start-Sleep, timeout, Wait-Process ...) gelten nie als Kreis: Warten liefert absichtlich
+    immer wieder dasselbe, bis es fertig ist.
+
 Reine Logik, keine Seiteneffekte - leicht testbar.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 # Schon beim ZWEITEN identischen Vorkommen (gleicher Name + gleiche Parameter + gleiches Ergebnis)
 # gilt ein Aufruf als Sackgasse und Nova wird angestupst, aktiv den Ansatz zu wechseln (Master-Wunsch
@@ -47,7 +59,23 @@ WIEDERHOLUNGEN = 2
 ABBRUCH = 8
 # So viele gesperrte Aufrufe HINTEREINANDER (ohne einen einzigen echten Schritt dazwischen) - erst dann
 # endet die Antwort wirklich. Alles andere laeuft weiter.
-NOTBREMSE = 5
+NOTBREMSE = 15
+# Ab so vielen gesperrten Versuchen hintereinander darf ein anderes Gehirn uebernehmen (Gehirn-Autopilot).
+KREIS_HILFE = 4
+# Ab so vielen denkt das Gehirn gruendlich nach.
+KREIS_DENKEN = 2
+# Absichtliches Warten: liefert immer wieder dasselbe, bis es fertig ist - das ist kein Kreis.
+_WARTEN = re.compile(r"start-sleep|\bsleep\b|timeout\s+/t|wait-process|wait-job|wait-event|ping\s+-n\s+\d|"
+                     r"time\.sleep|\bwarte(n)?\b", re.I)
+
+
+def ist_warten(name, args) -> bool:
+    """Ist das ein Warte-Aufruf (z.B. 'Start-Sleep 10; Get-Process x')? Dann zaehlt Wiederholung nicht."""
+    try:
+        roh = json.dumps(args, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        roh = str(args)
+    return bool(_WARTEN.search(roh)) or str(name) in ("warten", "pause")
 
 
 def _kurz(text: str, grenze: int = 4000) -> str:
@@ -91,6 +119,7 @@ class Sackgasse:
         self._zaehler: dict[str, dict[str, int]] = {}   # signatur -> {ergebnis-marke: Anzahl}
         self.notizen: list[str] = []                     # was in dieser Antwort als Sackgasse auffiel
         self.notbremse = max(1, int(notbremse))
+        self.letzter_gesperrter = ""                     # Name des zuletzt gesperrten Aufrufs (fuer die Hilfe)
         self._gesehen: set[str] = set()                  # alle Ergebnisse dieser Antwort (fuer "Fortschritt")
         self.gesperrt: set[str] = set()                  # Aufrufe, die bis zum naechsten Fortschritt nicht laufen
         self.gesperrt_folge = 0                          # gesperrte Versuche hintereinander, ohne echten Schritt
@@ -103,6 +132,7 @@ class Sackgasse:
         if not self.aktiv or signatur(name, args) not in self.gesperrt:
             return None
         self.gesperrt_folge += 1
+        self.letzter_gesperrter = str(name)
         if self.gesperrt_folge >= self.notbremse:
             self.abbruch = True
         return (
@@ -121,6 +151,8 @@ class Sackgasse:
         if not self.aktiv:
             return None
         self.gesperrt_folge = 0                          # ein echter Schritt lief
+        if ist_warten(name, args):
+            return None                                  # Warten ist Absicht, kein Kreis
         sig = signatur(name, args)
         marke = ergebnis_marke(output)
         if marke not in self._gesehen:

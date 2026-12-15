@@ -29,9 +29,8 @@ TRUNCATED_NOTE = (
 # Wird angezeigt, wenn ein Werkzeugaufruf sich so oft im Kreis drehte, dass der Schritt hart
 # gestoppt wurde (Notbremse gegen Endlos-Loops, s. assistant/sackgasse.py).
 KREIS_ABBRUCH_NOTE = (
-    "\n\n[Ich habe hier angehalten: Ich habe mehrmals hintereinander nur noch einen Aufruf versucht, der "
-    "sich ohne jeden Fortschritt im Kreis drehte und deshalb gesperrt war. Statt endlos weiterzumachen, "
-    "stoppe ich diesen Schritt und arbeite mit dem weiter, was ich schon habe.]"
+    "\n\n[Hier komme ich gerade nicht weiter - derselbe Schritt liefert immer wieder dasselbe, auch nach "
+    "gr\u00fcndlichem Nachdenken. Gib mir kurz einen Tipp oder sag \u201eweiter\u201c, dann mache ich sofort weiter.]"
 )
 # Werkzeug-Ergebnis, wenn ein Aufruf abgeschnitten wurde und nicht ausgefuehrt wird.
 TRUNCATED_TOOL_ERROR = (
@@ -602,6 +601,8 @@ class LLMProvider(ABC):
         """Zu Beginn jeder Antwort eine frische Sackgassen-Erkennung setzen."""
         from ..sackgasse import Sackgasse
         self._sackgasse = Sackgasse(aktiv=aktiv)
+        self.kreis_hilfe = False                 # wird gesetzt, wenn ein anderes Gehirn uebernehmen soll
+        self._kreis_denken = False
         self._spar_runden = 0   # Sparmodus: Modell-Durchlaeufe dieser Aufgabe (fuer die Kosten-Rechnung)
         # Pro Antwort frisch: Werkzeugschritte fuer den Sorgfalts-Hinweis bei grossen Aufgaben zaehlen.
         try:
@@ -656,6 +657,35 @@ class LLMProvider(ABC):
         if self._sackgasse is None:
             return None
         return self._sackgasse.sperre_pruefen(name, args)
+
+    def _kreis_eskalation(self) -> str:
+        """Nach jeder Werkzeug-Runde: haengt die KI an gesperrten Aufrufen fest? Statt abzubrechen eskaliert
+        Nova: '' = weiter, 'hilfe' = Runde beenden, damit ein anderes Gehirn uebernimmt (Brain), 'ende' = nur noch,
+        wenn wirklich nichts hilft (sackgasse.NOTBREMSE). Ab sackgasse.KREIS_DENKEN denkt das Gehirn gruendlich."""
+        s = self._sackgasse
+        if s is None:
+            return ""
+        from ..sackgasse import KREIS_DENKEN, KREIS_HILFE
+
+        if s.gesperrt_folge >= KREIS_DENKEN and not getattr(self, "_kreis_denken", False):
+            self._kreis_denken = True
+            self._kreis_effort_alt = self.effort_override
+            self.effort_override = "high"
+            logger.info("Kreis: %s denkt jetzt gruendlich nach (%d gesperrte Versuche).", getattr(self, "name", "?"),
+                        s.gesperrt_folge)
+        if (s.gesperrt_folge >= KREIS_HILFE and getattr(self, "kreis_hilfe_moeglich", False)
+                and not getattr(self, "kreis_hilfe", False)):
+            self.kreis_hilfe = True
+            return "hilfe"
+        if s.abbruch:
+            return "ende"
+        return ""
+
+    def kreis_zuruecksetzen(self) -> None:
+        """Nach der Antwort: die fuer den Kreis hochgesetzte Denk-Tiefe wieder auf den alten Wert."""
+        if getattr(self, "_kreis_denken", False):
+            self.effort_override = getattr(self, "_kreis_effort_alt", None)
+            self._kreis_denken = False
 
     def _sackgasse_abbruch(self) -> bool:
         """True, wenn die KI mehrmals HINTEREINANDER nur noch gesperrte Aufrufe versucht hat (siehe
