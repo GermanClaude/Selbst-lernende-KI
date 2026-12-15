@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.183.0 – 2026-12-15
+
+- **Neue Oberfläche zum Ausprobieren: „Nova Grand“:** Ein ganz anderes Aussehen im ruhigen Cockpit-Stil – dunkles Glas, feine türkise Linien. Links eine schlanke Leiste mit den wichtigsten Knöpfen, in der Mitte das Gespräch, rechts eine Status-Spalte mit großer Uhr, Gehirn, Autopilot, Kosten und PC-Auslastung. Die Seitenleiste klappt bei Bedarf als Menü heraus. Einschalten unter Design → „Oberfläche“ oder im Stil-Fenster oben rechts.
+- **Die bisherige Oberfläche bleibt:** Sie heißt jetzt „Version 1“ und hat weiter alle Stile und Einstellungen. Du kannst jederzeit hin und her wechseln.
+- **Eigenes Symbol für Nova Grand:** Mit Nova Grand bekommt das Fenster in der Taskleiste ein eigenes Symbol (türkiser Ring mit „N“). Auf der Design-Seite kann Nova dir auf Wunsch auch eine Desktop-Verknüpfung „Nova Grand“ mit diesem Symbol anlegen.
+
 ## 1.182.0 – 2026-12-15
 
 - **Spracherkennung repariert:** Wer Nova keinen Spitznamen gegeben hat, bekam mit der genauesten Spracherkennung manchmal Wortsalat (Wörter doppelt, Sätze abgebrochen). Das ist behoben.

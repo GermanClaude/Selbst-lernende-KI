@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.82, noch ohne eigene Version (15.12.2026) – zweite Oberfläche „Nova Grand“ + eigenes App-Symbol (Claude):**
+- **2.83 (1.183.0, 15.12.2026) – Release (Hauptsitzung):** enthält `8f9dfd7` (Nova Grand + App-Symbol).
+- **Mit 2.83 ausgeliefert (15.12.2026) – zweite Oberfläche „Nova Grand“ + eigenes App-Symbol (Claude):**
   - **Owner:** komplettes Rework überlegen. Die bisherige Oberfläche bleibt als erste Version (alle Designs und Einstellungen). Dazu kommt ein ganz anderes Design, „Nova Grand“: etwas Jarvis-mäßig, aber nicht übertrieben, andere Anordnung der Knöpfe, eigenes App-Symbol.
   - **Umsetzung** (app.js `applyUi`/`grandRahmen`, CSS-Block „NOVA GRAND“ am Ende von app.css, `html[data-ui="grand"]`):
     - Ab 801 px: links eine schlanke Schnellzugriffs-Leiste (Menü, Neues Gespräch, Sprachmodus, Einstellungen, Design, zurück zu Version 1). Die Seitenleiste wird zur Schublade neben der Leiste.
