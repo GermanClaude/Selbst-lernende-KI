@@ -172,6 +172,45 @@ class Gesundheit:
             logger.debug("Gehirn-Tempo nicht gespeichert", exc_info=True)
 
 
+# ================================================================================ Schlanke Werkzeugliste
+# Gehen immer mit voller Beschreibung mit (das Taegliche: Dateien, Shell, Web, Bildschirm, Bedienen, Gedaechtnis,
+# Nachrichten). Dazu kommt alles, was dein Mensch in letzter Zeit mindestens zweimal gebraucht hat
+# (data/aktivitaet.json). Gemessen beim Owner: 97 % von 1500 Aufrufen gingen an 10 Werkzeuge, 29 von 106 je benutzt.
+KERN_WERKZEUGE = frozenset({
+    "shell_befehl", "datei_lesen", "datei_schreiben", "datei_bearbeiten", "datei_loeschen", "ordner_auflisten",
+    "web_suche", "web_abrufen", "bildschirmfoto", "bildschirm_text", "fenster", "maus_klick", "maus",
+    "tastatur_tippen", "tastenkombination", "tasten", "app_bedienen", "programm_starten", "prozesse", "system_info",
+    "merken", "erinnern", "vergessen", "agent_beauftragen", "abwesenheit", "mail", "telegram", "discord",
+    "live_fenster", "zeitplan", "rechner", "faehigkeiten", "zwischenablage", "wetter", "datum_rechnen",
+})
+MIN_NUTZUNG = 2
+
+
+def kern_werkzeuge(root, registry) -> set[str]:
+    """Welche Werkzeuge voll mitgehen: KERN_WERKZEUGE + oft genutzte (aus data/aktivitaet.json)."""
+    from collections import Counter
+
+    kern = set(KERN_WERKZEUGE)
+    try:
+        roh = json.loads((Path(root) / "data" / "aktivitaet.json").read_text(encoding="utf-8"))
+        eintraege = roh if isinstance(roh, list) else (roh.get("eintraege") or [])
+        zaehler = Counter(str(e.get("werkzeug") or e.get("name") or "") for e in eintraege if isinstance(e, dict))
+        kern |= {n for n, k in zaehler.items() if n and k >= MIN_NUTZUNG}
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return {n for n in kern if registry.get(n) is not None}
+
+
+def schlank_einrichten(config, registry) -> bool:
+    """Schaltet die schlanke Werkzeugliste fuer diese Sitzung ein (Autopilot + Einstellung an). True = an."""
+    g = getattr(config, "gehirnwahl", None)
+    if not (g is not None and getattr(g, "aktiv", False) and getattr(g, "schlanke_werkzeuge", False)):
+        registry.schlank_setzen(None)
+        return False
+    registry.schlank_setzen(kern_werkzeuge(getattr(config, "project_root", "."), registry))
+    return True
+
+
 _GESUNDHEIT: dict[str, Gesundheit] = {}
 _GESUNDHEIT_LOCK = threading.Lock()
 

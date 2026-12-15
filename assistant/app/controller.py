@@ -4963,7 +4963,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             from .. import sofortantwort
 
             letzte = next((h.get("text", "") for h in reversed(self.history[:-1]) if h.get("role") == "assistant"), "")
-            r = sofortantwort.antwort(text, letzte)
+            r = sofortantwort.antwort(text, letzte) or self._sofort_aktion(text)
         except Exception:  # noqa: BLE001
             return None
         if r is None:
@@ -4975,6 +4975,31 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception:  # noqa: BLE001
             pass
         return r
+
+    def _sofort_aktion(self, text: str) -> str | None:
+        """Eindeutige Kurzbefehle (assistant/sofortaktion.py) ohne Gehirn-Runde: App oeffnen, Uhrzeit, Datum.
+        Klappt das Oeffnen nicht, None -> die Nachricht geht normal ans Gehirn."""
+        from .. import sofortaktion
+        from ..providers.base import werkzeug_ankuendigen
+
+        a = sofortaktion.erkennen(text)
+        if a is None:
+            return None
+        if a.art == "uhr":
+            return sofortaktion.uhrzeit()
+        if a.art == "datum":
+            return sofortaktion.datum()
+        args = {"aktion": "starten", "ziel": a.ziel}
+        werkzeug_ankuendigen(self._emit, "programm_starten", args)
+        try:
+            ausgabe, fehler = self.brain.provider._exec_tool("programm_starten", args)
+        except KeyboardInterrupt:
+            raise
+        except Exception:  # noqa: BLE001
+            return None
+        if fehler or not str(ausgabe).startswith("Gestartet"):
+            return None
+        return f"Ich habe {a.ziel} ge\u00f6ffnet."
 
     def _schnell_antworten(self, auftrag, text: str) -> str:
         """Schreibt die Mail / den langen Text mit EINEM schnellen Aufruf (live gestreamt). Eine Mail wird nur als

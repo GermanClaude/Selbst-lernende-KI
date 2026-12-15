@@ -394,6 +394,9 @@ class GehirnwahlSettings:
     # Gegenpruefung durch ein ANDERES Gehirn (assistant/gegenpruefung.py): aus | code | immer.
     # code = bei Programmier-Aufgaben; immer = bei jeder Aufgabe mit Werkzeugen. Kostet einen Zusatz-Aufruf.
     gruendlich: str = "aus"
+    # Schlanke Werkzeugliste: nur die oft gebrauchten Werkzeuge gehen bei jeder Anfrage mit voller Beschreibung mit
+    # (vorher alle ~106 = ~114.000 Zeichen); seltene stehen als Katalog im Werkzeug "werkzeug_nutzen".
+    schlanke_werkzeuge: bool = True
 
 
 @dataclass

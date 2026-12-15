@@ -67,6 +67,8 @@ SCHEMA = [
         {"wert": "aus", "label": "Aus (schnellste Antworten)"},
         {"wert": "code", "label": "Bei Programmier-Aufgaben"},
         {"wert": "immer", "label": "Bei jeder Aufgabe mit Arbeit (kostet einen Zusatz-Aufruf)"}]),
+    ("gehirnwahl", "schlanke_werkzeuge", "Schlanke Werkzeugliste: seltene Werkzeuge nur als Katalog (k\u00fcrzere "
+     "Anfragen; wirkt ab dem n\u00e4chsten Start)", "bool", None),
     ("conversation", "kosten_warnung_eur", "Kosten-Warnung ab … Euro pro Tag (0 = aus) – nur Warnung, kein Stopp", "float", None),
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
     ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),

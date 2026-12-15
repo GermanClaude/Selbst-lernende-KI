@@ -141,6 +141,8 @@ def teil_json_feld(roh: str, felder: tuple[str, ...]) -> str | None:
 
 def werkzeug_ankuendigen(on_text: Callable[[str], None] | None, name: str, args: Any) -> None:
     """Die Zeile '... nutze Werkzeug: name - detail', an der die Oberflaeche den Werkzeug-Chip erkennt."""
+    if name == "werkzeug_nutzen" and isinstance(args, dict) and args.get("name"):
+        name, args = str(args.get("name")), args.get("argumente") or {}   # das eigentliche Werkzeug zeigen
     if on_text:
         det = werkzeug_detail(name, args)
         on_text(f"\n  \u2026 nutze Werkzeug: {name}{(' \u00b7 ' + det) if det else ''}\n")

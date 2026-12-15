@@ -16,6 +16,24 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.80, noch ohne eigene Version (15.12.2026) – Tempo Teil 2: schlanke Werkzeugliste + Sofort-Aktionen (Claude):**
+  - **Owner:** „optimiere weiter“.
+  - **Befund:**
+    - Pro Anfrage gingen alle 106 Werkzeuge mit, zusammen 114.290 Zeichen (mehr als der System-Prompt).
+    - Beim Owner gingen 97 % von 1500 Aufrufen an 10 Werkzeuge; nur 29 von 106 wurden je benutzt (`data/aktivitaet.json`).
+  - **Schlanke Werkzeugliste** (`tools/base.WerkzeugNutzenTool` + `ToolRegistry.schlank_setzen`, `gehirnwahl.kern_werkzeuge`/`schlank_einrichten`, `[gehirnwahl] schlanke_werkzeuge`, Standard an):
+    - Kern bekommt immer volle Beschreibungen: `KERN_WERKZEUGE` plus alles, was mindestens zweimal benutzt wurde.
+    - Alle anderen stehen nur als einzeiliger Katalog im Werkzeug `werkzeug_nutzen`. Ohne `argumente` liefert es die Parameter, mit `argumente` führt es das Werkzeug über `registry.execute` aus (gleiche Rechte und Schutzschild; der äußere Aufruf ist vom Schild ausgenommen, der innere prüft).
+    - Direkter Aufruf eines Katalog-Werkzeugs geht weiterhin (wird ausgeführt, nur ohne Schema im Prompt).
+    - Bleibt für die Sitzung stabil, damit der Prompt-Cache gilt. Eingeschaltet in `ui/cli.py` nach `build_registry` (nicht in Tests).
+    - Gemessen: 114.290 → 35.335 Zeichen pro Anfrage (−69 %, Kern 36, Katalog 70).
+    - Für Claude ohne `strict` (freie Argumente).
+    - Der Werkzeug-Chip zeigt das eigentliche Werkzeug.
+  - **Sofort-Aktionen** (`assistant/sofortaktion.py`, Controller `_sofort_aktion`, nur mit Autopilot):
+    - „öffne/starte X“, „mach X auf“, „kannst du X öffnen“ (kurz, ein Ziel, kein „und/dann/Datei/Ordner …“) → `programm_starten` direkt über `provider._exec_tool`, gleiche Rechte. Klappt es nicht, geht die Nachricht normal ans Gehirn.
+    - „Wie spät ist es“ und „welcher Tag ist heute“ beantwortet die PC-Uhr.
+    - Alles landet im Verlauf.
+  - **Tests:** `test_schlanke_werkzeuge.py` (6), `test_sofortantwort.py` (+17, davon einer über die App). Volltest: 4032 bestanden.
 - **2.80 (1.180.0, 15.12.2026) – Sammel-Release (Hauptsitzung):** enthält `07da8a2` (Virenscanner + Ladebildschirm), `1b431ae` (Tempo-Paket) und den Nachtrag dazu, außerdem von der Stimm-Sitzung `21cc42c` (Transkription „auto“) und `b8c386d` (kein Weitermachen für Gesprochenes). CHANGELOG-Zeilen der Stimm-Sitzung wörtlich aus KOORDINATION-NOVA.md.
 - **Mit 2.80 ausgeliefert (15.12.2026) – Tempo: Gehirn-Autopilot, Ausweich-Gehirn, Gegenprüfung, Schnellschreiben, Live-Ansicht, diskret (Claude):**
   - **Owner:** Nova soll auf PC und Handy um ein Vielfaches schneller werden. Beispiel: „Schreib eine Mail an X mit Y“ soll in höchstens 10 s fertig und abschickbereit sein. Dazu:

@@ -134,11 +134,93 @@ def grenzen_einhalten(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return specs
 
 
+META_WERKZEUG = "werkzeug_nutzen"
+
+
+class WerkzeugNutzenTool(Tool):
+    """Schlanke Werkzeugliste (Gehirn-Autopilot): seltene Werkzeuge gehen nicht mehr mit voller Beschreibung bei
+    jeder Anfrage mit, sondern stehen hier als Katalog. Ohne 'argumente' liefert es Beschreibung + Parameter, mit
+    'argumente' fuehrt es das Werkzeug aus (mit denselben Rechte-Rueckfragen und Schutzschild-Regeln)."""
+
+    name = META_WERKZEUG
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Name eines Werkzeugs aus dem Katalog"},
+            "argumente": {"type": "object", "description": "Eingabe fuers Werkzeug; weglassen = erst Parameter ansehen"},
+        },
+        "required": ["name"],
+    }
+
+    def __init__(self) -> None:
+        self._registry: "ToolRegistry | None" = None
+
+    def spec(self) -> dict[str, Any]:
+        sp = super().spec()
+        sp.pop("strict", None)      # freie 'argumente' - mit "strict" lehnt Claude das Schema ab
+        return sp
+
+    @property
+    def description(self) -> str:  # type: ignore[override]
+        reg = self._registry
+        zeilen = []
+        if reg is not None:
+            for n in reg.zurueckgestellt():
+                t = reg.get(n)
+                kurz = " ".join(str(getattr(t, "description", "") or "").split())
+                ende = kurz.find(". ")
+                kurz = kurz[:ende + 1] if 0 < ende < 140 else kurz[:140]
+                zeilen.append(f"- {n}: {kurz}")
+        return ("Weitere Werkzeuge (seltener gebraucht). Aufruf: name = Werkzeug aus der Liste; OHNE 'argumente' "
+                "bekommst du Beschreibung und Parameter, MIT 'argumente' wird es ausgefuehrt.\n" + "\n".join(zeilen))
+
+    def run(self, ctx: ToolContext, name: str = "", argumente: dict | None = None) -> Any:
+        reg = self._registry
+        tool = reg.get(name) if reg is not None and name != META_WERKZEUG else None
+        if tool is None:
+            return f"Unbekanntes Werkzeug '{name}'. Verfuegbar: " + ", ".join(reg.zurueckgestellt() if reg else [])
+        pflicht = (tool.input_schema or {}).get("required") or []
+        if argumente is None or (not argumente and pflicht):
+            schema = dict(tool.input_schema or {})
+            return (f"Werkzeug {name}: {tool.description}\nParameter (JSON-Schema): "
+                    + json.dumps(schema, ensure_ascii=False)
+                    + f"\nJetzt aufrufen mit {META_WERKZEUG}(name='{name}', argumente={{...}}).")
+        ergebnis, fehler = reg.execute(ctx, name, argumente)
+        if fehler and isinstance(ergebnis, str):
+            return f"[{name}] {ergebnis}"
+        return ergebnis
+
+
 class ToolRegistry:
     """Haelt alle aktiven Werkzeuge in stabiler Reihenfolge."""
 
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
+        self._kern: frozenset | None = None     # schlanke Liste: nur diese gehen mit voller Beschreibung mit
+
+    def schlank_setzen(self, kern) -> None:
+        """Schlanke Werkzeugliste an (kern = Namen, die immer voll mitgehen) oder aus (None). Fuer ein ganzes
+        Gespraech stabil halten - jede Aenderung der Liste kostet einmal den Prompt-Cache."""
+        if kern and META_WERKZEUG not in self._tools:
+            meta = WerkzeugNutzenTool()
+            self.register(meta)
+        meta = self._tools.get(META_WERKZEUG)
+        if isinstance(meta, WerkzeugNutzenTool):
+            meta._registry = self
+        self._kern = frozenset(kern) if kern else None
+
+    def zurueckgestellt(self) -> list[str]:
+        """Werkzeuge, die bei schlanker Liste nur im Katalog stehen."""
+        if self._kern is None:
+            return []
+        return [n for n in sorted(self._tools) if n not in self._kern and n != META_WERKZEUG]
+
+    def _sichtbar(self) -> list[str]:
+        namen = sorted(self._tools)
+        if self._kern is None or META_WERKZEUG not in self._tools:
+            return [n for n in namen if n != META_WERKZEUG]
+        kern = [n for n in namen if n in self._kern and n != META_WERKZEUG]
+        return kern + ([META_WERKZEUG] if self.zurueckgestellt() else [])
 
     def register(self, tool: Tool) -> None:
         if not tool.name:
@@ -156,7 +238,7 @@ class ToolRegistry:
 
     def specs(self) -> list[dict[str, Any]]:
         # Nach Namen sortiert -> stabile, cache-freundliche Reihenfolge.
-        specs = [self._tools[n].spec() for n in sorted(self._tools)]
+        specs = [self._tools[n].spec() for n in self._sichtbar()]
         # Claude lehnt sonst JEDE Anfrage mit Fehler 400 ab (zu viele "strict"-Werkzeuge oder
         # zu viele optionale Angaben darin).
         grenzen_einhalten(specs)
@@ -164,7 +246,7 @@ class ToolRegistry:
 
     def specs_openai(self) -> list[dict[str, Any]]:
         """Werkzeug-Definitionen im OpenAI-/DeepSeek-Format, stabile Reihenfolge."""
-        return [self._tools[n].spec_openai() for n in sorted(self._tools)]
+        return [self._tools[n].spec_openai() for n in self._sichtbar()]
 
     def names(self) -> list[str]:
         return sorted(self._tools)
@@ -235,6 +317,8 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     quellen = extra.get("schild_quellen")
     if not quellen:
         return None                       # kein Fremdinhalt im Kontext -> nichts zu pruefen
+    if name == META_WERKZEUG:
+        return None                       # prueft der innere Aufruf (das eigentliche Werkzeug) selbst
     freigabe = extra.get("schild_freigabe")
     if callable(freigabe):
         try:

@@ -265,6 +265,14 @@ class CLI:
             app_root=config.project_root, freigaben=self._freigaben, echtheit=self._echtheit,
         )
         self.registry = build_registry(include_computer=True)
+        try:   # Gehirn-Autopilot: schlanke Werkzeugliste (seltene Werkzeuge nur als Katalog) - nicht in Tests
+            from ..feedback import testlauf_ohne_netz
+            from ..gehirnwahl import schlank_einrichten
+
+            if not testlauf_ohne_netz():
+                schlank_einrichten(config, self.registry)
+        except Exception:  # noqa: BLE001 - dann eben die volle Liste
+            pass
         self.tool_ctx = ToolContext(permissions=self.permissions, memory=self.memory)
         self.tool_ctx.extra["app_root"] = config.project_root
         self.tool_ctx.extra["tresor_filler"] = lambda daten: __import__("assistant.tresor", fromlist=["x"]).tippe_login(daten, self.config.ki.name)
