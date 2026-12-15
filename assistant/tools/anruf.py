@@ -83,14 +83,15 @@ class AnrufTool(Tool):
         "ja): bis zum Ende warten und seine Antwort bekommen. 'gespraech' (nur Vonage): ein echtes Telefonat - "
         "er sagt dir am Telefon, was du tun sollst, du erledigst es mit deinen Werkzeugen und antwortest im selben "
         "Anruf, hin und her bis 'tschuess'. Nimm das, wenn er mit dir telefonieren will ('ruf mich an', "
-        "'lass uns telefonieren')."
+        "'lass uns telefonieren'). Mit eigenem SIM-Stick (Nova-Telefon) geht das alles auch ohne Bland/Vonage - "
+        "ebenfalls nur an seine eigene Nummer."
     )
     input_schema = {
         "type": "object",
         "properties": {
             "anliegen": {"type": "string", "description": "Was du sagen/fragen willst."},
             "warten": {"type": "boolean", "description": "Bis zum Ende warten und die Antwort holen."},
-            "gespraech": {"type": "boolean", "description": "Telefonat mit Auftraegen hin und her (Vonage)."},
+            "gespraech": {"type": "boolean", "description": "Telefonat mit Auftraegen hin und her (Vonage/SIM)."},
         },
         "required": ["anliegen"],
     }
@@ -100,6 +101,11 @@ class AnrufTool(Tool):
         from .. import codewort
         if not codewort.frei(root):
             return codewort.SPERR_HINWEIS
+        sim = ctx.extra.get("sim_anrufen")
+        if sim is not None and os.environ.get("ANRUF_ANBIETER", "").strip().lower() not in ("bland", "vonage"):
+            bereit = ctx.extra.get("sim_bereit")
+            if bereit is None or bereit():
+                return _sim_weg(ctx, sim, anliegen, gespraech)
         e = einstellungen(root)
         if not e["bereit"] or not e["nummer"]:
             return ("Anrufen ist noch nicht eingerichtet. Dein Mensch braucht Bland AI (/anruf schluessel <KEY>) "
@@ -134,6 +140,15 @@ class AnrufTool(Tool):
             return f"Anruf gestartet ({anruf_mod.maskiere(e['nummer'])}, ID {call_id})."
         info = anruf_mod.warte_auf_ende(bland, call_id, max_sekunden=e["minuten"] * 60 + 120)
         return anruf_mod.ergebnis_text(info) if info else f"Anruf gestartet (ID {call_id}), Ergebnis noch offen."
+
+
+def _sim_weg(ctx: ToolContext, sim, anliegen: str, gespraech: bool) -> str:
+    """Anruf ueber den eigenen SIM-Stick - wie bei Bland/Vonage NUR an die eigene Nummer deines Menschen."""
+    if not (anliegen or "").strip():
+        return "Ohne Anliegen rufe ich nicht an - sag, was du ihm sagen oder fragen willst."
+    if not ctx.permissions.away:
+        ctx.permissions.require(Risk.MODERATE, f"Dich anrufen (eigener SIM-Stick): {anliegen.strip()[:160]}")
+    return sim(anliegen, gespraech=gespraech)
 
 
 class WaehlenTool(Tool):

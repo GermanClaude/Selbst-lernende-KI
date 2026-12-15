@@ -3700,6 +3700,8 @@ class CLI:
                 self._handy_befehl(args)
         elif base in ("/arbeitsordner", "/workspace", "/ordner"):
             self._arbeitsordner_command(cmd.split()[1:])
+        elif base == "/telefon" and hasattr(self, "_telefon_befehl"):
+            self._telefon_befehl(cmd.split()[1:])          # Nova-Telefon (eigener SIM-Stick)
         elif base in ("/anruf", "/anrufen", "/telefon", "/bland"):
             self._anruf_befehl(cmd.split()[1:])
         elif base in ("/plugins", "/plugin", "/mcp"):

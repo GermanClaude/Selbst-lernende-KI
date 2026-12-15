@@ -526,6 +526,8 @@ class AppServer:
                     return self._json(ctl.waechter_zustand())
                 if url.path == "/api/virenscan":       # Virenscanner-Reiter: Fortschritt, Funde, Quarantaene
                     return self._json(ctl.virenscan_zustand())
+                if url.path == "/api/telefon":         # Nova-Telefon (SIM-Stick): Stand, Anrufliste
+                    return self._json(ctl.telefon_zustand())
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team-Reiter: Rollen, Gehirne, laufendes Team
                     return self._json(ctl.entwicklerteam_zustand())
                 if url.path == "/api/webcrawler":      # Webcrawler-Reiter: laufender Crawl live, Funde
@@ -880,6 +882,8 @@ class AppServer:
                     return self._json(ctl.waechter_aktion(body or {}))
                 if url.path == "/api/virenscan":       # Virenscanner: starten/stoppen/Quarantaene/... (nur per Klick)
                     return self._json(ctl.virenscan_aktion(body or {}))
+                if url.path == "/api/telefon":         # Nova-Telefon: suchen / Testanruf / auflegen (nur per Klick)
+                    return self._json(ctl.telefon_aktion(body or {}))
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team: Rollen laden, starten, stoppen, uebergeben
                     return self._json(ctl.entwicklerteam_aktion(body or {}))
                 if url.path == "/api/webcrawler":      # Webcrawler: starten/stoppen/an Nova geben (nur per Klick)

@@ -187,6 +187,19 @@ humor = "etwas"        # kein | etwas | viel
 emojis = "aus"         # aus | an
 
 
+[telefon]
+# Nova-Telefon mit eigener SIM-Karte: einen USB-LTE-Stick mit Sprachfunktion anstecken (z.B. SIMCom SIM7600 oder
+# Quectel EC25) - Nova findet ihn von selbst und hat dann eine echte Telefonnummer, ganz ohne Telefonie-Dienst.
+# Die PIN der SIM gehoert NICHT hierher, sondern in die .env: TELEFON_SIM_PIN=1234 (oder die PIN abschalten).
+aktiv = true
+# Eingehende Anrufe: "besitzer" = nur deine Nummern sprechen mit Nova (nur lesende Werkzeuge, Rufnummern lassen
+# sich faelschen), alle anderen bekommen den Anrufbeantworter | "alle" | "aus"
+annehmen = "besitzer"
+besitzer_nummern = ""        # z.B. "0171 1234567, 030 1234567" (ANRUF_NUMMER aus der .env zaehlt auch)
+anrufbeantworter = true
+ausland_erlaubt = false      # Sonder-/Mehrwertnummern und Notrufe waehlt Nova nie
+max_minuten = 10
+
 # ----------------------------------------------------------------------------
 #  SPARSAM - moeglichst wenig Token bei voller Leistung.
 # ----------------------------------------------------------------------------

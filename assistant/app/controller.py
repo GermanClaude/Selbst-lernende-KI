@@ -42,6 +42,7 @@ from .controller_zusammenarbeit import ZusammenarbeitMixin
 from .controller_oberflaeche import OberflaecheMixin
 from .controller_dauer import DauerMixin
 from .controller_discord import DiscordSicherungMixin
+from .controller_telefon import TelefonMixin
 
 logger = get_logger()
 
@@ -112,6 +113,7 @@ COMMANDS = [
     ("/sicherung", "Erinnerungen und Einstellungen als ZIP sichern (einspielen: /sicherung einspielen <Pfad>)"),
     ("/deinstallieren", "Nova entfernen - vorher Sicherung auf den Desktop oder alles loeschen"),
     ("/anruf test", "Testanruf auf dein Handy"),
+    ("/telefon", "Nova-Telefon: Stand des eigenen SIM-Sticks (/telefon test ruft dich an)"),
     ("/handy", "Fernzugriff per Telegram: Nova vom Handy steuern (ohne Server)"),
     ("/handy aus", "Handy-Fernzugriff beenden"),
     ("/rechtliches", "Nutzungsbedingungen, Lizenzvertrag & Datenschutz"),
@@ -241,7 +243,7 @@ def _afk_noise(text: str) -> bool:
 
 
 class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
-                    DiscordSicherungMixin, CLI):
+                    DiscordSicherungMixin, TelefonMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
         super().__init__(config, started_by=started_by)
@@ -5292,9 +5294,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._vertretung_fortsetzen()   # Antwort-Vertretung (Telegram) nach Neustart weiterlaufen lassen
         self._dauer_fortsetzen()        # Dauer-Aktiv-Modus nach Neustart weiterlaufen lassen
         self._discord_sicherung_starten()   # Discord-Sicherung: Auto-Check (nur mit Bot-Token)
+        self._telefon_starten()         # Nova-Telefon: eigener SIM-Stick (nur wenn einer steckt)
         self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
+        self.tool_ctx.extra["sim_anrufen"] = self._sim_anrufen           # Nova-Telefon (eigener SIM-Stick)
+        self.tool_ctx.extra["sim_bereit"] = lambda: bool(self.__dict__.get("_telefon") and self._telefon.bereit())
         self.tool_ctx.extra["dialer_oeffnen"] = self._dialer_oeffnen      # Dialer oeffnen (nur oeffnen, nicht waehlen)
         threading.Thread(target=self._wachwort_beim_start, name="wachwort", daemon=True).start()
         if self._braucht_benutzername():   # Erststart: einmal freundlich nach dem (pseudonymen) Benutzernamen fragen

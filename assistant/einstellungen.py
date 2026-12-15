@@ -61,6 +61,15 @@ SCHEMA = [
         {"wert": "sanft", "label": "Sanft (knappe Antworten, lange Ausgaben gek\u00fcrzt)"},
         {"wert": "ausgewogen", "label": "Ausgewogen (empfohlen: alte Zwischenschritte verdichten, wenn es spart)"},
         {"wert": "stark", "label": "Stark (fr\u00fcher verdichten, die letzten 4 Schritte bleiben ganz)"}]),
+    ("telefon", "aktiv", "Nova-Telefon: eigener SIM-Stick (sucht ihn von selbst)", "bool", None),
+    ("telefon", "annehmen", "Telefon: eingehende Anrufe annehmen", "choice", [
+        {"wert": "besitzer", "label": "Nur meine Nummern (alle anderen: Anrufbeantworter)"},
+        {"wert": "alle", "label": "Alle (Nova spricht mit jedem - nur mit lesenden Werkzeugen)"},
+        {"wert": "aus", "label": "Gar nicht annehmen"}]),
+    ("telefon", "besitzer_nummern", "Telefon: meine eigenen Nummern (mit Komma getrennt)", "text", None),
+    ("telefon", "anrufbeantworter", "Telefon: Anrufbeantworter f\u00fcr fremde Anrufer", "bool", None),
+    ("telefon", "ausland_erlaubt", "Telefon: Nova darf ins Ausland w\u00e4hlen", "bool", None),
+    ("telefon", "max_minuten", "Telefon: h\u00f6chstens so viele Minuten pro Anruf", "int", None),
     ("gehirnwahl", "aktiv", "Gehirn-Autopilot: passende Denk-Tiefe und passendes Gehirn je Aufgabe, "
      "Ausweich-Gehirn bei Fehlern", "bool", None),
     ("gehirnwahl", "gruendlich", "Gr\u00fcndlich: ein anderes Gehirn pr\u00fcft Novas Arbeit", "choice", [

@@ -387,6 +387,19 @@ class EconomySettings:
 
 
 @dataclass
+class TelefonSettings:
+    # Nova-Telefon mit eigener SIM (assistant/sim_telefon.py): USB-LTE-Stick mit Sprachfunktion. Nova sucht den
+    # Stick von selbst; ohne Stick passiert nichts. Die SIM-PIN steht NUR in der .env (TELEFON_SIM_PIN).
+    aktiv: bool = True
+    # Eingehende Anrufe: aus | besitzer (nur deine Nummern bekommen Nova, alle anderen den Anrufbeantworter) | alle
+    annehmen: str = "besitzer"
+    besitzer_nummern: str = ""          # deine eigenen Nummern, mit Komma getrennt (dazu kommt ANRUF_NUMMER)
+    ausland_erlaubt: bool = False       # Nova darf ins Ausland waehlen
+    max_minuten: int = 10
+    anrufbeantworter: bool = True       # Fremde: Nachricht aufnehmen und in der App zeigen
+
+
+@dataclass
 class GehirnwahlSettings:
     # Gehirn-Autopilot (assistant/gehirnwahl.py): fuer jede Nachricht passende Denk-Tiefe und passendes Gehirn,
     # Ausweich-Gehirn bei Fehlern. Aus = immer das eingestellte Gehirn mit der eingestellten Denk-Tiefe.
@@ -788,6 +801,7 @@ class Config:
     provider_auto_switched: str = ""  # eingestelltes Gehirn hatte keinen Schluessel -> gewechselt
     afk: AfkSettings = field(default_factory=AfkSettings)
     gehirnwahl: GehirnwahlSettings = field(default_factory=GehirnwahlSettings)
+    telefon: TelefonSettings = field(default_factory=TelefonSettings)
     bilder: BilderSettings = field(default_factory=BilderSettings)
     sehen: SehenSettings = field(default_factory=SehenSettings)
     spiel: SpielSettings = field(default_factory=SpielSettings)
@@ -1188,6 +1202,7 @@ def load_config(project_root: Path | None = None) -> Config:
         about=_load_about(config_dir / "ueber_mich.json"),
         afk=_merge(AfkSettings(), raw.get("afk", {})),
         gehirnwahl=_merge(GehirnwahlSettings(), raw.get("gehirnwahl", {})),
+        telefon=_merge(TelefonSettings(), raw.get("telefon", {})),
         bilder=_merge(BilderSettings(), raw.get("bilder", {})),
         sehen=_merge(SehenSettings(), raw.get("sehen", {})),
         spiel=_merge(SpielSettings(), raw.get("spiel", {})),

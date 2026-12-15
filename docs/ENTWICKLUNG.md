@@ -16,6 +16,39 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.81, noch ohne eigene Version (15.12.2026) – Nova-Telefon: eigene, echte Nummer per SIM-Stick (Claude, Telefon-Sitzung):**
+  - **Owner:** „eigene Nummer mit Anrufen, ohne externe Anbieter, ganz für sich selber“. Er hat „Echte Nummer per SIM-Stick“ gewählt.
+  - **Grenze:** Eine Telefonnummer gibt es nur über einen Netzbetreiber; die SIM ist unvermeidbar. Alles andere läuft ohne Dienst: kein Bland, kein Vonage, keine Cloud.
+  - **Neu `assistant/sim_telefon.py`** (nach den AT-Handbüchern gebaut, NOCH NICHT an einem echten Stick getestet):
+    - **Ports:** COM-Ports per PowerShell/WMI mit Anzeigenamen (`ports_finden`). `ports_zuordnen` erkennt den AT- und den Ton-Port: SIMCom „AT Port“/„Audio“, Quectel „AT Port“/„NMEA“.
+    - **Öffnen:** `WinSeriell` über ctypes (CreateFileW/SetCommState/ReadFile, Handles als HANDLE wegen 64 Bit). pyserial wird genommen, falls vorhanden.
+    - **`Modem`:** Lese-Faden trennt Antworten von Meldungen (RING, +CLIP, VOICE CALL: BEGIN/END, NO CARRIER, BUSY, NO ANSWER, MISSED_CALL). Befehle: `einrichten` (ATE0, CMEE=2, ATI/CGMM → sim7600|quectel, CPIN mit PIN, CLIP=1), `status` (CSQ→Balken/dBm, COPS, CREG/CEREG, CNUM), `waehlen`/`annehmen`/`auflegen`, `anruf_stand` (CLCC – für Quectel ohne „VOICE CALL“-Meldung).
+    - **Ton:** `ton_an`/`ton_aus` mit `AT+CPCMREG=1` (SIM7600) bzw. `AT+QPCMV=1,0` (Quectel). Beides liefert PCM 8 kHz/16 Bit in 320-Byte-Rahmen über den Ton-Port.
+    - **`Sprechpausen`:** Sprecherkennung über die Lautstärke (Schwelle 500, Ende nach 0,8 s Stille, max. 15 s, unter 0,25 s Sprache = Knacken). `pcm_zu_float16k` liefert die Eingabe für whisper. `Tonkanal.spielen` gibt den Ton in Echtzeit Rahmen für Rahmen aus.
+    - **`SimGespraech`:** gleiche Schnittstelle wie `anruf_gespraech.Gespraech` (`sagen`, `fragen`, `darf_ich`, `auflegen`, `beendet`, `verlauf`), dazu „tschüss“ → auflegen, „Moment“ vor jedem Auftrag und die Höchstdauer.
+    - **`TelefonDienst`:**
+      - `suchen` richtet den Stick ein.
+      - Eingehend: Rolle nach `eingehend_rolle`. Eigene Nummern sprechen mit Nova, aber `nur_lesen` (Rufnummern sind fälschbar). Alle anderen bekommen den Anrufbeantworter (Ansage + Piep, Nachricht erkannt, Hinweis in der App); mit `annehmen=aus` wird gar nicht abgenommen.
+      - Ausgehend: Nummer prüfen, wählen, Verbindung abwarten (Ereignis oder CLCC), begrüßen. Danach entweder Gespräch im Hintergrund oder Anliegen sagen, EINE Antwort abwarten und auflegen.
+      - Anrufliste in `data/telefon/anrufe.json`.
+    - **Schutz:**
+      - `nummer_pruefen` sperrt Notruf und Kurznummern, 0900/0137/0138/0180/0700/118xx/012x/0190–0194 und Ausland (nur mit Einstellung).
+      - Die PIN kommt nur aus der .env (`TELEFON_SIM_PIN`) und erscheint in keiner Fehlermeldung.
+      - Fremden Angerufenen würde Nova sagen, dass eine KI spricht (`begruessung(fremd=True)`).
+    - **`SimulierterStick`/`SimulierterTonPort`:** gespielter Stick für Tests.
+  - **`assistant/app/controller_telefon.py` (TelefonMixin):**
+    - `_telefon_starten` (bei `startup`, nur Windows, nicht Cloud, nicht in Tests) sucht alle 60 s.
+    - Erkennung über `whisper_motor.transkribieren`; Stimme über Novas eigene Stimme (8 kHz), sonst Windows-System.Speech über PowerShell (lokal).
+    - `_telefon_text` setzt `nur_diese_werkzeuge` = READ_ONLY_TOOLS für eingehende Anrufe (mit eigener Begründung über das neue `nur_diese_werkzeuge_grund` in `tools/base.execute`). Sonst `_gespraech_text` wie beim Vonage-Gespräch.
+    - `_sim_anrufen` für das Werkzeug, `telefon_zustand`/`telefon_aktion` (suchen/testanruf/auflegen), `/telefon [test|auflegen|suchen]`.
+  - **Werkzeug `anrufen`:** Ist ein Stick bereit und `ANRUF_ANBIETER` nicht bland/vonage, geht der Anruf über den Stick, ebenfalls NUR an die eigene Nummer. `test_anruf.test_werkzeug_hat_kein_nummernfeld` bleibt gültig; fremde Nummern anrufen müsste der Owner ausdrücklich wollen.
+  - **Einstellungen:** `[telefon]` (aktiv, annehmen = besitzer|alle|aus, besitzer_nummern, ausland_erlaubt, max_minuten, anrufbeantworter) in `config.py`, `einstellungen.py` und `settings.example.toml`. Eigene Nummern = Einstellung + `ANRUF_NUMMER`.
+  - **Oberfläche:** Seitenleiste „Nova-Telefon“ und Reiter `renderTelefon` (Stand, Signal, Netz, Novas Nummer, Knöpfe „Stick suchen“/„Testanruf an mich“/„Auflegen“, Anrufliste mit Mitschrift); dazu `/api/telefon` GET/POST. Der Reiter-Code ist versehentlich schon mit `5c3195f` gekommen, ohne Knopf und Schnittstelle unsichtbar.
+  - **Tests:** `tests/test_sim_telefon.py` (30): Sperrliste, Rollen, PIN, Port-Zuordnung, Sprechpausen, Modem (PIN, Quectel, Klingeln/Auflegen), Besitzer-Anruf mit Auftrag (nur lesen) und „tschüss“, Anrufbeantworter für Fremde, „annehmen aus“, ausgehend mit Antwort, gesperrte Nummer, Werkzeug-Weg, Nur-Lesen-Schutz im Mixin.
+  - **Kaufempfehlung:**
+    - SIMCom SIM7600 als USB-Dongle (z. B. Waveshare SIM7600G-H 4G Dongle) oder Quectel EC25-Stick – wichtig ist „Sprache/Voice über USB“.
+    - SIM mit Sprachtarif. In Deutschland läuft Sprache über 2G-Fallback oder VoLTE (vom Stick/Netz abhängig).
+    - PIN abschalten oder `TELEFON_SIM_PIN` in die .env.
 - **2.81 (1.181.0, 15.12.2026) – Release (Hauptsitzung):** enthält `8a8c2de` (schlanke Werkzeugliste, Sofort-Aktionen) und `5c3195f` (Kreis-Eskalation statt Abbruch, Adblocker-Live-Demo). Die Telefon-Arbeit der Parallel-Sitzung (SIM-Stick) ist NICHT dabei, sie kommt mit 1.182.0.
 - **Mit 2.81 ausgeliefert (15.12.2026) – Kreis: Eskalation statt Abbruch + Adblocker-Live-Demo (Claude):**
   - **Owner (Screenshot mit „Befehl ausführen ×26“ und „[Ich habe hier angehalten …]“):** „Das soll weg, es nervt, wenn es die ganze Zeit kommt, auch bei größeren Aufträgen.“
