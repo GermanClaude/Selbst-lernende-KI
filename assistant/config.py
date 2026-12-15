@@ -387,6 +387,16 @@ class EconomySettings:
 
 
 @dataclass
+class GehirnwahlSettings:
+    # Gehirn-Autopilot (assistant/gehirnwahl.py): fuer jede Nachricht passende Denk-Tiefe und passendes Gehirn,
+    # Ausweich-Gehirn bei Fehlern. Aus = immer das eingestellte Gehirn mit der eingestellten Denk-Tiefe.
+    aktiv: bool = True
+    # Gegenpruefung durch ein ANDERES Gehirn (assistant/gegenpruefung.py): aus | code | immer.
+    # code = bei Programmier-Aufgaben; immer = bei jeder Aufgabe mit Werkzeugen. Kostet einen Zusatz-Aufruf.
+    gruendlich: str = "aus"
+
+
+@dataclass
 class PriceSettings:
     # US-Dollar pro 1 Mio. Token - nur fuer Modelle, die assistant/modelle.py nicht kennt
     # (die bekannten haben dort ihre eigenen Preise).
@@ -594,6 +604,10 @@ class ConversationSettings:
     # Erklaer-Modus: wenn an, erklaert Nova jeden Schritt zusaetzlich in einfachen Worten
     # (was sie gerade tut und warum), waehrend sie arbeitet. Standard aus. (Wunsch e, Lizenz-Zusatz)
     erklaer_modus: bool = False
+    # Diskret arbeiten (Owner-Wunsch 14.12.2026): Aufgaben moeglichst ohne die echte Maus/Tastatur erledigen
+    # (Dateien, Shell, Dienste, app_bedienen im Hintergrund); Vordergrund-Steuerung nur, wenn es anders nicht geht.
+    # Zusehen auf Wunsch im Live-Fenster. Anders als der Hintergrund-Modus SPERRT das nichts - es ist eine Vorgabe.
+    diskret: bool = True
     # Erfahrungsstufe: auto | anfaenger | fortgeschritten | experte. Steuert nur, wie Nova erklaert und wie
     # viel die Oberflaeche zeigt - nie Rechte. auto = Nova schaetzt selbst (bisheriges Verhalten).
     stufe: str = "auto"
@@ -770,6 +784,7 @@ class Config:
     about: dict = field(default_factory=dict)  # "Ueber mich" (config/ueber_mich.json)
     provider_auto_switched: str = ""  # eingestelltes Gehirn hatte keinen Schluessel -> gewechselt
     afk: AfkSettings = field(default_factory=AfkSettings)
+    gehirnwahl: GehirnwahlSettings = field(default_factory=GehirnwahlSettings)
     bilder: BilderSettings = field(default_factory=BilderSettings)
     sehen: SehenSettings = field(default_factory=SehenSettings)
     spiel: SpielSettings = field(default_factory=SpielSettings)
@@ -1169,6 +1184,7 @@ def load_config(project_root: Path | None = None) -> Config:
         oberflaeche=_merge(OberflaecheSettings(), raw.get("oberflaeche", {})),
         about=_load_about(config_dir / "ueber_mich.json"),
         afk=_merge(AfkSettings(), raw.get("afk", {})),
+        gehirnwahl=_merge(GehirnwahlSettings(), raw.get("gehirnwahl", {})),
         bilder=_merge(BilderSettings(), raw.get("bilder", {})),
         sehen=_merge(SehenSettings(), raw.get("sehen", {})),
         spiel=_merge(SpielSettings(), raw.get("spiel", {})),

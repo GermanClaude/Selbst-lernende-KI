@@ -271,6 +271,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["on_reiter"] = lambda: self._event({"type": "reiter"})
         self.tool_ctx.extra["on_state"] = lambda: self._state_changed()
         self.tool_ctx.extra["on_model"] = self._model_changed
+        self.tool_ctx.extra["live_schreiben"] = self._live_schreiben   # Code/Text live beim Entstehen zeigen
         # Warteschlange: Nachrichten, die waehrend einer Antwort geschickt werden, kommen danach dran.
         self._queue: list[dict] = []
         self._queue_ids = itertools.count(1)
@@ -427,6 +428,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "tokens": usage.total_tokens,
             "eur": round(eur, 4),
             "sparmodus": self._sparmodus_stand(),
+            "autopilot": self._autopilot_stand(),
             "kostenlos": bool(self.config.kostenlos),
             "ollama_pull": self.ollama_lader.zustand() if hasattr(self, "ollama_lader") else None,
             "api_key_missing": not self.config.api_key,
@@ -2648,7 +2650,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 answer = self.brain.respond(model_text or text, on_text=self._emit,
                                             max_tool_rounds=max_tool_rounds, auto_continue=0, **mit_bildern)
             else:
-                answer = self.brain.respond(model_text or text, on_text=self._emit, **mit_bildern)
+                schnell = None if bilder else self._schnell_auftrag(text)
+                sofort = None if (bilder or schnell is not None) else self._sofort_antwort(text)
+                if sofort is not None:    # reiner Dank: Nova antwortet selbst, ohne Gehirn (0 s, 0 Cent)
+                    answer = sofort
+                elif schnell is not None:   # Mail/langer Text: ein schneller Aufruf statt der Werkzeug-Schleife
+                    answer = self._schnell_antworten(schnell, text)
+                else:
+                    answer = self.brain.respond(model_text or text, on_text=self._emit, **mit_bildern)
         except KeyboardInterrupt:  # Stopp-Knopf (Abgebrochen) - oder Strg+C im Hintergrund
             # (Ein vorgemerkter AFK-Modus wird beim Anhalten dort verworfen, wo angehalten wird:
             # Stopp/Unterbrechen/Rueckkehr im Fenster, Stopp/Nachtrag/Chat-Modus im Sprachmodus.
@@ -4181,6 +4190,20 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         return {"ok": True, "fenster": "nativ"}
 
+    def _live_schreiben(self, werkzeug: str, pfad: str, inhalt: str) -> None:
+        """Live-Ansicht: Nova schreibt gerade (Werkzeug-Argumente werden noch erzeugt). Im Chat ein mitlaufendes
+        Feld; ist das Live-Fenster offen, tippt es dort mit (Ghostwriting)."""
+        try:
+            text = str(inhalt or "")
+            self._event({"type": "live_schreiben", "werkzeug": werkzeug, "pfad": str(pfad or ""),
+                         "text": text[-6000:], "laenge": len(text)})
+            from .. import live_coding
+
+            if pfad and getattr(live_coding, "_melder", None) is not None:
+                live_coding._melden(str(pfad), text[:40000], "schreibt")
+        except Exception:  # noqa: BLE001 - Anzeige darf das Schreiben nie stoeren
+            pass
+
     def _livecode_ereignis(self, pfad: str, inhalt: str, aktion: str) -> None:
         """Melder fuers Live-Fenster: ein Datei-Schreibvorgang wird als Ereignis in den Web-Kanal
         gespiegelt, damit das Live-Fenster den Inhalt live (Ghostwriting) zeigen kann. Der Inhalt
@@ -4915,6 +4938,81 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if getattr(self, "_checking_update", False):
             status["state"] = "pruefe"
         return status
+
+    # -- Schnellschreiben (assistant/schnellschreiben.py): Mail-Entwurf / langer Text in Sekunden -------------
+    def _schnell_auftrag(self, text: str):
+        if not getattr(getattr(self.config, "gehirnwahl", None), "aktiv", False):
+            return None
+        try:
+            from .. import schnellschreiben
+
+            return schnellschreiben.erkennen(text)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _sofort_antwort(self, text: str) -> str | None:
+        """Reiner Dank ("danke", "vielen Dank") -> sofort eine kurze Antwort ohne Modell-Aufruf
+        (assistant/sofortantwort.py). Nur mit Gehirn-Autopilot; Zustimmungen wie "ok"/"ja" gehen immer ans Gehirn."""
+        if not getattr(getattr(self.config, "gehirnwahl", None), "aktiv", False):
+            return None
+        try:
+            from .. import sofortantwort
+
+            letzte = next((h.get("text", "") for h in reversed(self.history[:-1]) if h.get("role") == "assistant"), "")
+            r = sofortantwort.antwort(text, letzte)
+        except Exception:  # noqa: BLE001
+            return None
+        if r is None:
+            return None
+        self._emit(r)
+        try:
+            self.brain.provider.messages.append({"role": "user", "content": text})
+            self.brain.provider.messages.append({"role": "assistant", "content": r})
+        except Exception:  # noqa: BLE001
+            pass
+        return r
+
+    def _schnell_antworten(self, auftrag, text: str) -> str:
+        """Schreibt die Mail / den langen Text mit EINEM schnellen Aufruf (live gestreamt). Eine Mail wird nur als
+        Entwurf gezeigt (Karte mit Senden-Knopf) - gesendet wird ausschliesslich auf Klick."""
+        from .. import mailclient, schnellschreiben
+
+        self.brain._kompaktierung_abwarten()
+        prov = self.brain.provider
+        t0 = time.monotonic()
+        if auftrag.art == "mail":
+            e = schnellschreiben.mail_schreiben(prov, self.config, auftrag, on_text=self._emit)
+            konten = [{"id": k.get("id"), "email": k.get("email")}
+                      for k in mailclient.konten_laden(self.config.project_root) if k.get("id")]
+            self._event({"type": "mail_entwurf", "an": e["an"], "an_name": e["an_name"], "betreff": e["betreff"],
+                         "text": e["text"], "konten": konten, "sekunden": round(time.monotonic() - t0, 1)})
+            ergebnis = f"Betreff: {e['betreff']}\n\n{e['text']}".strip()
+            notiz = "\n\n[Als Entwurf mit Senden-Knopf gezeigt - noch NICHT gesendet.]"
+        else:
+            t = schnellschreiben.lang_schreiben(prov, self.config, auftrag, on_text=self._emit)
+            ergebnis, notiz = t["text"], ""
+        logger.info("Schnellschreiben (%s): %.1f s", auftrag.art, time.monotonic() - t0)
+        try:   # in den Verlauf, damit "mach sie kuerzer" / "an Tom statt Max" danach funktioniert
+            prov.messages.append({"role": "user", "content": text})
+            prov.messages.append({"role": "assistant", "content": ergebnis + notiz})
+        except Exception:  # noqa: BLE001
+            pass
+        return ergebnis
+
+    def _autopilot_stand(self) -> dict:
+        """Fuer die Seitenleiste: Gehirn-Autopilot an/aus, Gegenpruefung und was er zuletzt gewaehlt hat."""
+        try:
+            g = self.config.gehirnwahl
+            stand = dict(getattr(self.brain, "autopilot_stand", {}) or {})
+            from ..gehirnwahl import ART_LABEL
+            from ..team import gehirn_label
+
+            return {"an": bool(g.aktiv), "gruendlich": str(g.gruendlich or "aus"),
+                    "gehirn": gehirn_label(getattr(self.brain.provider, "name", "") or ""),
+                    "art": ART_LABEL.get(stand.get("art", ""), ""), "denken": stand.get("denken", ""),
+                    "grund": stand.get("grund", "")}
+        except Exception:  # noqa: BLE001 - Anzeige-Beiwerk
+            return {"an": False, "gruendlich": "aus"}
 
     def _sparmodus_stand(self) -> dict:
         """Fuer die Kosten-Karte: eingestellte Stufe und geschaetzte Ersparnis dieser Sitzung (EUR)."""

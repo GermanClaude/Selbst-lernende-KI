@@ -66,6 +66,188 @@ class Brain:
         tool_ctx.extra.setdefault("on_model", self.model_changed)
         tool_ctx.extra["nutzung_dazu"] = self.nutzung_dazu   # KI-Team/Entwickler-Team: Kosten zaehlen mit
         self._nutzung_lock = threading.Lock()
+        # Gehirn-Autopilot (assistant/gehirnwahl.py): Tempo-Messung je Runde, Stand fuer die Oberflaeche.
+        self.autopilot_stand: dict = {}
+        self._runde_ok: bool | None = None
+        self._runde_status: int | None = None
+        self._kompakt_faden: threading.Thread | None = None
+        # Woraus ein anderes Gehirn gebaut wird (Tests ersetzen das). In Tests ohne Ersatz: kein echter Wechsel.
+        self._fabrik = build_provider
+        from .feedback import testlauf_ohne_netz
+
+        # Zusammenfassen nach der Antwort im Hintergrund (Tests: wie bisher gleich, damit sie pruefbar bleiben).
+        self.kompakt_im_hintergrund = not testlauf_ohne_netz()
+        self._anschliessen(self.provider)
+
+    # -- Gehirn-Autopilot ------------------------------------------------------------------------
+    def _gesundheit(self):
+        from .gehirnwahl import gesundheit_fuer
+
+        return gesundheit_fuer(getattr(self.config, "project_root", None))
+
+    def _anschliessen(self, provider) -> None:
+        """Tempo und Fehler jeder Modell-Runde an den Autopiloten melden (auch fuer ein Ausweich-Gehirn)."""
+        def gemessen(name: str, erstes: float | None, dauer: float) -> None:
+            self._runde_ok = True
+            self._gesundheit().gemessen(name, erstes, dauer)
+
+        def fehler(name: str, status: int | None, text: str) -> None:
+            self._runde_ok = False
+            self._runde_status = status
+            self._gesundheit().fehler_melden(name, status, text)
+
+        try:
+            provider.messung_fn = gemessen
+            provider.fehler_fn = fehler
+        except Exception:  # noqa: BLE001 - Test-Doubles ohne Attribute
+            pass
+
+    def _autopilot_an(self) -> bool:
+        g = getattr(self.config, "gehirnwahl", None)
+        return bool(g is not None and getattr(g, "aktiv", False))
+
+    def _gehirn_wechseln(self, gehirn: str, grund: str, on_text: StreamFn | None) -> bool:
+        """Fuer diese und die folgenden Antworten ein anderes Gehirn - Verlauf wird mitgenommen (und bei Claude
+        umgeschrieben). Die gespeicherte Einstellung bleibt, wie sie ist."""
+        from .gehirnwahl import verlauf_uebertragen
+        from .team import gehirn_label
+
+        alt = self.provider
+        from .feedback import testlauf_ohne_netz
+
+        if self._fabrik is build_provider and testlauf_ohne_netz():
+            return False        # Tests bauen nie ein echtes Gehirn (Netz, Schluessel)
+        try:
+            neu = self._fabrik(self.config, self.system_prompt, self.registry, self.tool_ctx, provider_name=gehirn)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Autopilot: %s nicht startbar: %s", gehirn, exc)
+            return False
+        if getattr(neu, "client", True) is None:      # Paket/Schluessel fehlt
+            return False
+        try:
+            alt._verlauf_reparieren()
+        except Exception:  # noqa: BLE001
+            pass
+        verlauf_uebertragen(alt, neu)
+        neu.usage, neu.wait_fn, neu.cancel_event = alt.usage, alt.wait_fn, alt.cancel_event
+        neu.denk_fn = getattr(alt, "denk_fn", None)
+        neu.effort_override = getattr(alt, "effort_override", None)
+        self._anschliessen(neu)
+        self.provider = neu
+        self.autopilot_stand = {"gehirn": gehirn, "label": gehirn_label(gehirn), "grund": grund}
+        logger.info("Autopilot: %s -> %s (%s)", getattr(alt, "name", "?"), gehirn, grund)
+        if on_text:
+            on_text(f"\n[Gehirn-Autopilot: {grund}.]\n\n")
+        return True
+
+    def _autopilot_vor(self, user_text: str, bilder, on_text: StreamFn | None):
+        """Vor der Antwort: Art der Aufgabe erkennen, ggf. Gehirn wechseln, Denk-Tiefe fuer DIESE Antwort setzen.
+        Gibt (wahl, gesetzt) zurueck - gesetzt=True heisst: effort_override nach der Antwort zuruecksetzen."""
+        if not self._autopilot_an():
+            return None, False
+        from .gehirnwahl import waehlen
+
+        try:
+            zeichen = self.provider.history_chars()
+        except Exception:  # noqa: BLE001
+            zeichen = 0
+        try:
+            wahl = waehlen(self.config, user_text, bilder=len(bilder or []), aktiv=getattr(self.provider, "name", None),
+                           verlauf_zeichen=zeichen, gesundheit=self._gesundheit())
+        except Exception:  # noqa: BLE001 - der Autopilot darf nie eine Antwort verhindern
+            logger.debug("Autopilot-Wahl ging nicht", exc_info=True)
+            return None, False
+        if wahl.wechsel and wahl.gehirn != getattr(self.provider, "name", None):
+            self._gehirn_wechseln(wahl.gehirn, wahl.grund, on_text)
+        gesetzt = False
+        if getattr(self.provider, "effort_override", None) is None:   # Live-/Sprachmodus hat Vorrang
+            try:
+                self.provider.effort_override = wahl.denken
+                gesetzt = True
+            except Exception:  # noqa: BLE001
+                pass
+        self.autopilot_stand = {**self.autopilot_stand, "art": wahl.art, "denken": wahl.denken,
+                                "gehirn": getattr(self.provider, "name", ""), "grund": wahl.grund}
+        return wahl, gesetzt
+
+    def _ausweichen(self, text: str, snapshot: int, wahl, on_text: StreamFn | None, **kw) -> str | None:
+        """Die Runde ist am Gehirn gescheitert (Schluessel ungueltig, kein Guthaben, Ueberlast, Verbindung):
+        mit dem naechsten gesunden Gehirn noch einmal - ohne dass der Mensch etwas tun muss."""
+        from .gehirnwahl import ausweich_gehirn
+        from .team import gehirn_label
+
+        alt = getattr(self.provider, "name", "")
+        art = wahl.art if wahl is not None else "plaudern"
+        for _versuch in range(2):
+            neu = ausweich_gehirn(self.config, getattr(self.provider, "name", ""), art, self._gesundheit())
+            if not neu:
+                return None
+            von_vorn = self.provider.drop_turn(snapshot, text)
+            status = f" (Fehler {self._runde_status})" if self._runde_status else ""
+            if not self._gehirn_wechseln(neu, f"{gehirn_label(alt)} antwortet gerade nicht{status} \u2013 "
+                                              f"{gehirn_label(neu)} springt ein", on_text):
+                self._gesundheit().fehler_melden(neu, 0, "nicht startbar")
+                continue
+            if wahl is not None and getattr(self.provider, "effort_override", None) is None:
+                self.provider.effort_override = wahl.denken
+            self._runde_ok = None
+            antwort = self.provider.respond(text if von_vorn else CONTINUE_PROMPT, on_text=on_text, **kw)
+            if self._runde_ok is not False:
+                return antwort
+            alt = neu
+        return None
+
+    def _gegenpruefen(self, auftrag: str, antwort: str, wahl, on_text: StreamFn | None) -> str:
+        """Gruendlich (Einstellung gehirnwahl.gruendlich): ein ANDERES Gehirn prueft die Arbeit. Findet es echte
+        Fehler, bessert Nova einmal nach. Kostet einen Zusatz-Aufruf - deshalb standardmaessig aus."""
+        modus = str(getattr(getattr(self.config, "gehirnwahl", None), "gruendlich", "aus") or "aus").lower()
+        if modus not in ("code", "immer") or not antwort:
+            return antwort
+        from . import gegenpruefung
+
+        schritte = gegenpruefung.schritte_seit(getattr(self.provider, "messages", []) or [], auftrag)
+        if modus == "code" and (wahl is None or wahl.art != "code") and not schritte.get("code"):
+            return antwort
+        if modus == "immer" and not schritte.get("werkzeuge") and len(antwort) < 400:
+            return antwort      # kurze Plauder-Antwort ohne Arbeit: nichts zu pruefen
+        from .feedback import testlauf_ohne_netz
+
+        if self._fabrik is build_provider and testlauf_ohne_netz():
+            return antwort      # Tests rufen nie ein echtes Pruef-Gehirn
+        ergebnis = gegenpruefung.pruefen(self.config, self.registry, self.tool_ctx, auftrag, antwort, schritte,
+                                         aktiv=getattr(self.provider, "name", ""), gesundheit=self._gesundheit(),
+                                         fabrik=self._fabrik)
+        if ergebnis is None:
+            return antwort
+        if on_text:
+            on_text("\n\n" + ergebnis.anzeige + "\n")
+        if ergebnis.ok:
+            return antwort + "\n\n" + ergebnis.anzeige
+        self.autopilot_stand = {**self.autopilot_stand, "gegenpruefung": ergebnis.pruefer}
+        nachbesserung = self.provider.respond(ergebnis.auftrag_an_nova, on_text=on_text, sackgasse=True)
+        return "\n\n".join(x for x in (antwort, ergebnis.anzeige, nachbesserung) if x)
+
+    def _kompaktierung_abwarten(self) -> None:
+        t = self._kompakt_faden
+        if t is not None and t.is_alive():
+            t.join()
+        self._kompakt_faden = None
+
+    def _kompaktieren_danach(self) -> None:
+        """Zusammenfassen erst NACH der Antwort und im Hintergrund - die Antwort ist sofort fertig, die naechste
+        Anfrage wartet, falls das Zusammenfassen dann noch laeuft."""
+        if not (self._autopilot_an() and self.kompakt_im_hintergrund):
+            self._maybe_compact()
+            return
+
+        def los() -> None:
+            try:
+                self._compact(False, still=True)
+            except BaseException:  # noqa: BLE001 - z.B. Stopp-Knopf; die Antwort ist laengst da
+                logger.info("Zusammenfassen im Hintergrund abgebrochen.")
+
+        self._kompakt_faden = threading.Thread(target=los, name="verlauf-zusammenfassen", daemon=True)
+        self._kompakt_faden.start()
 
     def nutzung_dazu(self, usage) -> None:
         """Verbrauch eines Neben-Gehirns (z.B. Team-Mitglied) zur Sitzung zaehlen - fuer eine ehrliche
@@ -108,6 +290,7 @@ class Brain:
 
         `bilder`: Bilder zu dieser Nachricht (schon mit assistant.bilder vorbereitet). Sie gehen
         nur mit dem ersten Teil an das Modell, das "automatisch weiter" kommt ohne."""
+        self._kompaktierung_abwarten()
         self._on_text = on_text
         self.compact_interrupted = False
         self._schild_neue_anfrage()
@@ -126,28 +309,45 @@ class Brain:
             pass
         parts: list[str] = []
         text = user_text
-        for part in range(extra + 1):
-            # Ohne Bilder genau der Aufruf wie bisher (gleiche Anfragen -> Prompt-Cache).
-            mit_bildern = {"bilder": list(bilder)} if bilder and part == 0 else {}
-            answer = self.provider.respond(
-                text,
-                on_text=on_text,
-                max_tool_rounds=rounds_limit,
-                announce_limit=(part == extra),
-                sackgasse=sackgasse_an,
-                **mit_bildern,
-            )
-            parts.append(answer)
-            if not getattr(self.provider, "hit_limit", False) or part == extra:
-                break
-            if on_text:
-                on_text(f"\n\n[Ich arbeite weiter … (Abschnitt {part + 2}) - Strg+C haelt an]\n")
-            # zwischendurch nur, wenn der Verlauf zu gross wird; Strg+C dabei = nicht weitermachen
-            if not self._maybe_compact(only_if_large=True):
-                break
-            text = CONTINUE_PROMPT
-        self._maybe_compact()
+        wahl, stufe_gesetzt = self._autopilot_vor(user_text, bilder, on_text)
+        try:
+            for part in range(extra + 1):
+                # Ohne Bilder genau der Aufruf wie bisher (gleiche Anfragen -> Prompt-Cache).
+                mit_bildern = {"bilder": list(bilder)} if bilder and part == 0 else {}
+                snapshot = len(getattr(self.provider, "messages", []) or [])
+                self._runde_ok, self._runde_status = None, None
+                answer = self.provider.respond(
+                    text,
+                    on_text=on_text,
+                    max_tool_rounds=rounds_limit,
+                    announce_limit=(part == extra),
+                    sackgasse=sackgasse_an,
+                    **mit_bildern,
+                )
+                if self._runde_ok is False and self._runde_status not in (400, 413, 422) and self._autopilot_an():
+                    # Das Gehirn ist gescheitert (nicht die Anfrage selbst) -> Ausweich-Gehirn.
+                    ersatz = self._ausweichen(text, snapshot, wahl, on_text, max_tool_rounds=rounds_limit,
+                                              announce_limit=(part == extra), sackgasse=sackgasse_an, **mit_bildern)
+                    if ersatz is not None:
+                        answer = ersatz
+                parts.append(answer)
+                if not getattr(self.provider, "hit_limit", False) or part == extra:
+                    break
+                if on_text:
+                    on_text(f"\n\n[Ich arbeite weiter \u2026 (Abschnitt {part + 2}) - Strg+C haelt an]\n")
+                # zwischendurch nur, wenn der Verlauf zu gross wird; Strg+C dabei = nicht weitermachen
+                if not self._maybe_compact(only_if_large=True):
+                    break
+                text = CONTINUE_PROMPT
+        finally:
+            if stufe_gesetzt:
+                try:
+                    self.provider.effort_override = None
+                except Exception:  # noqa: BLE001
+                    pass
         antwort = "\n".join(p for p in parts if p).strip()
+        antwort = self._gegenpruefen(user_text, antwort, wahl, on_text)
+        self._kompaktieren_danach()
         # Letzte, vom Modell unabhaengige Schutzschicht: zitiert die Antwort Novas internen
         # System-Prompt (an den festen Abschnitts-Ueberschriften erkannt), wird sie nicht
         # herausgegeben. Hochpraezise - normale Antworten (auch Code/Hashes) bleiben unberuehrt.
@@ -320,7 +520,7 @@ class Brain:
             return False
         return True
 
-    def _compact(self, only_if_large: bool) -> None:
+    def _compact(self, only_if_large: bool, still: bool = False) -> None:
         # Gezaehlt werden nur DEINE Nachrichten, nicht die Werkzeug-Schritte der KI:
         # sonst wuerde mitten in einer Programmieraufgabe alles Gelesene vergessen.
         turns = self.provider.user_turns()
@@ -332,8 +532,10 @@ class Brain:
             return
         if turns < self.config.compact_threshold and not too_large:
             return
-        logger.info("Kompaktiere Verlauf (%d Nachrichten, ~%d Zeichen).", turns, chars)
-        self.provider._waiting()  # "denkt nach" - sonst sieht es nach Haengen aus
+        logger.info("Kompaktiere Verlauf (%d Nachrichten, ~%d Zeichen)%s.", turns, chars,
+                    " im Hintergrund" if still else "")
+        if not still:
+            self.provider._waiting()  # "denkt nach" - sonst sieht es nach Haengen aus
         summary = self.provider.summarize_history()
         if summary:
             self.memory.add_episode(summary)
@@ -347,6 +549,7 @@ class Brain:
         zwischen gespeicherten Gespraechen - der alte Faden wird ja erhalten, nicht verworfen)."""
         from .config import _load_about, _read_text, bundle_dir
 
+        self._kompaktierung_abwarten()
         if zusammenfassen:
             try:
                 self.end_session_summary()
@@ -363,6 +566,8 @@ class Brain:
         new.usage, new.wait_fn, new.cancel_event = old.usage, old.wait_fn, old.cancel_event
         new.denk_fn = getattr(old, "denk_fn", None)   # Gedanken live weiter zeigen
         new.effort_override = getattr(old, "effort_override", None)  # z.B. Jarvis-Modus: schnell antworten
+        self._anschliessen(new)
+        self.autopilot_stand = {}
         self.provider = new
 
     def switch_provider(self) -> bool:
@@ -370,6 +575,7 @@ class Brain:
 
         Gleiches Gehirn: das Gespraech laeuft weiter (nur neuer Schluessel). Anderes Gehirn:
         neues Gespraech (das Format der Verlaeufe passt nicht zusammen). True = neues Gespraech."""
+        self._kompaktierung_abwarten()
         old = self.provider
         same = getattr(old, "name", "") == self.config.active_provider
         if not same:
@@ -383,6 +589,8 @@ class Brain:
         new.usage, new.wait_fn, new.cancel_event = old.usage, old.wait_fn, old.cancel_event
         new.denk_fn = getattr(old, "denk_fn", None)   # Gedanken live weiter zeigen
         new.effort_override = getattr(old, "effort_override", None)
+        self._anschliessen(new)
+        self.autopilot_stand = {}
         self.provider = new
         return not same
 
@@ -407,6 +615,7 @@ class Brain:
             pass
 
     def end_session_summary(self) -> None:
+        self._kompaktierung_abwarten()
         if self.provider.user_turns() < 1 or self.provider.history_length() < 2:
             return
         summary = self.provider.summarize_history()

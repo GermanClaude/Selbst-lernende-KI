@@ -6,6 +6,7 @@ juengsten Schritte, Nachrichten des Menschen und Novas Antworttexte bleiben unan
 """
 from __future__ import annotations
 
+import itertools
 import json
 from types import SimpleNamespace
 
@@ -227,7 +228,7 @@ def test_anthropic_schleife_nach_pause_verdichtet(tmp_path, monkeypatch):
     ende = (anthro_msg([text_block("fertig")], stop_reason="end_turn"), [])
     cfg, mem, reg, ctx = _setup(tmp_path)
     try:
-        uhr = iter(range(0, 10_000, 400))                         # jede Runde 400 s spaeter: Cache (5 Min) weg
+        uhr = itertools.count(0, 400)                               # jede Abfrage 400 s spaeter: Cache (5 Min) weg
         monkeypatch.setattr(S.time, "monotonic", lambda: float(next(uhr)))
         prov = AnthropicProvider(cfg, "SYSTEM", reg, ctx, client=AnthroClient(schritte + [ende]))
         assert "fertig" in prov.respond("such", sackgasse=False)

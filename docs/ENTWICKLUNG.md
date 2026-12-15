@@ -16,6 +16,67 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.79, noch ohne eigene Version (15.12.2026) – Tempo: Gehirn-Autopilot, Ausweich-Gehirn, Gegenprüfung, Schnellschreiben, Live-Ansicht, diskret (Claude):**
+  - **Owner:** Nova soll auf PC und Handy um ein Vielfaches schneller werden. Beispiel: „Schreib eine Mail an X mit Y“ soll in höchstens 10 s fertig und abschickbereit sein. Dazu:
+    - automatische Gehirnwahl (an/aus),
+    - Gegenprüfung durch andere Gehirne,
+    - von Packstart lernen,
+    - diskret arbeiten, Live-Fenster auf Wunsch („wie von Geistern gesteuert“).
+  - **Befund** (Recherche-Agent, nur lesend: ki.log, gespraeche, aktivitaet.json, Packstart-Quellen unter `AppData\Local\Programs\Packstart`):
+    - Eine schlichte Antwort brauchte 15,5 s, weil `deepseek.denken = "high"` bei jeder Nachricht galt; der Median lag bei 39 s pro Auftrag.
+    - Der System-Prompt hat 59k Zeichen, und alle ~100 Werkzeuge gehen bei jeder Runde mit.
+    - Zusammenfassen blockierte innerhalb der Antwort.
+    - Text in Werkzeug-Argumenten (z. B. `datei_schreiben`) entstand unsichtbar: im Median 8,5 s Stille.
+    - Claude stand tagelang auf 401, ohne Ausweichen. Eine Mail per Werkzeug wurde mit „alles erlauben“ sofort gesendet.
+    - **Packstart** macht vor:
+      - ein Router pro Nachricht,
+      - ein warmer Prozess,
+      - Kontext-Deltas,
+      - eine Mail-Spur ohne Werkzeuge,
+      - lokale Antworten auf Floskeln (162 von 220 Nachrichten),
+      - Zeitmessung pro Runde.
+  - **`assistant/gehirnwahl.py` (Gehirn-Autopilot, Standard an, `[gehirnwahl] aktiv`):**
+    - Einstufen per Textregeln: plaudern, schreiben, code, pc, recherche, bild, denken.
+    - Denk-Tiefe pro Antwort über `provider.effort_override` (Claude-Skala, nur für diese Antwort; eine gesetzte Live-/Sprachmodus-Stufe hat Vorrang).
+    - Gehirnwechsel nur aus Not:
+      - Gehirn gesperrt nach 401/403 (6 h), 402 (3 h), 429 (2 min) oder 5xx/Verbindungsfehler (5 min),
+      - Bild für ein Gehirn ohne Bildverständnis,
+      - oder kurzer Verlauf (≤24k Zeichen) und ein anderes Gehirn liegt mindestens 3 Punkte vorn.
+      - Teure Modelle bekommen Abzug.
+    - Verlauf mitnehmen: OpenAI-Format ↔ OpenAI-Format (Anbieter-Felder entfernt), OpenAI ↔ Claude umgeschrieben.
+    - Tempo pro Gehirn (gleitend) in `data/gehirn_tempo.json`; in Tests nur im Speicher.
+  - **Mess-Haken:** `providers/base`: `_runde_gemessen`/`_runde_fehlgeschlagen` und `messung_fn`/`fehler_fn` in DeepSeek- und Claude-Schleife. Das Protokoll zeigt jetzt „Runde deepseek/…: erstes Wort X s, gesamt Y s“.
+  - **`brain.py`:**
+    - `_autopilot_vor`.
+    - `_ausweichen`: Ist die Runde am Gehirn gescheitert (nicht 400/413/422), springt ein anderes gesundes Gehirn ein. Die Nachricht wird dort neu gestellt (`drop_turn`) oder fortgesetzt.
+    - Zusammenfassen läuft nach der Antwort im Hintergrund; die nächste Anfrage, `new_conversation` und der Wechsel warten darauf. Tests rechnen ohne Hintergrund.
+    - `_fabrik` ist ersetzbar; Tests bauen nie ein echtes Gehirn.
+  - **`assistant/gegenpruefung.py` (`[gehirnwahl] gruendlich` = aus|code|immer, Standard aus):**
+    - Ein anderes gesundes Gehirn bekommt Auftrag, Werkzeug-Schritte und geschriebenen Code (≤14k Zeichen) und antwortet mit „OK“ oder konkreten Punkten.
+    - Nova bessert einmal nach.
+  - **`assistant/schnellschreiben.py` + `controller._schnell_antworten`:**
+    - „Schreib/Verfass … Mail an …“ (nicht, wenn das Postfach erst gelesen werden muss) geht als EIN gestreamter Aufruf ohne Werkzeuge, Nachdenken und Verlauf (`provider.schnell_schreiben`).
+    - Danach Ereignis `mail_entwurf` mit einer Entwurf-Karte im Chat: An/Betreff/Text bearbeitbar, „Senden“ zweistufig über `/api/mail`, ohne Konto „Im Mailprogramm öffnen“/„Kopieren“.
+    - Lange Texte (ab 1200 Wörtern, „16 Seiten“): Gliederung, dann bis zu 12 Abschnitte gleichzeitig.
+    - Der Entwurf steht im Verlauf („noch NICHT gesendet“).
+  - **`assistant/sofortantwort.py`:** Reiner Dank wird sofort ohne Gehirn beantwortet. „ok“/„ja“ und Dank nach einer Frage Novas gehen immer ans Gehirn.
+  - **Live-Ansicht:**
+    - `providers/base.teil_json_feld` liest halb gestreamtes JSON; `_live_argumente` gebündelt alle 0,12 s.
+    - Controller `_live_schreiben` sendet das Ereignis `live_schreiben`: Im Chat läuft „✍ Nova schreibt main.py …“ mit.
+    - Ist das Live-Fenster offen, tippt es dort mit (`live_coding._melden`, Aktion „schreibt“).
+  - **Diskret:** `conversation.diskret` (Standard an) mit Prompt-Block „DISKRET ARBEITEN“. Nova bevorzugt Wege ohne echte Maus/Tastatur; das Live-Fenster öffnet sie, wenn der Mensch zusehen will. Nichts wird gesperrt, anders als im Hintergrund-Modus.
+  - **Oberfläche:**
+    - Seitenleiste: Karte „Autopilot“ (an/aus) + „Gegenprüfung“ (aus/Code/immer) + letzte Wahl („Programmieren → DeepSeek“).
+    - Einstellungen: `gehirnwahl.aktiv`, `gehirnwahl.gruendlich`, `conversation.diskret`.
+  - **Tests:**
+    - `test_gehirnwahl.py` (23), `test_schnellschreiben.py` (16, davon einer Ende-zu-Ende über die App), `test_live_schreiben.py` (2), `test_sofortantwort.py` (20).
+    - In `test_sparmodus` ist die Fake-Uhr jetzt endlos.
+    - Volltest vor der Sofort-Antwort: 3982 bestanden.
+  - **Nicht gemessen:** das echte Tempo mit den Schlüsseln des Owners; dafür braucht es ein Release.
+  - **Offen:**
+    - Kontext verkleinern: Werkzeug-Suche statt aller ~100 Werkzeuge, System-Prompt-Deltas.
+    - Warmer Claude-Code-Prozess wie bei Packstart.
+    - Handy: Render „free“ schläft bei Leerlauf (Kaltstart).
 - **Nach 2.79, noch ohne eigene Version (15.12.2026) – Virenscanner mit Belegen statt Textbausteinen + Ladebildschirm nach Jahreszeit/Feiertag (Claude):**
   - **Owner:** Der Scanner schreibe immer denselben Baustein („klassische Tarnung“), melde Novas eigene Dateien (z. B. „KI.exe.txt“), zeige dieselbe Datei 10-mal und sei zu empfindlich. Er solle echte, eigene Begründungen mit Belegen liefern und Programme auf Wunsch zerlegen können.
   - **Befund** (Probescan nur lesend über die echten Ordner: 531 Funde):

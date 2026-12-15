@@ -1,6 +1,7 @@
 """Claude (Anthropic) als Gehirn - adaptives Thinking, Werkzeuge, append-only Verlauf."""
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from ..logging_setup import get_logger
@@ -266,15 +267,33 @@ class AnthropicProvider(LLMProvider):
         self._error_status = None
         for attempt in (1, 2):
             emitted = False
+            t_start = time.monotonic()
+            t_erstes: list[float] = []
             try:
                 with self._open_stream(self._stream_kwargs(allow_tools)) as stream:
                     self._active_stream = stream
+                    live: dict = {"name": "", "zeit": 0.0}
                     for event in stream:
                         self._check_cancel()
+                        typ = getattr(event, "type", None)
+                        if not t_erstes and typ in ("text", "thinking", "input_json"):
+                            t_erstes.append(time.monotonic())
+                        if typ == "content_block_start":
+                            live["name"] = str(getattr(getattr(event, "content_block", None), "name", "") or "")
+                        elif typ == "input_json" and time.monotonic() - live["zeit"] > 0.12:
+                            live["zeit"] = time.monotonic()
+                            snap = getattr(event, "snapshot", None)
+                            if isinstance(snap, dict):
+                                import json as _json
+
+                                self._live_argumente(live["name"], _json.dumps(snap, ensure_ascii=False))
                         if getattr(event, "type", None) == "text" and on_text:
                             on_text(event.text)
                             emitted = True
-                    return stream.get_final_message()
+                    final = stream.get_final_message()
+                    self._runde_gemessen(t_start, t_erstes[0] if t_erstes else None, time.monotonic(),
+                                         self.config.claude.model)
+                    return final
             except anthropic.APIStatusError as exc:
                 if (attempt == 1 and not emitted and self._schema_abgelehnt(exc)
                         and not getattr(self, "_ohne_strikt", False)):
@@ -285,6 +304,7 @@ class AnthropicProvider(LLMProvider):
                     continue
                 self._error_status = getattr(exc, "status_code", None)
                 self._mark_quota(exc)   # Guthaben leer? -> Fallback-Kette darf wechseln
+                self._runde_fehlgeschlagen(self._error_status, exc)
                 logger.error("API-Fehler: %s", exc)
                 if on_text:
                     on_text(f"\n[Fehler vom Modell: {getattr(exc, 'message', exc)}]")
@@ -294,6 +314,7 @@ class AnthropicProvider(LLMProvider):
                 logger.warning("Verbindung zum Modell unterbrochen: %s", exc)
                 if attempt == 1 and not emitted:
                     continue  # noch nichts gezeigt -> einfach noch einmal versuchen
+                self._runde_fehlgeschlagen(0, exc)
                 if on_text:
                     if isinstance(exc, anthropic.APIConnectionError) and not emitted:
                         on_text("\n[Keine Verbindung zum Modell - Internet/Schluessel pruefen.]")
@@ -384,6 +405,33 @@ class AnthropicProvider(LLMProvider):
 
     def history_chars(self) -> int:
         return sum(_content_chars(m["content"]) for m in self.messages)
+
+    def schnell_schreiben(self, system: str, prompt: str, on_text=None, max_tokens: int = 1500) -> str:
+        """Ein gestreamter Aufruf ohne Werkzeuge/Verlauf, wenig Nachdenken (Mail, Text)."""
+        teile: list[str] = []
+        t_start = time.monotonic()
+        t_erstes: list[float] = []
+        try:
+            with self.client.messages.stream(model=self.config.claude.model, max_tokens=max_tokens + 2000,
+                                             system=system, messages=[{"role": "user", "content": prompt}],
+                                             output_config={"effort": "low"}) as stream:
+                for event in stream:
+                    self._check_cancel()
+                    if getattr(event, "type", None) == "text":
+                        if not t_erstes:
+                            t_erstes.append(time.monotonic())
+                        teile.append(event.text)
+                        if on_text:
+                            on_text(event.text)
+                self._track_usage(getattr(stream.get_final_message(), "usage", None))
+        except KeyboardInterrupt:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            self._runde_fehlgeschlagen(getattr(exc, "status_code", None) or 0, exc)
+            logger.warning("Schnellschreiben fehlgeschlagen: %s", exc)
+            return "".join(teile)
+        self._runde_gemessen(t_start, t_erstes[0] if t_erstes else None, time.monotonic(), self.config.claude.model)
+        return "".join(teile)
 
     def ask_once(self, prompt: str, max_tokens: int = 1500) -> str:
         try:

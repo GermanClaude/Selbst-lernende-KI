@@ -1220,6 +1220,33 @@
     const eur = Number(sp.gespart_eur) || 0;
     if (g) { g.hidden = !(eur > 0); g.textContent = eur > 0 ? 'gespart ' + fmtEur(eur) : ''; }
   }
+  // Gehirn-Autopilot + Gegenprüfung (Seitenleiste): Stand zeigen, umstellen
+  function autopilotZeigen(ap) {
+    if (!ap) return;
+    const a = byId('sb-auto'), g = byId('sb-gruendlich'), st = byId('sb-auto-stand');
+    if (a && document.activeElement !== a && !a.dataset.sendet) a.value = ap.an ? 'an' : 'aus';
+    if (g && document.activeElement !== g && !g.dataset.sendet) g.value = ap.gruendlich || 'aus';
+    if (st) {
+      const teile = ap.an && ap.art ? [ap.art + ' → ' + (ap.gehirn || '')] : [];
+      st.hidden = !teile.length; st.textContent = teile.join(''); st.title = ap.grund || '';
+    }
+  }
+  (function autopilotRegler() {
+    const setzen = (el, key, wert, text) => async () => {
+      el.dataset.sendet = '1';
+      let r = null;
+      try { r = await post('/api/einstellungen', { section: 'gehirnwahl', key, wert: wert() }); } catch (e) { r = null; }
+      delete el.dataset.sendet;
+      if (r && r.ok) toast(text(el.value), 'ok'); else toast((r && r.error) || 'Ließ sich nicht umstellen.', 'warn');
+    };
+    const a = byId('sb-auto'), g = byId('sb-gruendlich');
+    if (a) a.addEventListener('change', setzen(a, 'aktiv', () => a.value === 'an', (v) => v === 'an'
+      ? 'Autopilot an: passende Denk-Tiefe je Aufgabe, Ausweich-Gehirn bei Fehlern.'
+      : 'Autopilot aus: immer das eingestellte Gehirn mit der eingestellten Denk-Tiefe.'));
+    if (g) g.addEventListener('change', setzen(g, 'gruendlich', () => g.value, (v) => v === 'aus'
+      ? 'Gegenprüfung aus.' : v === 'code' ? 'Bei Programmier-Aufgaben prüft ein anderes Gehirn Novas Arbeit.'
+        : 'Ein anderes Gehirn prüft jede Arbeit (kostet einen Zusatz-Aufruf).'));
+  })();
   (function sparmodusRegler() {
     const sel = byId('sb-spar');
     if (!sel) return;
@@ -6508,6 +6535,7 @@
     if (s.ollama_pull !== undefined) soStatePull(s.ollama_pull);
     byId('sb-tokens').textContent = fmtInt(s.tokens) + ' Token';
     sparmodusZeigen(s.sparmodus);
+    autopilotZeigen(s.autopilot);
 
     // Schalter (Seitenleiste und Reiter "Sicherheit")
     renderSwitches();
@@ -8038,6 +8066,96 @@
       b.addEventListener('click', opts.button.onClick);
       body.append(b);
     }
+    card.append(body);
+    msgs.append(card);
+    added();
+    return card;
+  }
+
+  // Live-Ansicht: Nova schreibt gerade eine Datei/einen Text (die Werkzeug-Argumente entstehen noch) - der Text
+  // laeuft hier mit, statt dass man sekundenlang nichts sieht. Verschwindet, sobald das Werkzeug ausgefuehrt wird.
+  let liveFeld = null;
+  function liveSchreibenZeigen(ev) {
+    if (!liveFeld || !liveFeld.isConnected) {
+      liveFeld = h('div', 'live-schreiben');
+      liveFeld.kopf = h('div', 'ls-kopf');
+      liveFeld.pre = h('pre', 'ls-text');
+      liveFeld.append(liveFeld.kopf, liveFeld.pre);
+      msgs.append(liveFeld);
+    }
+    const name = String(ev.pfad || '').split(/[\\/]/).pop() || String(ev.werkzeug || '');
+    liveFeld.kopf.textContent = '✍ ' + kiName() + ' schreibt ' + name + ' … ' + Number(ev.laenge || 0).toLocaleString('de-DE') + ' Zeichen';
+    const zeilen = String(ev.text || '').split('\n');
+    liveFeld.pre.textContent = zeilen.slice(-40).join('\n');
+    liveFeld.pre.scrollTop = liveFeld.pre.scrollHeight;
+    added();
+  }
+  function liveSchreibenWeg() {
+    if (liveFeld) { try { liveFeld.remove(); } catch (_) {} }
+    liveFeld = null;
+  }
+
+  // Schnellschreiben: Mail-Entwurf als Karte (bearbeitbar) - gesendet wird NUR mit diesem Knopf.
+  function mailEntwurfKarte(ev) {
+    const card = h('div', 'card ok mail-entwurf');
+    card.setAttribute('role', 'group');
+    card.append(icon('mail', 'card-ic'));
+    const body = h('div', 'card-body');
+    body.append(h('div', 'card-title', 'Mail-Entwurf – bereit zum Abschicken' + (ev.sekunden ? ' (' + String(ev.sekunden).replace('.', ',') + ' s)' : '')));
+    const feld = (label, wert, platz) => {
+      const z = h('label', 'me-zeile'); z.append(h('span', 'me-l', label));
+      const i = h('input', 'input'); i.type = 'text'; i.value = wert || ''; if (platz) i.placeholder = platz;
+      z.append(i); body.append(z); return i;
+    };
+    const konten = Array.isArray(ev.konten) ? ev.konten : [];
+    let kontoSel = null;
+    if (konten.length > 1) {
+      const z = h('label', 'me-zeile'); z.append(h('span', 'me-l', 'Von'));
+      kontoSel = h('select', 'input');
+      for (const k of konten) { const o = h('option', null, k.email || k.id); o.value = k.id; kontoSel.append(o); }
+      z.append(kontoSel); body.append(z);
+    }
+    const an = feld('An', ev.an, ev.an_name ? 'E-Mail-Adresse von ' + ev.an_name : 'E-Mail-Adresse');
+    const betreff = feld('Betreff', ev.betreff, 'Betreff');
+    const text = h('textarea', 'input me-text'); text.value = ev.text || ''; text.rows = Math.min(16, Math.max(5, String(ev.text || '').split('\n').length + 1));
+    body.append(text);
+    const reihe = h('div', 'me-knoepfe'); body.append(reihe);
+    const status = h('div', 'me-status'); body.append(status);
+    if (konten.length) {
+      const senden = h('button', 'btn small primary', 'Senden'); senden.type = 'button';
+      senden.addEventListener('click', async () => {
+        if (!an.value.trim()) { an.focus(); status.textContent = 'Bitte eine Empfänger-Adresse eintragen.'; return; }
+        if (!senden.dataset.sicher) {   // zweistufig: erst nachfragen, dann senden
+          senden.dataset.sicher = '1'; senden.textContent = 'Wirklich an ' + an.value.trim() + ' senden?';
+          setTimeout(() => { if (senden.isConnected && senden.dataset.sicher && !senden.disabled) { delete senden.dataset.sicher; senden.textContent = 'Senden'; } }, 5000);
+          return;
+        }
+        senden.disabled = true; status.textContent = 'Sende …';
+        let r = null;
+        try {
+          r = await post('/api/mail', { aktion: 'senden', id: kontoSel ? kontoSel.value : konten[0].id,
+            an: an.value.trim(), betreff: betreff.value, text: text.value });
+        } catch (e) { r = null; }
+        if (r && r.ok) { status.textContent = 'Gesendet.'; senden.textContent = 'Gesendet'; card.classList.add('gesendet'); }
+        else { senden.disabled = false; delete senden.dataset.sicher; senden.textContent = 'Senden'; status.textContent = (r && r.error) || 'Senden ging nicht.'; }
+      });
+      reihe.append(senden);
+    } else {
+      status.textContent = 'Noch kein Mail-Konto in Nova eingerichtet – du kannst den Text kopieren oder im Mailprogramm öffnen.';
+      const mailto = h('button', 'btn small primary', 'Im Mailprogramm öffnen'); mailto.type = 'button';
+      mailto.addEventListener('click', () => {
+        const url = 'mailto:' + encodeURIComponent(an.value.trim()) + '?subject=' + encodeURIComponent(betreff.value)
+          + '&body=' + encodeURIComponent(text.value.slice(0, 1800));
+        window.open(url, '_blank');
+      });
+      reihe.append(mailto);
+    }
+    const kopieren = h('button', 'btn small secondary', 'Kopieren'); kopieren.type = 'button';
+    kopieren.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText((betreff.value ? 'Betreff: ' + betreff.value + '\n\n' : '') + text.value); toast('Kopiert.', 'ok'); }
+      catch (e) { toast('Kopieren ging nicht.', 'warn'); }
+    });
+    reihe.append(kopieren);
     card.append(body);
     msgs.append(card);
     added();
@@ -16863,7 +16981,12 @@
         sphere.pulse();
         moodSync();
         break;
+      case 'live_schreiben':
+        liveSchreibenZeigen(ev);
+        rs.phase = 'writing';
+        break;
       case 'tool':
+        liveSchreibenWeg();
         ensureReply().tool(String(ev.name || ''), ev.agent ? String(ev.agent) : null, ev.detail ? String(ev.detail) : '');
         if (rs.phase !== 'working') sphere.kick(0.4);
         rs.phase = 'working';
@@ -16893,6 +17016,7 @@
         break;
       }
       case 'done':
+        liveSchreibenWeg();
         endReply('done');
         Werkzeug.neueAntwort();
         setBusy(false);
@@ -16901,6 +17025,7 @@
         if (!ersteAntwortDa) { ersteAntwortDa = true; setTimeout(() => ersteFragen(state), 1500); }
         break;
       case 'stopped':
+        liveSchreibenWeg();
         endReply('stopped');
         setBusy(false);
         sphere.flinch(false);
@@ -16912,6 +17037,9 @@
         setBusy(false);
         sphere.flicker();
         maybeResync();
+        break;
+      case 'mail_entwurf':
+        mailEntwurfKarte(ev);
         break;
       case 'notice':
         if (/Live-Mitschrift/i.test(String(ev.text || '')) && jv.live === false) jvSetupInfo(String(ev.text), ev.level);

@@ -45,6 +45,8 @@ SCHEMA = [
     ("conversation", "folgefehler", "Folgefehler-Kontrolle (nach einer Reparatur auch nach Folgefehlern schauen)", "choice", ["auto", "immer", "fragen", "aus"]),
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
+    ("conversation", "diskret", "Diskret arbeiten (Aufgaben m\u00f6glichst ohne deine Maus/Tastatur; zusehen auf "
+     "Wunsch im Live-Fenster)", "bool", None),
     ("conversation", "hintergrund_modus", "Hintergrund-Modus (echte Maus/Tastatur nicht übernehmen – Apps werden still im Hintergrund bedient)", "bool", None),
     ("conversation", "stufe", "Erfahrungsstufe (wie Nova erklärt und wie viel die App zeigt – nie Rechte)", "choice", ["auto", "anfaenger", "fortgeschritten", "experte"]),
     ("conversation", "erklaer_modus", "Erklär-Modus (erklärt jeden Schritt in einfachen Worten)", "bool", None),
@@ -59,6 +61,12 @@ SCHEMA = [
         {"wert": "sanft", "label": "Sanft (knappe Antworten, lange Ausgaben gek\u00fcrzt)"},
         {"wert": "ausgewogen", "label": "Ausgewogen (empfohlen: alte Zwischenschritte verdichten, wenn es spart)"},
         {"wert": "stark", "label": "Stark (fr\u00fcher verdichten, die letzten 4 Schritte bleiben ganz)"}]),
+    ("gehirnwahl", "aktiv", "Gehirn-Autopilot: passende Denk-Tiefe und passendes Gehirn je Aufgabe, "
+     "Ausweich-Gehirn bei Fehlern", "bool", None),
+    ("gehirnwahl", "gruendlich", "Gr\u00fcndlich: ein anderes Gehirn pr\u00fcft Novas Arbeit", "choice", [
+        {"wert": "aus", "label": "Aus (schnellste Antworten)"},
+        {"wert": "code", "label": "Bei Programmier-Aufgaben"},
+        {"wert": "immer", "label": "Bei jeder Aufgabe mit Arbeit (kostet einen Zusatz-Aufruf)"}]),
     ("conversation", "kosten_warnung_eur", "Kosten-Warnung ab … Euro pro Tag (0 = aus) – nur Warnung, kein Stopp", "float", None),
     ("strata", "profil", "Strata-Leistungs-Profil (schont den PC ↔ volle Leistung)", "choice", ["aus", "minimal", "auto", "maximal"]),
     ("tagesbrief", "ort", "Tagesbrief: Ort fürs Wetter (Stadt, leer = kein Wetter)", "text", None),

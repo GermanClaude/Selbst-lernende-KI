@@ -354,12 +354,16 @@ class DeepSeekProvider(LLMProvider):
         thinking = level != "aus"
         kwargs = self._turn_kwargs(level, tool_choice)
         self._error_status = None
+        t_start = time.monotonic()
+        t_erstes: list[float] = []
         try:
             stream = self.client.chat.completions.create(**kwargs)
         except Exception as exc:  # noqa: BLE001
             self._check_cancel()
             self._error_status = getattr(exc, "status_code", None)
             self._mark_quota(exc)   # Guthaben/Kontingent leer? -> Fallback-Kette darf wechseln
+            if not (thinking and _is_thinking_error(exc)):
+                self._runde_fehlgeschlagen(self._error_status, exc)
             if thinking and _is_thinking_error(exc):
                 logger.warning("%s lehnt Nachdenken in diesem Gespraech ab - weiter ohne: %s", self.label, exc)
                 self._thinking_off = True
@@ -390,6 +394,7 @@ class DeepSeekProvider(LLMProvider):
 
         # tool_calls nach Index sammeln (Fragmente kommen verteilt an).
         tool_acc: dict[int, dict[str, str]] = {}
+        live_zeit = [0.0]
 
         self._active_stream = stream
         try:
@@ -402,6 +407,9 @@ class DeepSeekProvider(LLMProvider):
                 if getattr(chunk.choices[0], "finish_reason", None):
                     self._finish_reason = chunk.choices[0].finish_reason
                 delta = chunk.choices[0].delta
+                if not t_erstes and (getattr(delta, "content", None) or getattr(delta, "tool_calls", None)
+                                     or getattr(delta, "reasoning_content", None)):
+                    t_erstes.append(time.monotonic())
                 if getattr(delta, "reasoning_content", None):
                     reasoning_parts.append(delta.reasoning_content)
                     if self.denk_fn:
@@ -427,8 +435,12 @@ class DeepSeekProvider(LLMProvider):
                             slot["name"] = fn.name
                         if getattr(fn, "arguments", None):
                             slot["arguments"] += fn.arguments
+                            if time.monotonic() - live_zeit[0] > 0.12:   # Live-Ansicht: gebuendelt
+                                live_zeit[0] = time.monotonic()
+                                self._live_argumente(slot["name"], slot["arguments"])
         except Exception as exc:  # noqa: BLE001
             self._check_cancel()
+            self._runde_fehlgeschlagen(getattr(exc, "status_code", None) or 0, exc)
             logger.error("%s-Streamfehler: %s", self.label, exc)
             if on_text:
                 on_text(self._error_text(exc, stream=True))
@@ -439,6 +451,7 @@ class DeepSeekProvider(LLMProvider):
             gedanken_raus()
 
         tool_calls = [tool_acc[i] for i in sorted(tool_acc) if tool_acc[i]["name"]]
+        self._runde_gemessen(t_start, t_erstes[0] if t_erstes else None, time.monotonic(), str(kwargs.get("model", "")))
         return ("".join(text_parts), tool_calls, "".join(reasoning_parts) if thinking else None)
 
     def _track_usage(self, usage: Any, model: str | None = None) -> None:
@@ -549,6 +562,42 @@ class DeepSeekProvider(LLMProvider):
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s-Kurzfrage fehlgeschlagen: %s", self.label, exc)
             return ""
+
+    def schnell_schreiben(self, system: str, prompt: str, on_text: StreamFn | None = None,
+                          max_tokens: int = 1500) -> str:
+        """Ein gestreamter Aufruf ohne Werkzeuge/Nachdenken/Verlauf (Mail, Text) - das erste Wort nach ~1 s."""
+        if self.client is None:
+            return ""
+        kwargs = self._simple_kwargs([{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                                     max_tokens)
+        kwargs["stream"] = True
+        kwargs["stream_options"] = {"include_usage": True}
+        teile: list[str] = []
+        t_start = time.monotonic()
+        t_erstes: list[float] = []
+        try:
+            for chunk in self.client.chat.completions.create(**kwargs):
+                self._check_cancel()
+                if getattr(chunk, "usage", None):
+                    self._track_usage(chunk.usage)
+                if not getattr(chunk, "choices", None):
+                    continue
+                stueck = getattr(chunk.choices[0].delta, "content", None)
+                if stueck:
+                    if not t_erstes:
+                        t_erstes.append(time.monotonic())
+                    teile.append(stueck)
+                    if on_text:
+                        on_text(stueck)
+        except KeyboardInterrupt:
+            raise
+        except Exception as exc:  # noqa: BLE001 - Streaming geht nicht (z.B. Ollama nativ): einfacher Weg
+            self._runde_fehlgeschlagen(getattr(exc, "status_code", None) or 0, exc)
+            if teile:
+                return "".join(teile)
+            return super().schnell_schreiben(system, prompt, on_text, max_tokens)
+        self._runde_gemessen(t_start, t_erstes[0] if t_erstes else None, time.monotonic(), str(kwargs.get("model", "")))
+        return "".join(teile)
 
     def _simple_kwargs(self, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, Any]:
         """Anfrage ohne Werkzeuge und ohne Nachdenken (Kurzfrage, Zusammenfassung)."""

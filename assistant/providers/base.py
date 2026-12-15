@@ -96,6 +96,49 @@ MAX_PARALLEL = 6
 NIE_BEENDET = "Abgebrochen - nicht zu Ende ausgefuehrt (Nova wurde dabei beendet)."
 
 
+# Werkzeuge, deren geschriebener Inhalt schon WAEHREND der Erzeugung live angezeigt wird.
+LIVE_WERKZEUGE = frozenset({"datei_schreiben", "datei_bearbeiten", "datei_ersetzen", "code_schreiben", "mail",
+                            "notiz", "dokument_schreiben", "write_file", "edit_file"})
+
+
+def teil_json_feld(roh: str, felder: tuple[str, ...]) -> str | None:
+    """Den (evtl. noch unvollstaendigen) Text-Wert eines Feldes aus halb gestreamtem JSON lesen:
+    '{"pfad": "a.py", "inhalt": "def f():\\n    ret' -> 'def f():\n    ret'. None = Feld (noch) nicht da."""
+    import re as _re
+
+    for feld in felder:
+        m = _re.search(r'"' + _re.escape(feld) + r'"\s*:\s*"', roh or "")
+        if not m:
+            continue
+        aus: list[str] = []
+        i = m.end()
+        n = len(roh)
+        while i < n:
+            c = roh[i]
+            if c == '"':
+                return "".join(aus)
+            if c == "\\":
+                if i + 1 >= n:
+                    break                                   # Escape noch nicht komplett
+                e = roh[i + 1]
+                if e == "u":
+                    if i + 6 > n:
+                        break
+                    try:
+                        aus.append(chr(int(roh[i + 2:i + 6], 16)))
+                    except ValueError:
+                        pass
+                    i += 6
+                    continue
+                aus.append({"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}.get(e, e))
+                i += 2
+                continue
+            aus.append(c)
+            i += 1
+        return "".join(aus)
+    return None
+
+
 def werkzeug_ankuendigen(on_text: Callable[[str], None] | None, name: str, args: Any) -> None:
     """Die Zeile '... nutze Werkzeug: name - detail', an der die Oberflaeche den Werkzeug-Chip erkennt."""
     if on_text:
@@ -321,9 +364,57 @@ class LLMProvider(ABC):
         self._children: list["LLMProvider"] = []  # laufende Agenten (mit anhalten)
         # Sprachmodus: schneller antworten (Claude denkt weniger tief). None = Einstellung.
         self.effort_override: str | None = None
+        # Tempo-Messung je Modell-Runde (Gehirn-Autopilot, assistant/gehirnwahl.py): fn(name, erstes_wort_s, dauer_s)
+        # bzw. fehler_fn(name, http_status, text). None = nur ins Protokoll.
+        self.messung_fn: Callable[[str, float | None, float], None] | None = None
+        self.fehler_fn: Callable[[str, int | None, str], None] | None = None
         # Letzte Nachricht mit Bildern: (id der Verlaufs-Nachricht, Text des Menschen) - damit
         # drop_turn sie wiedererkennt, obwohl dort Bild-Bloecke/Beschreibungen mit drinstehen.
         self._bild_turn: tuple[int, str] | None = None
+
+    def _runde_gemessen(self, start: float, erstes: float | None, ende: float, modell: str = "") -> None:
+        """Eine Modell-Runde ist durch: Zeit bis zum ersten Wort/Werkzeug und Gesamtdauer (Protokoll + Autopilot)."""
+        erstes_s = None if erstes is None else max(0.0, erstes - start)
+        dauer = max(0.0, ende - start)
+        logger.info("Runde %s/%s: erstes Wort %s, gesamt %.1f s", getattr(self, "name", "?"), modell or "?",
+                    "-" if erstes_s is None else f"{erstes_s:.1f} s", dauer)
+        if self.messung_fn:
+            try:
+                self.messung_fn(getattr(self, "name", ""), erstes_s, dauer)
+            except Exception:  # noqa: BLE001 - Messen darf nie eine Antwort stoeren
+                logger.debug("Tempo-Messung ging nicht", exc_info=True)
+
+    def _live_argumente(self, werkzeug: str, roh: str) -> None:
+        """Live-Ansicht: waehrend das Modell die Argumente eines Schreib-Werkzeugs erzeugt (z.B. den Inhalt von
+        datei_schreiben), den bisher geschriebenen Text an die Oberflaeche geben - man sieht Code/Text entstehen,
+        statt sekundenlang nichts. Nur Anzeige; ausgefuehrt wird das Werkzeug erst, wenn alles da ist."""
+        ctx = getattr(self, "tool_ctx", None)
+        fn = getattr(ctx, "extra", {}).get("live_schreiben") if ctx is not None else None
+        if not fn or werkzeug not in LIVE_WERKZEUGE:
+            return
+        inhalt = teil_json_feld(roh, ("inhalt", "content", "text", "code", "neu", "new_string"))
+        if inhalt is None:
+            return
+        try:
+            fn(werkzeug, teil_json_feld(roh, ("pfad", "path", "datei", "file_path")) or "", inhalt)
+        except Exception:  # noqa: BLE001 - Anzeige darf nie die Antwort stoeren
+            logger.debug("Live-Anzeige ging nicht", exc_info=True)
+
+    def schnell_schreiben(self, system: str, prompt: str, on_text: StreamFn | None = None,
+                          max_tokens: int = 1500) -> str:
+        """Schnellschreiben (assistant/schnellschreiben.py): EIN Aufruf ohne Werkzeuge, ohne Nachdenken, ohne
+        Verlauf. Anbieter mit Streaming ueberschreiben das (live sichtbar); hier der einfache Weg."""
+        text = self.ask_once(f"{system}\n\n{prompt}", max_tokens=max_tokens)
+        if on_text and text:
+            on_text(text)
+        return text
+
+    def _runde_fehlgeschlagen(self, status: int | None, exc: Exception) -> None:
+        if self.fehler_fn:
+            try:
+                self.fehler_fn(getattr(self, "name", ""), status, str(exc))
+            except Exception:  # noqa: BLE001
+                logger.debug("Fehler-Meldung an den Autopiloten ging nicht", exc_info=True)
 
     def _mark_quota(self, exc: Exception) -> None:
         """Merkt, ob der Fehler 'Guthaben/Kontingent leer' war (nicht nur kurz ausgelastet) - fuer die

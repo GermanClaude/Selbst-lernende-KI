@@ -260,6 +260,16 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "nicht heimlich Maus/Tastatur.\n\n"
     ) if getattr(config.conversation, "hintergrund_modus", False) else ""
 
+    diskret_block = (
+        "=== DISKRET ARBEITEN (Standard) ===\n"
+        "Stoere deinen Menschen moeglichst nicht bei dem, was er gerade tut. Erledige Aufgaben bevorzugt OHNE die "
+        "echte Maus/Tastatur: ueber Dateien, Shell, Dienste/APIs und app_bedienen (bedient Programme im "
+        "Hintergrund). maus_klick/tastatur_tippen/tastenkombination nur, wenn es anders nicht geht - dann sag kurz "
+        "vorher Bescheid. Will dein Mensch zusehen (z.B. 'zeig mir live, was du machst'), oeffne das Live-Fenster "
+        "(Werkzeug live_fenster, modus 'kino'): dort sieht er jede Datei und jeden Text live entstehen.\n\n"
+    ) if (getattr(config.conversation, "diskret", True)
+          and not getattr(config.conversation, "hintergrund_modus", False)) else ""
+
     erklaer_block = (
         "=== ERKLAER-MODUS IST AN ===\n"
         "Erklaere waehrend der Arbeit jeden wichtigen Schritt kurz in einfachen, alltagstauglichen Worten: "
@@ -321,6 +331,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + workspace_block
         + handy_block
         + hintergrund_block
+        + diskret_block
         + erklaer_block
         + _erfahrung.prompt_block(getattr(config.conversation, "stufe", "auto"))
         + still_block

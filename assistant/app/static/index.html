@@ -122,6 +122,25 @@
         <span class="sb-value" id="sb-provider">–</span>
         <span class="sb-sub sb-model" id="sb-model">–</span>
       </button>
+      <!-- Gehirn-Autopilot (assistant/gehirnwahl.py): Denk-Tiefe und Gehirn je Aufgabe, Ausweich-Gehirn, Gegenprüfung -->
+      <div class="sb-card sb-auto">
+        <label class="sb-spar" title="Gehirn-Autopilot: Nova wählt für jede Nachricht die passende Denk-Tiefe (kurze Fragen sofort, Code gründlich) und springt bei einem kaputten Gehirn (Schlüssel ungültig, kein Guthaben) automatisch auf ein anderes um.">
+          <span class="sb-spar-l">Autopilot</span>
+          <select id="sb-auto" aria-label="Gehirn-Autopilot">
+            <option value="an" selected>An</option>
+            <option value="aus">Aus</option>
+          </select>
+        </label>
+        <label class="sb-spar" title="Gegenprüfung: Ein anderes Gehirn prüft Novas Arbeit und Nova bessert echte Fehler nach. Kostet einen Zusatz-Aufruf.">
+          <span class="sb-spar-l">Gegenprüfung</span>
+          <select id="sb-gruendlich" aria-label="Gegenprüfung durch ein anderes Gehirn">
+            <option value="aus" selected>Aus</option>
+            <option value="code">Bei Code</option>
+            <option value="immer">Immer</option>
+          </select>
+        </label>
+        <div class="sb-sub sb-gespart" id="sb-auto-stand" hidden></div>
+      </div>
       <div class="sb-card">
         <div class="sb-label"><span data-icon="coins"></span>Kosten</div>
         <div class="sb-value big num" id="sb-eur">≈ 0,00 €</div>
