@@ -36,6 +36,8 @@ def test_empfaenger_name_und_laenge():
     "Was steht in der Mail von der Bank?",
     "Schreib mir einen kurzen Text ueber Katzen",  # kurzer Text: normaler Weg
     "Wie spaet ist es?",
+    "Schick die Mail an Tom ab",                     # den vorhandenen Entwurf senden, keine neue Mail
+    "Sende den Entwurf",
 ])
 def test_kein_schnellweg(text):
     assert S.erkennen(text) is None

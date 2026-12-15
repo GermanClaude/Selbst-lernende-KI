@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.79, noch ohne eigene Version (15.12.2026) – Tempo: Gehirn-Autopilot, Ausweich-Gehirn, Gegenprüfung, Schnellschreiben, Live-Ansicht, diskret (Claude):**
+- **2.80 (1.180.0, 15.12.2026) – Sammel-Release (Hauptsitzung):** enthält `07da8a2` (Virenscanner + Ladebildschirm), `1b431ae` (Tempo-Paket) und den Nachtrag dazu, außerdem von der Stimm-Sitzung `21cc42c` (Transkription „auto“) und `b8c386d` (kein Weitermachen für Gesprochenes). CHANGELOG-Zeilen der Stimm-Sitzung wörtlich aus KOORDINATION-NOVA.md.
+- **Mit 2.80 ausgeliefert (15.12.2026) – Tempo: Gehirn-Autopilot, Ausweich-Gehirn, Gegenprüfung, Schnellschreiben, Live-Ansicht, diskret (Claude):**
   - **Owner:** Nova soll auf PC und Handy um ein Vielfaches schneller werden. Beispiel: „Schreib eine Mail an X mit Y“ soll in höchstens 10 s fertig und abschickbereit sein. Dazu:
     - automatische Gehirnwahl (an/aus),
     - Gegenprüfung durch andere Gehirne,
@@ -77,7 +78,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - Kontext verkleinern: Werkzeug-Suche statt aller ~100 Werkzeuge, System-Prompt-Deltas.
     - Warmer Claude-Code-Prozess wie bei Packstart.
     - Handy: Render „free“ schläft bei Leerlauf (Kaltstart).
-- **Nach 2.79, noch ohne eigene Version (15.12.2026) – Virenscanner mit Belegen statt Textbausteinen + Ladebildschirm nach Jahreszeit/Feiertag (Claude):**
+- **Mit 2.80 ausgeliefert (15.12.2026) – Virenscanner mit Belegen statt Textbausteinen + Ladebildschirm nach Jahreszeit/Feiertag (Claude):**
   - **Owner:** Der Scanner schreibe immer denselben Baustein („klassische Tarnung“), melde Novas eigene Dateien (z. B. „KI.exe.txt“), zeige dieselbe Datei 10-mal und sei zu empfindlich. Er solle echte, eigene Begründungen mit Belegen liefern und Programme auf Wunsch zerlegen können.
   - **Befund** (Probescan nur lesend über die echten Ordner: 531 Funde):
     - 406 davon kamen nur von Namens-Teilstücken: „libraryloader.dll“, „Nova-Codegenerator.exe“, „ValueGenerator“, WeMod, PowerToys.

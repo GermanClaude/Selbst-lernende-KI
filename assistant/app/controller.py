@@ -2640,6 +2640,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             self.brain.provider.quota_erschoepft = False   # frisch messen (fuer die Fallback-Kette)
         except Exception:  # noqa: BLE001
             pass
+        try:   # Zusammenfassen im Hintergrund (Gehirn-Autopilot) erst fertig - sonst stimmt der Schnappschuss nicht
+            self.brain._kompaktierung_abwarten()
+        except Exception:  # noqa: BLE001
+            pass
         snapshot = self.brain.provider.history_snapshot()
         filter_ = StillFilter(self._emit) if sehen else None
         mit_bildern = {"bilder": list(bilder)} if bilder else {}

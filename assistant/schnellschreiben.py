@@ -38,7 +38,8 @@ _MAIL = re.compile(r"\b(schreib|verfass|formulier|entwirf|entwerf|schick|send|ma
 _MAIL_UMGEKEHRT = re.compile(r"\b(e-?mail|mail)\b[^.?!\n]{0,60}?\b(schreib|verfass|formulier|aufsetz|entwerf)", re.I)
 # Diese Auftraege brauchen erst das Postfach (lesen) -> normaler Weg mit Werkzeugen.
 _POSTFACH = re.compile(r"\b(antwort\w*\s+auf|beantworte|letzte[nm]?\s+mail|die\s+mail\s+von|weiterleit|"
-                       r"lies|zeig|posteingang|ungelesen|anhang)\b", re.I)
+                       r"lies|zeig|posteingang|ungelesen|anhang|entwurf)\b"
+                       r"|\b(schick|send)\w*\b.*\bab\s*[.!?]*$", re.I)   # "schick die Mail ab" = den Entwurf senden
 _TEXT = re.compile(r"\b(schreib|verfass|formulier)\w*\b[^.?!\n]{0,80}?\b(text|aufsatz|artikel|bericht|essay|"
                    r"geschichte|hausarbeit|referat|kapitel|rede|blog\w*|beitrag|dokumentation|konzept)\b", re.I)
 _ADRESSE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")

@@ -4,6 +4,23 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.180.0 – 2026-12-15
+
+- **Deutlich schneller – der Gehirn-Autopilot:** Nova erkennt jetzt bei jeder Nachricht, was du willst (plaudern, schreiben, programmieren, PC bedienen, recherchieren, nachdenken), und denkt nur so lange nach, wie es nötig ist. Kurze Fragen und Alltagsaufträge beantwortet sie sofort statt nach einer langen Denkpause, beim Programmieren denkt sie weiter gründlich. Ein- und ausschalten kannst du das links in der Seitenleiste unter „Autopilot“.
+- **Springt ein, wenn ein Gehirn ausfällt:** Ist bei einem Gehirn der Schlüssel ungültig, das Guthaben leer oder der Anbieter überlastet, wechselt Nova von selbst auf ein anderes eingerichtetes Gehirn und beantwortet deine Nachricht dort. Früher kam nur eine Fehlermeldung.
+- **Mails in Sekunden, fertig zum Abschicken:** Sag zum Beispiel „Schreib eine Mail an tom@beispiel.de, dass ich morgen später komme“. Du siehst die Mail live entstehen, danach liegt sie als Entwurf im Chat. Empfänger, Betreff und Text kannst du noch ändern. Abgeschickt wird erst, wenn du auf „Senden“ drückst.
+- **Lange Texte viel schneller:** Bei langen Texten (z. B. „16 Seiten“) plant Nova erst die Gliederung und schreibt dann alle Abschnitte gleichzeitig statt nacheinander.
+- **Zusehen, während Nova schreibt:** Schreibt Nova Code oder eine Datei, läuft der Text jetzt schon beim Entstehen im Chat mit, statt dass man sekundenlang nichts sieht. Ist das Live-Fenster offen, tippt er dort wie von Geisterhand mit. Sag einfach „zeig mir live, was du machst“.
+- **Arbeitet diskret:** Nova erledigt Aufgaben jetzt möglichst, ohne deine Maus und Tastatur zu übernehmen. So kannst du nebenbei weiterspielen oder schreiben.
+- **Auf Wunsch eine Gegenprüfung:** Unter „Gegenprüfung“ (Seitenleiste) kannst du einstellen, dass ein anderes Gehirn Novas Arbeit prüft, z. B. bei Programmier-Aufgaben. Findet es echte Fehler, bessert Nova nach. Das kostet einen Zusatz-Aufruf und ist deshalb erst einmal aus.
+- **Ein „Danke“ kostet nichts mehr:** Auf ein reines Danke antwortet Nova sofort selbst, ohne ihr Gehirn zu fragen.
+- **Virenscanner mit echten Begründungen:** Statt Textbausteinen steht bei jedem Fund, was konkret auffällt, zum Beispiel die genaue Zeile in einem Skript oder womit eine echte PDF-Datei beginnen müsste. Bei Programmen sieht Nova nach, was wirklich drinsteckt: wer es gebaut hat, was es kann (zum Beispiel aus dem Internet laden oder Tasten mitlesen), welche Internet-Adressen es enthält und was es sein könnte. Mit „Zerlegen“ siehst du das ausführlich.
+- **Virenscanner: viel weniger Fehlalarme:** Namen wie „Codegenerator“ oder „libraryloader“ gelten nicht mehr als verdächtig. Digital signierte Programme, der echte Windows Defender und Novas eigene Dateien werden nicht mehr gemeldet. Dieselbe Datei an mehreren Orten erscheint nur noch einmal, mit der Liste aller Fundorte. Quarantäne und Löschen gelten dann für alle Kopien.
+- **Ladebildschirm passend zum Tag:** Vor Weihnachten schneit es, an Silvester gibt es Feuerwerk, an Ostern Eier und Blumen. Dazu kommen Feiertage deines Landes, zum Beispiel der Tag der Deutschen Einheit oder der Independence Day. Sonst zeigt er die Jahreszeit, mit wechselnden Grüßen. Einstellbar unter Design → Ladebildschirm.
+- **Nova versteht dich besser:** Mit Grafikkarte nimmt Nova jetzt die genaueste Spracherkennung, die schon auf deinem PC liegt. Bisher lief bei vielen das mittlere Modell aus der Grundeinstellung. Gemessen macht die beste Stufe etwa halb so viele Fehler und ist genauso schnell. Einstellen kannst du das weiter unter „Genauigkeit der Transkription“, neu gibt es dort „Automatisch“.
+- **Schneller beim ersten Sprechen:** Die Spracherkennung lädt jetzt schon, während du die Sprechtaste hältst. Bisher wartete der erste Satz nach dem Start ein bis drei Sekunden länger.
+- **Keine seltsame „Weitermachen“-Karte mehr nach Gesprächen:** Wurde Nova neu gestartet, während du im Sprachmodus mit ihr geredet hast, bot sie danach an, „weiterzumachen“, und arbeitete dann an etwas ganz anderem. Gesprochenes ist ein Gespräch, keine Aufgabe. Diese Karte kommt jetzt nur noch für getippte Aufträge.
+
 ## 1.179.0 – 2026-12-13
 
 - **Nova hört nicht mehr grundlos mitten in der Arbeit auf:** Bei Aufgaben am Bildschirm hielt Nova jedes neue Foto für eine Wiederholung und brach nach ein paar Schritten mit „ich drehe mich im Kreis“ ab, auch im AFK-Modus. Jetzt erkennt sie, wenn sich etwas tut, und arbeitet weiter. Dreht sich ein Schritt wirklich im Kreis, lässt sie nur diesen einen weg und macht anders weiter.
