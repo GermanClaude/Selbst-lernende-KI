@@ -50,6 +50,12 @@ android {
                     keyAlias "nova"
                     keyPassword ciPass
                 }
+                // Maximale Kompatibilitaet: mit v1 (JAR, fuer Android < 7) UND v2 signieren.
+                // AGP schaltet v1 bei minSdk 24 sonst ab -> manche (OEM-)Paketinstaller lehnen eine
+                // reine v2-Signatur kommentarlos ab (Installer geht auf, dann passiert nichts).
+                // v1+v2 installiert auf allen Android-Versionen.
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }

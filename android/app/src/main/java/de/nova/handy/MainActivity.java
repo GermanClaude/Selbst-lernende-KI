@@ -325,6 +325,33 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Testanruf: laesst Nova in ~3 s auf diesem Handy klingeln (siehe docs/APP-ANRUF.md). */
+        @JavascriptInterface
+        public void testanruf() {
+            String[] ziel = NovaSteuerung.basisUndSchluessel(prefs.getString("url", ""));
+            if (ziel == null) return;
+            new Thread(() -> {
+                try {
+                    AnrufNetz.aktion(ziel[0], ziel[1], new org.json.JSONObject().put("aktion", "testen"));
+                } catch (Exception ignored) { }
+            }, "nova-testanruf").start();
+        }
+
+        /** Klingel-Waechter (NovaWache): empfaengt Anrufe auch ohne Handy-Steuerung. "an" oder "aus". */
+        @JavascriptInterface
+        public String anrufWacheStatus() {
+            return prefs.getBoolean("anruf_wache", false) ? "an" : "aus";
+        }
+
+        @JavascriptInterface
+        public void anrufWache(boolean an) {
+            prefs.edit().putBoolean("anruf_wache", an).apply();
+            runOnUiThread(() -> {
+                if (an) NovaWache.starten(MainActivity.this);
+                else NovaWache.stoppen(MainActivity.this);
+            });
+        }
+
         @JavascriptInterface
         public void bedienungshilfeOeffnen() {
             runOnUiThread(() -> {

@@ -144,6 +144,8 @@ public class NovaSteuerung extends AccessibilityService {
             try {
                 JSONObject j = new JSONObject(holen(ziel[0], ziel[1]));
                 pause = 2000;
+                JSONObject anruf = j.optJSONObject("anruf");     // App-Anruf: Nova ruft das Handy an (docs/APP-ANRUF.md)
+                if (anruf != null) AnrufMelder.eingehend(this, anruf.toString());
                 JSONObject auftrag = j.optJSONObject("auftrag");
                 if (auftrag != null) {
                     JSONObject erg = bearbeiten(auftrag);

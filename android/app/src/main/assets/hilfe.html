@@ -59,6 +59,18 @@
   </div>
 
   <div class="karte">
+    <b>Anruf von Nova</b> – Nova kann dich direkt in der App anrufen (wie WhatsApp, ohne Mobilfunk,
+    kostenlos). Es klingelt im Vollbild – auch im Sperrbildschirm –, du nimmst an und sprichst mit ihr.
+    <p id="anruf">…</p>
+    <button onclick="NovaApp.testanruf()">Testanruf aufs Handy</button>
+    <button id="w_an" class="zweit" onclick="wache(true)">Auch ohne Handy-Steuerung empfangen</button>
+    <button id="w_aus" class="zweit" onclick="wache(false)">Klingel-Wächter ausschalten</button>
+    <p class="klein">Zum Annehmen muss die App mit Nova verbunden sein. Ist die Handy-Steuerung an, kommen
+       Anrufe automatisch. Sonst den Klingel-Wächter einschalten. Nach dem ersten Mal fragt Android evtl.
+       nach „Vollbild-Benachrichtigung zulassen“ – erlauben, dann klingelt es auch bei gesperrtem Handy.</p>
+  </div>
+
+  <div class="karte">
     <b>Sprachaktivierung</b> – Nova hört im Hintergrund auf dein Wachwort, auch wenn die App zu ist
     <p id="hoeren">…</p>
     <input id="wort" type="text" placeholder="Hey Nova" autocomplete="off" maxlength="60">
@@ -161,10 +173,25 @@
     } catch (e) {}
     setTimeout(hoerenZeigen, 300);
   }
+  function anrufZeigen() {
+    try {
+      var st = NovaApp.anrufWacheStatus();
+      document.getElementById('anruf').textContent = st === 'an'
+        ? 'Klingel-Wächter an – Anrufe kommen auch ohne Handy-Steuerung.'
+        : 'Bereit. Tippe „Testanruf aufs Handy“, um es auszuprobieren.';
+      document.getElementById('w_an').style.display = st === 'an' ? 'none' : '';
+      document.getElementById('w_aus').style.display = st === 'an' ? '' : 'none';
+    } catch (e) {}
+  }
+  function wache(an) {
+    try { NovaApp.anrufWache(an); } catch (e) {}
+    setTimeout(anrufZeigen, 300);
+  }
   zeigen();
   hoerenZeigen();
   fensterZeigen();
-  document.addEventListener('visibilitychange', function () { zeigen(); hoerenZeigen(); fensterZeigen(); });
+  anrufZeigen();
+  document.addEventListener('visibilitychange', function () { zeigen(); hoerenZeigen(); fensterZeigen(); anrufZeigen(); });
   try {
     var a = window.NovaApp && NovaApp.adresse();
     if (a) document.getElementById('jetzt').textContent = 'Verbunden mit: ' + a;

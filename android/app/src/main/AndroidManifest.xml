@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- App-Anruf (AnrufActivity/NovaWache, docs/APP-ANRUF.md): Nova ruft das Handy in der App an (wie WhatsApp,
+         ohne Mobilfunk). Vollbild-Klingeln auch im Sperrbildschirm (USE_FULL_SCREEN_INTENT), Vibration, und ein
+         schlanker Klingel-Waechter-Dienst (dataSync), falls die Handy-Steuerung aus ist. Mikrofon-Recht ist
+         schon oben (RECORD_AUDIO) fuer die Spracherkennung im Gespraech. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Mitschau-Fenster (NovaFenster): schwebt ueber anderen Apps und zeigt live, was Nova gerade tut.
          Opt-in: der Mensch schaltet das Recht selbst in den Einstellungen frei (ueber die Hilfeseite). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -49,8 +56,8 @@
 
     <application
         android:label="Nova"
-        android:icon="@drawable/ic_nova"
-        android:roundIcon="@drawable/ic_nova"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/netzwerk"
@@ -91,6 +98,23 @@
             android:name=".NovaHoeren"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- App-Anruf: Vollbild-Anruf-Bildschirm (ueber dem Sperrbildschirm), per Vollbild-Mitteilung gestartet -->
+        <activity
+            android:name=".AnrufActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- Klingel-Waechter: lauscht auf Anrufe, wenn die Handy-Steuerung aus ist (opt-in ueber die Hilfeseite) -->
+        <service
+            android:name=".NovaWache"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name=".NovaStart"
