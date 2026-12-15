@@ -55,11 +55,27 @@ def test_ohne_gpu_cpu_int8(monkeypatch):
     assert W.geraet_waehlen(_einst()) == ("cpu", "int8")
 
 
-def test_mit_gpu_und_bibliotheken_cuda_float16(monkeypatch):
+def test_mit_gpu_und_bibliotheken_cuda_int8_float16(monkeypatch):
     monkeypatch.setattr(W, "gpu_anzahl", lambda: 1)
     monkeypatch.setattr(W, "cuda_bibliotheken_laden", lambda lader=None: (True, ""))
-    assert W.geraet_waehlen(_einst()) == ("cuda", "float16")
+    monkeypatch.setattr(W, "gpu_rechenart", lambda: "int8_float16")
+    assert W.geraet_waehlen(_einst()) == ("cuda", "int8_float16")
     assert W.geraet_waehlen(_einst(whisper_geraet="cpu")) == ("cpu", "int8")   # ausdruecklich CPU
+
+
+def test_gpu_rechenart_halber_grafikspeicher_wenn_moeglich(monkeypatch):
+    """int8_float16 (halber Grafikspeicher, gleich genau) - auf Karten ohne int8 weiter float16."""
+    import sys
+    from types import SimpleNamespace as NS
+
+    monkeypatch.setitem(sys.modules, "ctranslate2", NS(get_supported_compute_types=lambda d: {"float16", "int8_float16"}))
+    assert W.gpu_rechenart() == "int8_float16"
+    W._zuruecksetzen_fuer_tests()
+    monkeypatch.setitem(sys.modules, "ctranslate2", NS(get_supported_compute_types=lambda d: {"float32", "float16"}))
+    assert W.gpu_rechenart() == "float16"
+    W._zuruecksetzen_fuer_tests()
+    monkeypatch.setitem(sys.modules, "ctranslate2", NS())   # Frage geht schief: sicherer Standard
+    assert W.gpu_rechenart() == "float16"
 
 
 def test_gpu_ohne_cuda_bibliotheken_faellt_auf_cpu(monkeypatch):
@@ -180,12 +196,14 @@ def test_altes_faster_whisper_ohne_hotwords(monkeypatch):
             return iter([SimpleNamespace(text="ok")]), None
 
     assert W.transkribieren([0.0], _einst(), root="x", fabrik=lambda n, device, compute_type: Alt(n, device, compute_type)) == "ok"
-    assert gesehen[0]["initial_prompt"] == "Claude, Nova"
+    assert gesehen[0]["initial_prompt"] == "Claude, Nova."
 
 
 def test_hotwords_ohne_doppelte_namen():
-    assert W.hotwords(None, "Nova") == "Nova"
-    assert W.hotwords(None, "") == "Nova"
+    # nur EIN Name: mit Punkt - "Nova" allein brachte large-v3-turbo aus dem Tritt (37,9 % statt 5,2 % Fehler)
+    assert W.hotwords(None, "Nova") == "Nova."
+    assert W.hotwords(None, "") == "Nova."
+    assert W.hotwords(None, "Jarvis!") == "Jarvis!"
 
 
 def test_modell_heruntergeladen_schaut_in_den_hf_cache(monkeypatch, tmp_path):

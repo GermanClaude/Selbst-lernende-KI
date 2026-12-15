@@ -1,6 +1,6 @@
 """Whisper-Motor: EIN geteiltes faster-whisper-Modell fuer Spracheingabe (F2), Live-Modus und Mitschnitt.
 
-- Geraet: "auto" nimmt die Grafikkarte (CUDA, float16), wenn eine da ist UND die CUDA-Bibliothek
+- Geraet: "auto" nimmt die Grafikkarte (CUDA, int8_float16), wenn eine da ist UND die CUDA-Bibliothek
   (cuBLAS) ladbar ist - sonst die CPU (int8). Geht die GPU beim Laden ODER beim Erkennen schief
   (fehlende DLL, zu wenig Grafikspeicher ...), faellt der Motor still auf die CPU zurueck, merkt sich den
   Grund fuer diesen Lauf und versucht es mit demselben Audio gleich nochmal - der Mensch merkt nur, dass
@@ -266,6 +266,7 @@ def cuda_einrichten(fortschritt=None, urlopen=None) -> tuple[bool, str]:
 
 
 _GPU_ANZAHL: list[int] = []
+_GPU_RECHENART: list[str] = []
 
 
 def gpu_anzahl() -> int:
@@ -291,10 +292,28 @@ def geraet_waehlen(settings) -> tuple[str, str]:
     if gpu_anzahl() > 0:
         ok, _grund = cuda_bibliotheken_laden()
         if ok:
-            return "cuda", "float16"
+            return "cuda", gpu_rechenart()
     elif wunsch in ("gpu", "cuda"):
         _zustand["hinweis"] = "Keine NVIDIA-Grafikkarte gefunden - Nova erkennt auf der CPU."
     return "cpu", "int8"
+
+
+def gpu_rechenart() -> str:
+    """Rechenart auf der Grafikkarte: int8_float16 (Gewichte int8, Rechnen float16). Gemessen am 15.12.2026 auf
+    einer RTX 5060 (8 GB) mit dem Testsatz der Phase 1: large-v3-turbo braucht 1,2 statt 2,2 GB Grafikspeicher,
+    bei gleicher Genauigkeit (4,8 statt 5,6 % Fehler) und gleichem Tempo (Echtzeitfaktor 0,031 statt 0,035).
+    Wichtig neben einem Spiel, das die Karte fast fuellt. Karten ohne int8 (sehr alte) rechnen weiter float16."""
+    if _GPU_RECHENART:
+        return _GPU_RECHENART[0]
+    try:
+        import ctranslate2  # type: ignore
+
+        arten = set(ctranslate2.get_supported_compute_types("cuda"))
+    except Exception:  # noqa: BLE001
+        arten = set()
+    art = "int8_float16" if "int8_float16" in arten else "float16"
+    _GPU_RECHENART.append(art)
+    return art
 
 
 def gpu_bereit(settings) -> bool:
@@ -443,13 +462,19 @@ def zustand() -> dict:
 
 # -- Namen und Fachwoerter -----------------------------------------------------
 def hotwords(root=None, ki_name: str = "Nova") -> str:
-    """Namen, die Whisper sicher richtig schreiben soll: KI-Name + Spitzname des Nutzers."""
+    """Namen, die Whisper sicher richtig schreiben soll: KI-Name + Spitzname des Nutzers.
+
+    Steht nur EIN Name da, bekommt er einen Punkt. faster-whisper setzt die hotwords als "vorigen Text" vor
+    jedes Stueck - ein einzelnes Wort ohne Satzzeichen bringt large-v3-turbo aus dem Tritt. Gemessen am
+    15.12.2026 (RTX 5060, Testsatz der Phase 1): "Nova" -> 37,9 % Fehler (Wiederholungen wie "sprach sprach
+    sprach", abgebrochene Saetze, 3x langsamer), "Nova." -> 5,2 %, "Nova, Chef" -> 4,8 %, ohne -> 5,6 %."""
     namen: list[str] = []
     for n in (ki_name or "Nova", _spitzname(root)):
         n = " ".join(str(n or "").split())[:40]
         if n and n.lower() not in (x.lower() for x in namen):
             namen.append(n)
-    return ", ".join(namen)
+    text = ", ".join(namen)
+    return text + "." if len(namen) == 1 and not text.endswith((".", "!", "?")) else text
 
 
 def _spitzname(root) -> str:
@@ -521,4 +546,5 @@ def transkribieren(audio, settings, root=None, ki_name: str = "Nova", fabrik=Non
 def _zuruecksetzen_fuer_tests() -> None:
     freigeben()
     _GPU_ANZAHL.clear()
+    _GPU_RECHENART.clear()
     _zustand.update(gpu_kaputt="", cuda_geladen=None, hinweis="", geraet="", ladezeit=0.0)

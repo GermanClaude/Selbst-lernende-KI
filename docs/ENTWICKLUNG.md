@@ -185,6 +185,18 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - `tests/test_programm_analyse.py` (8).
     - `tests/test_virenscan.py` (+11). Bauteile für winzige echte PE-Dateien liegen in `tests/_pe_bau.py`.
     - Ladebildschirm im Browser-Fenster geprüft: Weihnachten, Ostern, Einheit, Silvester, Herbst; die Datumslogik an 11 Stichtagen.
+- **Nach 2.81, noch ohne eigene Version (15.12.2026) – Whisper: halber Grafikspeicher + Wortsalat bei nur einem Namen behoben (Claude, Stimm-Sitzung):**
+  - **Grafikspeicher (RTX 5060, 8 GB, im Spiel 7,4 GB belegt):** Gemessen wurde je Variante in einem eigenen Prozess, mit dem Testsatz der Phase 1.
+    - large-v3-turbo float16: +2242 MB, 5,6 % / 4,8 % Fehler, Echtzeitfaktor 0,035.
+    - large-v3-turbo int8_float16: **+1193 MB**, 4,8 % / 4,8 %, Echtzeitfaktor 0,031.
+    - small float16 (bis 2.79 beim Owner): +691 MB, 10,4 % / 10,7 %.
+    - Neu `whisper_motor.gpu_rechenart()`: int8_float16, wenn `ctranslate2.get_supported_compute_types("cuda")` es anbietet, sonst float16. turbo braucht damit nur noch ~500 MB mehr als früher small.
+  - **hotwords mit nur einem Namen:** Ohne Spitznamen schickte Nova „Nova“ als hotwords. faster-whisper setzt das als „vorigen Text“ vor jedes Stück. large-v3-turbo geriet dadurch aus dem Tritt.
+    - Gemessen (turbo, int8_float16): „Nova“ 37,9 % Fehler, 3× langsamer, Ausgaben wie „sprach sprach sprach“ und abgebrochene Sätze. Zum Vergleich: „Nova.“ 5,2 %, „Nova, Chef“ 4,8 %, „Nova, Master“ 5,0 %, ohne hotwords 5,6 %.
+    - small ist nicht betroffen (CPU: „Nova“ 9,9 %, „Nova.“ 9,7 %).
+    - Betroffen waren alle mit „beste“ und ohne Spitznamen seit 2.70, seit 2.80 auch „auto“ mit Grafikkarte. Der Owner nicht, er hat den Spitznamen „Master“.
+    - Jetzt bekommt ein einzelner Name einen Punkt (`hotwords`). Tests in `test_whisper_motor.py` angepasst/neu (`test_gpu_rechenart_halber_grafikspeicher_wenn_moeglich`).
+  - Echte Gegenprobe über Novas Codeweg (`modell_holen` + `transkribieren`, „auto“): large-v3-turbo auf cuda mit int8_float16, +1156 MB.
 - **Nach 2.79, noch ohne eigene Version (15.12.2026) – Transkription „auto“: mit Grafikkarte die beste (Claude, Stimm-Sitzung):**
   - **Owner:** „Nova ist … ziemlich langsam und auch die Transkription ist ziemlich schlecht bei ihr.“
   - **Befund beim Owner (Desktop-exe 2.79):**
