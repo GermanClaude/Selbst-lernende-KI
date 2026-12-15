@@ -55,5 +55,6 @@ def _keine_echten_sprachmodelle(monkeypatch, _leerer_sprach_ordner):
     monkeypatch.setattr(stimme_lokal, "stimme_dir", lambda: _leerer_sprach_ordner / "stimme")
     monkeypatch.setattr(whisper_motor, "gpu_anzahl", lambda: 0)
     monkeypatch.setattr(whisper_motor, "cuda_download_ordner", lambda: _leerer_sprach_ordner / "cuda")
+    monkeypatch.setattr(whisper_motor, "_hf_cache", lambda: _leerer_sprach_ordner / "hf")   # keine echten Whisper-Modelle
     yield
     nova_stimme.beenden()

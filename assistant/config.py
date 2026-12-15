@@ -656,9 +656,10 @@ class VoiceSettings:
     # "whisper" (offline, faster-whisper) oder "google" (online, kostenlos).
     erkennung: str = "auto"
     # Offline-Transkriptionsmodell (faster-whisper), gilt fuer Spracheingabe, Sprachmodus UND Mitschnitt:
-    # "tiny"/"base" = schnell, "small"/"medium" = genauer, "large-v3-turbo" = Stufe "beste" (fast so genau
-    # wie large-v3, viel schneller; ~1,6 GB), "large-v3" = maximal. Umschalten: /sprache schnell | genau | beste.
-    whisper_modell: str = "base"
+    # "auto" = Nova waehlt (mit Grafikkarte large-v3-turbo, wenn schon da, sonst small/base - nie ein grosser
+    # Download ohne Wunsch), "tiny"/"base" = schnell, "small"/"medium" = genauer, "large-v3-turbo" = Stufe
+    # "beste" (~1,6 GB), "large-v3" = maximal. Umschalten: /sprache schnell | genau | beste.
+    whisper_modell: str = "auto"
     # Wo Whisper rechnet: "auto" = Grafikkarte (NVIDIA/CUDA), wenn da und eingerichtet, sonst CPU; "cpu" = immer
     # Prozessor. Fehlt der Grafikkarte die cuBLAS-Bibliothek: /sprache gpu laden (einmalig ~553 MB).
     whisper_geraet: str = "auto"

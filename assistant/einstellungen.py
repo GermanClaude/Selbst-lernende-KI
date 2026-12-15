@@ -26,6 +26,7 @@ SCHEMA = [
         {"wert": "whisper", "label": "Whisper (offline, auf deinem PC)"},
         {"wert": "google", "label": "Google (online)"}]),
     ("voice", "whisper_modell", "Genauigkeit der Transkription", "choice", [
+        {"wert": "auto", "label": "Automatisch (Beste mit Grafikkarte)"},
         {"wert": "tiny", "label": "Sehr schnell (tiny)"},
         {"wert": "base", "label": "Schnell (base)"},
         {"wert": "small", "label": "Mittel (small)"},

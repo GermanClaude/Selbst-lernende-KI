@@ -7,6 +7,8 @@ import pytest
 
 from assistant import whisper_motor as W
 
+_ECHTER_HF_CACHE = W._hf_cache   # conftest blendet den echten Cache aus; dieser Test prueft genau ihn
+
 
 @pytest.fixture(autouse=True)
 def _sauber(monkeypatch):
@@ -187,6 +189,7 @@ def test_hotwords_ohne_doppelte_namen():
 
 
 def test_modell_heruntergeladen_schaut_in_den_hf_cache(monkeypatch, tmp_path):
+    monkeypatch.setattr(W, "_hf_cache", _ECHTER_HF_CACHE)
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
     assert not W.modell_heruntergeladen("large-v3-turbo")
     snap = tmp_path / "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo" / "snapshots" / "abc"

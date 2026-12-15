@@ -16,6 +16,21 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.79, noch ohne eigene Version (15.12.2026) – Transkription „auto“: mit Grafikkarte die beste (Claude, Stimm-Sitzung):**
+  - **Owner:** „Nova ist … ziemlich langsam und auch die Transkription ist ziemlich schlecht bei ihr.“
+  - **Befund beim Owner (Desktop-exe 2.79):**
+    - `voice.whisper_modell = "small"` stammte aus der Vorlage (`settings.example.toml`), nicht aus einer Wahl. Whisper lief auf der RTX 5060 (cuda, float16), large-v3-turbo lag schon im HF-Cache. Fehler im Verlauf: „Nora“ statt „Nova“, „Fanfacts“, „voll Zugruf“.
+    - Gemessen auf seiner Grafikkarte mit dem Testsatz der Phase 1 (MLS + Nova-Sätze): small 10,4 % / 10,7 % Wortfehler, large-v3-turbo 5,6 % / 4,8 %. Beide Echtzeitfaktor ~0,04, also gleich schnell.
+    - Sprachausgabe nicht langsam: Thorsten (eigener Motor) 189 Wörter/Minute, Kerstin 170. Erster Satz 0,1 s, Motor laden 0,9 s. Im Sprachmodus wird schon satzweise vorgelesen, während die Antwort streamt.
+    - Whisper lud bisher erst nach dem Loslassen von F2. Die erste Erkennung nach dem Start wartete also 0,8–3 s (Log: „Whisper 'small' geladen … in 0.8–2.8 s“).
+    - Das Gefühl „langsam“ im Chat liegt am Modell, nicht am Sprachweg: `deepseek.denken = "high"`, System-Prompt ~59.000 Zeichen. Im Sprachmodus stellt `live_denktiefe` das Denken auf „aus“, die Fortsetzung nach einem Neustart aber nicht. An die Hauptsitzung gemeldet.
+  - **Neu:**
+    - `whisper_motor.modell_name(settings, name)`: Bei „auto“ nimmt Nova mit Grafikkarte large-v3-turbo, wenn es schon heruntergeladen ist. Sonst nimmt sie das genaueste vorhandene kleine Modell (small, base, tiny), sonst small. Es gibt nie einen großen Download ohne Wunsch. Alle Stellen, die das Modell lesen, nutzen diese Funktion: `modell_holen`, `modell_geladen`, `vorladen`, `modell_vorbereiten`, `status` (zusätzlich `einstellung`) und `voice._whisper_lohnt`. `Mitschnitt` reicht „auto“ durch.
+    - Standard „auto“: `VoiceSettings.whisper_modell`, die Vorlage und die Einstellungsseite (Option „Automatisch (Beste mit Grafikkarte)“).
+    - `whisper_motor.standard_umstellen(root, settings)`: stellt einmal je Installation das Vorlagen-„small“ auf „auto“ um (Marke `data/whisper_auto.json`). Andere Werte bleiben, und wer danach wieder small wählt, behält es. Läuft beim ersten `VoiceCapture.vorladen()`, nie im Testlauf.
+    - `VoiceCapture.start()` lädt Whisper im Hintergrund vor (`_im_hintergrund_vorladen`). Die Ladezeit fällt damit in die Sprechzeit.
+    - GPU-Rückfall, etwa bei vollem Grafikspeicher während eines Spiels: Bei „auto“ lädt Nova auf der CPU small statt turbo.
+  - Tests: `tests/test_whisper_auto.py` (20). `conftest._keine_echten_sprachmodelle` blendet jetzt auch den echten HF-Cache aus.
 - **2.79 (1.179.0, 13.12.2026) – Sammel-Release (Hauptsitzung):** enthält die drei Nachträge direkt darunter (`b9d2f08` Sparmodus, `094d788` Cloud-Update ohne 502 + Aufbau & Chat, `85bbe7d` Loop-Erkennung ohne Fehlalarm). CHANGELOG-Zeilen wörtlich aus KOORDINATION-NOVA.md. Wichtig für die Cloud: das 502-Fix wirkt erst ab dem Update NACH 2.79 (der Neustart nach dem Update auf 2.79 läuft noch mit dem alten Code) und dauerhaft erst nach einem Render-Neubau.
 - **Mit 2.79 ausgeliefert (12.12.2026) – Sparmodus mit Regler, ohne schlechtere Arbeit (Claude):**
   - **Owner:** „Token/Kosten etwas zu hoch … ein Sparmodus, den man einschalten bzw. regulieren kann, der sich nicht negativ auf das Ergebnis auswirkt.“

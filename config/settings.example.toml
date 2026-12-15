@@ -339,8 +339,9 @@ sofort_senden = false
 # Spracherkennung: "auto" (Google, falls vorhanden, sonst Whisper),
 # "google" (online, kostenlos) oder "whisper" (offline: pip install faster-whisper).
 erkennung = "auto"
-# Whisper-Modell: tiny | base | small | medium (groesser = genauer, langsamer)
-whisper_modell = "small"
+# Whisper-Modell: "auto" = Nova waehlt (mit Grafikkarte das beste schon geladene: large-v3-turbo),
+# sonst tiny | base | small | medium | large-v3-turbo (groesser = genauer, auf der CPU langsamer)
+whisper_modell = "auto"
 sprache = "de"
 # Live-Sprachmodus (/sprachmodus): Nova schreibt mit, WAEHREND du sprichst
 # (Vosk, offline - das deutsche Modell, ~45 MB, kommt mit /sprache einrichten).

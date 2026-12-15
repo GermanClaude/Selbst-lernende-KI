@@ -6,6 +6,8 @@
   Grund fuer diesen Lauf und versucht es mit demselben Audio gleich nochmal - der Mensch merkt nur, dass
   es etwas langsamer ist.
 - Stufen: schnell (base), genau (medium), beste (large-v3-turbo), maximal (large-v3).
+- "auto" (Standard seit 1.180.0): mit Grafikkarte large-v3-turbo, wenn es schon heruntergeladen ist - sonst
+  das genaueste schon vorhandene kleine Modell (small/base). Nie ein grosser Download ohne Wunsch.
 - Namen und Fachwoerter: Novas Name, der Spitzname des Nutzers (Profil "So soll sie mich nennen") und die
   gelernten Begriffe (sprachkorrektur) gehen als hotwords bzw. initial_prompt an Whisper.
 - Die Modelle werden beim ersten Gebrauch geladen (Hugging-Face-Cache), nie in die exe gepackt.
@@ -34,8 +36,9 @@ _MODELL_QUELLEN = {
 }
 WHISPER_MODELLE = ("tiny", "base", "small", "medium", "large-v3-turbo", "large-v3")
 _WEITERE_MODELLE = ("large-v2", "large", "distil-large-v3", "small.en", "medium.en", "turbo")
-# Freundliche Stufen -> Modell.
-WHISPER_STUFEN = {"schnell": "base", "genau": "medium", "langsam": "medium",
+# "auto": Nova sucht das Modell selbst aus (modell_name). Freundliche Stufen -> Modell.
+AUTO = "auto"
+WHISPER_STUFEN = {"auto": AUTO, "automatisch": AUTO, "schnell": "base", "genau": "medium", "langsam": "medium",
                   "beste": "large-v3-turbo", "best": "large-v3-turbo", "turbo": "large-v3-turbo",
                   "maximal": "large-v3"}
 # Ungefaehre Download-Groessen (MB) fuer die Anzeige vor dem ersten Laden.
@@ -53,6 +56,46 @@ def modell_normalisieren(modell: str) -> str:
     return "base"
 
 
+def modell_name(settings, name: str | None = None) -> str:
+    """Eingestelltes Modell -> das Modell, das wirklich geladen wird. Bei "auto": mit Grafikkarte das
+    beste (large-v3-turbo, gemessen 5,6 % statt 10,4 % Fehler bei small, gleich schnell) - aber nur, wenn
+    es schon da ist; sonst das genaueste schon vorhandene kleine Modell, sonst small. Erst die billigen
+    Datei-Pruefungen, dann die GPU-Frage (die laedt ctranslate2)."""
+    roh = (name or getattr(settings, "whisper_modell", "") or "").strip().lower()
+    if roh != AUTO:
+        return modell_normalisieren(roh or "base")
+    if modell_heruntergeladen("large-v3-turbo") and gpu_bereit(settings):
+        return "large-v3-turbo"
+    for m in ("small", "base", "tiny"):
+        if modell_heruntergeladen(m):
+            return m
+    return "small"
+
+
+def standard_umstellen(root, settings) -> bool:
+    """Einmalig je Installation: das alte Vorlagen-"small" auf "auto" umstellen (die Vorlage schrieb es
+    jedem in die settings.toml, gewaehlt hat es kaum jemand). True = gerade umgestellt. Eine andere
+    Einstellung bleibt, und nach dem ersten Mal fasst Nova sie nie wieder an (Marke data/whisper_auto.json)."""
+    import json
+
+    if not root:
+        return False
+    marke = Path(root) / "data" / "whisper_auto.json"
+    if marke.exists():
+        return False
+    alt = (getattr(settings, "whisper_modell", "") or "").strip().lower()
+    neu = alt == "small"
+    if neu:
+        from .config import save_setting, toml_string
+
+        save_setting(root, "voice", "whisper_modell", toml_string(AUTO))
+        settings.whisper_modell = AUTO
+        logger.info("Transkription: Vorlagen-Modell 'small' auf 'auto' umgestellt (mit Grafikkarte: large-v3-turbo)")
+    marke.parent.mkdir(parents=True, exist_ok=True)
+    marke.write_text(json.dumps({"vorher": alt, "umgestellt": neu, "zeit": time.time()}), encoding="utf-8")
+    return neu
+
+
 def modell_quelle(modell: str) -> str:
     """Name -> was WhisperModel() bekommt (Kurzname oder Hugging-Face-Repo). Aeltere faster-whisper-
     Versionen kennen den Kurznamen 'large-v3-turbo' noch nicht - darum hier selbst aufloesen."""
@@ -67,6 +110,8 @@ def modell_fuer_stufe(stufe: str) -> str:
 def stufe_fuer_modell(modell: str) -> str:
     """Modellname -> Stufe fuer die Anzeige (drei Stufen; large-v3 zaehlt wie turbo zu 'beste')."""
     m = (modell or "").strip().lower()
+    if m == AUTO:
+        return "automatisch"
     if m in ("tiny", "base"):
         return "schnell"
     if m.startswith("large") or m in ("turbo", "distil-large-v3"):
@@ -278,7 +323,7 @@ def _laden(name: str, device: str, compute_type: str, fabrik=None):
 def modell_holen(settings, name: str | None = None, fabrik=None):
     """Das (geteilte) WhisperModel fuer die Einstellungen - laedt es beim ersten Mal. Gibt (modell, device).
     Wirft, wenn faster-whisper fehlt oder das Modell auch auf der CPU nicht ladbar ist."""
-    name = modell_normalisieren(name or getattr(settings, "whisper_modell", "") or "base")
+    wunsch, name = name, modell_name(settings, name)
     device, ct = geraet_waehlen(settings)
     schluessel = (name, device, ct)
     with _LOCK:
@@ -294,6 +339,7 @@ def modell_holen(settings, name: str | None = None, fabrik=None):
             logger.warning("Whisper auf der GPU nicht ladbar (%s) - nehme die CPU", exc)
             _zustand["gpu_kaputt"] = f"{type(exc).__name__}: {exc}"[:300]
             device, ct = "cpu", "int8"
+            name = modell_name(settings, wunsch)   # "auto": auf der CPU nicht turbo, sondern small (viel schneller)
             schluessel = (name, device, ct)
             modell = _laden(name, device, ct, fabrik)
         _zustand["ladezeit"] = round(time.monotonic() - start, 2)
@@ -305,7 +351,7 @@ def modell_holen(settings, name: str | None = None, fabrik=None):
 
 def modell_geladen(settings) -> bool:
     """Ist das passende Modell schon im Speicher? (Dann antwortet die Erkennung ohne Ladezeit.)"""
-    name = modell_normalisieren(getattr(settings, "whisper_modell", "") or "base")
+    name = modell_name(settings)
     schluessel = _cache.get("schluessel")
     return bool(schluessel) and schluessel[0] == name
 
@@ -343,7 +389,7 @@ def _ordner_bytes(ordner: Path) -> int:
 def modell_vorbereiten(settings, fortschritt=None, fabrik=None) -> tuple[bool, str]:
     """Laedt (und laedt herunter) das eingestellte Modell und meldet dabei den Download-Fortschritt - gemessen
     an der wachsenden Datei im Hugging-Face-Cache. Blockiert bis fertig. Gibt (ok, Meldung)."""
-    name = modell_normalisieren(getattr(settings, "whisper_modell", "") or "base")
+    name = modell_name(settings)
     quelle = modell_quelle(name)
     repo = quelle if "/" in quelle else f"Systran/faster-whisper-{quelle}"
     blobs = _hf_cache() / ("models--" + repo.replace("/", "--")) / "blobs"
@@ -374,9 +420,10 @@ def status(settings) -> dict:
     """Alles fuer '/sprache gpu' und die Anzeige: Grafikkarte, Bibliothek, Geraet, Modell."""
     n = gpu_anzahl()
     libs_ok = cuda_bibliotheken_laden()[0] if n else False
-    name = modell_normalisieren(getattr(settings, "whisper_modell", "") or "base")
+    name = modell_name(settings)
     return {"gpus": n, "cuda_bibliothek": libs_ok, "geraet_wunsch": getattr(settings, "whisper_geraet", "auto"),
             "geraet": geraet_waehlen(settings)[0], "modell": name, "stufe": stufe_fuer_modell(name),
+            "einstellung": (getattr(settings, "whisper_modell", "") or "base").strip().lower(),
             "modell_da": modell_heruntergeladen(name), "modell_mb": MODELL_MB.get(name, 0),
             "cuda_mb": round(CUBLAS_WHEEL_GROESSE / 1_000_000), **zustand()}
 

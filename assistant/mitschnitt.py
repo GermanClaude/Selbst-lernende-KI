@@ -229,7 +229,9 @@ class Mitschnitt:
         self.einstellungen = einstellungen   # VoiceSettings (whisper_geraet ...) - optional
         self.sprache = sprache or "de"
         self.chunk_sekunden = max(5.0, float(chunk_sekunden))
-        self.modell = modell_normalisieren(modell)   # gleiches Modell wie die Spracheingabe
+        # gleiches Modell wie die Spracheingabe; "auto" bleibt "auto" (der Motor waehlt beim Laden)
+        auto = (modell or "").strip().lower() == "auto"
+        self.modell = "auto" if auto else modell_normalisieren(modell)
         self.status = MitschnittStatus()
         self.namen: dict[str, str] = {}
         self.segmente: list[Segment] = []

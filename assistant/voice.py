@@ -154,6 +154,7 @@ class VoiceCapture:
         self._stream = None
         self._frames: list[bytes] = []
         self._whisper = None
+        self._umstellen_geprueft = False
         self.on_level = None   # z.B. die App: Sphaere reagiert auf deine Stimme (0..1, ~10x pro Sekunde)
         self._level_at = 0.0
 
@@ -189,7 +190,7 @@ class VoiceCapture:
             from . import whisper_motor
 
             # erst die billige Datei-Pruefung: ohne Modell muss ctranslate2 (~0,1 s) gar nicht geladen werden
-            return (whisper_motor.modell_heruntergeladen(getattr(self.settings, "whisper_modell", "") or "base")
+            return (whisper_motor.modell_heruntergeladen(whisper_motor.modell_name(self.settings))
                     and whisper_motor.gpu_bereit(self.settings))
         except Exception:  # noqa: BLE001 - im Zweifel wie bisher Google
             return False
@@ -239,6 +240,20 @@ class VoiceCapture:
         except Exception as exc:  # noqa: BLE001 - kein Mikrofon, Treiber, ...
             self._stream = None
             raise VoiceError(f"Mikrofon konnte nicht gestartet werden: {exc}") from exc
+        self._im_hintergrund_vorladen()
+
+    def _im_hintergrund_vorladen(self) -> None:
+        """Waehrend du sprichst, laedt Whisper schon (GPU: 1-3 s) - sonst wartete die erste Erkennung nach dem
+        Start darauf. Alles im Hintergrund: die Aufnahme laeuft schon, nichts hier darf sie aufhalten."""
+        import threading
+
+        def arbeit():
+            try:
+                self.vorladen()
+            except Exception:  # noqa: BLE001
+                logger.debug("Whisper-Vorladen bei Aufnahme-Start ging nicht", exc_info=True)
+
+        threading.Thread(target=arbeit, name="whisper-aufnahme-vorladen", daemon=True).start()
 
     def _on_audio(self, indata, frames, time_info, status) -> None:  # noqa: ARG002
         data = bytes(indata)
@@ -335,6 +350,7 @@ class VoiceCapture:
         """Whisper-Modell im Hintergrund laden (z.B. beim Start des Sprachmodus), wenn es genutzt wird."""
         if not _importable("faster_whisper"):
             return None
+        self._standard_umstellen()
         wanted = (self.settings.erkennung or "auto").strip().lower()
         if wanted == "google":
             return None
@@ -343,6 +359,22 @@ class VoiceCapture:
         from . import whisper_motor
 
         return whisper_motor.vorladen(self.settings)
+
+    def _standard_umstellen(self) -> None:
+        """Einmal je Lauf: altes Vorlagen-'small' -> 'auto' (whisper_motor.standard_umstellen). Nie in Tests."""
+        if self._umstellen_geprueft or not self._root:
+            return
+        self._umstellen_geprueft = True
+        try:
+            from .feedback import testlauf_ohne_netz
+
+            if testlauf_ohne_netz():
+                return
+            from . import whisper_motor
+
+            whisper_motor.standard_umstellen(self._root, self.settings)
+        except Exception:  # noqa: BLE001 - die Umstellung darf die Spracheingabe nie stoeren
+            logger.debug("Whisper-Standard nicht umgestellt", exc_info=True)
 
     def _transcribe_google(self, pcm: bytes) -> str:
         import speech_recognition as sr
