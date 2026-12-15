@@ -572,6 +572,131 @@ def _mss_screenshot_png(bereich: list | None) -> tuple[str, list] | None:
         return None
 
 
+# --- Dauerhafter Helfer (Tempo) -----------------------------------------------------------------------------------
+# Frueher startete JEDE Aktion eine neue PowerShell (Start + C#-Teil uebersetzen + Bedienungshilfen laden: 0,5-1 s).
+# Jetzt laeuft EINE PowerShell weiter und nimmt die Skripte nacheinander ueber ihre Eingabe an (ein paar Millisekunden
+# je Aktion). Klappt der Helfer nicht (Start, Absturz, Zeit um), geht es wie frueher mit einer einzelnen PowerShell.
+_ARBEITER_SKRIPT = r"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$u8 = [System.Text.Encoding]::UTF8
+while ($true) {
+  $zeile = [Console]::In.ReadLine()
+  if ($null -eq $zeile) { break }
+  $ende = ''
+  try {
+    $auftrag = $u8.GetString([Convert]::FromBase64String($zeile)) | ConvertFrom-Json
+    $env:NOVA_ARGS = $auftrag.args
+    $erg = & ([scriptblock]::Create($auftrag.skript))
+    $letzte = [string](@($erg | ForEach-Object { "$_" }) | Select-Object -Last 1)
+    $ende = 'OK ' + [Convert]::ToBase64String($u8.GetBytes($letzte))
+  } catch {
+    $ende = 'ERR ' + [Convert]::ToBase64String($u8.GetBytes([string]$_.Exception.Message))
+  }
+  [Console]::Out.WriteLine('@@NOVA@@ ' + $ende)
+  [Console]::Out.Flush()
+}
+"""
+_ENDE_MARKE = "@@NOVA@@ "
+
+
+class _Arbeiter:
+    """Eine dauerhaft laufende PowerShell (nur eigener Prozess; wird beim Beenden von Nova mit geschlossen)."""
+
+    def __init__(self):
+        import queue
+        import threading
+
+        self.lock = threading.Lock()
+        self.proc = None
+        self.zeilen: "queue.Queue[str | None]" = queue.Queue()
+        self.kaputt_bis = 0.0
+
+    def _starten(self) -> None:
+        import atexit
+        import threading
+
+        from .geheimnisse import umgebung_ohne_geheimnisse
+
+        kodiert = base64.b64encode(_ARBEITER_SKRIPT.encode("utf-16-le")).decode("ascii")
+        self.proc = subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+             "-EncodedCommand", kodiert],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=umgebung_ohne_geheimnisse(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        proc, zeilen = self.proc, self.zeilen
+
+        def lesen():
+            for roh in proc.stdout:
+                zeilen.put(roh.decode("utf-8", errors="replace").rstrip("\r\n"))
+            zeilen.put(None)
+
+        threading.Thread(target=lesen, daemon=True, name="nova-ps-helfer").start()
+        atexit.register(self.beenden)
+
+    def beenden(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+    def ausfuehren(self, text: str, args_json: str, timeout: float) -> str:
+        """Ergebnis-Zeile (JSON-Text). SteuerFehler bei Skriptfehlern; RuntimeError, wenn der Helfer selbst hakt."""
+        import queue
+        import time
+
+        if not self.lock.acquire(timeout=3):
+            raise RuntimeError("Helfer belegt")
+        try:
+            if self.proc is None or self.proc.poll() is not None:
+                self.zeilen = queue.Queue()
+                self._starten()
+            auftrag = json.dumps({"skript": text, "args": args_json}, ensure_ascii=False)
+            self.proc.stdin.write(base64.b64encode(auftrag.encode("utf-8")) + b"\n")
+            self.proc.stdin.flush()
+            ende = time.monotonic() + timeout
+            while True:
+                rest = ende - time.monotonic()
+                if rest <= 0:
+                    self.beenden()
+                    raise SteuerFehler(f"Windows hat nicht rechtzeitig geantwortet ({int(timeout)} s).")
+                try:
+                    zeile = self.zeilen.get(timeout=rest)
+                except queue.Empty:
+                    continue
+                if zeile is None:
+                    self.beenden()
+                    raise RuntimeError("Helfer beendet")
+                if not zeile.startswith(_ENDE_MARKE):
+                    continue   # Nebenausgaben ignorieren
+                art, _, daten = zeile[len(_ENDE_MARKE):].partition(" ")
+                wert = base64.b64decode(daten or "").decode("utf-8", errors="replace")
+                if art == "ERR":
+                    raise SteuerFehler(wert[:400] or "Das ging nicht.")
+                return wert
+        except (OSError, ValueError) as exc:
+            self.beenden()
+            raise RuntimeError(f"Helfer kaputt ({exc})") from exc
+        finally:
+            self.lock.release()
+
+
+_ARBEITER = _Arbeiter()
+
+
+def _arbeiter_nutzen(lauf) -> bool:
+    import time
+
+    if lauf is not subprocess.run or os.environ.get("NOVA_PS_HELFER", "1") == "0":
+        return False
+    if time.monotonic() < _ARBEITER.kaputt_bis:
+        return False
+    from .feedback import testlauf_ohne_netz
+
+    return not testlauf_ohne_netz()
+
+
 def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subprocess.run,
                ki_name: str = "Nova") -> object:
     """Fuehrt ein Steuer-Skript aus. Die Angaben gehen als JSON in NOVA_ARGS - nie in den Skripttext."""
@@ -593,6 +718,17 @@ def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subp
         env = umgebung_ohne_geheimnisse()
         env["NOVA_ARGS"] = json.dumps({"eigen_pid": os.getpid(), "eigen_titel": eigene_titel(ki_name), **argumente},
                                       ensure_ascii=False)
+        if _arbeiter_nutzen(lauf):
+            import time
+
+            try:
+                aus = _ARBEITER.ausfuehren(text, env["NOVA_ARGS"], timeout).strip()
+                try:
+                    return json.loads(aus.splitlines()[-1]) if aus else None
+                except ValueError as exc:
+                    raise SteuerFehler(f"Unerwartete Antwort von Windows: {aus[:200]}") from exc
+            except RuntimeError:
+                _ARBEITER.kaputt_bis = time.monotonic() + 60   # eine Minute lang wie frueher, dann neu versuchen
         env["NOVA_SKRIPT"] = text
         kodiert = base64.b64encode(_LADER.encode("utf-16-le")).decode("ascii")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)

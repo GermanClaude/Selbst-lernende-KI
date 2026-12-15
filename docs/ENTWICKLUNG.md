@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.83, noch ohne eigene Version (15.12.2026) – Tempo wie James (Packstart): Nova-Browser + dauerhafter PowerShell-Helfer (Claude):**
+  - **Owner:** externe Seiten, Apps und Anwendungen sollen viel schneller gehen, nach dem Prinzip von James aus Packstart. Packstart (`resources/packstart/runtime/james-browser-seite.mjs`) bedient Seiten über das Chrome-Protokoll statt per Foto.
+  - **Nova-Browser** (`assistant/nova_browser.py`, Werkzeug `browser` in `tools/browser_tool.py`):
+    - Eigener Edge/Chrome mit eigenem Profil `data/nova-browser`, ab Werk unsichtbar (`--headless=new`, normale Browser-Kennung).
+    - Steuerung über CDP mit einem selbst gebauten WebSocket (nur Standardbibliothek, kein Zusatzpaket).
+    - Lesen in einer abgeschirmten Welt der Seite (`Page.createIsolatedWorld`): kurze Liste `[e12] Knopf "Anmelden"` plus Text. Kennungen wiederholen sich nie, auch nicht auf neuen Seiten.
+    - Klicken und Tippen als echte Eingaben (`Input.dispatchMouseEvent`/`insertText`), mit Treffer-Test (Meldung „verdeckt“).
+    - Jede Aktion gibt den neuen Stand zurück; `schritte` = mehrere Aktionen in einem Aufruf.
+    - Gemessen: Wikipedia öffnen 3,4 s inklusive Browserstart, Suche tippen + Enter + neue Seite 0,8 s, Link klicken 0,4 s.
+    - Schutz: nur http/https; nie der eigene Rechner, kein Heimnetz. Passwort-/PIN-/Kartenwerte verlassen die Seite nie. Kaufen/Bestellen/Senden/Löschen/Kündigen/Spenden sowie geheime Felder = `Risk.DANGEROUS`.
+    - Steht in `KERN_WERKZEUGE`. Prompt-Block „WEBSEITEN: NOVA-BROWSER“ (nicht in der Cloud). In Tests startet nie ein echter Browser.
+  - **PowerShell-Helfer** (`windows_steuerung._Arbeiter`):
+    - Früher startete jede App-Aktion eine neue PowerShell (0,5–1 s). Jetzt läuft eine PowerShell dauerhaft und bekommt die Skripte über stdin (base64-JSON, Antwort-Zeile `@@NOVA@@ OK|ERR <base64>`). Gemessen: 0,04 s je Aktion.
+    - Hakt der Helfer, geht es eine Minute lang wie früher. Nie im Testlauf und nie mit eigenem `lauf`. Abschalten mit `NOVA_PS_HELFER=0`.
+  - **Tests:** `test_nova_browser.py` (Adressen, Freigaben, WebSocket gegen Loopback, CDP, Start mit Attrappe, Darstellung, Werkzeug, Helfer-Protokoll).
+  - **Kostenloser App-Anruf:** Vertrag in `docs/APP-ANRUF.md`. Die Server-Seite baut ein Helfer, die Handy-Seite die Android-Sitzung.
 - **2.83 (1.183.0, 15.12.2026) – Release (Hauptsitzung):** enthält `8f9dfd7` (Nova Grand + App-Symbol).
 - **Mit 2.83 ausgeliefert (15.12.2026) – zweite Oberfläche „Nova Grand“ + eigenes App-Symbol (Claude):**
   - **Owner:** komplettes Rework überlegen. Die bisherige Oberfläche bleibt als erste Version (alle Designs und Einstellungen). Dazu kommt ein ganz anderes Design, „Nova Grand“: etwas Jarvis-mäßig, aber nicht übertrieben, andere Anordnung der Knöpfe, eigenes App-Symbol.

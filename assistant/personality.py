@@ -13,6 +13,8 @@ Umschreiben dieses Textes).
 """
 from __future__ import annotations
 
+import os
+
 from . import erfahrung as _erfahrung
 from .config import Config
 from .memory import Memory
@@ -260,6 +262,15 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "nicht heimlich Maus/Tastatur.\n\n"
     ) if getattr(config.conversation, "hintergrund_modus", False) else ""
 
+    browser_block = (
+        "=== WEBSEITEN: NOVA-BROWSER ===\n"
+        "Alles auf Webseiten (suchen, Formulare, Anmelden, Shops, Buchungen, Konten) erledigst du mit dem Werkzeug "
+        "'browser' - NICHT mit bildschirmfoto/maus_klick. Er liest die Seite als kurze Liste (e1, e2 ...) und klickt/"
+        "tippt direkt im Hintergrund - viel schneller. Jede Aktion liefert sofort den neuen Stand; mehrere Schritte "
+        "(Felder fuellen + abschicken) in EINEM Aufruf ueber 'schritte'. Muss dein Mensch sich anmelden oder will er "
+        "zusehen: aktion 'zeigen'.\n\n"
+    ) if os.environ.get("NOVA_CLOUD") != "1" else ""
+
     diskret_block = (
         "=== DISKRET ARBEITEN (Standard) ===\n"
         "Stoere deinen Menschen moeglichst nicht bei dem, was er gerade tut. Erledige Aufgaben bevorzugt OHNE die "
@@ -331,6 +342,7 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + workspace_block
         + handy_block
         + hintergrund_block
+        + browser_block
         + diskret_block
         + erklaer_block
         + _erfahrung.prompt_block(getattr(config.conversation, "stufe", "auto"))

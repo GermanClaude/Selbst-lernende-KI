@@ -10,6 +10,7 @@ from __future__ import annotations
 from . import malen_tool  # noqa: E402 - Nova malt selbst (Bild-Datei oder live in Windows-Paint)
 from . import ki_apps_tool  # noqa: E402 - andere KI-Apps auf dem PC finden, oeffnen, befragen
 from . import reiter_tool  # noqa: E402 - Reiter oben in der App anlegen (Name + Symbol)
+from . import browser_tool  # noqa: E402 - Nova-Browser: Webseiten direkt bedienen
 from . import erfahrung_tool  # noqa: E402 - Erfahrungsstufe zeigen/setzen (nach Ja des Menschen)
 from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, handy_app, helfer, handy_steuerung, wachwort, zeitplan, telegram, bild_tools, computer, filesystem, gehirn, memory_tools,
                mitschnitt, sehen, shell, shodan, sicherheit, skill, spiel, stimme, system_info, tresor_tool, web,
@@ -37,6 +38,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
         computer.register(registry)
         apps.register(registry)   # jede App bedienen - auch fuer Modelle ohne Bildverstaendnis
         handy_app.register(registry)  # das Handy ueber die Nova-Handy-App bedienen (auch aus der Cloud)
+        browser_tool.register(registry)   # Nova-Browser: Webseiten direkt bedienen (schnell, ohne Fotos)
     if include_agents:
         agents.register(registry)
     aussehen.register(registry)
