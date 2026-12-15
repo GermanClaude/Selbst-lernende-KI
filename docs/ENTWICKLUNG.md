@@ -16,6 +16,45 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.79, noch ohne eigene Version (15.12.2026) – Virenscanner mit Belegen statt Textbausteinen + Ladebildschirm nach Jahreszeit/Feiertag (Claude):**
+  - **Owner:** Der Scanner schreibe immer denselben Baustein („klassische Tarnung“), melde Novas eigene Dateien (z. B. „KI.exe.txt“), zeige dieselbe Datei 10-mal und sei zu empfindlich. Er solle echte, eigene Begründungen mit Belegen liefern und Programme auf Wunsch zerlegen können.
+  - **Befund** (Probescan nur lesend über die echten Ordner: 531 Funde):
+    - 406 davon kamen nur von Namens-Teilstücken: „libraryloader.dll“, „Nova-Codegenerator.exe“, „ValueGenerator“, WeMod, PowerToys.
+    - „rechnung.pdf“ (10×) und „KI.exe.txt“ (5×) waren liegen gebliebene Testdateien von Novas eigenen Tests im Temp-Ordner („MZ“ plus Nullen, kein echtes Programm).
+    - Der echte Windows Defender (`ProgramData\Microsoft\Windows Defender\Platform\…\MsMpEng.exe`) galt als „getarnter Windows-Name“.
+    - Alte Nova-Programmversionen (`%LOCALAPPDATA%\Nova\programm\1.17x`) wurden gescannt, der ganze Datenordner (= Desktop) dagegen gar nicht.
+    - Danach: rund 20 Funde, jeder mit konkretem Beleg.
+  - **Neu `assistant/programm_analyse.py` (Programm zerlegen, reines Python, führt nichts aus):**
+    - Liest PE-Kopf, Import-Tabelle, Versions-Angaben, Abschnitte mit Zufälligkeit (gepackt?) und Anhang.
+    - Erkennt, womit gebaut wurde: PyInstaller (Inhaltsverzeichnis, Hauptskript per zlib entpackt und nur nach Texten durchsucht, nie `marshal`), .NET, Go, Rust, Delphi, AutoIt, UPX, Inno/NSIS/WiX/Squirrel/7-Zip.
+    - Fähigkeiten mit Beleg (z. B. „lädt Dateien herunter (Beleg: URLDownloadToFileW)“); Python-Belege gelten nur in Python-Programmen.
+    - Findet Adressen (URLs, IPs ohne Versionsnummern, Webhooks, Telegram) und Zugriffe auf Passwort-Speicher.
+    - „Was es sein könnte“: Infostealer, Erpresser, Miner, Fernsteuerung, Injector, Downloader, Keylogger, Tarn-Tricks, Installer oder Novas eigener Starter.
+  - **`virenscan.py`:**
+    - Begründungen sind individuell: welche Endung, womit die echte Datei beginnen müsste, Zeile und Inhalt der Fundstelle.
+    - „MZ“ ohne Programm-Kopf wird nur „niedrig“ eingestuft.
+    - Ein einzelner schwacher Befehl ist kein Fund mehr; ein Webhook allein auch nicht.
+    - Funde werden zusammengefasst: gleicher SHA-256 = „dieselbe Datei an N Orten“, gleicher Name plus gleiche Regeln = „dasselbe Programm“. Quarantäne, Löschen und Ignorieren gelten für alle Orte.
+    - Funde, die nur am Namen hängen, werden mit gültiger Signatur entlastet; ein Windows-Name braucht dafür eine Microsoft-Signatur.
+    - Neue Aktion „Zerlegen“ (`zerlegen_bericht`, auch für Skripte).
+    - `nova_eigene()` lässt nur Novas Unterordner aus (data, config, logs, workspace\.journal, .papierkorb), dazu alle Programmversionen und die Starter.
+    - Tests starten nie die echte Signaturprüfung (`testlauf_ohne_netz`).
+  - **`sicherheit.py`:**
+    - Tarnwörter werden als ganze Wortteile verglichen (`tarn_wort`), nur bei Programmdateien und nur dort, wo Downloads ankommen.
+    - Ausnahme für die Defender-Plattform.
+    - `datei_regeln_mit_ids` liefert Regel-Kennungen.
+    - „Datei prüfen“ hängt die Zerlegung an.
+  - **pyproject:** `tmp_path_retention_policy = "failed"`. Bestandene Tests lassen keine Probe-Dateien mehr im Temp-Ordner liegen.
+  - **Ladebildschirm** (app.js `splashAnlass`, rein lokal, ohne Netz):
+    - Weihnachten (10.–29.12.), Silvester (30.12.–1.1.), Ostern (−7/+3 Tage, Gauß), Fasching (DE/AT/CH/BR), Halloween, Valentinstag.
+    - Nationalfeiertage je Land, z. B. Tag der Deutschen Einheit, Independence Day, Thanksgiving und 14 Juillet.
+    - Sonst die Jahreszeit; Süd-Halbkugel getauscht.
+    - Eigene Farben, Teilchen (Schnee, gezeichnetes Feuerwerk, Eier, Laub …) und wechselnde Grüße mit Countdown.
+    - Land: automatisch über Zeitzone/Sprache oder auf der Design-Seite. Dort auch an/aus und Vorschau je Anlass. `window.novaAnlass(datum, land)` zum Prüfen.
+  - **Tests:**
+    - `tests/test_programm_analyse.py` (8).
+    - `tests/test_virenscan.py` (+11). Bauteile für winzige echte PE-Dateien liegen in `tests/_pe_bau.py`.
+    - Ladebildschirm im Browser-Fenster geprüft: Weihnachten, Ostern, Einheit, Silvester, Herbst; die Datumslogik an 11 Stichtagen.
 - **Nach 2.79, noch ohne eigene Version (15.12.2026) – Transkription „auto“: mit Grafikkarte die beste (Claude, Stimm-Sitzung):**
   - **Owner:** „Nova ist … ziemlich langsam und auch die Transkription ist ziemlich schlecht bei ihr.“
   - **Befund beim Owner (Desktop-exe 2.79):**

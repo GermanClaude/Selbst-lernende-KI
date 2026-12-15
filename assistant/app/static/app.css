@@ -4051,6 +4051,32 @@ body.app-enter .app { animation: appEnter .68s cubic-bezier(.2,.8,.3,1) both; tr
 @keyframes nvWave { 0% { transform: scale(.45); opacity: 0; } 18% { opacity: .75; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes splashShine { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
 @keyframes splashDot { 0%,100% { opacity: .25; } 40% { opacity: 1; } }
+/* Anlässe (Feiertage/Jahreszeit): Teilchen über dem Hintergrund, Gruß unter dem Namen. */
+.splash-anlass { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; color: rgba(var(--sp-glow), .95); }
+.splash-anlass i { position: absolute; font-style: normal; line-height: 1; will-change: transform, opacity;
+  animation-timing-function: linear; animation-iteration-count: infinite;
+  filter: drop-shadow(0 0 1px rgba(0,0,0,.35)) drop-shadow(0 2px 6px rgba(0,0,0,.18)); }
+.sp-fallen i { top: -8%; animation-name: spFallen; }
+.sp-steigen i { bottom: -8%; animation-name: spSteigen; }
+.sp-schweben i { animation-name: spSchweben; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.sp-platzen i { animation-name: spPlatzen; animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+.sp-platzen i.fw { width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 5%, transparent 6%),
+              repeating-conic-gradient(from 7deg, var(--fw) 0 5deg, transparent 5deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 0 6%, transparent 7% 26%, #000 30% 58%, transparent 62%);
+          mask: radial-gradient(circle, #000 0 6%, transparent 7% 26%, #000 30% 58%, transparent 62%);
+  filter: drop-shadow(0 0 6px var(--fw)); }
+@keyframes spFallen { from { transform: translate3d(0, -10vh, 0) rotate(0deg); } to { transform: translate3d(var(--drift), 115vh, 0) rotate(300deg); } }
+@keyframes spSteigen { from { transform: translate3d(0, 10vh, 0) scale(.8); opacity: 0; } 15% { opacity: .9; } to { transform: translate3d(var(--drift), -115vh, 0) scale(1.1); opacity: 0; } }
+@keyframes spSchweben { from { transform: translate3d(0, 0, 0) rotate(-8deg); } to { transform: translate3d(var(--drift), -26px, 0) rotate(10deg); } }
+@keyframes spPlatzen { 0% { transform: scale(.1); opacity: 0; } 20% { opacity: 1; } 70% { transform: scale(1.5); opacity: .8; } 100% { transform: scale(1.9); opacity: 0; } }
+.splash-gruss { position: relative; z-index: 2; margin: -2px 0 8px; font-size: 15px; font-weight: 650; color: var(--sp-sub);
+  letter-spacing: .02em; text-align: center; padding: 0 16px; animation: spGruss .9s ease both; }
+@keyframes spGruss { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-anlass i { animation: none !important; top: auto; }
+  .splash-gruss { animation: none; }
+}
 @keyframes barSlide { 0% { left: -45%; } 100% { left: 110%; } }
 @keyframes auroraA { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(8%,6%) scale(1.15); } }
 @keyframes auroraB { 0%,100% { transform: translate(0,0) scale(1.1); } 50% { transform: translate(-7%,4%) scale(.95); } }
@@ -4803,6 +4829,12 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .vs-f-pruefung > summary { cursor: pointer; font-weight: 600; }
 .vs-f-pruefung.fehler > summary { color: var(--danger); }
 .vs-f-pruefung pre { white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; font-size: calc(12px * var(--font-scale)); }
+.vs-f-weitere, .vs-f-zerlegt { margin-top: 8px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); }
+.vs-f-weitere > summary, .vs-f-zerlegt > summary { cursor: pointer; font-weight: 600; }
+.vs-f-weitere ul { margin: 6px 0 0; padding-left: 18px; word-break: break-all; }
+.vs-f-zerlegt h4 { margin: 10px 0 4px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-1, inherit); }
+.vs-f-zerlegt ul { margin: 0; padding-left: 18px; }
+.vs-f-zerlegt li { margin: 2px 0; word-break: break-word; }
 
 .vs-f-ergebnis.fehler { color: var(--danger); }
 .btn.vs-gefahr { background: var(--danger); border-color: var(--danger); color: #fff; }

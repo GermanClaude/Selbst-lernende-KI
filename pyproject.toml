@@ -45,3 +45,6 @@ include = ["assistant*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Test-Ordner bestandener Tests sofort wegraeumen: deren Probe-Dateien (z.B. "rechnung.pdf" mit Programm-Kopf)
+# lagen sonst im Temp-Ordner und tauchten im echten Virenscan als Funde auf.
+tmp_path_retention_policy = "failed"

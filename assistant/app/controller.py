@@ -4362,8 +4362,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if vs is None:
             from .. import virenscan
 
-            eigene = (str(self.config.project_root), str(Path(__file__).resolve().parents[2]))   # Nova selbst
-            vs = virenscan.Virenscanner(self.config.project_root, self._event, text=schoen, eigene=eigene)
+            vs = virenscan.Virenscanner(self.config.project_root, self._event, text=schoen,
+                                        eigene=virenscan.nova_eigene(self.config.project_root))
             self._virenscan = vs
         return vs
 

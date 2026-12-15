@@ -41,6 +41,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
 
+from . import programm_analyse
 from . import sicherheit as S
 from .logging_setup import get_logger
 
@@ -60,6 +61,7 @@ MAX_HASH_BYTES = 64 * 1024 * 1024
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_DATEIEN = 400_000
 MAX_GEGENPROBE = 40
+MAX_ZERLEGEN = 60      # so viele Programm-Funde pro Scan werden zerlegt (Belege in der Begruendung)
 UEBERSPRINGEN = frozenset({"node_modules", ".git", ".venv", "venv", "site-packages", "__pycache__", "winsxs",
                            "$recycle.bin", "system volume information", "windowsapps", "steamapps", "shadercache",
                            "dxcache", "cache", "code cache", "gpucache", "crashpad", "ebwebview", "service worker",
@@ -102,12 +104,21 @@ class Befund:
     ergebnis: str = ""
     pruefung: str = ""          # Ergebnis von "Datei pruefen" (Defender-Einzelscan, Signatur, SHA256)
     prueft: bool = False        # "Datei pruefen" laeuft gerade
+    regeln: list = field(default_factory=list)    # welche Regeln angeschlagen haben (intern, fuers Zusammenfassen)
+    weitere: list = field(default_factory=list)   # dieselbe Datei/dasselbe Programm an weiteren Orten
+    gleich: str = ""            # "datei" = byte-gleich (gleicher Fingerabdruck), "programm" = gleicher Name + Befund
+    zerlegt: dict | None = None  # Ergebnis von "Zerlegen" (programm_analyse.bericht)
+    zerlegt_laeuft: bool = False
+
+    def alle_pfade(self) -> list[str]:
+        return [p for p in [self.pfad, *self.weitere] if p]
 
     def als_dict(self, text: Callable[[str], str] = lambda t: t) -> dict:
         d = asdict(self)
         d["titel"], d["empfehlung_text"], d["ergebnis"] = text(self.titel), text(self.empfehlung_text), text(self.ergebnis)
         d["pruefung"] = text(self.pruefung)
         d["gruende"] = [text(g) for g in self.gruende]
+        d.pop("regeln", None)
         return d
 
 
@@ -184,15 +195,36 @@ _SVG_SKRIPT = re.compile(r"<script\b", re.I)
 _URL_ZIEL = re.compile(r"^\s*url\s*=\s*(\S+)", re.I | re.M)
 
 
-# Aus sicherheit._GEFAEHRLICHE_BEFEHLE: diese drei kommen auch in ganz normalen Installations-/Entwickler-Skripten
-# vor - allein reichen sie nur fuer "niedrig". Die uebrigen (verschluesselter Befehl, Invoke-Expression, Base64,
-# verstecktes Fenster, mshta/regsvr32/rundll32/certutil/bitsadmin-Tricks) sind starke Hinweise.
+# Aus sicherheit._GEFAEHRLICHE_BEFEHLE: diese kommen auch in ganz normalen Installations-/Entwickler-Skripten vor
+# (Build-Skripte, Autostart-Helfer). EINER allein ist kein Fund mehr, zwei zusammen nur "niedrig". Die uebrigen
+# (verschluesselter Befehl, Invoke-Expression, Base64, mshta/regsvr32/rundll32/certutil/bitsadmin-Tricks) sind
+# starke Hinweise.
 SCHWACHE_BEFEHLE = frozenset({"laedt etwas aus dem Internet nach", "umgeht die Skript-Sperre (ExecutionPolicy Bypass)",
-                              "laedt mit curl/wget aus dem Internet"})
+                              "laedt mit curl/wget aus dem Internet", "startet unsichtbar (verstecktes Fenster)"})
+
+
+def _zeile(text: str, m: re.Match) -> str:
+    """Die Fundstelle als Beleg: 'Zeile 12: "..."' (gekuerzt, Geheimnisse wie Tokens geschwaerzt)."""
+    anfang = text.rfind("\n", 0, m.start()) + 1
+    ende = text.find("\n", m.end())
+    zeile = text[anfang:ende if ende >= 0 else len(text)].strip()
+    nr = text.count("\n", 0, m.start()) + 1
+    return f"Zeile {nr}: \u201e{S._kurz(zeile, 110)}\u201c"
+
+
+def _belegt(muster: list, text: str) -> list[tuple[str, str]]:
+    """[(Beschreibung, Beleg-Zeile)] fuer jedes Muster, das im Text vorkommt."""
+    aus = []
+    for m, t in muster:
+        treffer = m.search(text)
+        if treffer:
+            aus.append((t, _zeile(text, treffer)))
+    return aus
 
 
 def inhalt_pruefen(name: str, text: str, *, web: bool = True) -> tuple[str | None, list[str]]:
     """Faustregeln fuer den Inhalt von Skripten, Verknuepfungen und Webseiten. -> (Stufe oder None, Gruende).
+    Jeder Grund nennt die Zeile, an der er erkannt wurde - so sieht man sofort, ob es das eigene Skript ist.
     `web` = Phishing-Regeln fuer Webseiten/.url anwenden (nur dort, wo solche Dateien ankommen: Downloads,
     Desktop, Dokumente, Temp - nicht in installierten Programmen mit eigenen Anmeldeseiten)."""
     endung = Path(name).suffix.lower()
@@ -200,32 +232,34 @@ def inhalt_pruefen(name: str, text: str, *, web: bool = True) -> tuple[str | Non
     gruende: list[str] = []
     if not text:
         return None, []
-    quellen = [t for m, t in _STEALER_QUELLEN if m.search(text)]
-    versand = [t for m, t in _VERSAND if m.search(text)]
+    quellen = _belegt(_STEALER_QUELLEN, text)
+    versand = _belegt(_VERSAND, text)
     if quellen and versand:
         stufe = _hoeher(stufe, "hoch")
-        gruende.append(f"Infostealer-Muster: liest {', '.join(quellen)} und schickt Daten an {', '.join(versand)}")
+        gruende.append(f"Infostealer-Muster: liest {', '.join(q for q, _ in quellen)} ({quellen[0][1]}) und schickt "
+                       f"Daten an {', '.join(v for v, _ in versand)} ({versand[0][1]})")
     elif len(quellen) >= 2:
         stufe = _hoeher(stufe, "mittel")
-        gruende.append(f"greift auf mehrere Anmelde-Speicher zu ({', '.join(quellen)})")
-    elif quellen:
+        gruende.append(f"greift auf mehrere Anmelde-Speicher zu: " + "; ".join(f"{q} ({z})" for q, z in quellen[:3]))
+    elif quellen and web:
+        # Ein einzelner Speicher ohne Versand: auch echte Programme (Wallet-Apps, yt-dlp-Cookies) - nur dort melden,
+        # wo fremde Dateien ankommen.
         stufe = _hoeher(stufe, "niedrig")
-        gruende.append(f"greift auf {quellen[0]} zu")
-    elif versand and endung in _SKRIPT_ENDUNGEN:
-        stufe = _hoeher(stufe, "niedrig")
-        gruende.append(f"schickt Daten an {versand[0]}")
+        gruende.append(f"greift auf {quellen[0][0]} zu ({quellen[0][1]})")
     if endung in _SKRIPT_ENDUNGEN:
-        befehle = [t for m, t in S._GEFAEHRLICHE_BEFEHLE if m.search(text)]
-        stark = [t for t in befehle if t not in SCHWACHE_BEFEHLE]
-        if len(stark) >= 2:
+        befehle = _belegt(S._GEFAEHRLICHE_BEFEHLE, text)
+        stark = [b for b in befehle if b[0] not in SCHWACHE_BEFEHLE]
+        beschrieben = [f"{t} ({z})" for t, z in befehle[:4]]
+        unsichtbar = any(t.startswith("startet unsichtbar") for t, _ in befehle)
+        if len(stark) >= 2 or (stark and unsichtbar):     # z.B. verstecktes Fenster + verschluesselter Befehl
             stufe = _hoeher(stufe, "hoch")
-            gruende.append("Nachlade-/Tarn-Tricks: " + "; ".join(befehle[:4]))
+            gruende.append("Nachlade-/Tarn-Tricks: " + "; ".join(beschrieben))
         elif stark:
             stufe = _hoeher(stufe, "mittel")
-            gruende.append("; ".join(befehle[:3]))
-        elif befehle:
+            gruende.append("; ".join(beschrieben[:3]))
+        elif len(befehle) >= 2:
             stufe = _hoeher(stufe, "niedrig")
-            gruende.append("; ".join(befehle[:2]))
+            gruende.append("; ".join(beschrieben[:3]) + " \u2013 kommt auch in normalen Installations-Skripten vor")
     if not web:
         return stufe, gruende
     if endung in _HTML_ENDUNGEN:
@@ -259,28 +293,102 @@ def datei_bewerten(pfad: str, orte: S.Orte, *, sha256: str = "", hashliste: froz
     endung = Path(name).suffix.lower()
     stufe: str | None = None
     gruende: list[str] = []
+    ids: list[str] = []
     quelle = "Nova-Faustregel"
     bestaetigt = False
     if sha256 and sha256.lower() in hashliste:
         stufe, bestaetigt, quelle = "hoch", True, "Malware-Datenbank (MalwareBazaar)"
-        gruende.append("Fingerabdruck (SHA-256) steht in der Liste bekannter Schadsoftware")
+        ids.append("datenbank")
+        gruende.append(f"Fingerabdruck SHA-256 {sha256.lower()[:16]}\u2026 steht in der MalwareBazaar-Liste bekannter "
+                       "Schadsoftware \u2013 genau diese Datei wurde schon als Schadsoftware gemeldet (Beweis, keine "
+                       "Vermutung)")
     if kopf[:2] == b"MZ" and endung in DOKUMENT_ENDUNGEN:
         stufe = _hoeher(stufe, "hoch")
-        gruende.append(f"ist in Wahrheit ein Programm (.exe), traegt aber die Endung {endung} - klassische Tarnung")
+        ids.append("tarnung_endung")
+        art, anfang = _ECHTER_ANFANG.get(endung, ("diese Dateiart", "etwas anderem"))
+        gruende.append(f"Endung {endung}, aber der Inhalt beginnt mit \u201eMZ\u201c \u2013 so beginnt jede "
+                       f"Windows-Programmdatei. {art} beginnt dagegen mit {anfang}. Beim Doppelklick k\u00f6nnte "
+                       "statt eines Dokuments ein Programm laufen")
     if regeln:
-        r_stufe, r_gruende = S._datei_regeln(p, orte, None)
-        nur_zufall = r_stufe == "niedrig" and all("zufaellig" in g for g in r_gruende)
+        r_stufe, r_gruende, r_ids = S.datei_regeln_mit_ids(p, orte, None, tarn=web)
+        nur_zufall = r_ids == ["zufallsname"]
         if r_stufe and not nur_zufall:
             stufe = _hoeher(stufe, r_stufe)
             gruende += r_gruende
+            ids += r_ids
     i_stufe, i_gruende = inhalt_pruefen(name, text, web=web)
     if i_stufe:
         stufe = _hoeher(stufe, i_stufe)
         gruende += i_gruende
+        ids.append("inhalt")
     if stufe is None:
         return None
     return Befund(id=befund_id("datei", p, name), art="datei", stufe=stufe, titel=name, pfad=p, gruende=gruende,
-                  quelle=quelle, sha256=(sha256 or "").lower(), bestaetigt=bestaetigt)
+                  quelle=quelle, sha256=(sha256 or "").lower(), bestaetigt=bestaetigt, regeln=ids)
+
+
+# Womit eine echte Datei dieser Art beginnt - fuer die Begruendung bei getarnten Programmen.
+_ECHTER_ANFANG = {
+    ".pdf": ("Ein echtes PDF", "\u201e%PDF\u201c"), ".doc": ("Ein echtes Word-Dokument", "den Office-Kennbytes D0 CF 11 E0"),
+    ".docx": ("Ein echtes Word-Dokument", "\u201ePK\u201c (es ist ein Zip-Paket)"),
+    ".xls": ("Eine echte Excel-Tabelle", "den Office-Kennbytes D0 CF 11 E0"),
+    ".xlsx": ("Eine echte Excel-Tabelle", "\u201ePK\u201c (es ist ein Zip-Paket)"),
+    ".ppt": ("Eine echte Pr\u00e4sentation", "den Office-Kennbytes D0 CF 11 E0"),
+    ".pptx": ("Eine echte Pr\u00e4sentation", "\u201ePK\u201c (es ist ein Zip-Paket)"),
+    ".zip": ("Ein echtes Zip-Archiv", "\u201ePK\u201c"), ".rar": ("Ein echtes RAR-Archiv", "\u201eRar!\u201c"),
+    ".7z": ("Ein echtes 7-Zip-Archiv", "\u201e7z\u201c"), ".png": ("Ein echtes PNG-Bild", "\u201e\u2030PNG\u201c"),
+    ".jpg": ("Ein echtes JPEG-Bild", "den Bytes FF D8 FF"), ".jpeg": ("Ein echtes JPEG-Bild", "den Bytes FF D8 FF"),
+    ".gif": ("Ein echtes GIF-Bild", "\u201eGIF8\u201c"), ".txt": ("Eine echte Textdatei", "lesbarem Text"),
+    ".csv": ("Eine echte CSV-Datei", "lesbarem Text"), ".rtf": ("Ein echtes RTF-Dokument", "\u201e{\\rtf\u201c"),
+    ".mp3": ("Ein echtes MP3", "\u201eID3\u201c oder einem Ton-Rahmen"), ".mp4": ("Ein echtes Video", "einem \u201eftyp\u201c-Kopf"),
+    ".html": ("Eine echte Webseite", "lesbarem HTML"), ".htm": ("Eine echte Webseite", "lesbarem HTML"),
+}
+_MAGIE = [(b"MZ", "Windows-Programm"), (b"%PDF", "PDF-Dokument"), (b"PK\x03\x04", "Zip-Paket (so sind auch .docx/.xlsx/.jar gebaut)"),
+          (b"\xd0\xcf\x11\xe0", "\u00e4lteres Office-Dokument (.doc/.xls/.msi)"), (b"\x89PNG", "PNG-Bild"),
+          (b"\xff\xd8\xff", "JPEG-Bild"), (b"GIF8", "GIF-Bild"), (b"Rar!", "RAR-Archiv"), (b"7z\xbc\xaf", "7-Zip-Archiv"),
+          (b"ID3", "MP3-Musik"), (b"L\x00\x00\x00\x01\x14\x02\x00", "Windows-Verkn\u00fcpfung"), (b"{\\rtf", "RTF-Dokument")]
+
+
+def dateiart(kopf: bytes) -> str:
+    """Was die Datei laut ihren ersten Bytes WIRKLICH ist - egal, welche Endung sie traegt."""
+    for magie, art in _MAGIE:
+        if kopf.startswith(magie):
+            return art
+    probe = kopf[:4096]
+    if probe and sum(32 <= c < 127 or c in (9, 10, 13) or c >= 0xC2 for c in probe) / len(probe) > 0.95:
+        return "lesbarer Text"
+    return "unbekannte Bin\u00e4rdaten"
+
+
+def zerlegen_bericht(pfad: str) -> dict:
+    """'Zerlegen' fuer jede Datei: Programme ueber programm_analyse (Aufbau, Faehigkeiten, Adressen, Inhalt),
+    Skripte/Seiten mit ihren auffaelligen Zeilen, sonst die echte Dateiart. Nur lesen, nichts ausfuehren."""
+    p = Path(pfad)
+    a = programm_analyse.analysieren(p)
+    if a.get("programm") and a.get("pe"):
+        return programm_analyse.bericht(a)
+    with p.open("rb") as f:
+        kopf = f.read(MAX_TEXT_BYTES)
+    art = dateiart(kopf)
+    ueberblick = [f"{programm_analyse.groesse_text(a.get('groesse', 0))}, laut Inhalt: {art}."]
+    if a.get("programm"):
+        ueberblick.append("Beginnt mit \u201eMZ\u201c, hat aber keinen g\u00fcltigen Programm-Kopf \u2013 Windows kann "
+                          "sie nicht als Programm starten (besch\u00e4digt oder eine Test-Datei).")
+    teile = [{"titel": "\u00dcberblick", "zeilen": ueberblick}]
+    if art == "lesbarer Text" or p.suffix.lower() in TEXT_ENDUNGEN:
+        text = kopf.decode("utf-8", errors="ignore")
+        if p.suffix.lower() == ".lnk":
+            text += "\n" + kopf.decode("utf-16-le", errors="ignore")
+        _stufe, gruende = inhalt_pruefen(p.name, text, web=True)
+        teile.append({"titel": "Auff\u00e4llige Stellen", "zeilen": gruende or [
+            "Keine auff\u00e4lligen Befehle, Datenzugriffe oder Versand-Adressen gefunden."]})
+        adr = programm_analyse.adressen(text.splitlines())
+        z = [f"{art_}: {v}" for art_, v in adr["versand"]] + adr["urls"] + adr["ips"]
+        if z:
+            teile.append({"titel": "Adressen", "zeilen": z})
+        zeilen = [S._kurz(z, 160) for z in text.splitlines() if z.strip()]
+        teile.append({"titel": f"Anfang der Datei ({len(zeilen)} Zeilen insgesamt)", "zeilen": zeilen[:15]})
+    return {"titel": p.name, "teile": teile}
 
 
 # ======================================================================================= Malware-Datenbank
@@ -543,7 +651,8 @@ class ScanJob:
                  fund_melden: Callable[[Befund], None] | None = None,
                  defender=_STANDARD, system=_STANDARD, ausnahmen: tuple = (),
                  ziele: list[Ziel] | None = None, uhr: Callable[[], float] = time.monotonic,
-                 ignoriert: set | None = None):
+                 ignoriert: set | None = None, signaturen=_STANDARD, zerlegen=_STANDARD,
+                 fund_entfernen: Callable[[Befund], None] | None = None):
         self.umfang = umfang if umfang in ("schnell", "voll", "ordner") else "schnell"
         self.ordner = ordner
         self.orte = orte or S.Orte.aus_umgebung()
@@ -567,7 +676,18 @@ class ScanJob:
         self._ankunft = [o for o in (self.orte.downloads, profil + "\\desktop" if profil else "",
                                      profil + "\\onedrive\\desktop" if profil else "",
                                      profil + "\\documents" if profil else "", *self.orte.temp) if o]
+        # Windows-Signaturpruefung (PowerShell, gebuendelt) und Programm-Zerlegung - im Test ersetzbar/abschaltbar.
+        if signaturen is _STANDARD:
+            from .feedback import testlauf_ohne_netz   # Tests starten nie die echte PowerShell-Signaturpruefung
+
+            signaturen = S.signaturen if sys.platform == "win32" and not testlauf_ohne_netz() else None
+        self.signaturen = signaturen
+        self.zerlegen = programm_analyse.analysieren if zerlegen is _STANDARD else zerlegen
+        self._weg_fn = fund_entfernen
+        self._zerlegt_anzahl = 0
         self.befunde: list[Befund] = []
+        self._nach_sha: dict[str, Befund] = {}
+        self._nach_name: dict[tuple, Befund] = {}
         self._nova_cache: dict[str, bool] = {}
         self._ids: set[str] = set()
         self._stop = threading.Event()
@@ -608,18 +728,88 @@ class ScanJob:
             self._z["phase"] = name
         self._melden(sofort=True)
 
-    def _fund(self, b: Befund) -> None:
-        if b.id in self._ids or b.id in self.ignoriert:
-            return
-        b.empfehlung, b.empfehlung_text = empfehlung(b, self.orte)
-        with self._lock:
-            self._ids.add(b.id)
-            self.befunde.append(b)
+    def _karte(self, b: Befund) -> None:
         if self._fund_fn:
             try:
                 self._fund_fn(b)
             except Exception:  # noqa: BLE001
                 logger.debug("Virenscan: Fund melden ging nicht", exc_info=True)
+
+    def _gruppe(self, b: Befund) -> tuple[Befund | None, str]:
+        """Gibt es diesen Fund schon an anderem Ort? Byte-gleich (gleicher Fingerabdruck) oder dasselbe Programm
+        (gleicher Name, gleiche Regeln - z.B. Kopien in mehreren Versions-/Sicherungsordnern)."""
+        if b.art != "datei" or not b.pfad:
+            return None, ""
+        alt = self._nach_sha.get(b.sha256) if b.sha256 else None
+        if alt is not None and alt.status == "offen":
+            return alt, "datei"
+        alt = self._nach_name.get((b.titel.lower(), tuple(b.regeln)))
+        if alt is not None and alt.status == "offen" and not alt.bestaetigt and not b.bestaetigt:
+            return alt, "programm"
+        return None, ""
+
+    def _fund(self, b: Befund) -> bool:
+        """Neuer Fund -> Karte. Kopien eines schon gemeldeten Funds werden an dessen Karte gehaengt (statt 10
+        gleicher Karten). -> True, wenn es eine neue Karte ist."""
+        if b.id in self._ids or b.id in self.ignoriert:
+            return False
+        with self._lock:
+            alt, art = self._gruppe(b)
+            self._ids.add(b.id)
+            if alt is not None:
+                if b.pfad not in alt.weitere and b.pfad != alt.pfad:
+                    alt.weitere.append(b.pfad)
+                alt.gleich = "programm" if "programm" in (alt.gleich, art) else "datei"
+            else:
+                b.empfehlung, b.empfehlung_text = empfehlung(b, self.orte)
+                self.befunde.append(b)
+                if b.art == "datei":
+                    if b.sha256:
+                        self._nach_sha.setdefault(b.sha256, b)
+                    self._nach_name.setdefault((b.titel.lower(), tuple(b.regeln)), b)
+        self._karte(alt if alt is not None else b)
+        return alt is None
+
+    def _mit_belegen(self, b: Befund, kopf: bytes) -> None:
+        """Programmdateien zerlegen und die Begruendung mit Belegen aus der Datei ergaenzen: was wirklich drin
+        steckt, was es kann, welche Adressen es enthaelt, was es sein koennte."""
+        if self.zerlegen is None or kopf[:2] != b"MZ" or self._zerlegt_anzahl >= MAX_ZERLEGEN:
+            return
+        self._zerlegt_anzahl += 1
+        try:
+            a = self.zerlegen(b.pfad)
+        except Exception:  # noqa: BLE001 - ohne Zerlegung bleibt der Fund, wie er ist
+            logger.debug("Virenscan: Zerlegen ging nicht: %s", b.pfad, exc_info=True)
+            return
+        if not a.get("programm"):
+            return
+        if not a.get("pe"):
+            # "MZ" ohne Programm-Kopf: kann gar nicht starten (Test-/Bruchstueck-Datei) - kein Alarm "hoch".
+            if b.regeln == ["tarnung_endung"] and not b.bestaetigt:
+                b.stufe = "niedrig"
+                b.gruende = [f"beginnt zwar mit \u201eMZ\u201c wie ein Programm, hat aber keinen g\u00fcltigen "
+                             f"Programm-Kopf ({programm_analyse.groesse_text(a.get('groesse', 0))}) \u2013 Windows kann "
+                             "sie nicht als Programm starten. Wahrscheinlich eine besch\u00e4digte Datei oder eine "
+                             "Test-Datei, keine echte Tarnung"]
+            return
+        b.gruende += programm_analyse.kurzbefund(a)
+        b.zerlegt = programm_analyse.bericht(a)
+        if any(e.get("stark") for e in a.get("einschaetzung") or []):
+            b.stufe = "hoch"
+
+    def _nova_quelle(self, pfad: Path) -> bool:
+        """Liegt die Datei in einem Nova-Quellcode-Ordner (auch aeltere Kopien ohne virenscan.py)? Dessen
+        Erkennungsregeln enthalten genau die Woerter, nach denen gesucht wird (z.B. 'downloadstring') - die
+        Inhalts-Regeln wuerden Nova selbst melden. Fingerabdruck, Tarnung und Defender pruefen dort trotzdem."""
+        for d in list(pfad.parents)[:8]:
+            k = str(d).lower()
+            if k not in self._nova_cache:
+                a = d / "assistant"
+                self._nova_cache[k] = (a / "sicherheit.py").is_file() and (
+                    (a / "virenscan.py").is_file() or (a / "__init__.py").is_file())
+            if self._nova_cache[k]:
+                return True
+        return False
 
     # -- Ablauf ----------------------------------------------------------------------------------
     def starten(self) -> threading.Thread:
@@ -627,32 +817,47 @@ class ScanJob:
         t.start()
         return t
 
-    def _nova_quelle(self, pfad: Path) -> bool:
-        """Liegt die Datei in einem Nova-Quellcode-Ordner? Dessen Erkennungsregeln enthalten genau die Woerter, nach
-        denen gesucht wird (z.B. 'downloadstring') - die Inhalts-Regeln wuerden Nova selbst melden. Fingerabdruck,
-        Tarnung und Defender pruefen dort trotzdem."""
-        for d in list(pfad.parents)[:8]:
-            k = str(d).lower()
-            if k not in self._nova_cache:
-                a = d / "assistant"
-                self._nova_cache[k] = (a / "virenscan.py").is_file() and (a / "sicherheit.py").is_file()
-            if self._nova_cache[k]:
-                return True
-        return False
-
-    def _datei(self, pfad: Path, alle: bool) -> Befund | None:
+    def _datei(self, pfad: Path, alle: bool) -> tuple[Befund | None, bytes]:
         endung = pfad.suffix.lower()
         text_lesen = endung in TEXT_ENDUNGEN and not self._nova_quelle(pfad)
         try:
             sha, kopf, text = datei_lesen(pfad, text_lesen=text_lesen)
         except OSError:
-            return None   # gesperrt (z.B. gerade von Defender in Arbeit) oder schon weg
+            return None, b""   # gesperrt (z.B. gerade von Defender in Arbeit) oder schon weg
         if not alle and endung not in SCAN_ENDUNGEN:
-            return None
+            return None, kopf
         p = str(pfad)
         return datei_bewerten(p, self.orte, sha256=sha, hashliste=self.hashliste, kopf=kopf, text=text,
                               regeln=self.orte.im_benutzerordner(p) or self.umfang == "ordner",
-                              web=self.umfang == "ordner" or any(_unter(p, o) for o in self._ankunft))
+                              web=self.umfang == "ordner" or any(_unter(p, o) for o in self._ankunft)), kopf
+
+    def _signaturen_pruefen(self) -> None:
+        """Funde, die NUR am Namen haengen (Tarnwort, Windows-Name, Zufallsname): gueltig digital signierte Programme
+        (z.B. WeMod, der echte Defender) werden wieder entlastet - die Signatur ist ein Beleg, der Name nicht."""
+        nur_name = {"tarnname", "zufallsname", "systemname"}
+        kandidaten = [b for b in self.befunde if b.art == "datei" and b.regeln and set(b.regeln) <= nur_name
+                      and not b.bestaetigt and b.pfad.lower().endswith(S._PROGRAMM_ENDUNGEN)]
+        if not kandidaten or self.signaturen is None:
+            return
+        try:
+            sigs = self.signaturen([p for b in kandidaten for p in b.alle_pfade()][:400])
+        except Exception:  # noqa: BLE001 - ohne Signaturen bleiben die Funde einfach stehen
+            logger.debug("Virenscan: Signaturen nicht pruefbar", exc_info=True)
+            return
+        for b in kandidaten:
+            sig = sigs.get(b.pfad.lower()) or {}
+            if S._signiert(sig) is not True:
+                continue
+            if "systemname" in b.regeln and "microsoft" not in str(sig.get("signer", "")).lower():
+                continue   # ein Windows-Name muss von Microsoft signiert sein
+            with self._lock:
+                if b in self.befunde:
+                    self.befunde.remove(b)
+            if self._weg_fn:
+                try:
+                    self._weg_fn(b)
+                except Exception:  # noqa: BLE001
+                    logger.debug("Virenscan: Fund entfernen ging nicht", exc_info=True)
 
     def lauf(self) -> None:
         try:
@@ -674,9 +879,11 @@ class ScanJob:
                     break
                 with self._lock:
                     self._z["aktuell"] = str(pfad)
-                b = self._datei(pfad, alle)
-                if b is not None:
-                    self._fund(b)
+                b, kopf = self._datei(pfad, alle)
+                if b is not None and self._fund(b):
+                    self._mit_belegen(b, kopf)
+                    b.empfehlung, b.empfehlung_text = empfehlung(b, self.orte)
+                    self._karte(b)
                 tempo = i / max(self.uhr() - t0, 1e-6)
                 with self._lock:
                     self._z["geprueft"] = i
@@ -691,6 +898,8 @@ class ScanJob:
                 except Exception as exc:  # noqa: BLE001 - der Datei-Teil bleibt gueltig
                     with self._lock:
                         self._z["fehler"] = f"System-Bereiche nicht pruefbar: {exc}"
+            if not self._stop.is_set():
+                self._signaturen_pruefen()
             if not self._stop.is_set() and self.defender is not None:
                 kandidaten = [b for b in self.befunde if b.art == "datei" and b.pfad and not b.bestaetigt
                               and b.stufe in ("hoch", "mittel")][:MAX_GEGENPROBE]
@@ -708,8 +917,7 @@ class ScanJob:
                     elif treffer is False:
                         b.gruende.append("Windows Defender: nichts gefunden (die Faustregel bleibt ein Hinweis)")
                     b.empfehlung, b.empfehlung_text = empfehlung(b, self.orte)
-                    if self._fund_fn:
-                        self._fund_fn(b)   # aktualisierte Karte
+                    self._karte(b)   # aktualisierte Karte
                     self._melden()
         except Exception as exc:  # noqa: BLE001 - ein Fehler beendet den Scan sauber statt haengen zu bleiben
             logger.exception("Virenscan")
@@ -1151,6 +1359,26 @@ def ist_admin() -> bool:
         return False
 
 
+def nova_eigene(root) -> tuple[str, ...]:
+    """Was der Scan als 'Nova selbst' auslaesst: Novas eigene Daten-Unterordner und Sicherungen, ALLE entpackten
+    Programmversionen und die eigenen Starter. NICHT mehr der ganze Datenordner - der ist oft der Desktop, und
+    der muss geprueft werden (vorher blieb er bei solchen Installationen komplett ungeprueft)."""
+    r = Path(root)
+    aus = [str(r / d) for d in ("data", "config", "logs", "workspace\\.journal", "workspace\\.papierkorb")]
+    code = Path(__file__).resolve().parents[1]           # .../assistant -> Programm- bzw. Repo-Ordner
+    aus.append(str(code))
+    try:
+        from .ordnerinstallation import programm_wurzel
+
+        aus.append(str(programm_wurzel()))               # %LOCALAPPDATA%\Nova\programm\<alle Versionen>
+    except Exception:  # noqa: BLE001
+        pass
+    aus += sorted(S._eigene_dateien())
+    for name in ("KI.exe", "KI-App.exe", "KI.exe.alt", "KI-App.exe.alt"):
+        aus.append(str(r / name))
+    return tuple(dict.fromkeys(aus))
+
+
 def _ignoriert_pfad(root) -> Path:
     return _ordner(root) / "ignoriert.json"
 
@@ -1220,10 +1448,16 @@ class Virenscanner:
             self.befunde = {k: b for k, b in self.befunde.items() if b.status != "offen"}   # Erledigtes bleibt sichtbar
             self.job = self.job_fabrik(umfang, ordner, hashliste=hashliste_laden(self.root),
                                        melden=self._job_melden, fund_melden=self._job_fund,
-                                       ausnahmen=self.eigene, ignoriert=set(self.ignoriert))
+                                       ausnahmen=self.eigene, ignoriert=set(self.ignoriert),
+                                       fund_entfernen=self._job_weg)
             job = self.job
         job.starten()
         return self.zustand()
+
+    def _job_weg(self, b: Befund) -> None:
+        """Der Scan hat einen Fund wieder entlastet (gueltig signiert) - Karte weg."""
+        with self._lock:
+            self.befunde.pop(b.id, None)
 
     def stoppen(self) -> dict:
         if self.job is not None:
@@ -1257,6 +1491,8 @@ class Virenscanner:
             return {"ok": False, "error": "Diesen Fund gibt es nicht mehr - bitte neu scannen."}
         if aktion == "ignorieren":
             self.ignoriert.add(b.id)
+            for p in b.weitere:   # alle Orte dieses Funds
+                self.ignoriert.add(befund_id("datei", p, Path(p.replace("\\", "/")).name))
             try:
                 _ignoriert_pfad(self.root).parent.mkdir(parents=True, exist_ok=True)
                 _ignoriert_pfad(self.root).write_text(json.dumps(sorted(self.ignoriert)), encoding="utf-8")
@@ -1265,15 +1501,51 @@ class Virenscanner:
             return {"ok": True, "text": "Wird nicht mehr gemeldet.", "zustand": self.zustand()}
         if aktion == "pruefen":
             return self._datei_pruefen(b)
+        if aktion == "zerlegen":
+            return self._zerlegen(b)
         if aktion not in ("quarantaene", "loeschen"):
             return {"ok": False, "error": "Unbekannte Aktion."}
         if self.job is not None and self.job.zustand().get("laeuft"):
             return {"ok": False, "error": "Bitte warte, bis der Scan fertig ist."}
-        r = self.behandeln_fn(self.root, b, endgueltig=(aktion == "loeschen"), eigene=self.eigene)
-        b.status = ("entfernt" if aktion == "loeschen" else "quarantaene") if r.get("ok") else "fehler"
-        b.ergebnis = r.get("text") or r.get("error") or ""
+        endgueltig = aktion == "loeschen"
+        r = self.behandeln_fn(self.root, b, endgueltig=endgueltig, eigene=self.eigene)
+        texte = [r.get("text") or r.get("error") or ""]
+        fehler = not r.get("ok")
+        for p in b.weitere:   # dieselbe Datei / dasselbe Programm an weiteren Orten gleich mit
+            kopie = Befund(id=befund_id("datei", p, Path(p.replace("\\", "/")).name), art=b.art, stufe=b.stufe,
+                           titel=Path(p.replace("\\", "/")).name, pfad=p, gruende=list(b.gruende), quelle=b.quelle,
+                           sha256=b.sha256 if b.gleich == "datei" else "", bestaetigt=b.bestaetigt)
+            rk = self.behandeln_fn(self.root, kopie, endgueltig=endgueltig, eigene=self.eigene)
+            fehler = fehler or not rk.get("ok")
+            texte.append(rk.get("text") or rk.get("error") or "")
+        b.status = ("entfernt" if endgueltig else "quarantaene") if r.get("ok") else "fehler"
+        b.ergebnis = " ".join(t for t in texte if t)
+        if b.weitere and r.get("ok") and fehler:
+            b.ergebnis += " (Nicht alle Kopien lie\u00dfen sich behandeln.)"
         self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
-        return {**r, "zustand": self.zustand()}
+        return {**r, "text": b.ergebnis if b.weitere else r.get("text", ""), "zustand": self.zustand()}
+
+    def _zerlegen(self, b: Befund) -> dict:
+        """'Zerlegen' auf einer Fund-Karte: Aufbau, Faehigkeiten, Adressen, Inhalt - nur lesen, im Hintergrund."""
+        if not b.pfad or not os.path.isfile(S._env_pfad(b.pfad)):
+            return {"ok": False, "error": "Zu diesem Fund gibt es keine Datei, die ich zerlegen k\u00f6nnte."}
+        with self._lock:
+            if b.zerlegt_laeuft:
+                return {"ok": False, "error": "Das Zerlegen l\u00e4uft schon."}
+            b.zerlegt_laeuft = True
+
+        def los() -> None:
+            try:
+                b.zerlegt = zerlegen_bericht(S._env_pfad(b.pfad))
+            except Exception as exc:  # noqa: BLE001 - Ergebnis statt Absturz in die Karte
+                b.zerlegt = {"titel": b.titel, "teile": [{"titel": "Nicht m\u00f6glich", "zeilen": [str(exc)]}]}
+            with self._lock:
+                b.zerlegt_laeuft = False
+            self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
+
+        threading.Thread(target=los, daemon=True, name="virenscan-zerlegen").start()
+        self.melden({"type": "virenscan_fund", "fund": b.als_dict(self.text)})
+        return {"ok": True, "text": "Ich zerlege die Datei \u2026", "zustand": self.zustand()}
 
     def _datei_pruefen(self, b: Befund) -> dict:
         """'Datei pruefen' auf einer Fund-Karte: nur lesen (Defender-Einzelscan ohne Behandlung, Signatur,

@@ -62,10 +62,55 @@ _GEFAEHRLICHE_BEFEHLE = [
     (re.compile(r"bitsadmin(\.exe)?.*/transfer", re.I), "bitsadmin zum Herunterladen"),
     (re.compile(r"\b(curl|wget)(\.exe)?\b.*https?://", re.I), "laedt mit curl/wget aus dem Internet"),
 ]
-# Namen, hinter denen sich oft Schadsoftware versteckt (Cheats, Cracks, "kostenlose" Extras).
-_TARN_NAMEN = re.compile(
-    r"crack|keygen|cheat|inject|loader|activat|kmspico|\bkms\b|hack|executor|spoofer|bypass|unlocker|"
-    r"free[-_ .]?(robux|vbucks|nitro)|nitro[-_ .]?gen|generator|aimbot|wallhack|trainer|mod[-_ .]?menu", re.I)
+# Namen, hinter denen sich oft Schadsoftware versteckt (Cheats, Cracks, "kostenlose" Extras). Verglichen werden
+# GANZE Wortteile des Namens (getrennt an Zeichen, Ziffern und Gross-/Kleinschreibung) - "libraryloader.dll",
+# "Nova-Codegenerator.exe" oder "valuegenerator" sind keine Treffer mehr (vorher hunderte Fehlalarme).
+_TARN_WOERTER = {"crack": "Crack", "cracked": "Crack", "keygen": "Keygen", "kmspico": "KMSpico", "kms": "KMS-Aktivierer",
+                 "activator": "Aktivierer", "spoofer": "Spoofer", "aimbot": "Aimbot", "wallhack": "Wallhack",
+                 "executor": "Executor", "cheat": "Cheat", "cheats": "Cheat", "hack": "Hack", "hacks": "Hack",
+                 "hacked": "Hack", "injector": "Injector", "trainer": "Trainer",
+                 "modmenu": "Mod-Men\u00fc", "robux": "Robux", "vbucks": "V-Bucks", "nitrogen": "Nitro-Generator"}
+# Nur zusammen mit "free"/"nitro"/"robux" verdaechtig - allein sind das normale Programmnamen (Mod-Loader, Unlocker).
+_TARN_ZUSATZ = {"loader", "generator", "gen", "unlocker", "bypass"}
+# Nur Programme (keine Skripte/Bibliotheken: "suche_injector.ps1", "javax.inject.jar" sind Werkzeuge/Quelltext).
+_TARN_ENDUNGEN = (".exe", ".scr", ".com", ".pif", ".msi", ".jar")
+_WORTTEIL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
+
+
+def tarn_wort(name: str) -> str | None:
+    """Das Tarnwort im Dateinamen (z.B. 'Crack', 'Robux') - oder None."""
+    stamm = Path(name.replace("\\", "/")).stem
+    teile = [t.lower() for t in _WORTTEIL.findall(stamm)]
+    paare = [a + b for a, b in zip(teile, teile[1:])]
+    for t in teile + paare:
+        if t in _TARN_WOERTER:
+            return _TARN_WOERTER[t]
+    if "free" in teile and any(t in teile for t in ("nitro", "vbuck", "gems", "skins")):
+        return "Free-Nitro/Skins"
+    if "nitro" in teile and _TARN_ZUSATZ & set(teile):
+        return "Nitro-Generator"
+    return None
+
+
+# Echte Windows-Programme, die AUSSER im Windows-Ordner auch hier legitim liegen (Defender aktualisiert sich
+# z.B. nach ProgramData\Microsoft\Windows Defender\Platform\<Version>).
+_SYSTEM_AUSNAHMEN = {"msmpeng.exe": ("\\programdata\\microsoft\\windows defender\\platform\\",
+                                     "\\program files\\windows defender\\")}
+_SYSTEM_ROLLE = {"svchost.exe": "startet Windows-Dienste", "lsass.exe": "verwaltet Anmeldungen und Passw\u00f6rter",
+                 "csrss.exe": "Windows-Kernprozess", "winlogon.exe": "Windows-Anmeldung",
+                 "services.exe": "Dienst-Verwaltung", "smss.exe": "Sitzungs-Start", "wininit.exe": "Windows-Start",
+                 "explorer.exe": "Explorer und Taskleiste", "rundll32.exe": "startet Funktionen aus DLL-Dateien",
+                 "dllhost.exe": "COM-Hilfsprozess", "conhost.exe": "Konsolenfenster",
+                 "taskhostw.exe": "geplante Aufgaben", "spoolsv.exe": "Druckwarteschlange",
+                 "dwm.exe": "Fenster-Darstellung", "msmpeng.exe": "Windows Defender",
+                 "searchindexer.exe": "Windows-Suche", "runtimebroker.exe": "App-Berechtigungen"}
+_DOPPEL_ART = {"pdf": "ein PDF-Dokument", "doc": "ein Word-Dokument", "docx": "ein Word-Dokument",
+               "xls": "eine Excel-Tabelle", "xlsx": "eine Excel-Tabelle", "ppt": "eine Pr\u00e4sentation",
+               "pptx": "eine Pr\u00e4sentation", "jpg": "ein Bild", "jpeg": "ein Bild", "png": "ein Bild", "gif": "ein Bild",
+               "txt": "eine Textdatei", "mp3": "ein Musikst\u00fcck", "mp4": "ein Video", "avi": "ein Video",
+               "mkv": "ein Video", "zip": "ein Archiv", "rar": "ein Archiv", "7z": "ein Archiv"}
+_DOPPEL_ZIEL = {"exe": "ein Programm", "scr": "ein Programm", "com": "ein Programm", "pif": "ein Programm",
+                "bat": "ein Befehlsskript", "cmd": "ein Befehlsskript", "lnk": "eine Verkn\u00fcpfung (kann jeden Befehl starten)"}
 _DOPPELTE_ENDUNG = re.compile(r"\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|mp3|mp4|avi|mkv|zip|rar|7z)"
                               r"\s*\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|hta|lnk)$", re.I)
 _HEX_NAME = re.compile(r"^(?=.*\d)[a-f0-9]{12,}$", re.I)
@@ -507,11 +552,21 @@ def _defender_funde(daten: dict) -> list[Fund]:
     return funde
 
 
-def _datei_regeln(pfad: str, orte: Orte, sig: dict | None) -> tuple[str | None, list[str]]:
-    """Regeln, die fuer jede Datei gelten (Name/Ort/Signatur). -> (stufe oder None, gruende)."""
+def _ordner_text(pfad: str) -> str:
+    """Der Ordner einer Datei, kurz genug fuer einen Satz (z.B. '...\\Downloads\\Spiele')."""
+    ordner = str(Path(pfad.replace("\\", "/")).parent).replace("/", "\\")
+    return ordner if len(ordner) <= 60 else "\u2026" + ordner[-59:]
+
+
+def datei_regeln_mit_ids(pfad: str, orte: Orte, sig: dict | None, *, tarn: bool = True
+                         ) -> tuple[str | None, list[str], list[str]]:
+    """Regeln fuer jede Datei (Name/Ort/Signatur) -> (stufe oder None, Gruende, Regel-Kennungen).
+    Jeder Grund nennt das Konkrete an DIESER Datei (welcher Name, welcher Ort, was Windows anzeigt) statt eines
+    Textbausteins. `tarn` = Tarnwort-Regel anwenden (nur dort sinnvoll, wo Downloads ankommen)."""
     name = Path(pfad.replace("\\", "/")).name
     low = name.lower()
     gruende: list[str] = []
+    ids: list[str] = []
     stufe: str | None = None
 
     def hoeher(neu: str) -> None:
@@ -519,29 +574,55 @@ def _datei_regeln(pfad: str, orte: Orte, sig: dict | None) -> tuple[str | None, 
         if stufe is None or STUFEN.index(neu) < STUFEN.index(stufe):
             stufe = neu
 
-    if _DOPPELTE_ENDUNG.search(name):
+    m = _DOPPELTE_ENDUNG.search(name)
+    if m:
         hoeher("hoch")
-        gruende.append("doppelte Dateiendung (tarnt ein Programm als Dokument/Bild)")
-    if low in _SYSTEM_NAMEN and not orte.unter(pfad, orte.windows):
+        ids.append("doppelte_endung")
+        sichtbar = name[:m.start() + 1 + len(m.group(1))]
+        art = _DOPPEL_ART.get(m.group(1).lower(), "ein Dokument")
+        ziel = _DOPPEL_ZIEL.get(m.group(2).lower(), "ein Skript")
+        gruende.append(f"doppelte Endung: Windows blendet die letzte Endung meist aus \u2013 du siehst "
+                       f"\u201e{sichtbar}\u201c, also scheinbar {art}. Beim Doppelklick startet aber "
+                       f"{ziel} (.{m.group(2).lower()})")
+    ausnahme = any(a in "\\" + _norm(pfad) for a in _SYSTEM_AUSNAHMEN.get(low, ()))
+    if low in _SYSTEM_NAMEN and not orte.unter(pfad, orte.windows) and not ausnahme:
         hoeher("hoch")
-        gruende.append(f"traegt den Namen eines Windows-Programms ({name}), liegt aber nicht im Windows-Ordner")
+        ids.append("systemname")
+        rolle = _SYSTEM_ROLLE.get(low, "Windows-Systemprogramm")
+        gruende.append(f"hei\u00dft wie das Windows-Programm \u201e{name}\u201c ({rolle}). Das echte liegt nur im "
+                       f"Windows-Ordner \u2013 diese Datei liegt in \u201e{_ordner_text(pfad)}\u201c. Schadsoftware "
+                       "nimmt solche Namen, damit sie im Task-Manager nicht auff\u00e4llt")
     signiert = _signiert(sig)
     # Nur nachweislich unsignierte - ungeprueft (Liste gekappt) zaehlt nicht, sonst meldet jeder
     # Installer, der hunderte Dateien nach Temp entpackt, alle einzeln.
     if orte.in_temp(pfad) and low.endswith(_PROGRAMM_ENDUNGEN) and signiert is False:
         hoeher("mittel")
-        gruende.append("Programmdatei im Temp-Ordner (beliebter Ort fuer Schadsoftware)")
-    if _TARN_NAMEN.search(name):
+        ids.append("temp_programm")
+        gruende.append(f"nicht signierte Programmdatei im Temp-Ordner (\u201e{_ordner_text(pfad)}\u201c) \u2013 "
+                       "Installer packen dort auch aus, Schadsoftware legt sich aber besonders gern dorthin")
+    wort = tarn_wort(name) if tarn and low.endswith(_TARN_ENDUNGEN) else None
+    if wort:
         hoeher("mittel")
-        gruende.append("Name wie Cheat/Crack/Injector/Generator - eine sehr haeufige Tarnung fuer Infostealer")
+        ids.append("tarnname")
+        gruende.append(f"der Name enth\u00e4lt \u201e{wort}\u201c \u2013 als Crack, Cheat oder Gratis-Extra getarnte "
+                       "Downloads sind einer der h\u00e4ufigsten Wege, wie Passwort-Diebe auf den PC kommen")
     if zufalls_name(Path(low).stem) and orte.im_benutzerordner(pfad) and low.endswith(_PROGRAMM_ENDUNGEN):
         hoeher("niedrig")
-        gruende.append("zufaellig wirkender Name")
+        ids.append("zufallsname")
+        gruende.append(f"der Name \u201e{Path(name).stem}\u201c wirkt ausgew\u00fcrfelt \u2013 so benennt Schadsoftware "
+                       "gern ihre Kopien, echte Programme fast nie")
     if signiert is False and low.endswith(_PROGRAMM_ENDUNGEN):
         text = _signatur_text(sig)
         if sig and sig.get("status") == "HashMismatch":
             hoeher("hoch")
+            ids.append("signatur_veraendert")
         gruende.append(text)
+    return stufe, gruende, ids
+
+
+def _datei_regeln(pfad: str, orte: Orte, sig: dict | None) -> tuple[str | None, list[str]]:
+    """Regeln, die fuer jede Datei gelten (Name/Ort/Signatur). -> (stufe oder None, gruende)."""
+    stufe, gruende, _ids = datei_regeln_mit_ids(pfad, orte, sig)
     return stufe, gruende
 
 
@@ -1040,6 +1121,12 @@ def datei_pruefen(pfad: str) -> str:
     stufe, gruende = _datei_regeln(str(datei), Orte.aus_umgebung(), sig)
     if gruende:
         zeilen.append(f"Faustregeln ({stufe or 'info'}): " + "; ".join(gruende))
+    try:   # Programme zerlegen: was wirklich drinsteckt, was es kann, welche Adressen - mit Belegen
+        from .programm_analyse import analysieren, kurzbefund
+
+        zeilen += kurzbefund(analysieren(datei))
+    except Exception:  # noqa: BLE001 - die uebrige Pruefung bleibt gueltig
+        logger.debug("Zerlegen in datei_pruefen ging nicht", exc_info=True)
     mp = _mpcmdrun() if sys.platform == "win32" else None
     if mp is None:
         zeilen.append("Windows Defender: nicht verfuegbar.")

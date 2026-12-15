@@ -165,6 +165,7 @@
     alertCircle: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
     checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
     shieldAlert: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/>',
     activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
@@ -2283,9 +2284,29 @@
             toast(w === '0' ? 'Der Ladebildschirm bleibt nur so lange, wie Nova lädt.'
               : 'Der Ladebildschirm bleibt mindestens ' + w + ' Sekunden.', 'ok');
           });
+        s1.appendChild(h('div', 'ds-label', 'Feiertage und Jahreszeiten'));
+        dsChips(s1, [['an', 'An – passt sich dem Tag an'], ['aus', 'Aus']], ladeHol('nova-ladebildschirm-anlaesse', 'an'), (w) => {
+          ladeSetz('nova-ladebildschirm-anlaesse', w);
+          toast(w === 'an' ? 'Weihnachten, Ostern, Feiertage deines Landes und die Jahreszeit schmücken den Ladebildschirm.'
+            : 'Der Ladebildschirm bleibt ohne Feiertags-Schmuck.', 'ok');
+        });
+        s1.appendChild(h('div', 'ds-label', 'Land für die Feiertage'));
+        dsChips(s1, [['auto', 'Automatisch'], ['DE', 'Deutschland'], ['AT', 'Österreich'], ['CH', 'Schweiz'],
+          ['US', 'USA'], ['GB', 'Großbritannien'], ['FR', 'Frankreich'], ['IT', 'Italien'], ['ES', 'Spanien'],
+          ['NL', 'Niederlande'], ['PL', 'Polen'], ['TR', 'Türkei'], ['CA', 'Kanada'], ['AU', 'Australien']],
+          ladeHol('nova-land', 'auto'), (w) => { ladeSetz('nova-land', w); toast('Gespeichert.', 'ok'); });
         knopf(s1, 'Ladebildschirm ansehen', 'secondary', 'sparkles', () => {
           if (window.novaLadebildschirm) window.novaLadebildschirm.vorschau();
         });
+        if (window.novaLadebildschirm && window.novaLadebildschirm.anlaesse) {
+          s1.appendChild(h('div', 'ds-label', 'Anlass als Vorschau'));
+          const vz = h('div', 'ds-chips'); s1.appendChild(vz);
+          for (const [id, name] of window.novaLadebildschirm.anlaesse()) {
+            const c = h('button', 'ds-chip', name); c.type = 'button';
+            c.addEventListener('click', () => window.novaLadebildschirm.vorschau(id));
+            vz.appendChild(c);
+          }
+        }
 
         // 2) Vorlagen
         const s2 = sektion(body, 'Vorlagen');
@@ -3780,17 +3801,28 @@
         kk.appendChild(h('span', 'vs-f-titel', f.titel || ''));
         kk.appendChild(h('span', 'vs-chip' + (f.bestaetigt ? ' hoch' : ''), f.bestaetigt ? '✔ bestätigt: ' + (f.quelle || '') : (f.quelle || 'Hinweis')));
         if (f.pfad && f.pfad !== f.titel) k.appendChild(h('div', 'vs-f-pfad', f.pfad));
+        const weitere = f.weitere || [];
+        if (weitere.length) {
+          // Kopien werden nicht als eigene Karten gezeigt (verfälscht sonst die Zahl der Funde) – nur hier gelistet.
+          const d = h('details', 'vs-f-weitere');
+          d.appendChild(h('summary', null, (f.gleich === 'datei' ? 'Dieselbe Datei (gleicher Fingerabdruck)'
+            : 'Dasselbe Programm (gleicher Name, gleicher Befund)') + ' an ' + weitere.length + ' weiteren Ort' + (weitere.length === 1 ? '' : 'en')));
+          const ul = h('ul'); for (const p of weitere.slice(0, 50)) ul.appendChild(h('li', null, p));
+          if (weitere.length > 50) ul.appendChild(h('li', null, '… und ' + (weitere.length - 50) + ' weitere'));
+          d.appendChild(ul); k.appendChild(d);
+        }
         if ((f.gruende || []).length) {
-          const ul = h('ul', 'vs-f-gruende'); for (const g of f.gruende.slice(0, 6)) ul.appendChild(h('li', null, g)); k.appendChild(ul);
+          const ul = h('ul', 'vs-f-gruende'); for (const g of f.gruende.slice(0, 12)) ul.appendChild(h('li', null, g)); k.appendChild(ul);
         }
         if (f.status === 'offen') {
           const e = h('div', 'vs-f-empf'); e.appendChild(h('b', null, 'Empfehlung: ')); e.appendChild(document.createTextNode(f.empfehlung_text || ''));
           k.appendChild(e);
           const kn = h('div', 'vs-f-knoepfe'); k.appendChild(kn);
+          const alle = weitere.length ? 'Alle ' + (weitere.length + 1) + ' ' : '';
           if (f.pfad && ['loeschen', 'quarantaene', 'pruefen'].includes(f.empfehlung)) {
-            knopf(kn, 'In Quarantäne', f.empfehlung === 'quarantaene' ? 'primary' : 'secondary', 'shield',
+            knopf(kn, alle ? alle + 'in Quarantäne' : 'In Quarantäne', f.empfehlung === 'quarantaene' ? 'primary' : 'secondary', 'shield',
               (ev) => tu(ev.currentTarget, { aktion: 'quarantaene', id: f.id }));
-            sicherKnopf(kn, 'Löschen', 'Wirklich endgültig löschen?', 'secondary' + (f.empfehlung === 'loeschen' ? ' vs-gefahr' : ''),
+            sicherKnopf(kn, alle ? alle + 'löschen' : 'Löschen', 'Wirklich endgültig löschen?', 'secondary' + (f.empfehlung === 'loeschen' ? ' vs-gefahr' : ''),
               'trash', (b) => tu(b, { aktion: 'loeschen', id: f.id }));
           }
           if (f.pfad && ['datei', 'prozess', 'autostart', 'aufgabe'].includes(f.art)) {
@@ -3798,6 +3830,12 @@
               (ev) => tu(ev.currentTarget, { aktion: 'pruefen', id: f.id }));
             pk.title = 'Nur nachsehen, nichts verändern: Windows Defender prüft genau diese Datei, dazu Signatur und Prüfsumme';
             if (f.prueft) pk.disabled = true;
+            if (!f.zerlegt) {
+              const zk = knopf(kn, f.zerlegt_laeuft ? 'Zerlege …' : 'Zerlegen', 'secondary', 'layers',
+                (ev) => tu(ev.currentTarget, { aktion: 'zerlegen', id: f.id }));
+              zk.title = 'Nur lesen, nichts starten: woraus die Datei besteht, was sie kann, welche Adressen sie enthält';
+              if (f.zerlegt_laeuft) zk.disabled = true;
+            }
           }
           knopf(kn, 'Ignorieren', 'secondary', 'x', (ev) => tu(ev.currentTarget, { aktion: 'ignorieren', id: f.id }));
         } else if (f.ergebnis) {
@@ -3810,6 +3848,15 @@
           p.appendChild(h('summary', null, bedrohung ? 'Datei geprüft: Bedrohung gefunden' : 'Datei geprüft'));
           p.appendChild(h('pre', null, f.pruefung));
           k.appendChild(p);
+        }
+        if (f.zerlegt && (f.zerlegt.teile || []).length) {
+          const z = h('details', 'vs-f-zerlegt');
+          z.appendChild(h('summary', null, 'Zerlegt: woraus die Datei besteht und was sie kann'));
+          for (const t of f.zerlegt.teile) {
+            z.appendChild(h('h4', null, t.titel || ''));
+            const ul = h('ul'); for (const zl of (t.zeilen || [])) ul.appendChild(h('li', null, zl)); z.appendChild(ul);
+          }
+          k.appendChild(z);
         }
         return k;
       }
@@ -15611,8 +15658,175 @@
     const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
     return [f(0), f(8), f(4)].map((x) => Math.round(x * 255)).join(',');
   }
-  function splashVariante() {
-    if (ladeLesen(LADE_KEY_STIL, 'wechselnd') === 'klassisch') return null;
+  // --- Anlässe: Jahreszeit, Feiertage, Ereignisse (Owner-Wunsch 2026-12-14) ---------------------------
+  // Der Ladebildschirm weiß, welcher Tag ist: Weihnachten (2 Wochen vorher bis 29.12.), Silvester, Ostern
+  // (1 Woche vorher bis 3 Tage danach), Fasching, Halloween, Valentinstag und die Nationalfeiertage des Landes
+  // (Tag der Deutschen Einheit, Independence Day, 14 Juillet …). Sonst die Jahreszeit (Süd-Halbkugel getauscht).
+  // Jeder Anlass hat eigene Farben, eigene Teilchen (Schnee, Feuerwerk, Eier, Laub …) und wechselnde Grüße –
+  // auch innerhalb eines Anlasses sieht jeder Start etwas anders aus. Alles lokal, ohne Internet.
+  const LADE_KEY_ANLAESSE = 'nova-ladebildschirm-anlaesse';   // 'an' | 'aus'
+  const LADE_KEY_LAND = 'nova-land';                           // 'auto' | 'DE' | 'US' | …
+  const TAG_MS = 86400000;
+  function ostersonntag(j) {   // Gauß/Meeus (gregorianisch)
+    const a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), hh = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - hh - k) % 7, m = Math.floor((a + 11 * hh + 22 * l) / 451);
+    const monat = Math.floor((hh + l - 7 * m + 114) / 31), tag = ((hh + l - 7 * m + 114) % 31) + 1;
+    return new Date(j, monat - 1, tag);
+  }
+  function nterWochentag(j, monat, wochentag, n) {   // z.B. 4. Donnerstag im November
+    const erster = new Date(j, monat, 1);
+    return new Date(j, monat, 1 + ((wochentag - erster.getDay() + 7) % 7) + 7 * (n - 1));
+  }
+  const plusTage = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const ZONE_LAND = { 'Europe/Berlin': 'DE', 'Europe/Busingen': 'DE', 'Europe/Vienna': 'AT', 'Europe/Zurich': 'CH',
+    'Europe/Paris': 'FR', 'Europe/Rome': 'IT', 'Europe/Madrid': 'ES', 'Europe/Amsterdam': 'NL', 'Europe/Warsaw': 'PL',
+    'Europe/Istanbul': 'TR', 'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Kyiv': 'UA', 'Europe/Kiev': 'UA',
+    'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR',
+    'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Asia/Kolkata': 'IN', 'Pacific/Auckland': 'NZ' };
+  function spLand() {
+    const fest = ladeLesen(LADE_KEY_LAND, 'auto');
+    if (fest && fest !== 'auto') return fest.toUpperCase();
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      if (ZONE_LAND[zone]) return ZONE_LAND[zone];
+      if (zone.startsWith('America/')) return 'US';
+    } catch (_) {}
+    const m = String(navigator.language || '').match(/-([A-Za-z]{2})$/);
+    if (m) return m[1].toUpperCase();
+    return 'DE';
+  }
+  const SUED = new Set(['AU', 'NZ', 'BR', 'AR', 'CL', 'ZA', 'UY']);
+  // Partikel: zeichen = Emoji-Auswahl, art = Bewegung (fallen, steigen, platzen, schweben).
+  const ANLAESSE = [
+    { id: 'weihnachten', name: 'Weihnachten', tag: (j) => new Date(j, 11, 24), vor: 14, nach: 5,
+      farben: [{ h: 355, s: 76 }, { h: 140, s: 52 }, { h: 43, s: 88 }], aurora: [[355, 70, 52], [140, 55, 42], [43, 90, 58]],
+      material: ['glas', 'kristall', 'metall'], teilchen: [['❄', '❅', '❆'], ['❄', '⭐', '✨'], ['🎄', '❄', '🎁'], ['❄', '🔔', '✨']],
+      art: 'fallen', gruss: (d) => d < 0 ? ['Noch ' + (-d) + (d === -1 ? ' Tag' : ' Tage') + ' bis Heiligabend', 'Schöne Adventszeit', 'Es weihnachtet sehr']
+        : d <= 2 ? ['Frohe Weihnachten!', 'Fröhliche Weihnachten!', 'Schöne Feiertage!'] : ['Schöne Tage zwischen den Jahren', 'Erholsame Feiertage'] },
+    { id: 'silvester', name: 'Silvester', tag: (j) => new Date(j, 11, 31), vor: 1, nach: 1, jahreswechsel: true,
+      farben: [{ h: 45, s: 92 }, { h: 260, s: 60 }, { h: 200, s: 80 }], aurora: [[45, 95, 58], [280, 70, 55], [200, 85, 55]],
+      material: ['metall', 'neon', 'kristall'], teilchen: [['🎆', '🎇', '✨'], ['✨', '🥂', '🎆']], art: 'platzen',
+      gruss: (d, t) => d <= 0 ? ['Guten Rutsch ins Jahr ' + (t.getFullYear() + 1) + '!', 'Bald ist ' + (t.getFullYear() + 1) + ' da']
+        : ['Frohes neues Jahr ' + t.getFullYear() + '!', 'Willkommen in ' + t.getFullYear()] },
+    { id: 'ostern', name: 'Ostern', tag: (j) => ostersonntag(j), vor: 7, nach: 3,
+      farben: [{ h: 95, s: 55 }, { h: 50, s: 90 }, { h: 320, s: 58 }, { h: 200, s: 62 }],
+      aurora: [[95, 60, 70], [320, 65, 78], [50, 90, 70]], material: ['matt', 'glas', 'holo'],
+      teilchen: [['🥚', '🌷', '🐣'], ['🐰', '🌸', '🥚'], ['🌼', '🐣', '🌷']], art: 'schweben',
+      gruss: (d) => d < 0 ? ['Noch ' + (-d) + (d === -1 ? ' Tag' : ' Tage') + ' bis Ostern', 'Bald ist Ostern'] : ['Frohe Ostern!', 'Schöne Ostertage!'] },
+    { id: 'fasching', name: 'Fasching', tag: (j) => plusTage(ostersonntag(j), -48), vor: 4, nach: 2, laender: ['DE', 'AT', 'CH', 'BR'],
+      farben: [{ h: 300, s: 75 }, { h: 50, s: 95 }, { h: 190, s: 85 }], aurora: [[300, 80, 58], [50, 95, 60], [190, 85, 55]],
+      material: ['neon', 'holo'], teilchen: [['🎉', '🎊', '🎭'], ['🎊', '🎈', '🎉']], art: 'fallen',
+      gruss: () => ['Helau und Alaaf!', 'Schönen Fasching!', 'Närrische Grüße!'] },
+    { id: 'halloween', name: 'Halloween', tag: (j) => new Date(j, 9, 31), vor: 6, nach: 0,
+      farben: [{ h: 28, s: 95 }, { h: 275, s: 55 }], aurora: [[28, 95, 50], [275, 60, 38], [100, 50, 40]],
+      material: ['neon', 'matt'], teilchen: [['🎃', '🦇', '👻'], ['🦇', '🕸', '🎃']], art: 'schweben',
+      gruss: (d) => d < 0 ? ['Noch ' + (-d) + (d === -1 ? ' Nacht' : ' Nächte') + ' bis Halloween', 'Es wird gruselig'] : ['Happy Halloween!', 'Süßes oder Saures!'] },
+    { id: 'valentin', name: 'Valentinstag', tag: (j) => new Date(j, 1, 14), vor: 1, nach: 0,
+      farben: [{ h: 345, s: 80 }, { h: 330, s: 70 }], aurora: [[345, 85, 60], [330, 75, 70], [0, 80, 55]],
+      material: ['glas', 'holo'], teilchen: [['💖', '💕', '❤']], art: 'steigen', gruss: () => ['Schönen Valentinstag!'] },
+    { id: 'einheit', name: 'Tag der Deutschen Einheit', tag: (j) => new Date(j, 9, 3), vor: 1, nach: 0, laender: ['DE'],
+      farben: [{ h: 45, s: 95 }, { h: 0, s: 80 }], aurora: [[0, 0, 12], [0, 85, 48], [46, 98, 52]], material: ['metall', 'glas'],
+      teilchen: [['🎆', '✨'], ['🎉', '✨']], art: 'platzen', gruss: () => ['Einen schönen Tag der Deutschen Einheit!', 'Einigkeit und Recht und Freiheit'] },
+    { id: 'at', name: 'Nationalfeiertag', tag: (j) => new Date(j, 9, 26), vor: 1, nach: 0, laender: ['AT'],
+      farben: [{ h: 355, s: 85 }], aurora: [[355, 85, 50], [0, 0, 96], [355, 85, 50]], material: ['metall', 'glas'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['Schönen Nationalfeiertag!'] },
+    { id: 'ch', name: 'Bundesfeiertag', tag: (j) => new Date(j, 7, 1), vor: 1, nach: 0, laender: ['CH'],
+      farben: [{ h: 0, s: 90 }], aurora: [[0, 90, 50], [0, 0, 97], [0, 90, 50]], material: ['metall', 'glas'],
+      teilchen: [['🎆', '🎇']], art: 'platzen', gruss: () => ['Schönen 1. August!', 'E schöne Nationalfiirtig!'] },
+    { id: 'usa', name: 'Independence Day', tag: (j) => new Date(j, 6, 4), vor: 1, nach: 0, laender: ['US'],
+      farben: [{ h: 355, s: 80 }, { h: 220, s: 75 }], aurora: [[355, 80, 52], [0, 0, 96], [222, 75, 45]], material: ['metall', 'glas'],
+      teilchen: [['🎆', '🎇', '⭐'], ['🇺🇸', '🎆', '✨']], art: 'platzen', gruss: () => ['Happy Independence Day!', 'Happy 4th of July!'] },
+    { id: 'thanksgiving', name: 'Thanksgiving', tag: (j) => nterWochentag(j, 10, 4, 4), vor: 1, nach: 1, laender: ['US'],
+      farben: [{ h: 28, s: 80 }, { h: 15, s: 70 }], aurora: [[28, 85, 50], [40, 80, 55], [10, 65, 40]], material: ['matt', 'holo'],
+      teilchen: [['🍂', '🦃', '🍁']], art: 'fallen', gruss: () => ['Happy Thanksgiving!'] },
+    { id: 'fr', name: 'Fête nationale', tag: (j) => new Date(j, 6, 14), vor: 1, nach: 0, laender: ['FR'],
+      farben: [{ h: 222, s: 75 }, { h: 355, s: 80 }], aurora: [[222, 75, 45], [0, 0, 96], [355, 80, 52]], material: ['metall', 'glas'],
+      teilchen: [['🎆', '🎇']], art: 'platzen', gruss: () => ['Joyeux 14 Juillet !', 'Bonne fête nationale !'] },
+    { id: 'it', name: 'Festa della Repubblica', tag: (j) => new Date(j, 5, 2), vor: 1, nach: 0, laender: ['IT'],
+      farben: [{ h: 140, s: 65 }, { h: 355, s: 80 }], aurora: [[140, 65, 40], [0, 0, 96], [355, 80, 50]], material: ['glas'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['Buona Festa della Repubblica!'] },
+    { id: 'es', name: 'Fiesta Nacional', tag: (j) => new Date(j, 9, 12), vor: 1, nach: 0, laender: ['ES'],
+      farben: [{ h: 355, s: 85 }, { h: 48, s: 95 }], aurora: [[355, 85, 48], [48, 95, 55], [355, 85, 48]], material: ['metall'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['¡Feliz Día de la Hispanidad!'] },
+    { id: 'nl', name: 'Koningsdag', tag: (j) => new Date(j, 3, 27), vor: 1, nach: 0, laender: ['NL'],
+      farben: [{ h: 28, s: 95 }], aurora: [[28, 95, 52], [355, 75, 50], [222, 70, 45]], material: ['neon', 'glas'],
+      teilchen: [['🧡', '🎉', '👑']], art: 'fallen', gruss: () => ['Fijne Koningsdag!'] },
+    { id: 'pl', name: 'Narodowe Święto Niepodległości', tag: (j) => new Date(j, 10, 11), vor: 1, nach: 0, laender: ['PL'],
+      farben: [{ h: 352, s: 80 }], aurora: [[0, 0, 97], [352, 80, 50], [0, 0, 97]], material: ['glas'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['Wesołego Święta Niepodległości!'] },
+    { id: 'tr', name: 'Cumhuriyet Bayramı', tag: (j) => new Date(j, 9, 29), vor: 1, nach: 0, laender: ['TR'],
+      farben: [{ h: 355, s: 85 }], aurora: [[355, 85, 48], [0, 0, 96], [355, 85, 48]], material: ['metall'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['Cumhuriyet Bayramınız kutlu olsun!'] },
+    { id: 'ca', name: 'Canada Day', tag: (j) => new Date(j, 6, 1), vor: 1, nach: 0, laender: ['CA'],
+      farben: [{ h: 355, s: 85 }], aurora: [[355, 85, 50], [0, 0, 97], [355, 85, 50]], material: ['glas'],
+      teilchen: [['🍁', '🎆']], art: 'fallen', gruss: () => ['Happy Canada Day!'] },
+    { id: 'au', name: 'Australia Day', tag: (j) => new Date(j, 0, 26), vor: 1, nach: 0, laender: ['AU'],
+      farben: [{ h: 222, s: 75 }, { h: 48, s: 90 }], aurora: [[222, 75, 42], [140, 60, 40], [48, 90, 55]], material: ['glas'],
+      teilchen: [['🎆', '✨']], art: 'platzen', gruss: () => ['Happy Australia Day!'] },
+    { id: 'ie', name: "St. Patrick's Day", tag: (j) => new Date(j, 2, 17), vor: 0, nach: 0, laender: ['IE', 'US'],
+      farben: [{ h: 135, s: 70 }], aurora: [[135, 70, 40], [100, 60, 55], [45, 90, 55]], material: ['matt', 'glas'],
+      teilchen: [['☘', '🍀']], art: 'fallen', gruss: () => ["Happy St. Patrick's Day!"] },
+    { id: 'gb', name: 'Bonfire Night', tag: (j) => new Date(j, 10, 5), vor: 0, nach: 0, laender: ['GB'],
+      farben: [{ h: 25, s: 90 }], aurora: [[25, 95, 50], [45, 95, 55], [260, 50, 25]], material: ['neon'],
+      teilchen: [['🎆', '🔥', '✨']], art: 'platzen', gruss: () => ['Remember, remember the fifth of November!'] },
+    { id: 'mx', name: 'Día de la Independencia', tag: (j) => new Date(j, 8, 16), vor: 1, nach: 0, laender: ['MX'],
+      farben: [{ h: 140, s: 70 }, { h: 355, s: 80 }], aurora: [[140, 70, 38], [0, 0, 96], [355, 80, 50]], material: ['glas'],
+      teilchen: [['🎆', '🎉']], art: 'platzen', gruss: () => ['¡Viva México!'] },
+    { id: 'br', name: 'Dia da Independência', tag: (j) => new Date(j, 8, 7), vor: 1, nach: 0, laender: ['BR'],
+      farben: [{ h: 140, s: 75 }, { h: 52, s: 95 }], aurora: [[140, 75, 38], [52, 95, 55], [222, 70, 40]], material: ['glas'],
+      teilchen: [['🎆', '🎉']], art: 'platzen', gruss: () => ['Feliz Dia da Independência!'] },
+    { id: 'in', name: 'Independence Day', tag: (j) => new Date(j, 7, 15), vor: 1, nach: 0, laender: ['IN'],
+      farben: [{ h: 28, s: 92 }, { h: 140, s: 70 }], aurora: [[28, 95, 55], [0, 0, 97], [140, 70, 38]], material: ['glas'],
+      teilchen: [['🎆', '🪁', '✨']], art: 'platzen', gruss: () => ['Happy Independence Day!'] },
+    { id: 'ua', name: 'День Незалежності', tag: (j) => new Date(j, 7, 24), vor: 1, nach: 0, laender: ['UA'],
+      farben: [{ h: 212, s: 85 }, { h: 50, s: 98 }], aurora: [[212, 85, 48], [50, 98, 55], [212, 85, 48]], material: ['glas'],
+      teilchen: [['🌻', '✨']], art: 'steigen', gruss: () => ['З Днем Незалежності!'] },
+  ];
+  const JAHRESZEITEN = {
+    fruehling: { id: 'fruehling', name: 'Frühling', farben: [{ h: 110, s: 55 }, { h: 330, s: 60 }, { h: 85, s: 60 }],
+      aurora: [[110, 60, 62], [330, 65, 78], [60, 85, 70]], material: ['glas', 'matt', 'holo'],
+      teilchen: [['🌸', '🌼'], ['🌷', '🦋'], ['🌱', '🌸']], art: 'schweben', dichte: 0.55,
+      gruss: () => ['Schönen Frühling!', 'Die Tage werden länger', 'Frühlingsgrüße'] },
+    sommer: { id: 'sommer', name: 'Sommer', farben: [{ h: 45, s: 95 }, { h: 190, s: 80 }, { h: 15, s: 85 }],
+      aurora: [[45, 95, 60], [190, 85, 55], [20, 90, 60]], material: ['glas', 'kristall', 'neon'],
+      teilchen: [['☀', '✨'], ['🌊', '☀'], ['🌻', '✨']], art: 'steigen', dichte: 0.45,
+      gruss: () => ['Schönen Sommer!', 'Sonnige Grüße', 'Genieß den Sommer'] },
+    herbst: { id: 'herbst', name: 'Herbst', farben: [{ h: 28, s: 85 }, { h: 12, s: 70 }, { h: 42, s: 80 }],
+      aurora: [[28, 85, 50], [12, 70, 42], [45, 85, 55]], material: ['matt', 'holo', 'metall'],
+      teilchen: [['🍂', '🍁'], ['🍁', '🌰'], ['🍂', '🍄']], art: 'fallen', dichte: 0.55,
+      gruss: () => ['Schönen Herbst!', 'Goldener Herbst', 'Gemütliche Herbsttage'] },
+    winter: { id: 'winter', name: 'Winter', farben: [{ h: 205, s: 60 }, { h: 220, s: 35 }, { h: 190, s: 50 }],
+      aurora: [[205, 70, 70], [220, 45, 85], [190, 60, 60]], material: ['kristall', 'glas', 'metall'],
+      teilchen: [['❄', '❅'], ['❆', '✨'], ['❄', '⛄']], art: 'fallen', dichte: 0.6,
+      gruss: () => ['Schönen Winter!', 'Warm einpacken!', 'Winterliche Grüße'] },
+  };
+  function jahreszeit(t, land) {
+    const md = t.getMonth() * 100 + t.getDate();   // 0320 = 20. März
+    let z = md >= 220 && md < 521 ? 'fruehling' : md >= 521 && md < 823 ? 'sommer' : md >= 823 && md < 1121 ? 'herbst' : 'winter';
+    if (SUED.has(land)) z = { fruehling: 'herbst', sommer: 'winter', herbst: 'fruehling', winter: 'sommer' }[z];
+    return JAHRESZEITEN[z];
+  }
+  // Der Anlass zum Datum (oder die Jahreszeit). abstand = Tage bis/seit dem Haupttag (negativ = davor).
+  function splashAnlass(t, land) {
+    t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    for (const a of ANLAESSE) {
+      if (a.laender && !a.laender.includes(land)) continue;
+      for (const j of [t.getFullYear() - 1, t.getFullYear(), t.getFullYear() + 1]) {
+        const haupt = a.tag(j);
+        const abstand = Math.round((t - haupt) / TAG_MS);
+        if (abstand >= -a.vor && abstand <= a.nach) return { anlass: a, abstand, tag: t };
+      }
+    }
+    return { anlass: jahreszeit(t, land), abstand: 0, tag: t, jahreszeit: true };
+  }
+  window.novaAnlass = (datum, land) => {   // fuer Tests/Vorschau: welcher Anlass waere an diesem Tag?
+    const r = splashAnlass(datum ? new Date(datum) : new Date(), land || spLand());
+    return { id: r.anlass.id, name: r.anlass.name, abstand: r.abstand, gruss: r.anlass.gruss(r.abstand, r.tag) };
+  };
+  const zufall = (liste) => liste[Math.floor(Math.random() * liste.length)];
+
+  function splashVariante(anlassId) {
     let letzte = {};
     try { letzte = JSON.parse(ladeLesen(LADE_KEY_LETZTE, '{}')) || {}; } catch (_) { letzte = {}; }
     const ziehen = (liste, alt) => {
@@ -15620,10 +15834,76 @@
       const aus = rest.length ? rest : liste;
       return aus[Math.floor(Math.random() * aus.length)];
     };
-    const v = { farbe: ziehen(SPLASH_FARBEN, letzte.farbe), material: ziehen(SPLASH_MATERIAL, letzte.material),
-                form: ziehen(SPLASH_FORMEN, letzte.form) };
+    let anlass = null;
+    if (anlassId) {
+      const a = ANLAESSE.find((x) => x.id === anlassId) || JAHRESZEITEN[anlassId];
+      if (a) anlass = { anlass: a, abstand: 0, tag: new Date(), jahreszeit: !!JAHRESZEITEN[anlassId] };
+    } else if (ladeLesen(LADE_KEY_ANLAESSE, 'an') !== 'aus') {
+      anlass = splashAnlass(new Date(), spLand());
+    }
+    const klassisch = ladeLesen(LADE_KEY_STIL, 'wechselnd') === 'klassisch';
+    if (klassisch && !anlassId && !(anlass && !anlass.jahreszeit)) return null;   // klassisch: nur Feiertage schmücken
+    let v;
+    if (anlass && !anlass.jahreszeit) {
+      // Feiertag: Farben, Material und Teilchen aus dem Anlass - innerhalb davon trotzdem jedes Mal anders.
+      const f = zufall(anlass.anlass.farben);
+      v = { farbe: { name: anlass.anlass.id, h: f.h + Math.round(Math.random() * 10 - 5), s: f.s },
+            material: zufall(anlass.anlass.material), form: ziehen(SPLASH_FORMEN, letzte.form) };
+    } else if (anlass && (anlassId || Math.random() < 0.6)) {
+      // Jahreszeit: meist in ihren Farben, manchmal eine freie Farbwelt - die Teilchen bleiben jahreszeitlich.
+      const f = zufall(anlass.anlass.farben);
+      v = { farbe: { name: anlass.anlass.id, h: f.h + Math.round(Math.random() * 16 - 8), s: f.s },
+            material: zufall(anlass.anlass.material), form: ziehen(SPLASH_FORMEN, letzte.form) };
+    } else {
+      v = { farbe: ziehen(SPLASH_FARBEN, letzte.farbe), material: ziehen(SPLASH_MATERIAL, letzte.material),
+            form: ziehen(SPLASH_FORMEN, letzte.form) };
+    }
+    v.anlass = anlass;
     try { localStorage.setItem(LADE_KEY_LETZTE, JSON.stringify({ farbe: v.farbe.name, material: v.material, form: v.form })); } catch (_) {}
     return v;
+  }
+
+  // Teilchen und Gruß des Anlasses über den Ladebildschirm legen (bei reduzierter Bewegung: wenige, stehend).
+  function splashAnlassZeigen(el, v) {
+    const a = v && v.anlass;
+    if (!el || !a) return;
+    const def = a.anlass;
+    if (def.aurora) {
+      def.aurora.forEach((c, i) => el.style.setProperty('--sp-a' + (i + 1), spHsl(c[0], c[1], c[2])));
+    }
+    const schicht = h('div', 'splash-anlass sp-' + def.art);
+    schicht.setAttribute('aria-hidden', 'true');
+    // Feuerwerk zeichnet Nova selbst (Strahlenkranz in den Farben des Anlasses) - die Feuerwerks-Emojis haben
+    // unter Windows einen dunklen Kasten.
+    let zeichen = zufall(def.teilchen).filter((z) => z !== '🎆' && z !== '🎇');
+    if (!zeichen.length) zeichen = ['✨'];
+    const anzahl = Math.round((splashReduce ? 8 : (def.art === 'platzen' ? 16 : 26)) * (def.dichte || 1));
+    for (let i = 0; i < anzahl; i++) {
+      const feuerwerk = def.art === 'platzen' && i % 3 !== 2;
+      const s = h('i', feuerwerk ? 'fw' : null, feuerwerk ? '' : zufall(zeichen));
+      if (feuerwerk) {
+        const c = zufall(def.aurora || [[45, 95, 60]]);
+        s.style.setProperty('--fw', spHsl(c[0], c[1], Math.max(50, c[2])));
+        s.style.setProperty('--g', (50 + Math.random() * 90).toFixed(0) + 'px');
+      }
+      const gross = 12 + Math.random() * (def.art === 'platzen' ? 30 : 18);
+      s.style.left = (Math.random() * 100).toFixed(1) + '%';
+      s.style.top = splashReduce || def.art === 'platzen' || def.art === 'schweben' ? (8 + Math.random() * 78).toFixed(1) + '%' : '';
+      s.style.fontSize = gross.toFixed(0) + 'px';
+      s.style.animationDelay = (-Math.random() * 6).toFixed(2) + 's';
+      s.style.animationDuration = (def.art === 'platzen' ? 1.6 + Math.random() * 1.6 : 5 + Math.random() * 6).toFixed(2) + 's';
+      s.style.setProperty('--drift', (Math.random() * 80 - 40).toFixed(0) + 'px');
+      s.style.opacity = (0.55 + Math.random() * 0.45).toFixed(2);
+      schicht.appendChild(s);
+    }
+    el.insertBefore(schicht, el.firstChild ? el.firstChild.nextSibling : null);
+    const gruesse = def.gruss(a.abstand, a.tag) || [];
+    if (gruesse.length) {
+      const g = h('div', 'splash-gruss', zufall(gruesse));
+      const name = el.querySelector('.splash-name');
+      if (name && name.nextSibling) el.insertBefore(g, name.nextSibling); else el.appendChild(g);
+    }
+    el.dataset.anlass = def.id;
   }
   function splashFaerben(el, v) {
     if (!el || !v) return;
@@ -15836,12 +16116,19 @@
     if (!el) return;
     const v = splashVariante();
     splashFaerben(el, v);
+    splashAnlassZeigen(el, v);
     splashZeichnen(el, v);
   })();
 
   // Vorschau fuer die Design-Seite: zeigt eine neue Variante (wie beim naechsten Start) - Klick schliesst.
+  // Mit anlassId (z.B. 'ostern', 'usa', 'herbst') genau diesen Anlass.
   window.novaLadebildschirm = {
-    vorschau() {
+    anlaesse() {
+      const land = spLand();
+      return ANLAESSE.filter((a) => !a.laender || a.laender.includes(land)).map((a) => [a.id, a.name])
+        .concat(Object.values(JAHRESZEITEN).map((a) => [a.id, a.name]));
+    },
+    vorschau(anlassId) {
       if (byId('splash')) return;
       const el = h('div');
       el.id = 'splash';
@@ -15857,8 +16144,9 @@
       const bar = h('div', 'splash-bar'); bar.appendChild(h('span'));
       el.append(aurora, buehne, name, sub, bar);
       document.body.appendChild(el);
-      const v = splashVariante();
+      const v = splashVariante(anlassId);
       splashFaerben(el, v);
+      splashAnlassZeigen(el, v);
       splashZeichnen(el, v);
       let zu = false;
       const schliessen = () => {
