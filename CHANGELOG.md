@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.184.0 – 2026-12-15
+
+- **Nova bedient Webseiten jetzt viel schneller:** Nova hat einen eigenen Browser, den sie direkt steuert – ohne Bildschirmfotos und ohne deine Maus. Sie liest die Seite als kurze Liste und klickt oder tippt sofort. Eine Suche eintippen und die neue Seite laden dauert jetzt unter eine Sekunde, ein Klick etwa eine halbe. Mehrere Schritte (z. B. Formular ausfüllen und abschicken) erledigt sie in einem Rutsch. Der Browser läuft unsichtbar im Hintergrund; willst du zusehen oder dich irgendwo anmelden, sag „zeig mir den Browser“. Kaufen, Bestellen, Senden oder Löschen macht Nova nie ohne Nachfrage, und Passwörter oder Kartendaten liest sie nie aus.
+- **Programme am PC reagieren schneller:** Klicks und Eingaben in Windows-Programmen dauern jetzt einen Bruchteil einer Sekunde statt bis zu einer Sekunde pro Schritt.
+- **Nova ruft dich kostenlos an – über die Nova-App:** Wie ein WhatsApp-Anruf, ganz ohne Telefonanbieter. Dein Handy klingelt (auch bei gesperrtem Bildschirm), du nimmst ab und sprichst einfach mit Nova. Probier es mit „Testanruf“ in der Handy-App oder am PC unter Telefon. Damit auch die Nova am PC anrufen kann, trag dort einmal den Verbindungs-Link deiner Handy-App ein.
+- **Neues App-Symbol auf dem Handy:** Die Nova-App zeigt jetzt die Nova-Kugel als Symbol.
+
 ## 1.183.0 – 2026-12-15
 
 - **Neue Oberfläche zum Ausprobieren: „Nova Grand“:** Ein ganz anderes Aussehen im ruhigen Cockpit-Stil – dunkles Glas, feine türkise Linien. Links eine schlanke Leiste mit den wichtigsten Knöpfen, in der Mitte das Gespräch, rechts eine Status-Spalte mit großer Uhr, Gehirn, Autopilot, Kosten und PC-Auslastung. Die Seitenleiste klappt bei Bedarf als Menü heraus. Einschalten unter Design → „Oberfläche“ oder im Stil-Fenster oben rechts.

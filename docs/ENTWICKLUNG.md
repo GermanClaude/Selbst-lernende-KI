@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.83, noch ohne eigene Version (15.12.2026) – Tempo wie James (Packstart): Nova-Browser + dauerhafter PowerShell-Helfer (Claude):**
+- **2.84 (1.184.0, 15.12.2026) – Release (Hauptsitzung):** Nova-Browser, PowerShell-Helfer, kostenloser App-Anruf (Server + Weiterleitung + Android `d4c8480`).
+- **Mit 2.84 ausgeliefert (15.12.2026) – Tempo wie James (Packstart): Nova-Browser + dauerhafter PowerShell-Helfer (Claude):**
   - **Owner:** externe Seiten, Apps und Anwendungen sollen viel schneller gehen, nach dem Prinzip von James aus Packstart. Packstart (`resources/packstart/runtime/james-browser-seite.mjs`) bedient Seiten über das Chrome-Protokoll statt per Foto.
   - **Nova-Browser** (`assistant/nova_browser.py`, Werkzeug `browser` in `tools/browser_tool.py`):
     - Eigener Edge/Chrome mit eigenem Profil `data/nova-browser`, ab Werk unsichtbar (`--headless=new`, normale Browser-Kennung).
@@ -31,7 +32,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - Früher startete jede App-Aktion eine neue PowerShell (0,5–1 s). Jetzt läuft eine PowerShell dauerhaft und bekommt die Skripte über stdin (base64-JSON, Antwort-Zeile `@@NOVA@@ OK|ERR <base64>`). Gemessen: 0,04 s je Aktion.
     - Hakt der Helfer, geht es eine Minute lang wie früher. Nie im Testlauf und nie mit eigenem `lauf`. Abschalten mit `NOVA_PS_HELFER=0`.
   - **Tests:** `test_nova_browser.py` (Adressen, Freigaben, WebSocket gegen Loopback, CDP, Start mit Attrappe, Darstellung, Werkzeug, Helfer-Protokoll).
-  - **Kostenloser App-Anruf:** Vertrag in `docs/APP-ANRUF.md`. Die Server-Seite baut ein Helfer, die Handy-Seite die Android-Sitzung.
+  - **Kostenloser App-Anruf** (Vertrag `docs/APP-ANRUF.md`):
+    - Server (Helfer-Agent): `assistant/app_anruf.py` (`AppAnrufDienst`, `SatzTeiler`) und `app/controller_app_anruf.py` (`AppAnrufMixin`).
+    - Die Antwort läuft durchs normale Gehirn (`_answer` mit Anruf-Hinweis). Die Sätze gehen über den `_live_hook` ins Handy. Rückfragen werden im Anruf gestellt (ja/nein).
+    - `/api/geraet/auftrag` bekommt `anruf` und endet früh. Werkzeug `anrufen` nimmt `weg: app` als Standard, wenn weder Anbieter noch SIM-Stick eingerichtet sind.
+    - Weiterleitung PC → Handy-Nova (Hauptsitzung): Die App fragt meist bei der Cloud-Nova nach. Mit dem Link der Handy-App in `data/app_anruf_ziel.json` (Feld unter Telefon) leitet die PC-Nova `klingeln`/`testen` per `X-KI-Token` weiter. Das Gespräch führt dann die Handy-Nova. Geht das nicht, klingelt es lokal.
+    - Android (Android-Sitzung, Commit `d4c8480`): `AnrufNetz`, `AnrufMelder` (Vollbild-Mitteilung), `AnrufActivity` (SpeechRecognizer + TextToSpeech, Satz für Satz), `NovaWache` (Klingel-Wächter, falls die Handy-Steuerung aus ist), Testanruf-Knopf, neues Launcher-Symbol.
+    - Noch nicht auf dem Gerät getestet. Android 14+ gewährt Vollbild-Mitteilungen nur Anruf-Apps, sonst erscheint eine Kopf-Mitteilung.
+    - Tests: `test_app_anruf.py` (38).
 - **2.83 (1.183.0, 15.12.2026) – Release (Hauptsitzung):** enthält `8f9dfd7` (Nova Grand + App-Symbol).
 - **Mit 2.83 ausgeliefert (15.12.2026) – zweite Oberfläche „Nova Grand“ + eigenes App-Symbol (Claude):**
   - **Owner:** komplettes Rework überlegen. Die bisherige Oberfläche bleibt als erste Version (alle Designs und Einstellungen). Dazu kommt ein ganz anderes Design, „Nova Grand“: etwas Jarvis-mäßig, aber nicht übertrieben, andere Anordnung der Knöpfe, eigenes App-Symbol.
