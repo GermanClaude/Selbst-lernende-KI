@@ -19,6 +19,11 @@ koennen. Der Server spricht nur mit der eigenen Oberflaeche:
        /api/sehen (Live-Sehen an/aus/pause/Quelle/Kamera-Meldung), /api/spiel (Spielmodus)
   POST /api/kamera/firewall  Windows-Firewall fuer die Handy-Kamera freigeben (fester Befehl, UAC)
   POST /api/kamera/bild  ein Webcam-Bild (rohe JPEG/PNG/WebP-Bytes, hoechstens 2 MB) - nur im Speicher
+  App-Anruf (Vertrag mit der Handy-App: docs/APP-ANRUF.md):
+  GET  /api/app-anruf?warte=        klingelt es? (Long-Poll, hoechstens 25 s)
+  GET  /api/app-anruf/antwort?aid=&z=&ab=&warte=   Novas Antwort Satz fuer Satz (Long-Poll, hoechstens 20 s)
+  POST /api/app-anruf {aktion: annehmen|ablehnen|sagen|auflegen|testen}
+  GET  /api/geraet/auftrag          enthaelt zusaetzlich "anruf", solange es klingelt
 Anfragen duerfen hoechstens 1 MB gross sein - /api/send und /api/feedback (mit Bildern) 40 MB.
 """
 from __future__ import annotations
@@ -73,6 +78,11 @@ _VERALTET_HTML = (
     "<p>Dieses Fenster geh\u00f6rt zu einer fr\u00fcheren Sitzung von Nova. Bitte schlie\u00dfe es und starte "
     "Nova neu \u2013 dann \u00f6ffnet sich das aktuelle Fenster von selbst.</p></div></body></html>"
 ).encode("utf-8")
+
+
+def _abfrage(query: dict, name: str) -> str:
+    """Ein Wert aus der Adresse (?name=...) - leer, wenn er fehlt."""
+    return str((query.get(name) or [""])[0] or "")[:100]
 
 
 def _auf_handy() -> bool:
@@ -504,10 +514,20 @@ class AppServer:
                 if url.path == "/api/events":
                     return self._events()
                 if url.path == "/api/geraet/auftrag":   # die Handy-App holt Auftraege ab (wartet bis zu 25 s)
+                    from ..app_anruf import DIENST
                     from ..handy_app import KANAL
 
                     info = {k: (v or [""])[0] for k, v in query.items() if k != "t"}
-                    return self._json({"ok": True, "auftrag": KANAL.abholen(info)})
+                    # App-Anruf (docs/APP-ANRUF.md): klingelt es neu, endet das Warten sofort; "anruf" ist
+                    # gesetzt, solange es klingelt.
+                    auftrag = KANAL.abholen(info, sofort_zurueck=lambda: DIENST.neu_fuer("geraet"))
+                    return self._json({"ok": True, "auftrag": auftrag, "anruf": DIENST.klingelnd(kanal="geraet")})
+                if url.path == "/api/app-anruf":        # App-Anruf: klingelt es? (Long-Poll, warte <= 25 s)
+                    return self._json(server.controller.app_anruf_abrufen(_abfrage(query, "warte")))
+                if url.path == "/api/app-anruf/antwort":   # App-Anruf: Novas Antwort Satz fuer Satz (<= 20 s)
+                    return self._json(server.controller.app_anruf_abrufen(
+                        _abfrage(query, "warte"), aid=_abfrage(query, "aid"), z=_abfrage(query, "z"),
+                        ab=_abfrage(query, "ab")))
                 if url.path == "/api/state":
                     return self._json(ctl.state())
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: aktuelle Werte lesen
@@ -847,6 +867,8 @@ class AppServer:
                     from ..handy_app import KANAL
 
                     return self._json({"ok": KANAL.ergebnis(str(body.get("id") or ""), body)})
+                if url.path == "/api/app-anruf":       # App-Anruf: annehmen/ablehnen/sagen/auflegen/testen
+                    return self._json(server.controller.app_anruf_aktion(body))
                 if url.path == "/api/premium/anfrage":
                     return self._json(ctl.premium_anfrage(str(body.get("stufe") or ""), body.get("tage"),
                                                           body.get("betrag"), str(body.get("notiz") or "")))

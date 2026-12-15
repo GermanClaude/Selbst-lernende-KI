@@ -5948,6 +5948,33 @@
         + 'Telefonie-Dienst. Steck den Stick einfach an, Nova findet ihn von selbst.');
       const standEl = h('div', 'tel-stand'); kopf.appendChild(standEl);
       const knoepfe = h('div', 'tel-knoepfe'); kopf.appendChild(knoepfe);
+      // App-Anruf (assistant/app_anruf.py): Nova lässt die Nova-Handy-App klingeln – ohne Stick, ohne Kosten.
+      const appAnruf = h('div', 'tel-knoepfe'); kopf.appendChild(appAnruf);
+      knopf(appAnruf, 'Testanruf aufs Handy (kostenlos, über die Nova-App)', 'secondary', 'smartphone', async (ev) => {
+        const btn = ev.currentTarget; btn.disabled = true;
+        const r = await post('/api/app-anruf', { aktion: 'testen' });
+        if (btn.isConnected) btn.disabled = false;
+        if (r && r.ok) toast(r.text || 'In 3 Sekunden klingelt dein Handy (Nova-App).', 'ok');
+        else toast((r && r.error) || 'Der Testanruf ging nicht.', 'error');
+      });
+      // Die Handy-App fragt meist bei der Cloud-Nova nach: Mit ihrem Link kann auch die PC-Nova anrufen.
+      const zielZeile = h('div', 'tel-knoepfe'); kopf.appendChild(zielZeile);
+      const zielStand = h('div', 'tel-stand', 'Anrufe vom PC: Link der Handy-Nova fehlt noch.');
+      zielZeile.appendChild(zielStand);
+      const zielFeld = h('input', 'input'); zielFeld.type = 'password'; zielFeld.autocomplete = 'off';
+      zielFeld.placeholder = 'Verbindungs-Link der Handy-App (https://…/?t=…)';
+      zielZeile.appendChild(zielFeld);
+      const zielZeigen = (r) => {
+        zielStand.textContent = (r && r.gesetzt) ? 'Anrufe vom PC gehen über deine Handy-Nova (' + r.host + ').'
+          : 'Anrufe vom PC: Link der Handy-Nova fehlt noch (steht in der Handy-App unter „Verbinden“).';
+      };
+      post('/api/app-anruf', { aktion: 'ziel_zeigen' }).then(zielZeigen);
+      knopf(zielZeile, 'Link speichern', 'secondary', 'check', async () => {
+        const r = await post('/api/app-anruf', { aktion: 'ziel', link: zielFeld.value.trim() });
+        zielFeld.value = '';
+        if (r && r.ok) { zielZeigen(r); toast(r.gesetzt ? 'Gespeichert – die PC-Nova ruft jetzt über deine Handy-Nova an.' : 'Link entfernt.', 'ok'); }
+        else toast((r && r.error) || 'Das ging nicht.', 'error');
+      });
       const listeSek = sektion(body, 'Anrufe');
       const liste = h('div', 'tel-liste'); listeSek.appendChild(liste);
       notiz(body, 'Schutz: Notrufe, Sonder- und Mehrwertnummern wählt Nova nie. Fremde Nummern ruft sie nur nach '

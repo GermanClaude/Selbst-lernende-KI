@@ -110,7 +110,8 @@ def eingerichtet(monkeypatch):
 def test_werkzeug_hat_kein_nummernfeld():
     tool = build_registry().get("anrufen")
     assert tool is not None
-    assert set(tool.input_schema["properties"]) == {"anliegen", "warten", "gespraech"}   # niemand anderen anrufen
+    # niemand anderen anrufen ('weg' waehlt nur SIM-Stick/Anbieter/Nova-App - nie eine Nummer)
+    assert set(tool.input_schema["properties"]) == {"anliegen", "warten", "gespraech", "weg"}
 
 
 def test_werkzeug_ohne_einrichtung(tmp_path, monkeypatch):

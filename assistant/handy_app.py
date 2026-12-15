@@ -40,19 +40,29 @@ class GeraeteKanal:
         self.info: dict = {}
 
     # -- Seite des Handys ------------------------------------------------------
-    def abholen(self, info: dict | None = None, warte: float = WARTEN_ABHOLEN) -> dict | None:
+    def abholen(self, info: dict | None = None, warte: float = WARTEN_ABHOLEN,
+                sofort_zurueck=None) -> dict | None:
+        """sofort_zurueck: Pruefung ohne Angaben (z.B. "ein App-Anruf klingelt", assistant/app_anruf.py) -
+        ist sie wahr, endet das Warten sofort, auch ohne Auftrag. wecken() laesst sie sofort neu pruefen."""
         ende = self._uhr() + max(0.0, warte)
         with self._bedingung:
             self.letzter_kontakt = self._uhr()
             if info:
                 self.info = {k: str(v)[:80] for k, v in info.items() if k in _INFO_FELDER}
             while not self._auftraege:
+                if sofort_zurueck is not None and _sicher_wahr(sofort_zurueck):
+                    return None
                 rest = ende - self._uhr()
                 if rest <= 0:
                     return None
                 self._bedingung.wait(min(rest, 5.0))
                 self.letzter_kontakt = self._uhr()
             return self._auftraege.popleft()
+
+    def wecken(self) -> None:
+        """Wartende Abfragen sofort aufwecken (sie pruefen dann sofort_zurueck neu)."""
+        with self._bedingung:
+            self._bedingung.notify_all()
 
     def ergebnis(self, auftrag_id: str, daten: dict) -> bool:
         with self._bedingung:
@@ -105,6 +115,13 @@ class GeraeteKanal:
 
 
 _INFO_FELDER = {"modell", "android", "app", "bedienung"}
+
+
+def _sicher_wahr(pruefung) -> bool:
+    try:
+        return bool(pruefung())
+    except Exception:  # noqa: BLE001 - eine kaputte Pruefung darf das Abholen nie stoeren
+        return False
 
 NICHT_VERBUNDEN = (
     "Die Nova-Handy-App ist nicht verbunden. Dein Mensch richtet das einmal ein: Nova-Handy.apk installieren, "

@@ -43,6 +43,7 @@ from .controller_oberflaeche import OberflaecheMixin
 from .controller_dauer import DauerMixin
 from .controller_discord import DiscordSicherungMixin
 from .controller_telefon import TelefonMixin
+from .controller_app_anruf import AppAnrufMixin
 
 logger = get_logger()
 
@@ -243,7 +244,7 @@ def _afk_noise(text: str) -> bool:
 
 
 class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
-                    DiscordSicherungMixin, TelefonMixin, CLI):
+                    DiscordSicherungMixin, TelefonMixin, AppAnrufMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
         super().__init__(config, started_by=started_by)
@@ -302,6 +303,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.tool_ctx.extra["adblocker_geaendert"] = lambda: self._event({"type": "adblocker"})   # Reiter neu laden
         self.tool_ctx.extra["lernen_geaendert"] = lambda: self._event({"type": "lernen"})         # Lern-Reiter
         self.tool_ctx.extra["optimierung_system"] = self._optimierung_system                    # Geraetemanager
+        self.tool_ctx.extra["app_anruf"] = self._app_anruf_klingeln    # Werkzeug 'anrufen', Weg "app" (Nova-App)
         if primary:   # nur die Haupt-Spur: sonst wuerden zwei Waechter derselben Person doppelt antworten
             self.tool_ctx.extra["vertretung_api"] = self._vertretung_api()   # Werkzeug 'vertretung'
             self.tool_ctx.extra["dauer_api"] = self._dauer_api()             # Werkzeug 'dauer_aktiv'
@@ -3937,6 +3939,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         return self._live is not None and not self._live.stop_event.is_set()
 
     def _live_hook(self, kind: str, text: str = "") -> None:
+        hoerer = self.__dict__.get("_app_anruf_hoerer")   # App-Anruf: Antwort Satz fuer Satz ins Handy
+        if hoerer is not None:
+            hoerer(kind, text)
         live = self._live_turn
         if live is None:
             return

@@ -68,7 +68,10 @@ _SCHREIBEN = re.compile(
 _PC = re.compile(
     r"\b(oeffne|\u00f6ffne|starte|schliess|schlie\u00df|klick|minimier|maximier|installier|deinstallier|lautst|"
     r"bildschirm|fenster|ordner|desktop|taskleiste|steam|discord|spotify|browser|chrome|edge|explorer|"
-    r"herunterfahren|neustart|screenshot|tippe|drueck|dr\u00fcck|scroll)\w*", re.I)
+    r"herunterfahren|neustart|screenshot|tippe|drueck|dr\u00fcck|scroll|"
+    # Webseiten bedienen (Nova-Browser): schnelles Gehirn, wenig Denken - es geht ums Klicken, nicht ums Gruebeln
+    r"webseite|website|formular|anmeld|einlogg|login|registrier|bestell|warenkorb|ausfuell|ausf\u00fcll|"
+    r"amazon|ebay|kleinanzeigen|paypal|zalando|booking)\w*", re.I)
 _RECHERCHE = re.compile(
     r"\b(such|recherch|finde heraus|google|im internet|im netz|aktuell|neuigkeit|news|nachrichten von|"
     r"wetter|preis|kostet|wer ist|was ist|wann ist|wo ist|wie viel)\w*", re.I)

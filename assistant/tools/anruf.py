@@ -1,5 +1,7 @@
 """Werkzeuge rund ums Telefon:
-- 'anrufen': Nova ruft ihren Menschen an (Bland AI oder Vonage) - nur die hinterlegte eigene Nummer.
+- 'anrufen': Nova ruft ihren Menschen an - nur ihn selbst. Wege: eigener SIM-Stick, Bland AI oder Vonage (nur die
+  hinterlegte eigene Nummer) oder kostenlos ueber die Nova-Handy-App (weg "app", assistant/app_anruf.py - der
+  Standard, wenn nichts anderes eingerichtet ist).
 - 'telefon_waehlen': oeffnet den Dialer mit einer beliebigen Nummer - waehlt aber NIE selbst (der Mensch
   drueckt auf Anrufen). So kann Nova beim Anrufen Dritter helfen, ohne je von sich aus zu telefonieren."""
 from __future__ import annotations
@@ -78,13 +80,16 @@ class AnrufTool(Tool):
         "eigene, hinterlegte Nummer - niemand anderen. Nutze das nur, wenn es wirklich wichtig ist oder er es "
         "so wollte: du brauchst dringend eine Entscheidung/Antwort, etwas Wichtiges ist fertig oder "
         "schiefgegangen, oder er hat gesagt 'ruf mich an, wenn ...'. Fuer Kleinigkeiten lieber eine Nachricht. "
-        "Kostet Geld pro Minute, hoechstens wenige Anrufe am Tag. 'anliegen': was du ihm sagen bzw. ihn fragen "
+        "Ueber Bland/Vonage kostet es Geld pro Minute, hoechstens wenige Anrufe am Tag. 'anliegen': was du ihm sagen bzw. ihn fragen "
         "willst (konkret, kurz, als ganzer Satz - bei Vonage wird es genau so vorgelesen). 'warten' (Standard: "
         "ja): bis zum Ende warten und seine Antwort bekommen. 'gespraech' (nur Vonage): ein echtes Telefonat - "
         "er sagt dir am Telefon, was du tun sollst, du erledigst es mit deinen Werkzeugen und antwortest im selben "
         "Anruf, hin und her bis 'tschuess'. Nimm das, wenn er mit dir telefonieren will ('ruf mich an', "
         "'lass uns telefonieren'). Mit eigenem SIM-Stick (Nova-Telefon) geht das alles auch ohne Bland/Vonage - "
-        "ebenfalls nur an seine eigene Nummer."
+        "ebenfalls nur an seine eigene Nummer. Ist weder ein Anbieter noch ein SIM-Stick eingerichtet, klingelt es "
+        "kostenlos in seiner Nova-Handy-App (weg 'app', wie ein WhatsApp-Anruf): ihr sprecht dort miteinander, was "
+        "er sagt, kommt als neue Nachricht zu dir. Das Werkzeug kehrt dabei sofort zurueck; geht er nicht ran, "
+        "steht der Anlass im Chat. 'weg' nur angeben, wenn ein bestimmter Weg gewuenscht ist."
     )
     input_schema = {
         "type": "object",
@@ -92,22 +97,38 @@ class AnrufTool(Tool):
             "anliegen": {"type": "string", "description": "Was du sagen/fragen willst."},
             "warten": {"type": "boolean", "description": "Bis zum Ende warten und die Antwort holen."},
             "gespraech": {"type": "boolean", "description": "Telefonat mit Auftraegen hin und her (Vonage/SIM)."},
+            "weg": {"type": "string", "enum": ["app", "sim", "anbieter"],
+                    "description": "Optional: 'app' = kostenlos ueber die Nova-Handy-App, 'sim' = eigener "
+                                   "SIM-Stick, 'anbieter' = Bland/Vonage. Ohne Angabe waehlt Nova selbst."},
         },
         "required": ["anliegen"],
     }
 
-    def run(self, ctx: ToolContext, anliegen: str, warten: bool = True, gespraech: bool = False) -> str:
+    def run(self, ctx: ToolContext, anliegen: str, warten: bool = True, gespraech: bool = False,
+            weg: str = "") -> str:
         root = ctx.extra.get("app_root")
         from .. import codewort
         if not codewort.frei(root):
             return codewort.SPERR_HINWEIS
+        weg = str(weg or "").strip().lower()
+        app = ctx.extra.get("app_anruf")
+        if weg == "app":
+            return _app_weg(ctx, app, anliegen)
         sim = ctx.extra.get("sim_anrufen")
-        if sim is not None and os.environ.get("ANRUF_ANBIETER", "").strip().lower() not in ("bland", "vonage"):
+        if weg == "sim":
+            bereit = ctx.extra.get("sim_bereit")
+            if sim is None or (bereit is not None and not bereit()):
+                return "Kein SIM-Stick bereit (/telefon zeigt den Stand). Ohne Stick geht 'weg': 'app'."
+            return _sim_weg(ctx, sim, anliegen, gespraech)
+        if (weg != "anbieter" and sim is not None
+                and os.environ.get("ANRUF_ANBIETER", "").strip().lower() not in ("bland", "vonage")):
             bereit = ctx.extra.get("sim_bereit")
             if bereit is None or bereit():
                 return _sim_weg(ctx, sim, anliegen, gespraech)
         e = einstellungen(root)
         if not e["bereit"] or not e["nummer"]:
+            if weg != "anbieter" and app is not None:   # nichts eingerichtet: kostenlos ueber die Nova-App
+                return _app_weg(ctx, app, anliegen)
             return ("Anrufen ist noch nicht eingerichtet. Dein Mensch braucht Bland AI (/anruf schluessel <KEY>) "
                     "oder Vonage (/anruf vonage <Application-ID> <Pfad zur private.key>) und muss seine Nummer "
                     "hinterlegen: /anruf nummer <Nummer>. /anruf zeigt die Schritte.")
@@ -149,6 +170,18 @@ def _sim_weg(ctx: ToolContext, sim, anliegen: str, gespraech: bool) -> str:
     if not ctx.permissions.away:
         ctx.permissions.require(Risk.MODERATE, f"Dich anrufen (eigener SIM-Stick): {anliegen.strip()[:160]}")
     return sim(anliegen, gespraech=gespraech)
+
+
+def _app_weg(ctx: ToolContext, app, anliegen: str) -> str:
+    """Anruf ueber die Nova-Handy-App (kostenlos, ohne Anbieter): klingelt dort und kehrt SOFORT zurueck."""
+    if app is None:
+        return ("Der Anruf ueber die Nova-App geht hier nicht. Dein Mensch braucht die Nova-Handy-App, verbunden "
+                "mit dieser Nova.")
+    if not (anliegen or "").strip():
+        return "Ohne Anliegen rufe ich nicht an - sag, was du ihm sagen oder fragen willst."
+    if not ctx.permissions.away:
+        ctx.permissions.require(Risk.MODERATE, f"Dich ueber die Nova-App anrufen (kostenlos): {anliegen.strip()[:160]}")
+    return app(anliegen.strip())
 
 
 class WaehlenTool(Tool):
