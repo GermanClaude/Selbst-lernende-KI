@@ -21,6 +21,12 @@ from pathlib import Path
 DATEI = "laufende_aufgabe.json"
 MAX_AUFTRAG = 1000              # so viel vom Auftrag merken (der volle Verlauf ist ohnehin gesichert)
 MAX_ALTER_S = 7 * 24 * 3600     # aeltere Marken nicht mehr anbieten (wer weiss noch, worum es ging)
+# So endet jede Nachricht aus dem Sprachmodus (ui/cli.JARVIS_HINT). Gesprochenes ist Unterhaltung: Nach einem
+# Neustart ist das Gespraech vorbei - eine Karte "Weitermachen" zu "Nova, wie geht's dir" verwirrt nur. Beim
+# Owner (15.12.2026) schickte der Knopf den Satz samt "Schau zuerst nach, was erledigt ist" ins normale Chat-
+# Gehirn - das antwortete erst nach Shell-Befehlen und Dateien. Wer im Sprachmodus etwas Grosses angestossen
+# hat, sagt es nach dem Neustart einfach nochmal.
+SPRACHMODUS = "[Sprachmodus:"
 
 
 # Prozessweit: "gleich startet Nova fuer ein Update neu". Gesetzt von der Spur, die den Neustart ausloest
@@ -44,9 +50,9 @@ def _pfad(root) -> Path:
 
 
 def beginnen(root, auftrag: str, version: str = "", gespraech: str | None = None) -> None:
-    """Marke "Aufgabe laeuft" setzen. Leerer Auftrag -> nichts."""
+    """Marke "Aufgabe laeuft" setzen. Leerer Auftrag oder Gesprochenes im Sprachmodus -> nichts."""
     text = " ".join(str(auftrag or "").split())
-    if not text:
+    if not text or SPRACHMODUS in text:
         return
     daten = {"zeit": time.time(), "version": str(version or ""), "gespraech": gespraech or "",
              "auftrag": text[:MAX_AUFTRAG] + ("..." if len(text) > MAX_AUFTRAG else "")}
@@ -87,6 +93,8 @@ def abholen(root, version_jetzt: str = "", jetzt: float | None = None) -> dict |
     if not isinstance(daten, dict):
         return None
     auftrag = str(daten.get("auftrag") or "").strip()
+    if SPRACHMODUS in auftrag:
+        return None                # Marke einer aelteren Version aus dem Sprachmodus: nicht anbieten
     try:
         zeit = float(daten.get("zeit") or 0)
     except (TypeError, ValueError):
