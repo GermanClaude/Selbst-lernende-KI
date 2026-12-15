@@ -16,6 +16,20 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.82, noch ohne eigene Version (15.12.2026) – zweite Oberfläche „Nova Grand“ + eigenes App-Symbol (Claude):**
+  - **Owner:** komplettes Rework überlegen. Die bisherige Oberfläche bleibt als erste Version (alle Designs und Einstellungen). Dazu kommt ein ganz anderes Design, „Nova Grand“: etwas Jarvis-mäßig, aber nicht übertrieben, andere Anordnung der Knöpfe, eigenes App-Symbol.
+  - **Umsetzung** (app.js `applyUi`/`grandRahmen`, CSS-Block „NOVA GRAND“ am Ende von app.css, `html[data-ui="grand"]`):
+    - Ab 801 px: links eine schlanke Schnellzugriffs-Leiste (Menü, Neues Gespräch, Sprachmodus, Einstellungen, Design, zurück zu Version 1). Die Seitenleiste wird zur Schublade neben der Leiste.
+    - Ab 1100 px rechts eine Status-Spalte: große Uhr und Datum; die Karten Gehirn/Autopilot/Kosten und die Deck-Kacheln Prozessor/RAM/Aktiv werden dorthin **umgehängt**.
+    - Die Klick-Logik bleibt unverändert; „Version 1“ hängt alles an den alten Platz zurück.
+    - Aussehen: dunkles Glas, feine türkise Linien (#3EE0F2), schwaches Raster, Nova-Antworten ohne Blase mit Leitlinie, schwebende Eingabeleiste. Die Kugel nimmt die Türkis-Farbe an (`sphere.refresh`).
+    - Handy: nur das Aussehen, keine Leiste.
+    - Gewählt wird auf der Design-Seite („Oberfläche“) oder im Stil-Fenster (`#sp-ui`); gespeichert in localStorage `nova-oberflaeche`.
+  - **Symbol** (`assistant/oberflaeche_icon.py`, von einem Helfer-Agenten gebaut, `static/nova-grand.ico` 16–256 px + `.png`):
+    - Türkiser HUD-Ring mit „N“ auf Navy-Glas.
+    - `POST /api/oberflaeche {ui}`: Mit Grand setzt Nova das Fenster- und Taskleisten-Symbol per WM_SETICON um. „Version 1“ holt das Exe-Symbol per ExtractIconW zurück.
+    - `{aktion: verknuepfung}` legt nur auf Klick die Desktop-Verknüpfung „Nova Grand“ an (WScript.Shell). Die .ico wird dafür nach `data/` kopiert; geht nur in der installierten App.
+  - **Tests:** `test_nova_grand.py` (3), `test_oberflaeche_icon.py` (33). Im Browser-Fenster geprüft bei 1440 px (Leiste + Status-Spalte), 375 px (Handy) und beim Zurückschalten auf Version 1.
 - **2.82 (1.182.0, 15.12.2026) – Release (Hauptsitzung):** enthält `0e00f04` (Nova-Telefon per SIM-Stick, Telefon-Sitzung) und `9f9cdb1` (Whisper: Wortsalat bei nur einem hotword behoben, int8_float16 = halber Grafikspeicher, Stimm-Sitzung). Zeitnah nach 2.81, weil der Wortsalat seit 2.80 alle mit Grafikkarte ohne Spitznamen traf. CHANGELOG-Zeilen wörtlich aus KOORDINATION-NOVA.md.
 - **Nach 2.81, noch ohne eigene Version (15.12.2026) – Nova-Telefon: eigene, echte Nummer per SIM-Stick (Claude, Telefon-Sitzung):**
   - **Owner:** „eigene Nummer mit Anrufen, ohne externe Anbieter, ganz für sich selber“. Er hat „Echte Nummer per SIM-Stick“ gewählt.

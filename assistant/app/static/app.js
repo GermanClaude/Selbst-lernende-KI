@@ -2287,6 +2287,21 @@
         // 1) Grundlook: Hell/Dunkel + Stil
         const s1 = sektion(body, 'Grundlook');
         absatz(s1, 'Alles hier wirkt sofort und bleibt gespeichert – ein Update ändert dein Design nie.');
+        s1.appendChild(h('div', 'ds-label', 'Oberfläche'));
+        dsChips(s1, [['v1', 'Version 1 (alle Stile)'], ['grand', 'Nova Grand']],
+          (window.novaOberflaeche && window.novaOberflaeche.aktiv) || 'v1', (w) => {
+            if (window.novaOberflaeche) window.novaOberflaeche.setzen(w);
+            neu();
+          });
+        if ((window.novaOberflaeche && window.novaOberflaeche.aktiv) === 'grand') {
+          absatz(s1, 'Nova Grand hat ein eigenes App-Symbol. Auf Wunsch legt ' + kiName() + ' dir eine Desktop-Verknüpfung damit an.');
+          const vk = knopf(s1, 'Desktop-Symbol „Nova Grand“ anlegen', 'secondary', 'monitor', async () => {
+            vk.disabled = true;
+            const r = await post('/api/oberflaeche', { aktion: 'verknuepfung' });
+            vk.disabled = false;
+            toast(r && r.ok ? 'Auf dem Desktop liegt jetzt „Nova Grand“.' : ((r && r.error) || 'Das ging nicht.'), r && r.ok ? 'ok' : 'error');
+          });
+        }
         s1.appendChild(h('div', 'ds-label', 'Hell oder dunkel'));
         dsChips(s1, [['auto', 'Wie Windows'], ['light', 'Hell'], ['dark', 'Dunkel']],
           document.documentElement.dataset.theme || 'auto', (w) => applyTheme(w));
@@ -7740,7 +7755,7 @@
     }
     function tick() { uhr(); messen(); }
     function sichtbar() {
-      el.hidden = !(stil === 'cockpit' || stil === 'neon');
+      el.hidden = !(stil === 'cockpit' || stil === 'neon' || document.documentElement.dataset.ui === 'grand');
       clearInterval(timer);
       timer = 0;
       if (!el.hidden) { tick(); timer = setInterval(tick, 4000); }
@@ -7766,6 +7781,108 @@
     return { sichtbar, ausState, get messung() { return letzteMessung; } };
   })();
   applyStil(stil);
+
+  // ---- Oberfläche: „Version 1“ (die bisherige Anordnung mit allen Stilen) oder „Nova Grand“ -------------------
+  // Nova Grand (Owner-Wunsch 15.12.2026): eigene Anordnung und eigenes Aussehen – dezent im HUD-Stil, nicht
+  // übertrieben. Links eine schlanke Schnellzugriffs-Leiste, in der Mitte das Gespräch mit Novas Kern, rechts eine
+  // Status-Spalte (Uhr, Gehirn/Autopilot, Kosten, PC-Auslastung). Die Seitenleiste wird zur Schublade. Es werden
+  // nur vorhandene Bedienelemente UMGEHÄNGT (Klick-Logik bleibt dieselbe) – „Version 1“ hängt sie zurück.
+  const UI_KEY = 'nova-oberflaeche';
+  const grandBreit = window.matchMedia ? window.matchMedia('(min-width: 1100px)') : null;
+  const grandRahmen = (() => {
+    let rail = null, hud = null, uhrTimer = 0;
+    const umgezogen = [];
+    function railKnopf(ic, titel, fn) {
+      const b = h('button', 'gr-btn'); b.type = 'button'; b.title = titel; b.setAttribute('aria-label', titel);
+      b.appendChild(icon(ic)); b.addEventListener('click', fn); rail.appendChild(b); return b;
+    }
+    function bauen() {
+      rail = h('nav', 'grand-rail'); rail.setAttribute('aria-label', 'Schnellzugriff');
+      const logo = h('div', 'gr-logo'); const img = h('img'); img.src = '/static/nova-grand.png'; img.alt = '';
+      img.addEventListener('error', () => { img.remove(); logo.textContent = 'N'; }); logo.appendChild(img); rail.appendChild(logo);
+      railKnopf('menu', 'Menü: Gespräche, Modi, Einstellungen', () => (app.classList.contains('sb-open') ? closeSidebar() : openSidebar(true)));
+      railKnopf('plusSquare', 'Neues Gespräch', () => byId('sb-new').click());
+      railKnopf('mic', 'Sprachmodus', () => byId('tb-jarvis').click());
+      railKnopf('sliders', 'Einstellungen', () => { try { Werkzeug.open('einstellungen'); } catch (_) {} });
+      railKnopf('palette', 'Design', () => { try { Werkzeug.open('design'); } catch (_) {} });
+      rail.appendChild(h('span', 'gr-luft'));
+      railKnopf('contrast', 'Zur Oberfläche „Version 1“ wechseln', () => applyUi('v1'));
+      hud = h('aside', 'grand-hud'); hud.setAttribute('aria-label', 'Status');
+      const kopf = h('div', 'gh-kopf');
+      kopf.append(h('div', 'gh-marke', 'NOVA GRAND'), h('div', 'gh-uhr'), h('div', 'gh-datum'));
+      hud.append(kopf, h('div', 'gh-slot gh-karten'), h('div', 'gh-slot gh-deck'));
+    }
+    function umziehen(el, ziel) {
+      if (!el || !ziel || el.parentNode === ziel) return;
+      umgezogen.push([el, el.parentNode, el.nextSibling]);
+      ziel.appendChild(el);
+    }
+    function zurueck() {
+      while (umgezogen.length) {
+        const [el, p, n] = umgezogen.pop();
+        try { p.insertBefore(el, n && n.parentNode === p ? n : null); } catch (_) { try { p.appendChild(el); } catch (__) {} }
+      }
+    }
+    function uhr() {
+      if (!hud) return;
+      const j = new Date();
+      hud.querySelector('.gh-uhr').textContent = j.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      hud.querySelector('.gh-datum').textContent = j.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+    function an() {
+      if (!rail) bauen();
+      if (!rail.isConnected) app.prepend(rail);
+      if (!grandBreit || grandBreit.matches) {
+        if (!hud.isConnected) app.appendChild(hud);
+        umziehen(document.querySelector('.sb-cards'), hud.querySelector('.gh-karten'));
+        umziehen(byId('deck'), hud.querySelector('.gh-deck'));
+      } else {
+        zurueck();
+        hud.remove();
+      }
+      uhr(); clearInterval(uhrTimer); uhrTimer = setInterval(uhr, 15000);
+    }
+    function aus() {
+      zurueck();
+      if (rail) rail.remove();
+      if (hud) hud.remove();
+      clearInterval(uhrTimer); uhrTimer = 0;
+      closeSidebar();
+    }
+    if (grandBreit && grandBreit.addEventListener) {
+      grandBreit.addEventListener('change', () => { if (document.documentElement.dataset.ui === 'grand') an(); });
+    }
+    return { an, aus };
+  })();
+  function applyUi(u, still) {
+    const neu = u === 'grand' ? 'grand' : 'v1';
+    document.documentElement.dataset.ui = neu;
+    try { localStorage.setItem(UI_KEY, neu); } catch (_) { /* egal */ }
+    if (neu === 'grand') grandRahmen.an(); else grandRahmen.aus();
+    deck.sichtbar();
+    try { sphere.refresh(); } catch (_) { /* Kugel nimmt die Farbe der Oberfläche an */ }
+    if (!still) {
+      toast(neu === 'grand' ? 'Nova Grand ist an – die alte Oberfläche bekommst du jederzeit unter Design zurück.'
+        : 'Zurück zur Oberfläche „Version 1“.', 'ok');
+    }
+    // Fenster-/Taskleisten-Symbol passend zur Oberfläche (nur im App-Fenster unter Windows)
+    try { post('/api/oberflaeche', { ui: neu }); } catch (_) { /* egal */ }
+  }
+  window.novaOberflaeche = { setzen: (u) => applyUi(u), get aktiv() { return document.documentElement.dataset.ui || 'v1'; } };
+  (function spUi() {   // im Stil-Fenster: die zweite Oberfläche zum Ausprobieren (und zurück)
+    const b = byId('sp-ui');
+    if (!b) return;
+    const beschriften = () => { b.innerHTML = document.documentElement.dataset.ui === 'grand'
+      ? 'Zurück zur Oberfläche <b>Version 1</b>' : 'Neue Oberfläche ausprobieren: <b>Nova Grand</b>'; };
+    b.addEventListener('click', () => { applyUi(document.documentElement.dataset.ui === 'grand' ? 'v1' : 'grand'); beschriften(); });
+    stilBtn.addEventListener('click', beschriften);
+    beschriften();
+  })();
+  (function oberflaecheBeimStart() {
+    let u = 'v1';
+    try { u = localStorage.getItem(UI_KEY) || 'v1'; } catch (_) { /* egal */ }
+    if (u === 'grand') { applyUi('grand', true); closeSidebar(); } else document.documentElement.dataset.ui = 'v1';
+  })();
 
   // Sprachmodus-HUD: Uhr + Prozessor/Arbeitsspeicher am Rand (nur solange der Sprachmodus offen ist)
   (() => {

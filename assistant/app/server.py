@@ -884,6 +884,8 @@ class AppServer:
                     return self._json(ctl.virenscan_aktion(body or {}))
                 if url.path == "/api/telefon":         # Nova-Telefon: suchen / Testanruf / auflegen (nur per Klick)
                     return self._json(ctl.telefon_aktion(body or {}))
+                if url.path == "/api/oberflaeche":      # Oberflaeche Version 1 / Nova Grand: Fenster-Symbol, Desktop-Symbol
+                    return self._json(ctl.oberflaeche_aktion(body or {}))
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team: Rollen laden, starten, stoppen, uebergeben
                     return self._json(ctl.entwicklerteam_aktion(body or {}))
                 if url.path == "/api/webcrawler":      # Webcrawler: starten/stoppen/an Nova geben (nur per Klick)

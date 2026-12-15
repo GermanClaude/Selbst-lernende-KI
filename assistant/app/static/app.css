@@ -5312,3 +5312,143 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .tel-liste { display: grid; gap: 6px; }
 .tel-anruf > summary { cursor: pointer; font-size: calc(13px * var(--font-scale)); }
 .tel-anruf ul { margin: 6px 0 0; padding-left: 18px; font-size: calc(12.5px * var(--font-scale)); color: var(--text-2); }
+
+/* =====================================================================================================
+   NOVA GRAND – zweite Oberfläche (html[data-ui="grand"]). Dezent im HUD-Stil: dunkles Glas, feine
+   türkise Linien, ein kaum sichtbares Raster. Eigene Anordnung: links eine Schnellzugriffs-Leiste,
+   Mitte das Gespräch mit Novas Kern, rechts die Status-Spalte; die Seitenleiste wird zur Schublade.
+   Steht ganz am Ende, damit es die Stile und die Aufbau-Einstellungen überdeckt.
+   ===================================================================================================== */
+:root[data-ui="grand"] {
+  color-scheme: dark;
+  --bg: #070c14; --bg-sidebar: rgba(9, 15, 25, .97);
+  --surface: rgba(140, 220, 255, .035); --surface-2: rgba(140, 220, 255, .06); --surface-3: rgba(140, 220, 255, .09);
+  --border: rgba(62, 224, 242, .13); --border-strong: rgba(62, 224, 242, .28);
+  --text: #e4eef5; --text-2: #9db0c0; --text-3: #6c8294;
+  --accent: #3ee0f2; --accent-hover: #74eaf7; --accent-soft: rgba(62, 224, 242, .1); --accent-text: #8cf0fb;
+  --on-accent: #03141b; --user-bg: rgba(62, 224, 242, .1); --user-text: #e4eef5;
+  --grad-a: #3ee0f2; --grad-b: #4f8cff; --orb-a: #5eead4; --orb-b: #2563eb;
+  --input-bg: rgba(140, 220, 255, .04); --code-bg: rgba(0, 0, 0, .35); --code-head: rgba(140, 220, 255, .06);
+  --code-inline: rgba(140, 220, 255, .08);
+  --shadow-sm: none; --shadow: 0 8px 28px rgba(0, 0, 0, .35); --shadow-lg: 0 24px 60px rgba(0, 0, 0, .55);
+  --ring: 0 0 0 2px rgba(62, 224, 242, .45);
+  --scrim: rgba(2, 6, 12, .6);
+  --radius: 14px;
+  --gr-linie: rgba(62, 224, 242, .16);
+  --gr-glow: 0 0 0 1px rgba(62, 224, 242, .22), 0 0 24px rgba(62, 224, 242, .08);
+}
+:root[data-ui="grand"] body {
+  background:
+    radial-gradient(1200px 520px at 50% -10%, rgba(62, 224, 242, .09), transparent 70%),
+    radial-gradient(900px 600px at 100% 110%, rgba(79, 140, 255, .07), transparent 70%),
+    #070c14;
+}
+:root[data-ui="grand"] .main {
+  background:
+    linear-gradient(rgba(62, 224, 242, .028) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(62, 224, 242, .028) 1px, transparent 1px) 0 0 / 44px 44px;
+}
+/* Kopfzeile: schlicht, Name und Zustand in der Mitte */
+:root[data-ui="grand"] .topbar { background: transparent; border-bottom: 1px solid var(--gr-linie); height: 60px; }
+:root[data-ui="grand"] .tb-name { letter-spacing: .32em; text-transform: uppercase; font-weight: 600; font-size: calc(13px * var(--font-scale)); }
+:root[data-ui="grand"] .status { font-family: var(--mono); font-size: calc(11.5px * var(--font-scale)); letter-spacing: .04em; }
+/* Nachrichten: Nova ohne Blase mit feiner Leitlinie, deine Nachrichten als Glas-Kachel */
+:root[data-ui="grand"] .msg.ai .bubble { background: transparent; border: 0; border-left: 2px solid var(--gr-linie);
+  border-radius: 0; padding: 2px 0 2px 16px; box-shadow: none; }
+:root[data-ui="grand"] .msg.user .bubble { background: var(--user-bg); color: var(--user-text);
+  border: 1px solid var(--border-strong); box-shadow: none; }
+/* Eingabe: schwebende Leiste mit leichtem Leuchten */
+:root[data-ui="grand"] .composer-wrap { background: transparent; }
+:root[data-ui="grand"] .composer { background: rgba(8, 16, 26, .82); border: 1px solid var(--border-strong);
+  box-shadow: var(--gr-glow); border-radius: 18px; backdrop-filter: blur(10px); }
+:root[data-ui="grand"] .composer:focus-within { border-color: rgba(62, 224, 242, .55);
+  box-shadow: 0 0 0 1px rgba(62, 224, 242, .45), 0 0 34px rgba(62, 224, 242, .14); }
+/* Karten, Knöpfe, Werkzeug-Reiter im Glas-Look */
+:root[data-ui="grand"] .sb-card, :root[data-ui="grand"] .card, :root[data-ui="grand"] .dk-tile {
+  background: var(--surface); border: 1px solid var(--border); box-shadow: none; backdrop-filter: blur(8px); }
+:root[data-ui="grand"] .btn.primary { background: linear-gradient(180deg, #46e6f6, #2bc5d8); color: var(--on-accent); }
+:root[data-ui="grand"] .werkzeug { background: rgba(7, 12, 20, .94); border-left: 1px solid var(--gr-linie); }
+:root[data-ui="grand"] .wz-h, :root[data-ui="grand"] .sb-heading, :root[data-ui="grand"] .ds-label {
+  letter-spacing: .14em; color: var(--accent-text); }
+:root[data-ui="grand"] .num, :root[data-ui="grand"] .dk-val, :root[data-ui="grand"] .sb-value { font-variant-numeric: tabular-nums; }
+
+/* ---- Anordnung ab 801 px: Leiste | Gespräch | Status (ab 1100 px) ---- */
+@media (min-width: 801px) {
+  :root[data-ui="grand"] .app,
+  :root[data-ui="grand"] .app.wz-auf,
+  :root[data-ui="grand"] .app.wz-auf.wz-seite { grid-template-columns: 64px minmax(0, 1fr) !important; direction: ltr !important; }
+  :root[data-ui="grand"] .app > * { direction: ltr; }
+  :root[data-ui="grand"] .grand-rail { grid-column: 1; grid-row: 1; }
+  :root[data-ui="grand"] .main { grid-column: 2; grid-row: 1; }
+  /* Seitenleiste = Schublade neben der Leiste */
+  :root[data-ui="grand"] .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 64px; z-index: 60; width: min(320px, 80vw);
+    border-right: 1px solid var(--gr-linie); background: var(--bg-sidebar); box-shadow: var(--shadow-lg);
+    transform: translateX(-110%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s;
+  }
+  :root[data-ui="grand"] .app.sb-open .sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
+  :root[data-ui="grand"] .scrim { display: block; position: fixed; inset: 0 0 0 64px; z-index: 50; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity .2s; }
+  :root[data-ui="grand"] .app.sb-open .scrim { opacity: 1; pointer-events: auto; }
+  :root[data-ui="grand"] .sb-head .sb-close { display: inline-grid; }
+  :root[data-ui="grand"] .topbar .menu-btn { display: none; }
+  :root[data-ui="grand"] .tb-avatar { display: grid; }
+  /* Werkzeug-Reiter rechts daneben */
+  :root[data-ui="grand"] .app.wz-auf:not(.wz-seite) { grid-template-columns: 64px minmax(0, 1fr) var(--wz-w) !important; }
+  :root[data-ui="grand"] .app.wz-auf:not(.wz-seite) .werkzeug { grid-column: 3; }
+  :root[data-ui="grand"] .app.wz-seite .werkzeug { grid-column: 2; }
+}
+@media (min-width: 1100px) {
+  :root[data-ui="grand"] .app { grid-template-columns: 64px minmax(0, 1fr) 300px !important; }
+  :root[data-ui="grand"] .app.wz-auf:not(.wz-seite) { grid-template-columns: 64px minmax(0, 1fr) var(--wz-w) !important; }
+  :root[data-ui="grand"] .grand-hud { grid-column: 3; grid-row: 1; }
+  :root[data-ui="grand"] .app.wz-auf .grand-hud { display: none; }
+  :root[data-ui="grand"] .app.wz-seite .grand-hud { display: none; }
+}
+.grand-rail, .grand-hud { display: none; }
+@media (max-width: 800px) { :root[data-ui="grand"] .grand-rail { display: none !important; } }
+:root[data-ui="grand"] .grand-rail {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0;
+  height: 100vh; height: 100dvh; border-right: 1px solid var(--gr-linie);
+  background: linear-gradient(180deg, rgba(10, 18, 30, .96), rgba(6, 11, 19, .96)); z-index: 61;
+}
+:root[data-ui="grand"] .gr-logo { width: 40px; height: 40px; margin-bottom: 10px; display: grid; place-items: center;
+  border-radius: 12px; color: var(--accent); font-weight: 800; }
+:root[data-ui="grand"] .gr-logo img { width: 40px; height: 40px; border-radius: 12px; filter: drop-shadow(0 0 8px rgba(62, 224, 242, .25)); }
+:root[data-ui="grand"] .gr-btn { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px;
+  color: var(--text-2); background: transparent; border: 1px solid transparent; cursor: pointer; transition: .15s; }
+:root[data-ui="grand"] .gr-btn:hover, :root[data-ui="grand"] .gr-btn:focus-visible { color: var(--accent);
+  border-color: var(--border-strong); background: var(--accent-soft); box-shadow: 0 0 18px rgba(62, 224, 242, .12); }
+:root[data-ui="grand"] .gr-btn .ic { width: 20px; height: 20px; }
+:root[data-ui="grand"] .gr-luft { flex: 1; }
+:root[data-ui="grand"] .grand-hud {
+  display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto;
+  height: 100vh; height: 100dvh; padding: 16px 14px; border-left: 1px solid var(--gr-linie);
+  background: linear-gradient(180deg, rgba(9, 16, 27, .9), rgba(6, 11, 19, .92));
+}
+:root[data-ui="grand"] .gh-kopf { padding: 4px 4px 12px; border-bottom: 1px solid var(--gr-linie); }
+:root[data-ui="grand"] .gh-marke { font-size: 11px; letter-spacing: .38em; color: var(--accent-text); font-weight: 600; }
+:root[data-ui="grand"] .gh-uhr { font-family: var(--mono); font-size: 38px; font-weight: 300; letter-spacing: .04em;
+  color: var(--text); margin-top: 8px; text-shadow: 0 0 22px rgba(62, 224, 242, .25); }
+:root[data-ui="grand"] .gh-datum { font-size: 12.5px; color: var(--text-3); text-transform: capitalize; }
+:root[data-ui="grand"] .gh-slot .sb-cards { display: flex; flex-direction: column; gap: 10px; }
+:root[data-ui="grand"] .gh-slot .deck { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 0;
+  position: static; border: 0; background: none; box-shadow: none; }
+:root[data-ui="grand"] .gh-slot .deck[hidden] { display: none; }
+/* Novas Kern: im Gespräch oben mittig, mit feinem Ring */
+@media (min-width: 801px) {
+  :root[data-ui="grand"] .tb-main { justify-content: center; }
+  :root[data-ui="grand"] .tb-avatar { width: 34px; height: 34px;
+    box-shadow: 0 0 0 1px rgba(62, 224, 242, .35), 0 0 0 6px rgba(62, 224, 242, .06), 0 0 26px rgba(62, 224, 242, .25); border-radius: 50%; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-ui="grand"] .gr-btn { transition: none; } }
+.sp-ui { display: block; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--text-2); text-align: left;
+  font: inherit; font-size: calc(12.5px * var(--font-scale)); }
+.sp-ui:hover { color: var(--text); border-style: solid; }
+/* Nova Grand: in der Status-Spalte nichts doppelt (Gehirn/Kosten stehen in den Karten, die Uhr oben) */
+:root[data-ui="grand"] .gh-slot .deck .dk-brain, :root[data-ui="grand"] .gh-slot .deck .dk-kosten,
+:root[data-ui="grand"] .gh-slot .deck .dk-zeit { display: none; }
+:root[data-ui="grand"] .gh-slot .deck { grid-template-columns: 1fr 1fr; }
+:root[data-ui="grand"] .gh-slot .deck .dk-modi { grid-column: 1 / -1; }
+:root[data-ui="grand"] .tb-name { display: inline; }

@@ -4482,6 +4482,42 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
         return adblocker.standard_hosts()
 
+    # -- Oberflaeche "Version 1" / "Nova Grand" (app.js applyUi) --------------------------------------
+    def oberflaeche_aktion(self, body: dict) -> dict:
+        """{ui: v1|grand}: Fenster-/Taskleisten-Symbol passend zur Oberflaeche (nur im App-Fenster unter Windows).
+        {aktion: verknuepfung}: Desktop-Verknuepfung "Nova Grand" mit eigenem Symbol - nur auf Klick."""
+        import shutil
+
+        from .. import oberflaeche_icon as OI
+
+        b = body if isinstance(body, dict) else {}
+        ico = Path(__file__).resolve().parent / "static" / "nova-grand.ico"
+        if str(b.get("aktion") or "") == "verknuepfung":
+            if not getattr(sys, "frozen", False) or sys.platform != "win32":
+                return {"ok": False, "error": schoen("Das geht nur in der installierten App unter Windows.")}
+            from ..ordnerinstallation import starter_exe
+
+            dauer = Path(self.config.project_root) / "data" / "nova-grand.ico"   # bleibt bei Updates erhalten
+            try:
+                dauer.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ico, dauer)
+            except OSError as exc:
+                return {"ok": False, "error": f"Symbol nicht kopierbar ({exc})."}
+            return OI.desktop_verknuepfung(str(starter_exe()), str(dauer))
+        ui = "grand" if str(b.get("ui") or "") == "grand" else "v1"
+        fenster = self.__dict__.get("_window")
+        titel = str(getattr(fenster, "title", "") or "")
+        if not titel or sys.platform != "win32":
+            return {"ok": True, "ui": ui, "symbol": False}
+        try:
+            if ui == "grand":
+                ok = OI.fenster_icon_setzen(titel, str(ico))
+            else:
+                ok = OI.fenster_icon_zuruecksetzen(titel, sys.executable)
+        except Exception:  # noqa: BLE001 - das Symbol ist Beiwerk
+            ok = False
+        return {"ok": True, "ui": ui, "symbol": bool(ok)}
+
     def _adblocker_demo(self, hosts) -> dict:
         """Live-Demo im Hintergrund: jede gepruefte Werbe-Adresse kommt sofort als Ereignis in den Reiter."""
         from .. import adblocker
