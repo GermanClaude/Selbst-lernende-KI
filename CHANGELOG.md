@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.182.0 – 2026-12-15
+
+- **Spracherkennung repariert:** Wer Nova keinen Spitznamen gegeben hat, bekam mit der genauesten Spracherkennung manchmal Wortsalat (Wörter doppelt, Sätze abgebrochen). Das ist behoben.
+- **Weniger Grafikspeicher:** Die Spracherkennung braucht auf der Grafikkarte jetzt nur noch etwa halb so viel Speicher, bei gleicher Genauigkeit und gleichem Tempo. Das hilft vor allem, wenn nebenbei ein Spiel läuft.
+- **Nova-Telefon – eine eigene, echte Nummer:** Steck einen USB-LTE-Stick mit Sprachfunktion und eigener SIM-Karte an (z. B. SIM7600 oder Quectel EC25). Nova findet ihn von selbst und kann dann ganz ohne Telefonie-Dienst anrufen und abnehmen: zuhören mit ihrer eigenen Spracherkennung, antworten mit ihrer eigenen Stimme. Links unter „Nova-Telefon“ siehst du Netz, Signal, Novas Nummer und alle Anrufe mit Mitschrift, „Testanruf an mich“ probiert es aus.
+- **Sicher am Telefon:** Nova ruft nur deine eigene Nummer an, nie Notrufe, Sonder- oder Mehrwertnummern. Rufst du sie an, spricht sie mit dir, darf am Telefon aber nur nachsehen und nichts verändern, weil sich Rufnummern fälschen lassen. Alle anderen Anrufer landen auf Novas Anrufbeantworter, ihre Nachricht siehst du in der App.
+
 ## 1.181.0 – 2026-12-15
 
 - **Nova hört nicht mehr mitten in großen Aufgaben auf:** Drehte sich Nova bei einem Schritt im Kreis, brach sie bisher mit „Ich habe hier angehalten …“ ab. Jetzt denkt sie an so einer Stelle zuerst gründlich nach. Hilft das nicht, übernimmt ein anderes eingerichtetes Gehirn mit frischem Blick und arbeitet weiter. Warten, zum Beispiel bis ein Download fertig ist, gilt nicht mehr als Kreis.

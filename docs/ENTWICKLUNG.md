@@ -16,6 +16,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.82 (1.182.0, 15.12.2026) – Release (Hauptsitzung):** enthält `0e00f04` (Nova-Telefon per SIM-Stick, Telefon-Sitzung) und `9f9cdb1` (Whisper: Wortsalat bei nur einem hotword behoben, int8_float16 = halber Grafikspeicher, Stimm-Sitzung). Zeitnah nach 2.81, weil der Wortsalat seit 2.80 alle mit Grafikkarte ohne Spitznamen traf. CHANGELOG-Zeilen wörtlich aus KOORDINATION-NOVA.md.
 - **Nach 2.81, noch ohne eigene Version (15.12.2026) – Nova-Telefon: eigene, echte Nummer per SIM-Stick (Claude, Telefon-Sitzung):**
   - **Owner:** „eigene Nummer mit Anrufen, ohne externe Anbieter, ganz für sich selber“. Er hat „Echte Nummer per SIM-Stick“ gewählt.
   - **Grenze:** Eine Telefonnummer gibt es nur über einen Netzbetreiber; die SIM ist unvermeidbar. Alles andere läuft ohne Dienst: kein Bland, kein Vonage, keine Cloud.
