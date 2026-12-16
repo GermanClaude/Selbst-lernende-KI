@@ -79,9 +79,9 @@ def test_reiter_ablauf(tmp_path, monkeypatch):
     events = []
     ctl, hosts = _ctl(tmp_path, monkeypatch, events)
     z = ctl.adblocker_zustand()
-    assert z["ok"] and z["aktiv"] is False and z["standard_anzahl"] == len(A.STANDARD_DOMAINS)
+    assert z["ok"] and z["aktiv"] is False and z["standard_anzahl"] == len(A.EINGEBAUT)
     r = ctl.adblocker_aktion({"aktion": "an"})
-    assert r["ok"] and r["zustand"]["aktiv"] and r["zustand"]["anzahl"] == len(A.STANDARD_DOMAINS)
+    assert r["ok"] and r["zustand"]["aktiv"] and r["zustand"]["anzahl"] == len(A.EINGEBAUT)
     assert {"type": "adblocker"} in events
     # selbst blocken -> sofort im Block und auf der eigenen Liste
     r = ctl.adblocker_aktion({"aktion": "blocken", "domain": "nervig.example"})
@@ -115,3 +115,20 @@ def test_reiter_pruefen_test_und_fehler(tmp_path, monkeypatch):
     monkeypatch.setattr(type(hosts), "write_text", verboten)
     r = ctl.adblocker_aktion({"aktion": "an"})
     assert r["ok"] is False and "Administrator" in r["error"]
+
+
+def test_grosse_liste_behaelt_die_eingebaute_und_die_ergaenzung(tmp_path):
+    """Frueher ging die eingebaute Liste beim Laden der grossen Liste verloren (business-api.tiktok.com blieb offen),
+    und typische Unteradressen (z.B. identify.hotjar.com) fehlen in grossen hosts-Listen."""
+    hosts = tmp_path / "hosts"
+    hosts.write_text("127.0.0.1 localhost\n", encoding="utf-8")
+    r = A.aktualisieren(hosts, http=lambda url: b"0.0.0.0 werbung.example\n0.0.0.0 tracker.example\n")
+    geblockt = A.block_domains(hosts)
+    assert r["ok"] and {"werbung.example", "tracker.example", "business-api.tiktok.com", "identify.hotjar.com"} <= geblockt
+    assert not {"app.bugsnag.com", "app.getsentry.com", "careers.hotjar.com", "grs.hicloud.com"} & geblockt
+    assert "127.0.0.1 localhost" in hosts.read_text(encoding="utf-8")
+
+
+def test_demo_testseite_ist_die_laufende():
+    assert A.demo_seite("test")["url"] == "https://adblock.turtlecute.org/"
+    assert all("d3ward" not in s["url"] for s in A.DEMO_SEITEN)

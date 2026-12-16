@@ -34,6 +34,22 @@ STANDARD_DOMAINS = (
     "bluekai.com", "demdex.net", "everesttech.net", "serving-sys.com", "2mdn.net", "adform.net",
     "quantserve.com", "mathtag.com", "yieldmo.com", "sharethrough.com", "mopub.com",
 )
+# Unteradressen, die in grossen hosts-Listen oft fehlen (eine hosts-Datei kennt keine Platzhalter wie *.hotjar.com).
+# Gemessen am 16.12.2026 mit der Testseite adblock.turtlecute.org: diese rutschten durch. Bewusst NICHT dabei:
+# Dashboards/Karriereseiten/Karten-Dienste (app.bugsnag.com, app.getsentry.com, careers.hotjar.com,
+# extmaps-api.yandex.net) und grs.hicloud.com (Huawei-Dienstvermittlung) - die zu sperren macht mehr kaputt als es nuetzt.
+ERGAENZUNG_DOMAINS = (
+    "gtm.mouseflow.com", "api.mouseflow.com", "tools.mouseflow.com", "cdn-test.mouseflow.com",
+    "api.luckyorange.com", "realtime.luckyorange.com", "cdn.luckyorange.com", "w1.luckyorange.com",
+    "identify.hotjar.com", "insights.hotjar.com", "surveys.hotjar.com",
+    "freshmarketer.com", "claritybt.freshmarketer.com", "fwtracks.freshmarketer.com",
+    "browser.sentry-cdn.com", "events.reddit.com", "log.byteoversea.com", "udcm.yahoo.com", "log.fc.yahoo.com",
+    "appmetrica.yandex.ru", "metrika.yandex.ru", "offerwall.yandex.net", "click.oneplus.cn",
+    "api-adservices.apple.com", "books-analytics-events.apple.com", "data.mistat.india.xiaomi.com",
+    "data.mistat.rus.xiaomi.com", "metrics.data.hicloud.com", "metrics2.data.hicloud.com", "logservice.hicloud.com",
+    "logservice1.hicloud.com", "logbak.hicloud.com", "samsung-com.112.2o7.net", "analytics-api.samsunghealthcn.com",
+)
+EINGEBAUT = STANDARD_DOMAINS + ERGAENZUNG_DOMAINS
 
 
 # Heuristik fuer das Urteil je Domain (nur ein Hinweis, kein sicheres Wissen).
@@ -211,7 +227,7 @@ def einschalten(hosts: Path, domains=None, erlaubt=None, dazu=None) -> dict:
     dazu = zusaetzlich zu blockende Domains (eigene Sperrliste)."""
     hosts = Path(hosts)
     frei = set(_gueltige_domains(erlaubt or ()))
-    alle = _gueltige_domains(list(domains if domains is not None else STANDARD_DOMAINS) + list(dazu or ()))
+    alle = _gueltige_domains(list(domains if domains is not None else EINGEBAUT) + list(dazu or ()))
     liste = [d for d in alle if d not in frei]
     durchgelassen = [d for d in alle if d in frei]
     if not liste:
@@ -264,7 +280,7 @@ def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=Non
         if isinstance(roh, bytes):
             roh = roh.decode("utf-8", "replace")
     except Exception:  # noqa: BLE001 - offline o.ae.: Standard-Liste nutzen
-        return einschalten(hosts, STANDARD_DOMAINS, erlaubt, dazu) | {"quelle": "standard"}
+        return einschalten(hosts, EINGEBAUT, erlaubt, dazu) | {"quelle": "standard"}
     domains = []
     for zeile in roh.splitlines():
         z = zeile.split("#", 1)[0].strip()
@@ -274,8 +290,10 @@ def aktualisieren(hosts: Path, http=None, quelle: str | None = None, erlaubt=Non
         if len(teile) >= 2 and teile[0] in ("0.0.0.0", "127.0.0.1"):
             domains.append(teile[1])
     if not domains:
-        return einschalten(hosts, STANDARD_DOMAINS, erlaubt, dazu) | {"quelle": "standard"}
-    return einschalten(hosts, domains, erlaubt, dazu) | {"quelle": url}
+        return einschalten(hosts, EINGEBAUT, erlaubt, dazu) | {"quelle": "standard"}
+    # Die eingebaute Liste kommt IMMER dazu - frueher ging sie beim Laden der grossen Liste verloren
+    # (z.B. blieb business-api.tiktok.com offen, obwohl es in der Standard-Liste steht).
+    return einschalten(hosts, list(EINGEBAUT) + domains, erlaubt, dazu) | {"quelle": url}
 
 
 # -------------------------------------------------- Reiter "Adblocker": Stand, Domain-Check, Wirkt-es-Test --
@@ -400,9 +418,11 @@ def wirkt_test(aufloesen=None, domains=TEST_DOMAINS) -> dict:
 # Werbung aktiv blockt." Zwei Teile: (1) Nova fragt live bei bekannten Werbe-/Tracker-Adressen nach und zeigt
 # Zeile fuer Zeile, welche ins Leere laufen; (2) feste, oeffentliche Testseiten zum Selbst-Ansehen.
 DEMO_SEITEN = (
-    {"id": "test", "name": "Adblock-Test", "url": "https://d3ward.github.io/toolz/adblock.html",
-     "was": "\u00d6ffentliche Testseite: l\u00e4dt absichtlich Werbung und Tracker von \u00fcber hundert Adressen und "
-            "z\u00e4hlt, wie viele davon blockiert werden."},
+    # Frueher d3ward.github.io/toolz/adblock.html - das Projekt ist eingestellt (zeigt nur noch "archived").
+    {"id": "test", "name": "Adblock-Test", "url": "https://adblock.turtlecute.org/",
+     "was": "\u00d6ffentliche Testseite: pr\u00fcft rund 130 Werbe-, Tracker- und Analyse-Adressen und zeigt, wie "
+            "viele davon blockiert werden. Die drei Felder oben (Cosmetic/Static/Dynamic) schafft nur eine "
+            "Browser-Erweiterung, kein PC-weiter Blocker."},
     {"id": "voll", "name": "Seite voller Werbung", "url": "https://canyoublockit.com/extreme-test/",
      "was": "\u00d6ffentliche Testseite voller Werbebanner, Pop-ups und Video-Werbung \u2013 mit Blocker bleiben die "
             "Werbefl\u00e4chen leer."},

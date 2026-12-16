@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.84, noch ohne eigene Version (16.12.2026) – Adblocker „funktioniert nicht“ (Claude):**
+  - **Live geprüft, nur lesend:** Der hosts-Block des Owners ist aktiv (≈100.000 Einträge, StevenBlack-Liste). Windows und Edge beachten ihn: Werbeskripte von doubleclick/googlesyndication laden in Edge nicht.
+  - **Ursachen:**
+    1. Die Vorführ-Testseite d3ward.github.io/toolz/adblock.html ist eingestellt („archived“). Die Vorführung wirkte dadurch kaputt; ersetzt durch adblock.turtlecute.org. Dort mit dem Owner-Block 91/130 geblockt.
+    2. `aktualisieren` warf die eingebaute Liste weg, sobald die große Liste geladen war (`business-api.tiktok.com` blieb offen).
+    3. hosts kennt keine Platzhalter, typische Unteradressen fehlen.
+  - **Fix:** `ERGAENZUNG_DOMAINS` (34 gemessene Lücken, ohne Dashboards/Karriere/Karten/grs.hicloud). `EINGEBAUT = STANDARD + ERGAENZUNG` kommt immer dazu, auch zur großen Liste. Der Owner muss einmal „Liste aktualisieren“ (als Admin) ausführen, damit es in seiner hosts-Datei landet.
+  - **Grenzen, ehrlich:** YouTube-/Instagram-/Facebook-Werbung kommt von derselben Adresse wie der Inhalt, und leere Werbeflächen (kosmetische Filter) bleiben. Beides schafft nur eine Browser-Erweiterung, kein PC-weiter Blocker. Edge hat zusätzlich „Tracking-Verhinderung: Streng“ (Einstellung des Owners).
 - **2.84 (1.184.0, 15.12.2026) – Release (Hauptsitzung):** Nova-Browser, PowerShell-Helfer, kostenloser App-Anruf (Server + Weiterleitung + Android `d4c8480`).
 - **Mit 2.84 ausgeliefert (15.12.2026) – Tempo wie James (Packstart): Nova-Browser + dauerhafter PowerShell-Helfer (Claude):**
   - **Owner:** externe Seiten, Apps und Anwendungen sollen viel schneller gehen, nach dem Prinzip von James aus Packstart. Packstart (`resources/packstart/runtime/james-browser-seite.mjs`) bedient Seiten über das Chrome-Protokoll statt per Foto.

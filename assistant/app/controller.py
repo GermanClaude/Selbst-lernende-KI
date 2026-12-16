@@ -4550,7 +4550,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         st = adblocker.status(hosts)
         root = self.config.project_root
         return {"ok": True, **st, "erlaubt": adblocker.erlaubt_laden(root), "eigene": adblocker.gesperrt_laden(root),
-                "standard_anzahl": len(adblocker.STANDARD_DOMAINS), "hosts": str(hosts),
+                "standard_anzahl": len(adblocker.EINGEBAUT), "hosts": str(hosts),
                 "demo_seiten": [{k: s[k] for k in ("id", "name", "was")} for s in adblocker.DEMO_SEITEN]}
 
     def adblocker_aktion(self, body: dict) -> dict:
