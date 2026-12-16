@@ -84,3 +84,46 @@ def test_ladebildschirm_beim_wechseln_und_grand_anpassbar():
     assert "'Grand-Aufbau zur\u00fccksetzen'" in js and ".app.gr-ohne-hud" in css
     # Schwebende Fenster in Grand sind dicht (vorher schien der Chat durch)
     assert ':root[data-ui="grand"] :is(.dialog, .setup, .stil-pop' in css
+
+
+def test_fensterleiste_folgt_der_app_farbe(tmp_path, monkeypatch):
+    from assistant import oberflaeche_icon as OI
+
+    ctl = _ctl(tmp_path)
+    try:
+        assert ctl.oberflaeche_aktion({"leiste": "#111318"}) == {"ok": True, "leiste": False}     # kein Fenster
+        aufrufe = []
+        monkeypatch.setattr(OI, "fensterleiste_faerben", lambda titel, bg, text=None, dunkel=True, **k:
+                            aufrufe.append((titel, bg, text, dunkel)) or True)
+        monkeypatch.setattr(sys, "platform", "win32")
+        ctl._window = SimpleNamespace(title="Nova")
+        assert ctl.oberflaeche_aktion({"leiste": "#070c14", "text": "#6c8294", "dunkel": True})["leiste"] is True
+        assert aufrufe == [("Nova", "#070c14", "#6c8294", True)]
+    finally:
+        ctl.shutdown()
+    assert OI._farbref("#112233") == 0x332211 and OI._farbref("kaputt") is None
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "post('/api/oberflaeche', { leiste: bg, text, dunkel });" in js
+
+
+def test_fensterleiste_faerben_mit_attrappen():
+    from assistant import oberflaeche_icon as OI
+
+    gesetzt = []
+
+    class U32:
+        def FindWindowW(self, k, t):
+            return 7 if t == "Nova" else 0
+
+    class Dwm:
+        def DwmSetWindowAttribute(self, hwnd, attr, zeiger, groesse):
+            gesetzt.append(attr)
+            return 0
+
+    class Ux:
+        def SetWindowThemeAttribute(self, *a):
+            gesetzt.append("ohne_titel")
+
+    assert OI.fensterleiste_faerben("Nova", "#111318", "#8b93a7", user32=U32(), dwm=Dwm(), uxtheme=Ux())
+    assert gesetzt == [OI.DWMWA_USE_IMMERSIVE_DARK_MODE, OI.DWMWA_CAPTION_COLOR, OI.DWMWA_TEXT_COLOR, "ohne_titel"]
+    assert not OI.fensterleiste_faerben("Fremd", "#111318", user32=U32(), dwm=Dwm(), uxtheme=Ux())

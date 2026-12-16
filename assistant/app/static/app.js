@@ -1658,6 +1658,67 @@
   // alles im Chat passiert. Die bewaehrten Slash-Befehle treiben die Technik;
   // das Panel ist die bequeme Steuerung und zeigt den Stand (state.werkzeuge).
   // =====================================================================
+  // ---- Fensterleiste in der App-Farbe (nur im Programmfenster; im Browser tut der Server nichts) ----------------
+  // Folgt jeder Aenderung an Design, Stil, Hell/Dunkel oder Oberflaeche (Beobachter auf <html>).
+  const fensterleiste = (() => {
+    let timer = 0, zuletzt = '';
+    function hex(farbe) {
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(farbe || '');
+      if (!m) return /^#[0-9a-f]{6}$/i.test((farbe || '').trim()) ? farbe.trim() : '';
+      return '#' + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('');
+    }
+    function senden() {
+      const cs = getComputedStyle(document.documentElement);
+      const bg = hex(cs.getPropertyValue('--bg')) || hex(getComputedStyle(document.body).backgroundColor) || '#111318';
+      const text = hex(cs.getPropertyValue('--text-3')) || '';
+      const r = parseInt(bg.slice(1, 3), 16), g = parseInt(bg.slice(3, 5), 16), b = parseInt(bg.slice(5, 7), 16);
+      const dunkel = (0.299 * r + 0.587 * g + 0.114 * b) < 140;
+      const schluessel = bg + text + dunkel;
+      if (schluessel === zuletzt) return;
+      zuletzt = schluessel;
+      post('/api/oberflaeche', { leiste: bg, text, dunkel });
+    }
+    function bald() { clearTimeout(timer); timer = setTimeout(senden, 250); }
+    try { new MutationObserver(bald).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-stil', 'data-ui'] }); } catch (_) { /* egal */ }
+    setTimeout(senden, 1500);
+    return { bald };
+  })();
+
+  // ---- Freiwillige Frage des Nova-Teams (Abfrage-Plan aus dem Codegenerator, assistant/abfrageplan.py) ------------
+  // Kleine Karte unten rechts: antworten oder „Nein danke“. Jede Frage nur einmal; „Nein danke“ sendet nichts.
+  let umfrageKarte = null;
+  async function umfrageZeigen() {
+    const r = await getJson('/api/umfrage');
+    const f = r && r.ok && r.fragen && r.fragen[0];
+    if (umfrageKarte) { umfrageKarte.remove(); umfrageKarte = null; }
+    if (!f) return;
+    const karte = h('div', 'umfrage-karte'); karte.setAttribute('role', 'dialog'); karte.setAttribute('aria-label', 'Frage vom Nova-Team');
+    karte.appendChild(h('div', 'umfrage-kopf', 'Frage vom Nova-Team (freiwillig)'));
+    karte.appendChild(h('div', 'umfrage-text', f.text));
+    const senden = async (antwort) => {
+      const a = await post('/api/umfrage', { id: f.id, antwort });
+      karte.remove(); umfrageKarte = null;
+      if (a && a.ok && antwort) toast('Danke für deine Antwort!', 'ok');
+      if (a && a.ok && a.fragen && a.fragen.length) setTimeout(umfrageZeigen, 800);
+    };
+    if (f.auswahl && f.auswahl.length) {
+      const reihe = h('div', 'umfrage-auswahl');
+      for (const w of f.auswahl) { const b = h('button', 'btn small secondary', w); b.type = 'button'; b.addEventListener('click', () => senden(w)); reihe.appendChild(b); }
+      karte.appendChild(reihe);
+    } else {
+      const feld = h('textarea', 'input umfrage-feld'); feld.rows = 2; feld.maxLength = 300; feld.placeholder = 'Deine Antwort …';
+      karte.appendChild(feld);
+      const ok = h('button', 'btn small primary', 'Senden'); ok.type = 'button';
+      ok.addEventListener('click', () => { if (feld.value.trim()) senden(feld.value.trim()); });
+      karte.appendChild(ok);
+    }
+    const nein = h('button', 'btn small secondary umfrage-nein', 'Nein danke'); nein.type = 'button';
+    nein.addEventListener('click', () => senden(null));
+    karte.appendChild(nein);
+    document.body.appendChild(karte); umfrageKarte = karte;
+  }
+  setTimeout(umfrageZeigen, 6000);
+
   // ---- Ladebildschirm beim Wechseln (Wunschliste 18) ------------------------------------------------------------
   // Öffnet man einen Reiter (Adblocker, KI-Rat, Musik …) und er muss erst etwas laden, kommt nach kurzem Zögern eine
   // kleine, eigene Szene je Ziel – mit wechselnden Sprüchen. Ist alles schnell da, erscheint nichts. Abschaltbar unter
@@ -9206,6 +9267,15 @@
     if (ownMsgs.length > 100) ownMsgs.shift();
   }
 
+  // Geheime Befehle (Passwort/Codewort): die Blase zeigt nur Punkte, Pfeil-hoch merkt sie nie. Der Server faengt
+  // sie ab, bevor irgendetwas an die KI geht (controller.send).
+  const GEHEIME_BEFEHLE = ['/owner-generator-passwort', '/codewort'];
+  function geheimMaskiert(text) {
+    const low = String(text || '').toLowerCase();
+    const b = GEHEIME_BEFEHLE.find((x) => low === x || low.startsWith(x + ' '));
+    return b ? b + (text.trim().length > b.length ? ' ••••••' : '') : null;
+  }
+
   // Eingefuegter API-Schluessel: nie voll anzeigen. Gleiche Regel wie der Server
   // (schluessel.find_key/mask), damit die gekuerzte Blase zum Echo passt.
   const RE_CHAT_KEY = /(^|[^A-Za-z0-9_-])(sk-[A-Za-z0-9_-]{20,})(?![A-Za-z0-9_-])/;
@@ -9262,7 +9332,7 @@
     // "/neu" waehrend AFK: erst der Bericht (sonst loescht das neue Gespraech ihn ungesehen)
     if (/^\/neu(\s|$)/.test(low) && afkBlocksNew()) return false;
     // Schluessel: Blase nur gekuerzt (wie das Echo) und nicht fuer Pfeil hoch merken
-    const masked = keyShown(text);
+    const masked = geheimMaskiert(text) || keyShown(text);
     const shown = masked || text;
     const cid = HL.neueId(); // Echo vom Server ("user" mit client_id) gehoert zu genau dieser Blase
     // Arbeitet die KI noch, wartet die Nachricht – ihre Blase kommt erst, wenn sie drankommt
@@ -17407,6 +17477,7 @@
       case 'adblocker_demo': // Live-Demo im Adblocker-Reiter: Zeile für Zeile
         Werkzeug.adblockerLive(ev);
         break;
+      case 'umfrage': umfrageZeigen(); break;   // freiwillige Frage des Nova-Teams (abfrageplan.py)
       case 'adblocker': // Adblocker an/aus/Liste geändert (Reiter oder Nova im Chat) -> offenen Reiter neu laden
         Werkzeug.adblockerLive();
         break;

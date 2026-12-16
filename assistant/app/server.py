@@ -647,6 +647,8 @@ class AppServer:
                     return self._json(ctl.bewertungen())
                 if url.path == "/api/ollama":
                     return self._json(ctl.ollama_info())
+                if url.path == "/api/umfrage":          # freiwillige Frage des Herausgebers (abfrageplan.py)
+                    return self._json(ctl.umfrage_stand())
                 if url.path == "/api/kontolos":
                     return self._json(ctl.kontolos_info())
                 if url.path.startswith("/api/bild/"):
@@ -919,6 +921,8 @@ class AppServer:
                     return self._json(ctl.virenscan_aktion(body or {}))
                 if url.path == "/api/telefon":         # Nova-Telefon: suchen / Testanruf / auflegen (nur per Klick)
                     return self._json(ctl.telefon_aktion(body or {}))
+                if url.path == "/api/umfrage":          # Antwort auf eine freiwillige Frage (oder "Nein danke")
+                    return self._json(ctl.umfrage_antwort(body or {}))
                 if url.path == "/api/oberflaeche":      # Oberflaeche Version 1 / Nova Grand: Fenster-Symbol, Desktop-Symbol
                     return self._json(ctl.oberflaeche_aktion(body or {}))
                 if url.path == "/api/entwicklerteam":  # Entwickler-Team: Rollen laden, starten, stoppen, uebergeben

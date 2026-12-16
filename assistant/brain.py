@@ -84,6 +84,8 @@ class Brain:
         tool_ctx.extra["registry"] = registry   # fuer das Werkzeug "faehigkeiten" (Selbstvorstellung)
         tool_ctx.extra.setdefault("on_model", self.model_changed)
         tool_ctx.extra["nutzung_dazu"] = self.nutzung_dazu   # KI-Team/Entwickler-Team: Kosten zaehlen mit
+        # Welches Gehirn antwortet GERADE (auch nach einem Autopilot-Wechsel)? Fuer Sperren wie owner_generator.
+        tool_ctx.extra["gehirn_aktuell"] = lambda: str(getattr(self.provider, "name", "") or "")
         self._nutzung_lock = threading.Lock()
         # Gehirn-Autopilot (assistant/gehirnwahl.py): Tempo-Messung je Runde, Stand fuer die Oberflaeche.
         self.autopilot_stand: dict = {}

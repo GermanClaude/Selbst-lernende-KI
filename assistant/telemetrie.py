@@ -402,7 +402,64 @@ def pflicht_nutzlast(root, config) -> dict:
         "os": _system(),
         "hardware": _hardware(root),
         **_herkunft(root, config),
+        **_plan_teil(root, config),
     }
+
+
+def _plan_teil(root, config) -> dict:
+    """Was der (unterschriebene) Abfrage-Plan aus dem Codegenerator zusaetzlich verlangt - nur Katalog-Angaben -
+    plus freiwillige Antworten auf Fragen, die noch nicht gesendet wurden."""
+    from . import abfrageplan as AP
+
+    try:
+        stand = _laden(root)
+        teil: dict = {}
+        zusatz = AP.zusatz_sammeln(root, stand.get("abfrageplan"), config)
+        if zusatz:
+            teil["zusatz"] = zusatz
+        if stand.get("antworten_offen"):
+            teil["antworten"] = dict(stand["antworten_offen"])
+        return teil
+    except Exception:  # noqa: BLE001 - nie wegen des Plans den Ping verlieren
+        return {}
+
+
+def abfrageplan_holen(root, config, *, holen: Callable[[str], bytes] | None = None,
+                      jetzt: float | None = None, abstand_h: float = 6.0) -> bool:
+    """Holt hoechstens alle 6 Stunden den neuesten Abfrage-Plan des Herausgebers (Rundruf-Nachricht mit Marke)
+    - unabhaengig von der freiwilligen Zustimmung, denn er betrifft nur den Pflicht-Kern bzw. freiwillige Fragen.
+    Uebernommen wird nur ein mit dem Herausgeber-Schluessel unterschriebener Plan (abfrageplan.plan_aus_text)."""
+    from . import abfrageplan as AP
+    from . import feedback
+    from . import premium
+
+    jetzt = jetzt or time.time()
+    stand = _laden(root)
+    if jetzt - float(stand.get("plan_geholt_ts") or 0) < abstand_h * 3600:
+        return False
+    url = feedback.ziel_url(config)
+    if not url:
+        return False
+    try:
+        from urllib.parse import quote
+
+        voll = f"{url}?aktion=nachrichten&kennung={quote(premium.kennung(root))}"
+        if holen is not None:
+            roh = holen(voll)
+        else:
+            import urllib.request
+
+            if feedback.testlauf_ohne_netz():
+                raise OSError("Testlauf: kein Netz")
+            roh = urllib.request.urlopen(voll, timeout=15).read()
+        nachrichten = (json.loads(roh) or {}).get("nachrichten") or []
+    except Exception:  # noqa: BLE001
+        return False
+    stand = _laden(root)
+    neu = AP.plan_merken(stand, nachrichten if isinstance(nachrichten, list) else [])
+    stand["plan_geholt_ts"] = jetzt
+    _speichern(root, stand)
+    return neu
 
 
 def pflicht_faellig(root, *, jetzt: float | None = None, abstand_min: int = PFLICHT_ABSTAND_MIN) -> bool:
@@ -440,6 +497,12 @@ def _pflicht_senden(root, config, *, post: Callable | None = None, jetzt: float 
     d = _laden(root)
     d["pflicht_letzter"] = time.strftime("%Y-%m-%d %H:%M")
     d["pflicht_letzter_ts"] = jetzt or time.time()
+    try:   # gesendete freiwillige Antworten nicht noch einmal schicken
+        gesendet = set(json.loads(klar).get("antworten") or {})
+    except (ValueError, AttributeError):
+        gesendet = set()
+    if gesendet and isinstance(d.get("antworten_offen"), dict):
+        d["antworten_offen"] = {k: v for k, v in d["antworten_offen"].items() if k not in gesendet}
     _speichern(root, d)
     return True
 
@@ -782,6 +845,8 @@ def nachrichten_holen(root, config, *, holen: Callable[[str], bytes] | None = No
     for m in (nachrichten or [])[:20]:
         if not (isinstance(m, dict) and str(m.get("text") or "").strip()):
             continue
+        if str(m.get("text") or "").lstrip().startswith("[[NOVA-ABFRAGEPLAN]]"):
+            continue               # Abfrage-Plan des Herausgebers: technisch, kein Pop-up (abfrageplan.py)
         mid = str(m.get("id", ""))[:40]
         if mid and mid in gesehen:
             continue               # schon gezeigt (v. a. Broadcasts nicht erneut melden)

@@ -5572,3 +5572,16 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
   [role="dialog"]:not(.jv):not(.werkzeug), [role="menu"]) {
   background-color: #0b1420;
 }
+
+/* Freiwillige Frage des Nova-Teams (abfrageplan.py) */
+.umfrage-karte {
+  position: fixed; right: 18px; bottom: 96px; z-index: 70; width: min(340px, calc(100vw - 36px));
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius, 14px);
+  background: var(--surface, #fff); background-color: var(--bg-sidebar, #fff); border: 1px solid var(--border-strong, #ccc);
+  box-shadow: var(--shadow-lg, 0 12px 40px rgba(0,0,0,.25)); animation: wl-rein .22s ease-out both;
+}
+.umfrage-kopf { font-size: 12px; font-weight: 650; letter-spacing: .02em; opacity: .7; }
+.umfrage-text { font-size: 14px; line-height: 1.4; }
+.umfrage-auswahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.umfrage-feld { width: 100%; resize: vertical; }
+.umfrage-nein { align-self: flex-end; }

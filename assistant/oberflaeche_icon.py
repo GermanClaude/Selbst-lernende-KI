@@ -490,3 +490,68 @@ def desktop_verknuepfung(ziel_exe, ico_pfad, name: str = "Nova Grand", desktop=N
 if __name__ == "__main__":
     for art, datei in assets_erzeugen().items():
         print(f"{art}: {datei}")
+
+
+# --- Laufzeit: Fensterleiste passend zur App (Owner-Wunsch 16.12.2026: "die weisse Leiste stoert") ----------------
+# Statt der weissen Windows-Titelleiste: Leiste in der Hintergrundfarbe der App, dunkle Knoepfe bei dunklem Design,
+# ohne Titeltext und Fenstersymbol (Nova steht ja schon oben in der App). Minimieren/Maximieren/Schliessen bleiben
+# die echten Windows-Knoepfe - Andocken (Win+Pfeil), Groesse ziehen und Doppelklick funktionieren wie gewohnt.
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_CAPTION_COLOR = 35
+DWMWA_TEXT_COLOR = 36
+_WTA_NONCLIENT = 1
+_WTNCA_NODRAWCAPTION = 0x1
+_WTNCA_NODRAWICON = 0x2
+
+
+def _farbref(hexwert: str) -> int | None:
+    m = re.fullmatch(r"#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", str(hexwert or "").strip())
+    if not m:
+        return None
+    r, g, b = (int(x, 16) for x in m.groups())
+    return r | (g << 8) | (b << 16)          # COLORREF = 0x00BBGGRR
+
+
+def fensterleiste_faerben(titel: str, hintergrund: str, text: str | None = None, dunkel: bool = True,
+                          ohne_titel: bool = True, user32=None, dwm=None, uxtheme=None) -> bool:
+    """Faerbt die Titelleiste des Fensters mit genau diesem Titel. Windows 11 kann Farben; Windows 10 nur dunkel.
+    Wirft nie; False, wenn nichts ging."""
+    if not titel:
+        return False
+    if user32 is None or dwm is None or uxtheme is None:
+        if not _ist_windows():
+            return False
+        try:
+            import ctypes
+
+            user32 = user32 or _user32_laden()
+            dwm = dwm or ctypes.windll.dwmapi
+            uxtheme = uxtheme or ctypes.windll.uxtheme
+        except Exception:
+            return False
+    try:
+        import ctypes
+
+        hwnd = user32.FindWindowW(None, str(titel))
+        if not hwnd:
+            return False
+        ok = False
+        wert = ctypes.c_int(1 if dunkel else 0)
+        ok |= dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(wert), 4) == 0
+        farbe = _farbref(hintergrund)
+        if farbe is not None:
+            f = ctypes.c_uint(farbe)
+            ok |= dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(f), 4) == 0
+        tf = _farbref(text or "")
+        if tf is not None:
+            t = ctypes.c_uint(tf)
+            dwm.DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ctypes.byref(t), 4)
+        if ohne_titel:
+            class _Opt(ctypes.Structure):
+                _fields_ = [("flags", ctypes.c_uint), ("maske", ctypes.c_uint)]
+
+            o = _Opt(_WTNCA_NODRAWCAPTION | _WTNCA_NODRAWICON, _WTNCA_NODRAWCAPTION | _WTNCA_NODRAWICON)
+            uxtheme.SetWindowThemeAttribute(hwnd, _WTA_NONCLIENT, ctypes.byref(o), ctypes.sizeof(o))
+        return bool(ok)
+    except Exception:
+        return False

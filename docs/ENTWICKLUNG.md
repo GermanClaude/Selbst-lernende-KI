@@ -16,7 +16,8 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.85, noch ohne eigene Version (16.12.2026) – Nutzer besser zuordnen + Codegenerator (Claude):**
+- **2.86 (1.186.0, 16.12.2026) – Release (Hauptsitzung):** Steckbrief, Zuordnung, Abfrage-Plan, Owner-Generator-Sperre, Befehle je Stufe, Fensterleiste.
+- **Mit 2.86 ausgeliefert (16.12.2026) – Nutzer besser zuordnen + Codegenerator (Claude):**
   - **Codegenerator hing** bei „Alle Nutzer → Laden“: 1843 Meldungen × 90 ms RSA im Tk-Hauptthread ≈ 3 min eingefroren.
     - 1.30.0: CRT-Entschlüsselung (14 ms, bitgenau gleich), Laden im Hintergrund-Thread mit Fortschritt, Zwischenspeicher nur im Speicher. Erstes Laden 33 s, jedes weitere 6 s.
     - 1.31.0:
@@ -33,6 +34,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - DATENSCHUTZ.md 3.9a und die Tabelle sind angepasst;
     - Test `test_telemetrie.py::test_pflicht_kern_hilft_beim_zuordnen_ohne_ip_oder_schluessel`.
   - Downloads (GitHub, alle 257 Releases): KI-App.exe 430, KI.exe 298, APK 219, Programm.zip 35 = 982. Großteil davon eigene Updates und Signatur-Prüf-Downloads.
+  - **Abfrage-Plan** (`assistant/abfrageplan.py`, Owner-Wunsch: aus dem Generator heraus steuern, was abgefragt wird):
+    - Der Plan kommt als Rundruf-Nachricht `[[NOVA-ABFRAGEPLAN]]<json-b64>.<sig-b64>` und wird nur mit gültiger Owner-Unterschrift (`premium.signatur_ok`) angenommen.
+    - Er schaltet nur Einträge des festen `KATALOG` (speicherplatz, akku, standard_browser, nova_einstellungen, starts_7_tage, fehler_7_tage, ki_apps, skalierung) und höchstens 3 freiwillige Fragen. Keine Befehle, keine neuen Datenarten.
+    - `telemetrie.abfrageplan_holen`: höchstens alle 6 h, unabhängig vom Opt-in. Zusatz und Antworten kommen in den Pflicht-Kern; gesendete Antworten werden gelöscht. Plan-Rundrufe werden nie als Pop-up gezeigt.
+    - UI: Karte „Frage vom Nova-Team (freiwillig)“ mit `GET/POST /api/umfrage`.
+  - **Owner-Generator-Sperre** (`assistant/owner_generator.py` + Werkzeug `abfrage_plan`):
+    - `/owner-generator-passwort` legt das Passwort beim ersten Mal fest, danach entsperrt es 10 Minuten. Gespeichert wird nur PBKDF2-SHA256 (600k Runden) in `~/.nova-premium/owner_generator.json`; der Ordner ist für alle KI-Werkzeuge gesperrt. Kein Ändern-Befehl; zurücksetzen = Datei löschen (Entwickler).
+    - 5 Fehlversuche führen zu 15 min Sperre.
+    - Ändern nur mit Owner-Stufe + Freigabe + Gehirn aus {claude, openai, gemini, deepseek}. Geprüft werden das antwortende Gehirn (`tool_ctx.extra["gehirn_aktuell"]`) und das eingestellte.
+    - Signiert wird lokal mit `privat.pem` und per Verwaltungs-Rundruf (`nachricht||<zeit>`) verteilt.
+    - Die Eingabe fängt `submit` ab: nie an die KI, nie in den Verlauf. Die UI maskiert sie (`GEHEIME_BEFEHLE`, auch `/codewort`) und merkt sie nicht für Pfeil-hoch.
+  - **Befehle je Stufe** (`befehle_fuer`, `STUFEN_BEFEHLE`, `BEFEHL_STUFE`):
+    - „/“-Liste und `/hilfe` zeigen nur, was die eigene Stufe darf, mit [Premium]/[Owner]-Kennzeichen.
+    - Owner-only: `/owner-generator-passwort`, `/codegenerator`, `=lizenzserver`. Dev: `/selbsttest`. Premium: `/sandbox`, `/proaktiv`, `/livecode`.
+  - **Fensterleiste** (`oberflaeche_icon.fensterleiste_faerben`): DWM-Leistenfarbe/Textfarbe/Dunkelmodus + `SetWindowThemeAttribute` ohne Titel und Symbol. Die App meldet `--bg`/`--text-3` per MutationObserver an `/api/oberflaeche {leiste}`.
+  - **Codegenerator 1.33.0** zeigt Zusatz-Angaben und Antworten in den Details.
   - **Hardware-Steckbrief** (Owner: „wirklich alles … auch Virenschutz“): `hardware.steckbrief()` liest per CIM (eine PowerShell, ~4 s) Gerät, Gehäusetyp, Mainboard, BIOS, CPU, GPUs + Treiber + Auflösung, RAM, Datenträger, Bildschirme (Modell), physische Netzwerk-Adapter (nur Namen), Windows-Ausgabe/Build und Virenschutz/Firewall (SecurityCenter2, `productState`: aktiv/aktuell). `_gekuerzt` entfernt alles mit serial/mac/ssid/ip/hostname/username. Gemessen wird `steckbrief_auffrischen` höchstens wöchentlich im Hintergrund (Controller-Nutzerschleife), nie im Testlauf. Ergebnis landet in config/hardware.json → Pflicht-Ping (`hardware.steckbrief`) und Fehlerberichte (`_hw_text`: Win-Build, Treiber, Board, Virenschutz). DATENSCHUTZ 3.9a angepasst; Umfang in PRUEFEN-MIT-ANWALT.md zur Prüfung notiert (Pflicht vs. opt-in). Codegenerator 1.32.0 zeigt den Steckbrief in den Details.
 - **2.85 (1.185.0, 16.12.2026) – Release (Hauptsitzung):**
   - Enthält Ollama-Tempo `3ce8b59`, Ladebildschirme + Grand anpassbar `e68767e`, Adblocker/Browser-Blocker `19f4e38`/`5f338b0` und drei Review-Fix-Pakete.

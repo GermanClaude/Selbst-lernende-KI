@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.186.0 – 2026-12-16
+
+- **Die weiße Fensterleiste ist weg:** Die Leiste oben am Nova-Fenster hat jetzt die Farbe der App und folgt deinem Design, ob hell, dunkel, ein Stil oder Nova Grand. Ohne Titeltext, nur noch die Knöpfe zum Minimieren, Maximieren und Schließen. Andocken und Größe-Ziehen funktionieren wie gewohnt.
+- **Hilfe passend zu deiner Stufe:** Tippst du „/“ oder „/hilfe“, siehst du genau die Befehle, die du nutzen kannst, jeweils mit Erklärung. Premium-Befehle sind gekennzeichnet und erscheinen erst mit der passenden Stufe.
+- **Bessere Fehlersuche:** Nova merkt sich einmal pro Woche einen technischen Steckbrief deines PCs: Prozessor, Grafikkarte samt Treiber, Mainboard, Datenträger, Bildschirme, Netzwerk-Adapter, Windows-Version und welcher Virenschutz aktiv ist. Kommt ein Fehler, sieht der Entwickler so gleich, ob es an der Technik oder am Virenschutz liegt. Seriennummern, MAC-Adressen, WLAN-Namen und IP-Adressen werden nie erfasst. Alles steht in der Datenschutzerklärung.
+- **Freiwillige Fragen:** Ab und zu kann das Nova-Team dir eine kurze Frage stellen (z. B. wie du von Nova erfahren hast). Du antwortest oder tippst auf „Nein danke“, jede Frage kommt nur einmal.
+- **Mehr Schutz für Geheimes:** Geheime Befehle wie das Codewort erscheinen nie mehr lesbar im Chat und werden nicht für die Pfeil-hoch-Taste gemerkt.
+
 ## 1.185.0 – 2026-12-16
 
 - **Lokale Gehirne viel schneller:** Mit Ollama oder LM Studio antwortet Nova jetzt rund 2 Sekunden schneller – bei jeder einzelnen Anfrage. Windows hatte bisher immer erst eine falsche Adresse probiert.

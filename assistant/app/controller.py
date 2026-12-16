@@ -177,6 +177,47 @@ EINRICHTUNG = [
     ("=drucker <adresse> [schluessel]", "3D-Drucker im Heimnetz einrichten (OctoPrint oder Klipper/Moonraker)"),
 ]
 _EINRICHTUNG_NAMEN = frozenset(c[1:].split()[0].lower() for c, _h in EINRICHTUNG)
+
+# Befehle, die nur bestimmte Stufen sehen (Owner-Wunsch 16.12.2026: "/" zeigt jedem nur, was er nutzen kann; die
+# geheimen Owner-/Entwickler-Befehle sieht nur, wer die Stufe hat). Reihenfolge der Stufen: alle < premium < max <
+# allrounder < dev < owner. Nicht aufgefuehrt = alle. Die Befehle selbst pruefen ihre Stufe zusaetzlich.
+STUFEN_RANG = {"alle": 0, "gratis": 0, "premium": 1, "max": 2, "allrounder": 3, "dev": 4, "owner": 5}
+STUFEN_NAME = {"premium": "Premium", "max": "Premium Max", "allrounder": "Allrounder", "dev": "Entwickler",
+               "owner": "Owner"}
+STUFEN_BEFEHLE = [
+    ("/owner-generator-passwort <passwort>", "owner",
+     "Generator-Freigabe. Das erste Mal legt es dein Passwort fest (aendern nur ueber den Entwickler), danach "
+     "entsperrt es 10 Minuten lang. Dann sagst du Nova im Chat, welche Zusatz-Angaben alle Novas mitschicken und "
+     "welche freiwilligen Fragen sie ihren Nutzern stellen (z. B. 'schalte den Akku-Stand dazu'). Geht nur mit "
+     "Claude, ChatGPT, Gemini oder DeepSeek. Die Eingabe geht nie an die KI und steht nicht im Verlauf."),
+    ("/codegenerator", "owner",
+     "Codegenerator holen und oeffnen (Generator-Passwort + Authenticator): Codes erzeugen, alle Nutzer ansehen, "
+     "Rezensionen und Sperren verwalten."),
+    ("/selbsttest", "dev", "eigenen Programmcode pruefen (pytest) - nur sinnvoll mit dem Quellcode"),
+    ("/sandbox", "premium", "Test-Nova abgeschottet starten (Premium bis 10, Max unbegrenzt) - /sandbox stop beendet"),
+    ("/proaktiv", "premium", "proaktive Meldungen an/aus"),
+    ("/livecode", "premium", "Live-Coding-Fenster: live sehen, was Nova schreibt"),
+]
+BEFEHL_STUFE = {c.split()[0]: st for c, st, _h in STUFEN_BEFEHLE}
+BEFEHL_STUFE["=lizenzserver"] = "owner"            # nur die eigene Cloud-Nova gibt Premium-Pakete aus
+_STUFEN_HILFE = {c.split()[0]: h for c, _st, h in STUFEN_BEFEHLE}
+
+
+def befehle_fuer(stufe: str | None, liste, extra=()) -> list[dict]:
+    """Befehle, die diese Stufe sehen darf - mit Kennzeichen [Premium]/[Owner] und Erklaerung."""
+    rang = STUFEN_RANG.get(str(stufe or "alle"), 0)
+    out, gesehen = [], set()
+    for c, h in list(liste) + [(c, h) for c, _st, h in extra]:
+        kopf = c.split()[0]
+        noetig = BEFEHL_STUFE.get(kopf, "alle")
+        if STUFEN_RANG.get(noetig, 0) > rang or c in gesehen:
+            continue
+        gesehen.add(c)
+        hilfe = _STUFEN_HILFE.get(kopf, h)
+        if noetig != "alle":
+            hilfe = f"[{STUFEN_NAME.get(noetig, noetig)}] {hilfe}"
+        out.append({"cmd": c, "help": schoen(hilfe)})
+    return out
 _EINRICHTUNG_RE = re.compile(r"^=([A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df-]+)(?=\s|$)(.*)$", re.DOTALL)
 
 
@@ -473,9 +514,17 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             "werkzeuge": self._werkzeuge_status(),
             "gespraeche": self._gespraeche_status(),
             "assistenz": self._assistenz_status(),
-            "commands": [{"cmd": c, "help": schoen(h)} for c, h in COMMANDS],
-            "einrichtung": [{"cmd": c, "help": schoen(h)} for c, h in EINRICHTUNG],
+            "commands": befehle_fuer(self._stufe_fuer_befehle(), COMMANDS, STUFEN_BEFEHLE),
+            "einrichtung": befehle_fuer(self._stufe_fuer_befehle(), EINRICHTUNG),
         }
+
+    def _stufe_fuer_befehle(self) -> str:
+        try:
+            from .. import premium
+
+            return premium.stufe(self.config.project_root) or "alle"
+        except Exception:  # noqa: BLE001
+            return "alle"
 
     def _werkzeuge_status(self) -> dict:
         """Stand der Modi fuer den Werkzeug-Seitenreiter im Fenster (KI-Rat, Musik,
@@ -1279,6 +1328,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     self._gesperrt = True
                     self._notice(self._SPERR_TEXT, "error")
                 T.pflicht_ping(root, cfg)   # Pflicht-Eckdaten (auch ohne /mitteilen) - nicht abschaltbar
+                try:   # Abfrage-Plan des Herausgebers (unterschrieben; hoechstens alle 6 h) + freiwillige Fragen
+                    T.abfrageplan_holen(root, cfg)
+                    if self.umfrage_stand().get("fragen"):
+                        self._event({"type": "umfrage"})
+                except Exception:  # noqa: BLE001
+                    logger.debug("Abfrage-Plan ging nicht", exc_info=True)
                 if T.aktiv(root):
                     if T.ping_faellig(root):
                         T.ping(root, cfg)
@@ -1287,6 +1342,30 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             except Exception:  # noqa: BLE001
                 logger.debug("Nutzer-Hintergrund ging nicht", exc_info=True)
             _t.sleep(600)   # alle 10 Minuten erneut (Nachrichten erreichen den Nutzer auch im Betrieb)
+
+    # -- Freiwillige Fragen des Herausgebers (abfrageplan.py) ---------------------------------------------------
+    def umfrage_stand(self) -> dict:
+        from .. import abfrageplan as AP
+        from .. import telemetrie as T
+
+        return {"ok": True, "fragen": AP.offene_fragen(T._laden(self.config.project_root))[:1]}
+
+    def umfrage_antwort(self, body: dict) -> dict:
+        """POST /api/umfrage {id, antwort} - antwort leer/None = "Nein danke" (nie wieder gefragt, nichts gesendet)."""
+        from .. import abfrageplan as AP
+        from .. import telemetrie as T
+
+        b = body if isinstance(body, dict) else {}
+        root = self.config.project_root
+        stand = T._laden(root)
+        antwort = b.get("antwort")
+        if not AP.antwort_merken(stand, str(b.get("id") or ""), None if antwort in (None, "") else str(antwort)):
+            return {"ok": False, "error": schoen("Diese Frage gibt es nicht (mehr).")}
+        T._speichern(root, stand)
+        if antwort not in (None, ""):
+            cfg = self.config
+            threading.Thread(target=lambda: T._pflicht_senden(root, cfg), daemon=True, name="nova-antwort").start()
+        return {"ok": True, **self.umfrage_stand()}
 
     def _entwickler_nachricht_zeigen(self, text: str) -> None:
         """Entwickler-Nachricht als Pop-up anzeigen. Platzhalter (User)/{name} wird lokal durch den
@@ -1512,6 +1591,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if _PM.gen_pin_ok(text.strip()):         # Generator-Passwort: geht NIE an die KI, schaltet den Modus frei
             pw = text.strip()                    # zum Entschluesseln des Generators (nur lokal, nie gespeichert)
             self.run_background(lambda: self._generator_modus_aktivieren(pw))
+            return {"ok": True}
+        if text.strip().lower().startswith("/owner-generator-passwort"):   # Generator-Freigabe: NIE an die KI, nie Verlauf
+            from .. import owner_generator as OG
+
+            teile = text.strip().split(maxsplit=1)
+            self._notice(schoen(OG.eingeben(teile[1] if len(teile) > 1 else "")), "info")
             return {"ok": True}
         if text.strip().lower().startswith("/codewort"):   # Codewort-Schutz: Eingabe geht NIE an die KI
             from .. import codewort
@@ -1979,6 +2064,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         return entry
 
     def _command(self, text: str) -> int | None:
+        if text.split()[0].lower() in ("/hilfe", "/help"):   # nur die Befehle der eigenen Stufe, mit Erklaerung
+            stufe = self._stufe_fuer_befehle()
+            zeilen = ["Befehle (\"/\" im Eingabefeld zeigt sie auch zum Antippen):"]
+            zeilen += [f"  {b['cmd']} - {b['help']}" for b in befehle_fuer(stufe, COMMANDS, STUFEN_BEFEHLE)]
+            zeilen.append("Einrichtung (mit \"=\" statt \"/\"):")
+            zeilen += [f"  {b['cmd']} - {b['help']}" for b in befehle_fuer(stufe, EINRICHTUNG)]
+            print("\n".join(zeilen))
+            return None
         if text.split()[0].lower() == "/app":
             print("Du bist schon in der App.")
             return None
@@ -4503,6 +4596,17 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from .. import oberflaeche_icon as OI
 
         b = body if isinstance(body, dict) else {}
+        if b.get("leiste"):   # Fensterleiste in der App-Farbe (folgt Design/Stil/Hell-Dunkel), ohne Titeltext
+            fenster = self.__dict__.get("_window")
+            titel = str(getattr(fenster, "title", "") or "")
+            if not titel or sys.platform != "win32":
+                return {"ok": True, "leiste": False}
+            try:
+                ok = OI.fensterleiste_faerben(titel, str(b.get("leiste"))[:9], str(b.get("text") or "")[:9] or None,
+                                              dunkel=bool(b.get("dunkel", True)))
+            except Exception:  # noqa: BLE001 - nur Aussehen
+                ok = False
+            return {"ok": True, "leiste": bool(ok)}
         ico = Path(__file__).resolve().parent / "static" / "nova-grand.ico"
         if str(b.get("aktion") or "") == "verknuepfung":
             if not getattr(sys, "frozen", False) or sys.platform != "win32":
