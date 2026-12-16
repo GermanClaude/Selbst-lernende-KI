@@ -60,6 +60,37 @@ class BrowserFehler(RuntimeError):
 _HEIM_NAMEN = re.compile(r"(?:^|\.)(?:local|lan|home|internal|intranet|fritz\.box|home\.arpa|router)$", re.I)
 
 
+# Was die Seiten auch per Link, Weiterleitung oder Skript nie erreichen (Chrome vergleicht die schon normalisierte
+# Adresse - 2130706433 ist dort bereits 127.0.0.1): eigener Rechner und Heimnetz.
+GESPERRTE_ZIELE = [f"*://{h}/*" for h in ("localhost", "*.localhost", "127.*", "0.0.0.0", "[::1]", "10.*", "192.168.*",
+                                          "169.254.*", "[fe80*", "[fc*", "[fd*")] + [f"*://172.{n}.*" for n in range(16, 32)]
+_SCHEMATA = {"http", "https", "file", "ftp", "javascript", "data", "about", "chrome", "edge", "view-source", "blob",
+             "ws", "wss", "mailto", "filesystem", "chrome-extension", "intent", "vbscript"}
+
+
+def _ip_wie_chrome(host: str):
+    """IP-Adresse so lesen, wie Chrome sie liest - auch 2130706433, 0x7f000001, 127.1, 0177.0.0.1 (alles 127.0.0.1).
+    None, wenn es ein Name ist."""
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9a-fx.]+", host) and not re.fullmatch(r"[a-f.]+", host):
+        try:
+            return ipaddress.IPv4Address(socket.inet_aton(host))
+        except (OSError, ValueError):
+            return ipaddress.IPv4Address("0.0.0.0")        # unlesbare Zahlen-Adresse: lieber sperren
+    return None
+
+
+def _navigation_erlaubt(url: str) -> bool:
+    try:
+        adresse_pruefen(url)
+        return True
+    except BrowserFehler:
+        return False
+
+
 def adresse_pruefen(roh: str, heimnetz: bool = False) -> str:
     """Gibt die geoeffnete Adresse zurueck (https:// wird ergaenzt) oder wirft BrowserFehler."""
     text = str(roh or "").strip()
@@ -67,20 +98,22 @@ def adresse_pruefen(roh: str, heimnetz: bool = False) -> str:
         raise BrowserFehler("Die Adresse fehlt.")
     if len(text) > 4000 or re.search(r"[\x00-\x1f]", text):
         raise BrowserFehler("Das ist keine g\u00fcltige Adresse.")
-    if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", text):
-        text = "https://" + text
+    m = re.match(r"^([a-zA-Z][a-zA-Z0-9+.-]*):", text)
+    if not m or not (text[m.end():].startswith("//") or m.group(1).lower() in _SCHEMATA):
+        text = "https://" + text          # "example.com:8080/x" ist eine Adresse, kein Schema "example.com"
     teile = urlsplit(text)
     if teile.scheme.lower() not in ("http", "https"):
         raise BrowserFehler("Nur Webseiten (http/https) - keine Dateien oder Browser-Innenseiten.")
+    vorne = text.split("//", 1)[1].split("/", 1)[0] if "//" in text else ""
+    if "\\" in vorne or "@" in vorne or "%" in vorne:
+        # Chrome liest "\\" wie "/" und entschluesselt %-Folgen im Namen - so liesse sich ein anderer Rechner tarnen.
+        raise BrowserFehler("Diese Adresse ist ungew\u00f6hnlich geschrieben (\\, @ oder % im Namen) - so \u00f6ffne ich sie nicht.")
     host = (teile.hostname or "").strip(".").lower()
     if not host:
         raise BrowserFehler("Die Adresse hat keinen Namen.")
     if host == "localhost" or host.endswith(".localhost"):
         raise BrowserFehler("Den eigenen Rechner \u00f6ffnet der Nova-Browser nicht (Selbstschutz).")
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        ip = None
+    ip = _ip_wie_chrome(host)
     if ip is not None:
         if getattr(ip, "ipv4_mapped", None):
             ip = ip.ipv4_mapped
@@ -100,7 +133,9 @@ _FOLGEN = re.compile(
     r"kauf|bestell|bezahl|zahlungspflichtig|zur kasse|checkout|\bbuy\b|\border\b|\bpay\b|purchase|"
     r"\u00fcberweis|ueberweis|k\u00fcndig|kuendig|l\u00f6sch|loesch|\bdelete\b|\bremove account|abonnier|subscribe|"
     r"ver\u00f6ffentlich|veroeffentlich|publish|\bposten\b|absenden|abschicken|\bsenden\b|\bsend\b|spenden|donate|"
-    r"vertrag abschlie|jetzt buchen|verbindlich",
+    r"vertrag abschlie|jetzt buchen|verbindlich|zahlen\b|zahlung|\bpayment|kostenpflichtig|buchung abschlie|\bbook\b|"
+    r"\bentfernen\b|\bremove\b|\bpost\b|\btweet|\bantworten\b|\breply\b|\bsubmit order|\bconfirm\b|best\u00e4tigen und|"
+    r"geb\u00fchrenpflichtig|abonnement abschlie|\bunsubscribe|account l\u00f6schen|konto l\u00f6schen|\btransfer\b",
     re.I,
 )
 
@@ -145,6 +180,15 @@ class WebSocket:
         if felder.get("sec-websocket-accept") != erwartet:
             raise ConnectionError("WebSocket: falsche Bestaetigung")
         self._senden_lock = threading.Lock()
+        self._teile: list[bytes] = []
+
+    def _fuellen(self, n: int) -> None:
+        """Puffer auf mindestens n Bytes bringen - ohne etwas herauszunehmen (eine Zeitgrenze verliert nichts)."""
+        while len(self._puffer) < n:
+            stueck = self.sock.recv(max(65536, n - len(self._puffer)))
+            if not stueck:
+                raise ConnectionError("WebSocket geschlossen")
+            self._puffer += stueck
 
     def _genau(self, n: int) -> bytes:
         while len(self._puffer) < n:
@@ -173,17 +217,29 @@ class WebSocket:
     def empfangen(self, timeout: float | None = None) -> str:
         """Naechste ganze Text-Nachricht. Ping wird beantwortet; Close -> ConnectionError; Zeit um -> TimeoutError."""
         self.sock.settimeout(timeout)
-        teile: list[bytes] = []
+        teile = self._teile
         try:
             while True:
-                b1, b2 = self._genau(2)
+                # Erst den GANZEN Rahmen im Puffer haben, dann herausnehmen - sonst verliert eine Zeitgrenze mitten im
+                # Rahmen den Kopf, und alles danach wird falsch gelesen (Review 16.12.2026).
+                self._fuellen(2)
+                b1, b2 = self._puffer[0], self._puffer[1]
                 fin, opcode, laenge = b1 & 0x80, b1 & 0x0F, b2 & 0x7F
+                kopf = 2
                 if laenge == 126:
-                    (laenge,) = struct.unpack("!H", self._genau(2))
+                    self._fuellen(4)
+                    (laenge,) = struct.unpack("!H", self._puffer[2:4])
+                    kopf = 4
                 elif laenge == 127:
-                    (laenge,) = struct.unpack("!Q", self._genau(8))
-                maske = self._genau(4) if b2 & 0x80 else b""
-                daten = self._genau(laenge)
+                    self._fuellen(10)
+                    (laenge,) = struct.unpack("!Q", self._puffer[2:10])
+                    kopf = 10
+                if b2 & 0x80:
+                    kopf += 4
+                self._fuellen(kopf + laenge)
+                rahmen = self._genau(kopf + laenge)
+                maske = rahmen[kopf - 4:kopf] if b2 & 0x80 else b""
+                daten = rahmen[kopf:]
                 if maske:
                     daten = _maskieren(daten, maske)
                 if opcode == 0x8:
@@ -196,7 +252,9 @@ class WebSocket:
                 if opcode in (0x0, 0x1, 0x2):
                     teile.append(daten)
                     if fin:
-                        return b"".join(teile).decode("utf-8", "replace")
+                        ganz = b"".join(teile)
+                        teile.clear()
+                        return ganz.decode("utf-8", "replace")
         except socket.timeout as exc:
             raise TimeoutError("Browser antwortet nicht") from exc
 
@@ -223,6 +281,50 @@ class Cdp:
         self._id = 0
         self._lock = threading.RLock()
         self.ereignisse: deque = deque(maxlen=300)
+        self.dialoge: list[dict] = []        # Dialoge der Seite (confirm/alert ...) - beantwortet, fuers Modell gemerkt
+        self.url_erlaubt = None              # Pruefung fuer Seiten-Navigationen (Fetch, nur Dokumente)
+        self.gesperrt: list[str] = []        # abgewiesene Navigationen, fuers Modell gemerkt
+
+    def _ereignis(self, nachricht: dict) -> None:
+        """Ereignis merken. Ein JS-Dialog wuerde die Seite blockieren: sofort beantworten, ohne auf die Antwort zu
+        warten (confirm/prompt: abbrechen - sicher; alert: OK; beforeunload: Seite verlassen erlaubt)."""
+        if nachricht.get("method") == "Page.javascriptDialogOpening":
+            p = nachricht.get("params") or {}
+            art = str(p.get("type") or "")
+            annehmen = art in ("alert", "beforeunload")
+            self._id += 1
+            try:
+                self.ws.senden(json.dumps({"id": self._id, "method": "Page.handleJavaScriptDialog",
+                                           "params": {"accept": annehmen}}))
+            except OSError:
+                pass
+            self.dialoge.append({"art": art, "text": str(p.get("message") or "")[:300], "angenommen": annehmen})
+            return
+        if nachricht.get("method") == "Fetch.requestPaused":
+            # Jede Seiten-Navigation (auch per Link, Weiterleitung, Skript, iframe) laeuft hier durch: eigener Rechner und
+            # Heimnetz nie (Network.setBlockedURLs greift fuer Navigationen nicht - gemessen 16.12.2026).
+            p = nachricht.get("params") or {}
+            url = str((p.get("request") or {}).get("url") or "")
+            pruefen = self.url_erlaubt
+            frei = True
+            if pruefen is not None and url.lower().startswith(("http:", "https:")):
+                try:
+                    frei = bool(pruefen(url))
+                except Exception:  # noqa: BLE001
+                    frei = False
+            self._id += 1
+            befehl = ({"id": self._id, "method": "Fetch.continueRequest", "params": {"requestId": p.get("requestId")}}
+                      if frei else
+                      {"id": self._id, "method": "Fetch.failRequest",
+                       "params": {"requestId": p.get("requestId"), "errorReason": "BlockedByClient"}})
+            try:
+                self.ws.senden(json.dumps(befehl))
+            except OSError:
+                pass
+            if not frei:
+                self.gesperrt.append(url[:200])
+            return
+        self.ereignisse.append(nachricht)
 
     def befehl(self, methode: str, params: dict | None = None, timeout: float = 15.0) -> dict:
         with self._lock:
@@ -240,15 +342,16 @@ class Cdp:
                         raise CdpFehler(str((nachricht.get("error") or {}).get("message") or "Fehler"))
                     return nachricht.get("result") or {}
                 if "method" in nachricht:
-                    self.ereignisse.append(nachricht)
+                    self._ereignis(nachricht)
 
-    def warte_auf(self, methoden: tuple[str, ...], timeout: float) -> dict | None:
-        """Wartet auf eines der Ereignisse (auch schon gesammelte). None, wenn die Zeit um ist."""
+    def warte_auf(self, methoden: tuple[str, ...], timeout: float, passt=None) -> dict | None:
+        """Wartet auf eines der Ereignisse (auch schon gesammelte). None, wenn die Zeit um ist.
+        passt(ereignis) -> bool: nur passende zaehlen (z.B. nur der Hauptrahmen, nicht ein iframe)."""
         with self._lock:
             ende = time.monotonic() + timeout
             while True:
                 for e in list(self.ereignisse):
-                    if e.get("method") in methoden:
+                    if e.get("method") in methoden and (passt is None or passt(e)):
                         self.ereignisse.remove(e)
                         return e
                 rest = ende - time.monotonic()
@@ -259,7 +362,7 @@ class Cdp:
                 except TimeoutError:
                     return None
                 if "method" in nachricht:
-                    self.ereignisse.append(nachricht)
+                    self._ereignis(nachricht)
 
 
 # ------------------------------------------------------------------------------------------- Seiten-Helfer (JS)
@@ -353,6 +456,17 @@ function eintrag(el, vh, vw){
   if (el.getAttribute('aria-expanded')) e.offen = el.getAttribute('aria-expanded') === 'true';
   return e;
 }
+function enterZiel(el){
+  // Was Enter in diesem Feld ausloest: der Absende-Knopf des Formulars - oder (ohne Formular, mehrzeilig/frei editierbar)
+  // vermutlich "Nachricht senden" wie in Chats und Web-Mail.
+  const f = el.form || (el.closest && el.closest('form'));
+  if (f){
+    const k = f.querySelector('[type=submit], button:not([type=button]):not([type=reset])');
+    return k ? (name(k) || 'Absenden') : 'Formular absenden';
+  }
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' || /textbox/.test(el.getAttribute('role') || '')) return 'Nachricht senden';
+  return '';
+}
 function element(r, d){
   if (d && d !== doc) return {fehler: 'ref_alt'};
   const w = refs.get(r), el = w && w.deref();
@@ -408,7 +522,7 @@ window.__nova = {
     }
     const a = document.activeElement;
     return {ok: a === el || el.contains(a) || (a && a.shadowRoot && drin(el, a)), name: name(el), rolle: rolle(el),
-      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el)};
+      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el), enter: enterZiel(el)};
   },
   waehlen: function(r, d, wert){
     const x = element(r, d); if (x.fehler) return x;
@@ -428,6 +542,13 @@ window.__nova = {
     const f = richtung === 'hoch' ? -0.8 : richtung === 'oben' ? -1e9 : richtung === 'unten' ? 1e9 : 0.8;
     window.scrollBy(0, f * innerHeight);
     return {y: Math.round(scrollY)};
+  },
+  aktiv: function(){
+    const a = document.activeElement;
+    if (!a || a === document.body) return {name: '', enter: ''};
+    const tag = a.tagName;
+    const feld = tag === 'INPUT' || tag === 'TEXTAREA' || a.isContentEditable;
+    return {name: name(a), rolle: rolle(a), enter: feld ? enterZiel(a) : (name(a) || '')};
   },
   textDa: function(t){ return (document.body && document.body.innerText || '').toLowerCase().indexOf(String(t).toLowerCase()) >= 0; }
 };
@@ -521,6 +642,8 @@ class NovaBrowser:
         self.sichtbar = False
         self.cdp: Cdp | None = None
         self.ziel_id = ""
+        self.haupt_frame = ""
+        self.bekannte_seiten: set[str] = set()
         self._kontext: int | None = None
         self.doc = ""
         self._ref_max = 0
@@ -629,7 +752,28 @@ class NovaBrowser:
         self._kontext = None
         self.doc = ""
         self.cdp.befehl("Page.enable")
+        try:
+            baum = self.cdp.befehl("Page.getFrameTree")
+            self.haupt_frame = str(baum["frameTree"]["frame"]["id"])
+        except (CdpFehler, TimeoutError, KeyError, TypeError):
+            self.haupt_frame = ""
+        try:
+            # Auch was die Seite selbst ansteuert (Links, Weiterleitungen, Skripte), kommt nie an den eigenen Rechner
+            # oder ins Heimnetz (Review 16.12.2026: adresse_pruefen allein deckte nur 'oeffnen' ab).
+            self.cdp.befehl("Network.enable", {"maxTotalBufferSize": 0, "maxResourceBufferSize": 0})
+            self.cdp.befehl("Network.setBlockedURLs", {"urls": GESPERRTE_ZIELE})
+        except (CdpFehler, TimeoutError):
+            pass
+        self.bekannte_seiten = {self.ziel_id}
         if not self.sichtbar:
+            # Unsichtbar steuert nur Nova: jede Seiten-Navigation wird vorher geprueft. (Sichtbar bedient evtl. der Mensch
+            # selbst - dort keine Unterbrechung; nachgeladene Inhalte sperrt setBlockedURLs oben trotzdem.)
+            try:
+                self.cdp.url_erlaubt = _navigation_erlaubt
+                self.cdp.befehl("Fetch.enable", {"patterns": [{"urlPattern": "*", "resourceType": "Document",
+                                                                "requestStage": "Request"}]})
+            except (CdpFehler, TimeoutError):
+                self.cdp.url_erlaubt = None
             # Unsichtbar meldet sich Chrome als "HeadlessChrome" - manche Seiten sperren das. Normale Kennung setzen.
             try:
                 ua = str(self.cdp.befehl("Browser.getVersion").get("userAgent") or "")
@@ -693,8 +837,14 @@ class NovaBrowser:
     def _laden_abwarten(self, start_frist: float = 0.0, max_s: float = 12.0) -> None:
         """Nach Klick/Navigation: Wenn eine Navigation beginnt, bis DOMContentLoaded warten; sonst kurz ruhen lassen."""
         if start_frist > 0:
+            haupt = self.haupt_frame
+
+            def hauptrahmen(e: dict) -> bool:   # ein iframe (Captcha, Zahlung, Werbung) ist keine Navigation der Seite
+                fid = str((e.get("params") or {}).get("frameId") or "")
+                return not haupt or not fid or fid == haupt
+
             e = self.cdp.warte_auf(("Page.frameStartedLoading", "Page.frameRequestedNavigation",
-                                    "Page.navigatedWithinDocument"), start_frist)
+                                    "Page.navigatedWithinDocument"), start_frist, passt=hauptrahmen)
             if e is None:
                 time.sleep(0.12)   # nur DOM-Aenderung (Menue, Dialog): kurz Zeit zum Zeichnen
                 return
@@ -718,9 +868,12 @@ class NovaBrowser:
             seiten = self._seiten()
         except Exception:  # noqa: BLE001
             return False
-        neu = [s for s in seiten if str(s.get("id")) != self.ziel_id]
-        if len(seiten) > 1 and neu:
+        neu = [s for s in seiten if str(s.get("id")) not in self.bekannte_seiten]
+        self.bekannte_seiten |= {str(s.get("id")) for s in seiten}
+        if neu:
+            bekannt = set(self.bekannte_seiten)
             self._seite_verbinden(neu[0])
+            self.bekannte_seiten |= bekannt
             self._laden_abwarten(max_s=8)
             return True
         return False

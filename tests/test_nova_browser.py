@@ -8,6 +8,7 @@ import json
 import socket
 import struct
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -435,3 +436,163 @@ def test_server_meldet_getrennte_verbindungen_nicht_als_fehler(capsys):
         assert "echter Fehler" in capsys.readouterr().err
     finally:
         srv.server_close()
+
+
+# ------------------------------------------------------------------------------------------- Review 16.12.2026
+@pytest.mark.parametrize("roh", ["http://2130706433/", "http://0x7f000001/", "http://127.1/", "http://0177.0.0.1/",
+                                 "http://0/", "http://3232281089/", "http://127.0.0.1\\@example.com/",
+                                 "http://localhost%2e/", "http://user@example.com/"])
+def test_getarnte_eigene_und_heimnetz_adressen(roh):
+    with pytest.raises(NB.BrowserFehler):
+        NB.adresse_pruefen(roh)
+
+
+def test_adresse_mit_port_ohne_schema():
+    assert NB.adresse_pruefen("example.com:8080/x") == "https://example.com:8080/x"
+    assert any("127.*" in z for z in NB.GESPERRTE_ZIELE) and any("192.168.*" in z for z in NB.GESPERRTE_ZIELE)
+
+
+@pytest.mark.parametrize("text", ["Jetzt zahlen", "Mit PayPal zahlen", "Zahlung best\u00e4tigen", "Weiter zur Zahlung",
+                                  "Confirm payment", "Kostenpflichtig abschlie\u00dfen", "Book now", "Entfernen", "Post",
+                                  "Antworten"])
+def test_mehr_knoepfe_mit_folgen(text):
+    assert NB.hat_folgen(text)
+
+
+def test_websocket_verliert_nach_zeitgrenze_mitten_im_rahmen_nichts():
+    lauscher = socket.socket()
+    lauscher.bind(("127.0.0.1", 0))
+    lauscher.listen(1)
+    port = lauscher.getsockname()[1]
+    weiter = threading.Event()
+
+    def server():
+        conn, _ = lauscher.accept()
+        anfrage = b""
+        while b"\r\n\r\n" not in anfrage:
+            anfrage += conn.recv(4096)
+        key = [z.split(b": ")[1] for z in anfrage.split(b"\r\n") if z.lower().startswith(b"sec-websocket-key")][0]
+        accept = base64.b64encode(hashlib.sha1(key + NB._GUID.encode()).digest())
+        conn.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                     b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+        rahmen = _server_rahmen(0x1, b'{"id":7,"result":{}}')
+        conn.sendall(rahmen[:3])              # Kopf + 1 Byte, dann Pause -> Zeitgrenze beim Client
+        weiter.wait(5)
+        conn.sendall(rahmen[3:])
+        conn.sendall(_server_rahmen(0x1, b"Teil1-", fin=False))
+        weiter.wait(5)
+        conn.sendall(_server_rahmen(0x0, b"Teil2"))
+        time.sleep(0.5)
+        conn.close()
+
+    t = threading.Thread(target=server, daemon=True)
+    t.start()
+    ws = NB.WebSocket("127.0.0.1", port, "/x", timeout=5)
+    with pytest.raises(TimeoutError):
+        ws.empfangen(0.2)
+    weiter.set()
+    assert ws.empfangen(5) == '{"id":7,"result":{}}'
+    assert ws.empfangen(5) == "Teil1-Teil2"
+    t.join(5)
+    lauscher.close()
+
+
+def test_js_dialog_wird_beantwortet_und_gemeldet():
+    ws = FakeWS({"Runtime.evaluate": {"result": {"value": 1}}},
+                vorher=[{"method": "Page.javascriptDialogOpening", "params": {"type": "confirm", "message": "Wirklich l\u00f6schen?"}}])
+    cdp = NB.Cdp(ws)
+    cdp.befehl("Runtime.evaluate", {})
+    antwort = [m for m in ws.gesendet if m["method"] == "Page.handleJavaScriptDialog"]
+    assert antwort and antwort[0]["params"] == {"accept": False}
+    assert cdp.dialoge == [{"art": "confirm", "text": "Wirklich l\u00f6schen?", "angenommen": False}]
+
+
+def test_iframe_laden_ist_keine_navigation():
+    ws = FakeWS(vorher=[{"method": "Page.frameStartedLoading", "params": {"frameId": "IFRAME"}}])
+    cdp = NB.Cdp(ws)
+    assert cdp.warte_auf(("Page.frameStartedLoading",), 0.05, passt=lambda e: e["params"]["frameId"] == "HAUPT") is None
+
+
+def test_nur_wirklich_neue_tabs_wechseln(tmp_path):
+    b = NB.NovaBrowser(tmp_path)
+    b.ziel_id, b.bekannte_seiten = "A", {"A"}
+    gewechselt = []
+    seiten = [{"id": "A"}, {"id": "B"}]
+    b._seiten = lambda: seiten
+    b._seite_verbinden = lambda z: (gewechselt.append(z["id"]), setattr(b, "ziel_id", z["id"]),
+                                    setattr(b, "bekannte_seiten", {z["id"]}))
+    b._laden_abwarten = lambda **k: None
+    assert b.neue_seite_pruefen() is True and gewechselt == ["B"]
+    assert b.neue_seite_pruefen() is False and gewechselt == ["B"]          # A ist alt, kein Hin und Her
+
+
+def test_tippen_nie_blind_ins_falsche_feld():
+    b = FakeBrowser({"e1": {"name": "Nachricht", "x": 1, "y": 1, "ok": False, "verdeckt": "div Banner"}})
+    b.fokus = lambda ref, ersetzen=True: {"ok": False, "name": "Nachricht"}
+    out = str(BrowserTool().run(_ctx(b), aktion="tippen", ref="e1", text="geheimer Text"))
+    assert "nicht anw\u00e4hlen" in out and not [x for x in b.log if x[0] == "text"]
+
+
+def test_enter_im_chatfeld_und_auf_kaufknopf_braucht_volle_freigabe():
+    b = FakeBrowser({"e1": {"name": "Nachricht", "x": 1, "y": 1, "ok": True, "enter": "Nachricht senden"}})
+    perm = Perm()
+    BrowserTool().run(_ctx(b, perm), aktion="tippen", ref="e1", text="Hallo", enter=True)
+    assert perm.aufrufe[-1][0] == Risk.DANGEROUS
+    b2 = FakeBrowser()
+    b2.js = lambda ausdruck, timeout=10.0: {"name": "Jetzt kaufen", "enter": "Jetzt kaufen"} if ausdruck == "N.aktiv()" else ""
+    perm2 = Perm()
+    BrowserTool().run(_ctx(b2, perm2), aktion="taste", taste="Enter")
+    assert perm2.aufrufe[-1][0] == Risk.DANGEROUS
+
+
+def test_klick_nur_auf_das_freigegebene_ziel():
+    b = FakeBrowser()
+    antworten = iter([{"x": 1, "y": 1, "ok": True, "name": "Weiter"}, {"x": 1, "y": 1, "ok": True, "name": "Jetzt kaufen"}])
+    b.ziel = lambda ref: next(antworten)
+    out = str(BrowserTool().run(_ctx(b), aktion="klicken", ref="e5"))
+    assert "ver\u00e4ndert" in out and not [x for x in b.log if x[0] == "klick"]
+
+
+def test_powershell_helfer_fuehrt_fehlgeschlagene_aktion_nie_doppelt_aus(monkeypatch):
+    from assistant import windows_steuerung as W
+
+    monkeypatch.setattr(W, "_arbeiter_nutzen", lambda lauf: True)
+    monkeypatch.setattr(W, "verfuegbar", lambda: True)
+    laeufe = []
+
+    class R:
+        returncode, stdout, stderr = 0, b'{"ok": true}', b""
+
+    def lauf(*a, **k):
+        laeufe.append(1)
+        return R()
+
+    def skriptfehler(*a, **k):
+        raise W.SteuerFehler("Kein Fenster")
+
+    monkeypatch.setattr(W._ARBEITER, "ausfuehren", skriptfehler)
+    with pytest.raises(W.SteuerFehler):
+        W.ausfuehren("fenster", {"aktion": "liste"}, lauf=lauf)
+    assert laeufe == []                                       # kein zweiter Lauf in einer neuen PowerShell
+
+    def nicht_bereit(*a, **k):
+        raise W._HelferNichtBereit("belegt")
+
+    monkeypatch.setattr(W._ARBEITER, "ausfuehren", nicht_bereit)
+    assert W.ausfuehren("fenster", {"aktion": "liste"}, lauf=lauf) == {"ok": True}
+    assert laeufe == [1]                                      # nur wenn der Helfer das Skript gar nicht nahm
+    W._ARBEITER.kaputt_bis = 0.0
+
+
+def test_jede_seiten_navigation_wird_geprueft():
+    ws = FakeWS({"Runtime.evaluate": {}}, vorher=[
+        {"method": "Fetch.requestPaused", "params": {"requestId": "r1", "request": {"url": "http://127.0.0.1:8765/?t=x"}}},
+        {"method": "Fetch.requestPaused", "params": {"requestId": "r2", "request": {"url": "https://example.com/"}}},
+        {"method": "Fetch.requestPaused", "params": {"requestId": "r3", "request": {"url": "http://3232281089/"}}},
+    ])
+    cdp = NB.Cdp(ws)
+    cdp.url_erlaubt = NB._navigation_erlaubt
+    cdp.befehl("Runtime.evaluate", {})
+    entscheid = {m["params"]["requestId"]: m["method"] for m in ws.gesendet if m["method"].startswith("Fetch.")}
+    assert entscheid == {"r1": "Fetch.failRequest", "r2": "Fetch.continueRequest", "r3": "Fetch.failRequest"}
+    assert cdp.gesperrt == ["http://127.0.0.1:8765/?t=x", "http://3232281089/"]

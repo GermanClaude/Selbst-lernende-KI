@@ -75,6 +75,17 @@ abhaken (mit Version) und kurz in `docs/ENTWICKLUNG.md` vermerken.
 
 Nicht ausgewählt (vorerst): 7 Kosten-Wächter, 10 Geräte-Hände, 11 Handy+PC als ein Körper, 13 Spiel-Modus.
 
+### Nachtrag 16.12.2026 (Owner): Sicherheit, Marktplatz, „alle Punkte machen“
+
+19. **Sicherheit rundum:** Schutz für Nova selbst, für die Nutzer von Nova und für den Owner, in allen Bereichen:
+    rechtlich, allgemein und in der Software. Nova soll nicht oder nahezu nicht jailbreakbar sein. Die verschiedenen
+    Gehirne kontrollieren sich gegenseitig. Dafür darf mehr eingesetzt werden.
+20. **Skills/Werkzeuge hochladen nur sicher:** Prüfung beim Hochladen. Dazu **den Marktplatz ausbauen**. Die
+    Prämien-Idee für Marktplatz-Uploads bleibt vorerst nur eine Idee.
+21. **Freigabe:** „Generell, du kannst eigentlich alle Punkte machen.“ Damit sind alle oben ausgewählten Punkte
+    umzusetzen, Schritt für Schritt, mit gebündelten Releases.
+
+
 ### Stand
 
 - 16.12.2026: Liste angelegt. Parallel läuft die Fehlersuche („alles ausführlich testen“) und „App individueller

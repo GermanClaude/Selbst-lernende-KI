@@ -110,6 +110,18 @@ class BrowserTool(Tool):
                     b.beenden()
                     stand = None
                     break
+                dialoge = getattr(getattr(b, "cdp", None), "dialoge", None)
+                if dialoge:
+                    for d in dialoge:
+                        meldung += (f" [Die Seite fragte ({d['art']}): \u201e{d['text']}\u201c - "
+                                    + ("best\u00e4tigt]" if d["angenommen"] else "abgelehnt; soll das wirklich passieren, "
+                                       "frag deinen Menschen]"))
+                    dialoge.clear()
+                gesperrt = getattr(getattr(b, "cdp", None), "gesperrt", None)
+                if gesperrt:
+                    meldung += (" [Die Seite wollte zum eigenen Rechner/Heimnetz (" + ", ".join(gesperrt[:3])
+                                + ") - gesperrt]")
+                    gesperrt.clear()
                 protokoll.append(f"{i + 1}. {meldung}" if len(liste) > 1 else meldung)
                 if stand_neu is not None:
                     stand = stand_neu
@@ -159,6 +171,12 @@ class BrowserTool(Tool):
                 perm.require(Risk.MODERATE, f"Nova-Browser: auf \u201e{name}\u201c klicken")
             if z.get("aus"):
                 raise NB.BrowserFehler(f"\u201e{name}\u201c ist gesperrt (ausgegraut) - erst die Pflichtfelder f\u00fcllen.")
+            # Nach der Freigabe frisch zielen: Waehrend der Rueckfrage kann sich die Seite veraendert haben - geklickt
+            # wird nur, was freigegeben wurde (Review 16.12.2026).
+            z = self._ziel_pruefen(b, b.ziel(ref), ref)
+            if str(z.get("name") or ref) != name:
+                raise NB.BrowserFehler(f"Die Seite hat sich w\u00e4hrend der R\u00fcckfrage ver\u00e4ndert ({ref} ist jetzt "
+                                       f"\u201e{z.get('name')}\u201c) - ich klicke lieber nicht. Neuen Stand ansehen.")
             if not z.get("ok"):
                 raise NB.BrowserFehler(f"\u201e{name}\u201c ist verdeckt von: {z.get('verdeckt')}. Erst das wegklicken "
                                        "(z.B. Cookie-Hinweis schlie\u00dfen).")
@@ -172,15 +190,25 @@ class BrowserTool(Tool):
             ref, text = str(s.get("ref") or ""), str(s.get("text") or "")
             f = self._ziel_pruefen(b, b.fokus(ref, ersetzen=True), ref)
             name = str(f.get("name") or ref)
+            enter_ziel = str(f.get("enter") or "")
             if f.get("geheim"):
                 perm.require(Risk.DANGEROUS, f"Nova-Browser: geheimes Feld \u201e{name}\u201c ausf\u00fcllen ({self._url(b)})")
+            elif s.get("enter") and (NB.hat_folgen(enter_ziel) or enter_ziel == "Nachricht senden"):
+                # Enter schickt hier etwas ab (Kauf-Formular, Chat-Nachricht, Mail) - das braucht die volle Freigabe
+                perm.require(Risk.DANGEROUS, f"Nova-Browser: \u201e{text[:60]}\u201c in \u201e{name}\u201c tippen und mit "
+                                             f"Enter abschicken ({enter_ziel}, {self._url(b)})")
             else:
                 perm.require(Risk.MODERATE, f"Nova-Browser: \u201e{name}\u201c ausf\u00fcllen")
             if not f.get("ok"):
                 z = self._ziel_pruefen(b, b.ziel(ref), ref)
                 if z.get("ok"):
                     b.maus_klick(float(z["x"]), float(z["y"]))
-                    f = b.fokus(ref, ersetzen=True)
+                    f = self._ziel_pruefen(b, b.fokus(ref, ersetzen=True), ref)
+                if not f.get("ok"):
+                    # Nie blind tippen: sonst landet der Text im vorher aktiven Feld (evtl. Passwort oder Chat)
+                    raise NB.BrowserFehler(f"\u201e{name}\u201c l\u00e4sst sich nicht anw\u00e4hlen"
+                                           + (f" (verdeckt von: {z.get('verdeckt')})" if z.get("verdeckt") else "")
+                                           + " - ich tippe lieber nichts.")
             b.text_einfuegen(text)
             zeig = "(geheim)" if f.get("geheim") else f"\u201e{text[:60]}\u201c"
             if s.get("enter"):
@@ -203,7 +231,12 @@ class BrowserTool(Tool):
             return f"Gew\u00e4hlt: \u201e{r.get('gewaehlt')}\u201c", (b.lesen(kurz=True) if kurz_lesen else None), None
         if aktion == "taste":
             t = str(s.get("taste") or "Enter")
-            perm.require(Risk.MODERATE, f"Nova-Browser: Taste {t}")
+            fokus = b.js("N.aktiv()") or {} if t.lower() in ("enter", "space") else {}
+            ziel = str(fokus.get("enter") or "")
+            if ziel and (NB.hat_folgen(ziel) or (t.lower() == "enter" and ziel == "Nachricht senden")):
+                perm.require(Risk.DANGEROUS, f"Nova-Browser: Taste {t} auf \u201e{ziel}\u201c ({self._url(b)})")
+            else:
+                perm.require(Risk.MODERATE, f"Nova-Browser: Taste {t}")
             b.cdp.ereignisse.clear()
             b.taste(t)
             b._laden_abwarten(start_frist=0.4 if t.lower() == "enter" else 0.0)

@@ -599,6 +599,12 @@ while ($true) {
 _ENDE_MARKE = "@@NOVA@@ "
 
 
+class _HelferNichtBereit(Exception):
+    """Der Helfer hat das Skript gar nicht erst angenommen (Start ging nicht, belegt) - dann darf es wie frueher in
+    einer einzelnen PowerShell laufen. NICHT von SteuerFehler/RuntimeError abgeleitet: Ein echter Skriptfehler oder eine
+    Zeitueberschreitung darf nie zu einem zweiten Lauf derselben Aktion fuehren (Review 16.12.2026: Klick doppelt)."""
+
+
 class _Arbeiter:
     """Eine dauerhaft laufende PowerShell (nur eigener Prozess; wird beim Beenden von Nova mit geschlossen)."""
 
@@ -610,6 +616,7 @@ class _Arbeiter:
         self.proc = None
         self.zeilen: "queue.Queue[str | None]" = queue.Queue()
         self.kaputt_bis = 0.0
+        self._atexit = False
 
     def _starten(self) -> None:
         import atexit
@@ -631,30 +638,47 @@ class _Arbeiter:
             zeilen.put(None)
 
         threading.Thread(target=lesen, daemon=True, name="nova-ps-helfer").start()
-        atexit.register(self.beenden)
+        if not self._atexit:
+            atexit.register(self.beenden)
+            self._atexit = True
 
     def beenden(self) -> None:
         proc, self.proc = self.proc, None
-        if proc is not None and proc.poll() is None:
+        if proc is None:
+            return
+        if proc.poll() is None:
             try:
                 proc.kill()
             except OSError:
                 pass
+        for rohr in (proc.stdin, proc.stdout):
+            try:
+                if rohr is not None:
+                    rohr.close()
+            except OSError:
+                pass
 
     def ausfuehren(self, text: str, args_json: str, timeout: float) -> str:
-        """Ergebnis-Zeile (JSON-Text). SteuerFehler bei Skriptfehlern; RuntimeError, wenn der Helfer selbst hakt."""
+        """Ergebnis-Zeile (JSON-Text). SteuerFehler bei Skriptfehlern, Zeitueberschreitung oder Absturz MITTEN im Lauf
+        (dann nie ein zweiter Lauf - die Aktion koennte schon passiert sein); _HelferNichtBereit nur, wenn das Skript
+        gar nicht angenommen wurde."""
         import queue
         import time
 
         if not self.lock.acquire(timeout=3):
-            raise RuntimeError("Helfer belegt")
+            raise _HelferNichtBereit("Helfer belegt")
         try:
-            if self.proc is None or self.proc.poll() is not None:
-                self.zeilen = queue.Queue()
-                self._starten()
-            auftrag = json.dumps({"skript": text, "args": args_json}, ensure_ascii=False)
-            self.proc.stdin.write(base64.b64encode(auftrag.encode("utf-8")) + b"\n")
-            self.proc.stdin.flush()
+            try:
+                if self.proc is None or self.proc.poll() is not None:
+                    self.beenden()
+                    self.zeilen = queue.Queue()
+                    self._starten()
+                auftrag = json.dumps({"skript": text, "args": args_json}, ensure_ascii=False)
+                self.proc.stdin.write(base64.b64encode(auftrag.encode("utf-8")) + b"\n")
+                self.proc.stdin.flush()
+            except (OSError, ValueError) as exc:
+                self.beenden()
+                raise _HelferNichtBereit(f"Helfer nicht bereit ({exc})") from exc
             ende = time.monotonic() + timeout
             while True:
                 rest = ende - time.monotonic()
@@ -667,7 +691,9 @@ class _Arbeiter:
                     continue
                 if zeile is None:
                     self.beenden()
-                    raise RuntimeError("Helfer beendet")
+                    self.kaputt_bis = time.monotonic() + 60
+                    raise SteuerFehler("Der Windows-Helfer ist mitten in der Aktion abgest\u00fcrzt - pr\u00fcf kurz, "
+                                       "ob sie trotzdem passiert ist, bevor du es nochmal versuchst.")
                 if not zeile.startswith(_ENDE_MARKE):
                     continue   # Nebenausgaben ignorieren
                 art, _, daten = zeile[len(_ENDE_MARKE):].partition(" ")
@@ -675,9 +701,6 @@ class _Arbeiter:
                 if art == "ERR":
                     raise SteuerFehler(wert[:400] or "Das ging nicht.")
                 return wert
-        except (OSError, ValueError) as exc:
-            self.beenden()
-            raise RuntimeError(f"Helfer kaputt ({exc})") from exc
         finally:
             self.lock.release()
 
@@ -727,7 +750,7 @@ def ausfuehren(skript: str, argumente: dict, timeout: float = TIMEOUT, lauf=subp
                     return json.loads(aus.splitlines()[-1]) if aus else None
                 except ValueError as exc:
                     raise SteuerFehler(f"Unerwartete Antwort von Windows: {aus[:200]}") from exc
-            except RuntimeError:
+            except _HelferNichtBereit:
                 _ARBEITER.kaputt_bis = time.monotonic() + 60   # eine Minute lang wie frueher, dann neu versuchen
         env["NOVA_SKRIPT"] = text
         kodiert = base64.b64encode(_LADER.encode("utf-16-le")).decode("ascii")
