@@ -193,6 +193,76 @@ def name_teilen_setzen(root, an: bool) -> None:
     _speichern(root, d)
 
 
+def _herkunft(root, config) -> dict:
+    """Wo und womit diese Nova laeuft - damit der Herausgeber Installationen auseinanderhalten kann (Owner-Wunsch
+    16.12.2026: "User 17207 auf Linux/AWS - wer ist das?"). BEWUSST ohne IP, Rechnernamen, Pfade oder Schluessel:
+      art         - pc (Programm), cloud (Cloud-Nova), handy (Termux), docker oder quellcode
+      cloud_host  - NUR bei einer Cloud-Nova: ihre oeffentliche Adresse (z.B. nova-ab12.onrender.com)
+      sprache     - Spracheinstellung des Systems (z.B. de_DE), zeitzone - Versatz zu UTC (z.B. +0100)
+      erster_start - Datum des ersten Starts dieser Installation
+      gehirn      - das aktive Gehirn (Anbieter/Modell), gehirne - welche Gehirne eingerichtet sind (nur Namen)
+      funktionen  - die 8 meistgenutzten Werkzeuge (Name + Anzahl), gespraeche - Zahl der Gespraeche."""
+    import locale
+    import os
+    import sys
+
+    from urllib.parse import urlsplit
+
+    if os.environ.get("NOVA_CLOUD") == "1":
+        art = "cloud"
+    else:
+        try:
+            from .handy_steuerung import ist_termux
+
+            handy = ist_termux()
+        except Exception:  # noqa: BLE001
+            handy = False
+        art = ("handy" if handy else "pc" if getattr(sys, "frozen", False)
+               else "docker" if Path("/.dockerenv").exists() else "quellcode")
+    host = ""
+    if art == "cloud":
+        roh = (os.environ.get("RENDER_EXTERNAL_HOSTNAME") or os.environ.get("NOVA_OEFFENTLICHE_ADRESSE")
+               or os.environ.get("RENDER_EXTERNAL_URL") or "")
+        host = (urlsplit(roh if "://" in roh else "https://" + roh).hostname or "") if roh else ""
+    try:
+        sprache = str(locale.getlocale()[0] or os.environ.get("LANG", "")).split(".")[0][:16]
+    except (ValueError, TypeError):
+        sprache = ""
+    d = _laden(root)
+    if not d.get("erster_start"):
+        d["erster_start"] = time.strftime("%Y-%m-%d")
+        try:
+            _speichern(root, d)
+        except Exception:  # noqa: BLE001
+            pass
+    gehirn, gehirne = "", []
+    try:
+        gehirn = f"{config.active_provider}/{config.active_model}"[:60]
+        from .team import verfuegbare_gehirne
+
+        gehirne = [str(g)[:20] for g in verfuegbare_gehirne(config)][:15]
+    except Exception:  # noqa: BLE001 - nie wegen einer Angabe den Ping verlieren
+        pass
+    funktionen: list[str] = []
+    try:   # meistgenutzte Werkzeuge (nur NAMEN + Anzahl, nie Inhalte) - zeigt, wofuer jemand Nova nutzt
+        from collections import Counter
+
+        roh = json.loads((Path(root) / "data" / "aktivitaet.json").read_text(encoding="utf-8"))
+        eintraege = roh if isinstance(roh, list) else (roh.get("eintraege") or [])
+        zaehler = Counter(str(e.get("name") or "")[:30] for e in eintraege
+                          if isinstance(e, dict) and e.get("typ") == "werkzeug" and e.get("name"))
+        funktionen = [f"{n} ({k})" for n, k in zaehler.most_common(8)]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    try:
+        gespraeche = sum(1 for _ in (Path(root) / "data" / "gespraeche").glob("*.json"))
+    except OSError:
+        gespraeche = 0
+    return {"art": art, "cloud_host": host[:80], "sprache": sprache, "zeitzone": time.strftime("%z")[:6],
+            "erster_start": str(d.get("erster_start"))[:10], "gehirn": gehirn, "gehirne": gehirne,
+            "funktionen": funktionen, "gespraeche": int(gespraeche)}
+
+
 def _system() -> str:
     import platform
 
@@ -324,6 +394,7 @@ def pflicht_nutzlast(root, config) -> dict:
         "version": __version__,
         "os": _system(),
         "hardware": _hardware(root),
+        **_herkunft(root, config),
     }
 
 

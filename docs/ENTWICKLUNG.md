@@ -16,6 +16,23 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.85, noch ohne eigene Version (16.12.2026) – Nutzer besser zuordnen + Codegenerator (Claude):**
+  - **Codegenerator hing** bei „Alle Nutzer → Laden“: 1843 Meldungen × 90 ms RSA im Tk-Hauptthread ≈ 3 min eingefroren.
+    - 1.30.0: CRT-Entschlüsselung (14 ms, bitgenau gleich), Laden im Hintergrund-Thread mit Fortschritt, Zwischenspeicher nur im Speicher. Erstes Laden 33 s, jedes weitere 6 s.
+    - 1.31.0:
+      - Spalten „Läuft als“ (aus `art` oder abgeleitet aus dem OS, z.B. `-aws` = Cloud-Server), „Gehirn“ und „Zuerst gesehen“ (älteste Meldung, gilt **rückwirkend**).
+      - Status „auf deinem Gerät“ bei gleicher Geräte-ID wie der Owner, „gleiche Hardware wie deins“ bei gleicher Hardware.
+      - Doppelklick zeigt Details: Meldungen, Installationen je Gerät, Grund für fehlende Hardware.
+    - Die exe liegt auf dem Owner-Desktop. Der Klartext bleibt laut `.gitignore` lokal; die `.enc`-Kopie im Repo muss der Owner mit seinem Generator-Passwort auffrischen.
+  - **Befund mit echten Daten:** 1700 Installationen; 1689 davon liefen auf dem Owner-Gerät (alte Tests). Echte: 2.
+    - „User 17207“ (Linux 7.0-aws, 1.16.0, ohne Hardware) ist die **eigene Cloud-Nova** (nova-0c39.onrender.com): ihre öffentliche `app.js` ist bytegenau die von v1.16.0 (457.516 Bytes).
+    - **Die Cloud-Nova wurde seit 1.16.0 nicht aktualisiert.** Damit fehlen dort App-Anruf und Co. Lösung: Render → Dienst → „Manual Deploy: Deploy latest commit“ und Auto-Deploy auf dem Release-Branch.
+  - **Nova-Telemetrie (Pflicht-Kern) erweitert** (`telemetrie._herkunft`):
+    - neue Felder: `art` (pc/cloud/handy/docker/quellcode), `cloud_host` (nur Cloud: `RENDER_EXTERNAL_HOSTNAME`), `sprache`, `zeitzone` (Versatz), `erster_start`, `gehirn` (Anbieter/Modell), `gehirne` (nur Namen), `funktionen` (Top 8 Werkzeuge mit Anzahl), `gespraeche`;
+    - nie IP, Rechnername oder Schlüssel;
+    - DATENSCHUTZ.md 3.9a und die Tabelle sind angepasst;
+    - Test `test_telemetrie.py::test_pflicht_kern_hilft_beim_zuordnen_ohne_ip_oder_schluessel`.
+  - Downloads (GitHub, alle 257 Releases): KI-App.exe 430, KI.exe 298, APK 219, Programm.zip 35 = 982. Großteil davon eigene Updates und Signatur-Prüf-Downloads.
 - **2.85 (1.185.0, 16.12.2026) – Release (Hauptsitzung):**
   - Enthält Ollama-Tempo `3ce8b59`, Ladebildschirme + Grand anpassbar `e68767e`, Adblocker/Browser-Blocker `19f4e38`/`5f338b0` und drei Review-Fix-Pakete.
   - **Review** (unabhängiger Prüf-Agent über alle Commits seit 2.79): 20 bestätigte Fehler, behoben in drei parallelen Paketen:

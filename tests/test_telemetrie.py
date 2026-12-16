@@ -222,3 +222,30 @@ def test_selbsttest(tmp_path, monkeypatch):
     monkeypatch.setattr(feedback, "ziel_url", lambda cfg, **k: "https://script.example/exec")
     assert T.selbsttest(tmp_path, _cfg(tmp_path), post=lambda u, b: b'{"ok":true}')["ok"] is True
     assert T.selbsttest(tmp_path, _cfg(tmp_path), post=lambda u, b: b'{"ok":false}')["ok"] is False
+
+
+def test_pflicht_kern_hilft_beim_zuordnen_ohne_ip_oder_schluessel(tmp_path, monkeypatch):
+    """16.12.2026: Art der Installation, Cloud-Adresse (nur Cloud), Sprache/Zeitzone, Erststart und Gehirne
+    (nur Namen). Nie Schluessel, nie IP, nie Rechnername."""
+    from assistant import telemetrie as T
+    from assistant.config import load_config
+
+    cfg = load_config(tmp_path)
+    cfg.anthropic_api_key = "sk-ant-geheimer-schluessel-123456"
+    d = T.pflicht_nutzlast(tmp_path, cfg)
+    for feld in ("art", "cloud_host", "sprache", "zeitzone", "erster_start", "gehirn", "gehirne", "funktionen", "gespraeche"):
+        assert feld in d, feld
+    assert d["art"] in ("pc", "quellcode", "docker", "handy") and d["cloud_host"] == ""
+    assert "/" in d["gehirn"] and "claude" in d["gehirne"]
+    import json as _json
+
+    text = _json.dumps(d)
+    assert "sk-ant-geheimer" not in text
+    import socket as _socket
+
+    assert _socket.gethostname() not in text
+    assert T.pflicht_nutzlast(tmp_path, cfg)["erster_start"] == d["erster_start"]       # bleibt gleich
+    monkeypatch.setenv("NOVA_CLOUD", "1")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "nova-ab12.onrender.com")
+    c = T.pflicht_nutzlast(tmp_path, cfg)
+    assert c["art"] == "cloud" and c["cloud_host"] == "nova-ab12.onrender.com"
