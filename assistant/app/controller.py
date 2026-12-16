@@ -4551,6 +4551,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         root = self.config.project_root
         return {"ok": True, **st, "erlaubt": adblocker.erlaubt_laden(root), "eigene": adblocker.gesperrt_laden(root),
                 "standard_anzahl": len(adblocker.EINGEBAUT), "hosts": str(hosts),
+                "browser_blocker": self._browser_blocker_stand(),
                 "demo_seiten": [{k: s[k] for k in ("id", "name", "was")} for s in adblocker.DEMO_SEITEN]}
 
     def adblocker_aktion(self, body: dict) -> dict:
@@ -4585,6 +4586,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 except Exception:  # noqa: BLE001
                     geoeffnet = False
             return {"ok": True, "url": seite["url"], "geoeffnet": geoeffnet}
+        if akt in ("browser_blocker", "browser_blocker_ordner"):
+            return self._browser_blocker(hosts, akt)
         if akt == "an":
             r = adblocker.einschalten(hosts, erlaubt=erlaubt, dazu=eigene)
         elif akt == "liste":
@@ -4616,8 +4619,55 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return {"ok": False, "error": schoen(str(r.get("error") or "Ging nicht."))}
         if r.get("hinweis"):
             r = {**r, "hinweis": schoen(str(r["hinweis"]))}
+        from .. import werbeblocker_browser as WB
+
+        if WB.vorhanden(root):              # der Browser-Blocker zieht mit (gleiche Listen, Erlaubnisliste)
+            WB.erzeugen(hosts, root)
         self._event({"type": "adblocker"})
         return {"ok": True, **{k: v for k, v in r.items() if k != "ok"}, "zustand": self.adblocker_zustand()}
+
+    def _browser_blocker_stand(self) -> dict:
+        from .. import werbeblocker_browser as WB
+
+        root = self.config.project_root
+        if not WB.vorhanden(root):
+            return {"vorhanden": False}
+        anzahl = 0
+        try:
+            import json as _json
+
+            regeln = _json.loads((WB.ordner_fuer(root) / "regeln.json").read_text(encoding="utf-8"))
+            anzahl = sum(len(r.get("condition", {}).get("requestDomains") or []) for r in regeln
+                         if r.get("action", {}).get("type") == "block")
+        except (OSError, ValueError, AttributeError):
+            pass
+        return {"vorhanden": True, "ordner": str(WB.ordner_fuer(root)), "anzahl": anzahl}
+
+    def _browser_blocker(self, hosts, akt: str) -> dict:
+        """Browser-Blocker erstellen bzw. seinen Ordner zeigen - nur auf Klick, nur am PC. Eingerichtet wird er
+        im Browser vom Menschen selbst (Nova klickt nie in seinem Browser)."""
+        import os
+        import sys as _sys
+
+        from .. import werbeblocker_browser as WB
+        from .handy_server import cloud_modus
+
+        if cloud_modus():
+            return {"ok": False, "error": schoen("Der Browser-Blocker geht nur in der Nova am PC.")}
+        root = self.config.project_root
+        if akt == "browser_blocker_ordner":
+            ordner = WB.ordner_fuer(root)
+            if not ordner.is_dir():
+                return {"ok": False, "error": schoen("Erst den Browser-Blocker erstellen.")}
+            if _sys.platform == "win32":
+                os.startfile(str(ordner))  # noqa: S606 - eigener Datenordner, nur auf Klick
+            return {"ok": True, "zustand": self.adblocker_zustand()}
+        r = WB.erzeugen(hosts, root)
+        if not r.get("ok"):
+            return {"ok": False, "error": schoen(str(r.get("error") or "Ging nicht."))}
+        return {"ok": True, "hinweis": schoen(f"Browser-Blocker erstellt ({r['anzahl']:,} Domains). Jetzt einmal im "
+                                              "Browser einrichten - die Schritte stehen unten.".replace(",", ".")),
+                "zustand": self.adblocker_zustand()}
 
     # -- Lernen-Reiter (Lernspiele zu den Lernkarten) --------------------------------------------
     def lernen_zustand(self) -> dict:

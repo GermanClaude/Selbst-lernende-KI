@@ -3981,6 +3981,37 @@
       const ausKnopf = knopf(knoepfe, 'Ausschalten', 'secondary', 'power', () => tu(ausKnopf, { aktion: 'aus' }));
       const status = h('div', 'ab-status'); kopfSek.appendChild(status);
 
+      // Browser-Blocker (assistant/werbeblocker_browser.py): eigene kleine Erweiterung für Edge/Chrome – sperrt
+      // Domains samt Unteradressen und blendet leere Werbeflächen aus (das schafft die hosts-Datei nicht).
+      const brSek = sektion(body, 'Auch im Browser blocken (Edge/Chrome)');
+      absatz(brSek, 'Der PC-weite Blocker kann keine Unteradressen sperren, kennt viele deutsche Werbedienste nicht und lässt '
+        + 'leere Werbeflächen stehen. Dafür baut ' + kiName() + ' dir einen eigenen kleinen Werbeblocker für den Browser – ohne '
+        + 'fremde Programme; er liest nichts mit und schickt nichts weg. Im Test: 122 statt 91 von 130 Werbe-Adressen geblockt.');
+      const brStand = h('div', 'ab-klein'); brSek.appendChild(brStand);
+      const brZeile = h('div', 'ab-knoepfe'); brSek.appendChild(brZeile);
+      const brKnopf = knopf(brZeile, 'Browser-Blocker erstellen', 'primary', 'shield', () => tu(brKnopf, { aktion: 'browser_blocker' }, 'Erstelle den Browser-Blocker …'));
+      const brOrdner = knopf(brZeile, 'Ordner zeigen', 'secondary', 'folder', () => tu(brOrdner, { aktion: 'browser_blocker_ordner' }));
+      const brSchritte = h('div', 'ab-test'); brSek.appendChild(brSchritte);
+      function brZeigen(bb) {
+        const da = !!(bb && bb.vorhanden);
+        brOrdner.hidden = !da;
+        brKnopf.lastChild.textContent = da ? 'Browser-Blocker neu erstellen' : 'Browser-Blocker erstellen';
+        brStand.textContent = da ? 'Erstellt: ' + (Number(bb.anzahl) || 0).toLocaleString('de-DE') + ' Werbe-Domains samt Unteradressen. '
+          + kiName() + ' hält die Liste aktuell – der Browser übernimmt sie beim nächsten Start.' : '';
+        brSchritte.replaceChildren();
+        if (!da) return;
+        brSchritte.appendChild(h('div', 'ab-klein', 'Einmal im Browser einrichten (machst du selbst):'));
+        for (const s of ['1. In Edge oben in die Adresszeile edge://extensions eingeben (Chrome: chrome://extensions).',
+          '2. „Entwicklermodus“ einschalten.', '3. „Entpackt laden“ klicken und diesen Ordner wählen:']) {
+          brSchritte.appendChild(h('div', 'ab-testzeile', s));
+        }
+        const pfad = h('div', 'ab-dom', bb.ordner || ''); brSchritte.appendChild(pfad);
+        knopf(brSchritte, 'Pfad kopieren', 'secondary', 'copy', () => {
+          try { navigator.clipboard.writeText(bb.ordner || ''); toast('Pfad kopiert.', 'ok'); } catch (e) { toast('Kopieren ging nicht.', 'error'); }
+        });
+        brSchritte.appendChild(h('div', 'ab-testzeile', '4. Fertig – „Nova-Werbeblocker“ steht jetzt in der Liste.'));
+      }
+
       const testSek = sektion(body, 'Wirkt es?');
       absatz(testSek, 'Fragt bei deinem PC nach, wohin bekannte Werbe-Adressen gerade führen. Landen sie im Leeren (0.0.0.0), wirkt der Blocker.');
       const testZeile = h('div', 'ab-knoepfe'); testSek.appendChild(testZeile);
@@ -4128,6 +4159,7 @@
       }
       function fuellen(r) {
         laeuftAn = !!r.aktiv;
+        brZeigen(r.browser_blocker);
         stand.replaceChildren();
         statusPille(stand, r.aktiv, 'An', 'Aus');
         stand.appendChild(h('span', 'ab-zahl', !r.lesbar ? 'Die hosts-Datei ist nicht lesbar.'

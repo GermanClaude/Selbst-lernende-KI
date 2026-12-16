@@ -24,6 +24,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     3. hosts kennt keine Platzhalter, typische Unteradressen fehlen.
   - **Fix:** `ERGAENZUNG_DOMAINS` (34 gemessene Lücken, ohne Dashboards/Karriere/Karten/grs.hicloud). `EINGEBAUT = STANDARD + ERGAENZUNG` kommt immer dazu, auch zur großen Liste. Der Owner muss einmal „Liste aktualisieren“ (als Admin) ausführen, damit es in seiner hosts-Datei landet.
   - **Grenzen, ehrlich:** YouTube-/Instagram-/Facebook-Werbung kommt von derselben Adresse wie der Inhalt, und leere Werbeflächen (kosmetische Filter) bleiben. Beides schafft nur eine Browser-Erweiterung, kein PC-weiter Blocker. Edge hat zusätzlich „Tracking-Verhinderung: Streng“ (Einstellung des Owners).
+  - **Nachtrag, Owner: „auf normalen Seiten“. Browser-Blocker** (`assistant/werbeblocker_browser.py`):
+    - Eine eigene MV3-Erweiterung für Edge/Chrome: nur `declarativeNetRequest`, keine Host-Rechte, kein Hintergrund-Skript.
+    - `requestDomains` sperrt Domains samt Unteradressen. Liste: hosts-Block + `EINGEBAUT` + `DEUTSCH_ERGAENZUNG` (Ströer, JAD, Yieldlove, Yieldlab …) + eigene Sperrliste. Daraus `verdichten` → beim Owner 55.291 Domains in 3 Regeln, Erlaubnisliste als `allow` mit Priorität 2. `main_frame` wird nie gesperrt.
+    - `flaechen.css` blendet typische Werbeflächen aus.
+    - Gemessen im unsichtbaren Edge mit `--load-extension`: turtlecute **122/130** statt 91/130.
+    - Liegt in `data/nova-werbeblocker`. Der Reiter Adblocker → „Auch im Browser blocken“ erstellt ihn, zeigt den Ordner und die Schritte (edge://extensions → Entwicklermodus → Entpackt laden). Danach zieht er bei jeder Adblocker-Änderung mit.
+    - Für den Owner am 16.12. schon einmal in `Desktop/data/nova-werbeblocker` angelegt; die Live-App hat den Reiter-Teil erst mit dem nächsten Release.
+    - Tests: `test_werbeblocker_browser.py`.
 - **2.84 (1.184.0, 15.12.2026) – Release (Hauptsitzung):** Nova-Browser, PowerShell-Helfer, kostenloser App-Anruf (Server + Weiterleitung + Android `d4c8480`).
 - **Mit 2.84 ausgeliefert (15.12.2026) – Tempo wie James (Packstart): Nova-Browser + dauerhafter PowerShell-Helfer (Claude):**
   - **Owner:** externe Seiten, Apps und Anwendungen sollen viel schneller gehen, nach dem Prinzip von James aus Packstart. Packstart (`resources/packstart/runtime/james-browser-seite.mjs`) bedient Seiten über das Chrome-Protokoll statt per Foto.
