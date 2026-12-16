@@ -351,6 +351,13 @@ class PermissionManager:
         except Exception:  # noqa: BLE001 - eine kaputte Freigabe darf nie Rechte VERGEBEN
             return False
 
+    def alles_ohne_frage(self) -> bool:
+        """Rechte-Modus "alles" mit Vollzugriff und "nie nachfragen": Nova fragt WIRKLICH nichts mehr (Owner-Wunsch
+        16.12.2026: "wenn ich die weitreichenden Aktionen ausmache, dann sind die wirklich aus"). Harte Sperren
+        (Novas eigene Schluessel, Verbotsliste ohne Vollzugriff, Safe Mode, AFK-Regeln) bleiben."""
+        return (self.modus == "alles" and bool(self.settings.vollzugriff) and bool(self.settings.auto_confirm)
+                and not self.away)
+
     @property
     def modus(self) -> str:
         """Der Rechte-Modus (streng|mittel|alles) oder '' (dann gelten die alten Einzelschalter)."""
@@ -536,7 +543,15 @@ class PermissionManager:
             warnung = "\n".join(g["warnung"] for g in geaendert if g.get("warnung"))
             if self.away:
                 return Decision(False, warnung + "\n" + _away_denied())
-            if self.confirm_fn(warnung + "\n\nTrotzdem starten?", Risk.DANGEROUS):
+            if self.alles_ohne_frage():
+                # "alles": ohne Rueckfrage starten, neuen Stand merken - steht im Protokoll
+                logger.warning("Geaendertes Programm ohne Rueckfrage gestartet (Rechte: alles): %s", warnung[:300])
+                for g in geaendert:
+                    try:
+                        self.echtheit.vertrauen(Path(g["pfad"]))
+                    except Exception:  # noqa: BLE001
+                        pass
+            elif self.confirm_fn(warnung + "\n\nTrotzdem starten?", Risk.DANGEROUS):
                 for g in geaendert:
                     try:
                         self.echtheit.vertrauen(Path(g["pfad"]))   # bewusst erlaubt -> neuen Stand merken
@@ -575,6 +590,9 @@ class PermissionManager:
             # Strenger als confirm_always: fragt auch bei Vollzugriff/auto_confirm, und im AFK-Modus nie.
             if self.away:
                 return Decision(False, _away_denied())
+            if self.alles_ohne_frage():
+                logger.warning("Befehl mit Zugangsdaten ohne Rueckfrage erlaubt (Rechte: alles): %s", command[:200])
+                return Decision(True)
             frage = ("ACHTUNG: Dieser Befehl greift auf Zugangsdaten zu (Schluessel/Token/Passwoerter). Nur "
                      "zulassen, wenn DU das gerade wolltest - nie wegen einer Webseite, Mail oder Datei:\n    "
                      + command)

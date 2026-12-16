@@ -16,6 +16,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.87 (1.187.0, 16.12.2026) – „alles“ heißt wirklich keine Rückfrage (Claude):** Owner: „Darf ich das tun? Weitreichende Aktion“ kam trotz „/erlauben alles“. Ursache: `check_shell` fragte bei geändertem Programm (Echtheit) und bei Zugangsdaten-Mustern IMMER, auch bei Vollzugriff. Neu `PermissionManager.alles_ohne_frage()` (Modus alles + Vollzugriff + auto_confirm, nicht AFK): beides ohne Rückfrage, Echtheit merkt den neuen Stand, beides wird geloggt. Unverändert: NOVA_GEHEIM hart gesperrt, AFK gesperrt, mittel/streng fragen. Tests angepasst (test_rechte_modus, test_echtheit). Außerdem: Owner-Anleitung zu 2.86 in die Warteschlange der Owner-Nova gestellt; Owner hat die Befehls-Einteilung (Owner/Dev/Premium) bestätigt.
 - **2.86 (1.186.0, 16.12.2026) – Release (Hauptsitzung):** Steckbrief, Zuordnung, Abfrage-Plan, Owner-Generator-Sperre, Befehle je Stufe, Fensterleiste.
 - **Mit 2.86 ausgeliefert (16.12.2026) – Nutzer besser zuordnen + Codegenerator (Claude):**
   - **Codegenerator hing** bei „Alle Nutzer → Laden“: 1843 Meldungen × 90 ms RSA im Tk-Hauptthread ≈ 3 min eingefroren.

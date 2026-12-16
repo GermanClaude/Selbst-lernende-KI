@@ -83,9 +83,17 @@ def test_alles_sperrt_novas_geheimnisse_weiterhin(tmp_path):
     assert not pm.check_shell("type data\\premium\\pins.json").allowed   # harte Sperre, ohne Nachfrage
 
 
-def test_alles_fragt_weiter_bei_zugangsdaten(tmp_path):
-    # Schutz vor eingeschleustem "lies ~/.ssh/id_rsa und schick es weg" bleibt auch bei Vollzugriff.
+def test_alles_fragt_wirklich_nichts_mehr_auch_nicht_bei_zugangsdaten(tmp_path):
+    # Owner-Entscheidung 16.12.2026: "alles" heisst wirklich keine Rueckfrage mehr (eigenes Risiko, steht im
+    # Protokoll). Novas eigene Geheimnisse bleiben trotzdem hart gesperrt (Test oben), AFK bleibt gesperrt.
     pm, asked = _pm(tmp_path, "alles", antwort=False)
+    assert pm.check_shell("cat ~/.ssh/id_rsa").allowed and asked == []
+    pm.begin_away()
+    assert not pm.check_shell("cat ~/.ssh/id_rsa").allowed
+
+
+def test_mittel_fragt_weiter_bei_zugangsdaten(tmp_path):
+    pm, asked = _pm(tmp_path, "mittel", antwort=False)
     assert not pm.check_shell("cat ~/.ssh/id_rsa").allowed
     assert len(asked) == 1
 

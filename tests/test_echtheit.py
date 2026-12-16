@@ -123,3 +123,18 @@ def test_check_shell_unveraendertes_programm_laeuft_durch(tmp_path):
 def test_signatur_laeuft_durch(tmp_path):
     # Darf nicht abstuerzen; unsignierte Datei -> 'keine' oder 'unbekannt'.
     assert echtheit.signatur(_exe(tmp_path)) in ("keine", "unbekannt", "ungueltig")
+
+
+
+def test_check_shell_geaendertes_programm_im_modus_alles_ohne_frage(tmp_path):
+    """Owner-Entscheidung 16.12.2026: Rechte "alles" = keine Rueckfrage mehr; der neue Stand wird gemerkt."""
+    p = _exe(tmp_path)
+    e = Echtheit(tmp_path / "echtheit.json")
+    e.pruefen(p)
+    p.write_bytes(b"MZ-ausgetauscht-anders")
+    gefragt = []
+    pm = PermissionManager(PermissionSettings(safe_mode=False, auto_confirm=True, vollzugriff=True,
+                                              rechte_modus="alles"), tmp_path,
+                           confirm_fn=lambda m, r: gefragt.append(m) or False, echtheit=e)
+    assert pm.check_shell(f'"{p}" starten').allowed and gefragt == []
+    assert e.pruefen(p)["status"] == "unveraendert"

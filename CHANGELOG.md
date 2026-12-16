@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.187.0 – 2026-12-16
+
+- **„Alles erlauben“ fragt jetzt wirklich nichts mehr:** Steht dein Rechte-Modus auf „alles“, kam bisher in zwei Fällen trotzdem die Rückfrage „Weitreichende Aktion“: wenn sich ein Programm seit dem letzten Start verändert hatte (z. B. nach einem Update) und bei Befehlen, die Zugangsdaten berühren. Beides läuft jetzt ohne Rückfrage durch und steht nur noch im Protokoll – auf dein eigenes Risiko, wie bei „alles“ vorgesehen. In „mittel“ und „streng“ fragt Nova weiter, während du weg bist (AFK) bleibt beides gesperrt, und Novas eigene Schlüssel bleiben immer tabu.
+
 ## 1.186.0 – 2026-12-16
 
 - **Die weiße Fensterleiste ist weg:** Die Leiste oben am Nova-Fenster hat jetzt die Farbe der App und folgt deinem Design, ob hell, dunkel, ein Stil oder Nova Grand. Ohne Titeltext, nur noch die Knöpfe zum Minimieren, Maximieren und Schließen. Andocken und Größe-Ziehen funktionieren wie gewohnt.
