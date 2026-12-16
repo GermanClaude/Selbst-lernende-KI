@@ -66,3 +66,21 @@ def test_desktop_symbol_nur_in_der_installierten_app(tmp_path, monkeypatch):
         assert ziel.endswith("KI-App.exe") and Path(ico) == tmp_path / "data" / "nova-grand.ico" and Path(ico).is_file()
     finally:
         ctl.shutdown()
+
+
+def test_ladebildschirm_beim_wechseln_und_grand_anpassbar():
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    # Ladebildschirm: sammelt die Anfragen der neuen Seite, zeigt sich nur wenn noetig, abschaltbar
+    assert "const KEY = 'nova-wechsel-lader';" in js and "function anfrageMerken(p)" in js
+    assert "function post(path, body) { return anfrageMerken(postRoh(path, body)); }" in js
+    assert "wechselLader.zeigen(name, m.titel, gesammelt, panel)" in js
+    assert "[['an', 'Lustige Szenen'], ['schlicht', 'Schlicht'], ['aus', 'Aus']]" in js
+    assert ".wl-lader {" in css and "@media (prefers-reduced-motion: reduce)" in css
+    for art in ("werbung", "scan", "gehirne", "musik", "post", "telefon", "werkstatt", "lernen", "netz", "rakete"):
+        assert f".wl-{art} " in css, art
+    # Grand anpassen: Knoepfe + Status-Spalte, Menue bleibt immer, Aufbau zuruecksetzbar
+    assert "const GRAND_KEY = 'nova-grand-anpassung';" in js and "if (!out.leiste.includes('menu')) out.leiste.unshift('menu');" in js
+    assert "'Grand-Aufbau zur\u00fccksetzen'" in js and ".app.gr-ohne-hud" in css
+    # Schwebende Fenster in Grand sind dicht (vorher schien der Chat durch)
+    assert ':root[data-ui="grand"] :is(.dialog, .setup, .stil-pop' in css

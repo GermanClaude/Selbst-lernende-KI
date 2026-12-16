@@ -38,6 +38,19 @@ import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class _LeiserServer(ThreadingHTTPServer):
+    """Wie ThreadingHTTPServer - nur ohne Fehlerbericht, wenn der Gegenueber einfach die Verbindung trennt (Handy
+    wechselt das Netz waehrend einer Long-Poll-Abfrage, Browser schliesst den Reiter). Das ist normal und fuellte sonst
+    das Protokoll (z.B. in der Cloud) mit langen Tracebacks. Echte Fehler werden weiter gemeldet."""
+
+    def handle_error(self, request, client_address):  # noqa: D401
+        import sys as _sys
+
+        if isinstance(_sys.exc_info()[1], (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -151,7 +164,7 @@ class AppServer:
         self.controller = None       # = die Haupt-Spur (Rueckwaertskompatibilitaet)
         self.lanes: dict = {}        # spur-id -> Controller (parallele Chat-Spuren)
         self._factory = controller_factory
-        self.httpd = ThreadingHTTPServer((host, port), self._handler_class())
+        self.httpd = _LeiserServer((host, port), self._handler_class())
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
         self.stopping = threading.Event()

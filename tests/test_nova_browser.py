@@ -415,3 +415,23 @@ def test_lokale_gehirne_ueber_127_statt_localhost():
     assert ollama.verbindungs_adresse("http://192.168.0.5:11434", verbinden=da) == "http://192.168.0.5:11434"
     assert ollama.Dienst("http://localhost:11434", http=lambda *a, **k: None)._basis == "http://localhost:11434"
     ollama._SCHNELL_LOKAL.clear()
+
+
+def test_server_meldet_getrennte_verbindungen_nicht_als_fehler(capsys):
+    from assistant.app.server import _LeiserServer
+
+    srv = _LeiserServer(("127.0.0.1", 0), __import__("http.server").server.BaseHTTPRequestHandler)
+    try:
+        for fehler in (ConnectionResetError(), ConnectionAbortedError(), BrokenPipeError()):
+            try:
+                raise fehler
+            except OSError:
+                srv.handle_error(None, ("127.0.0.1", 1))
+        assert capsys.readouterr().err == ""
+        try:
+            raise ValueError("echter Fehler")
+        except ValueError:
+            srv.handle_error(None, ("127.0.0.1", 1))
+        assert "echter Fehler" in capsys.readouterr().err
+    finally:
+        srv.server_close()

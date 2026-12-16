@@ -79,7 +79,12 @@
   }
 
   /** POST mit JSON und Schluessel; liefert immer ein Objekt mit ok. */
-  async function post(path, body) {
+  // Ladebildschirm beim Wechseln: Anfragen, die eine eben geöffnete Seite gleich zu Beginn stellt, werden gesammelt –
+  // so weiß der Ladebildschirm, worauf er wartet (und zeigt sich gar nicht erst, wenn alles schnell da ist).
+  const WECHSEL = { sammeln: null };
+  function anfrageMerken(p) { if (WECHSEL.sammeln) WECHSEL.sammeln.push(p); return p; }
+  function post(path, body) { return anfrageMerken(postRoh(path, body)); }
+  async function postRoh(path, body) {
     try {
       const r = await fetch(path, {
         method: 'POST',
@@ -98,7 +103,8 @@
     }
   }
 
-  async function getJson(path) {
+  function getJson(path) { return anfrageMerken(getJsonRoh(path)); }
+  async function getJsonRoh(path) {
     try {
       const r = await fetch(path, { headers: { 'X-KI-Token': TOKEN } });
       if (!r.ok) return null;
@@ -1652,6 +1658,86 @@
   // alles im Chat passiert. Die bewaehrten Slash-Befehle treiben die Technik;
   // das Panel ist die bequeme Steuerung und zeigt den Stand (state.werkzeuge).
   // =====================================================================
+  // ---- Ladebildschirm beim Wechseln (Wunschliste 18) ------------------------------------------------------------
+  // Öffnet man einen Reiter (Adblocker, KI-Rat, Musik …) und er muss erst etwas laden, kommt nach kurzem Zögern eine
+  // kleine, eigene Szene je Ziel – mit wechselnden Sprüchen. Ist alles schnell da, erscheint nichts. Abschaltbar unter
+  // Design (localStorage 'nova-wechsel-lader': an | schlicht | aus).
+  const wechselLader = (() => {
+    const KEY = 'nova-wechsel-lader';
+    const SZENEN = {
+      werbung: { held: 'shield', teil: 'AD', saetze: ['Werbung wird freundlich hinausbegleitet …', 'Pop-ups bekommen Hausverbot …',
+        'Banner werden ordentlich zusammengefaltet …', 'Tracker suchen vergeblich ihren Ausweis …'] },
+      scan: { held: 'search', teil: '•', saetze: ['Die Lupe putzt kurz ihre Brille …', 'Käfer werden höflich gebeten, sich zu zeigen …',
+        'Jede Datei muss einmal durch die Schleuse …', 'Verdächtige werden ins Licht gestellt …'] },
+      gehirne: { held: 'bot', teil: '…', saetze: ['Die Gehirne rücken ihre Stühle zurecht …', 'Wer hat das Protokoll? …',
+        'Kaffee für alle Gehirne wird gekocht …', 'Die Tagesordnung wird verteilt …'] },
+      musik: { held: 'music', teil: '♪', saetze: ['Die Noten stimmen sich ein …', 'Das Metronom zählt schon ein …',
+        'Der Bass wird angeschlossen …', 'Kopfhörer werden entknotet …'] },
+      post: { held: 'mail', teil: '✉', saetze: ['Brieftauben starten …', 'Umschläge werden sortiert …',
+        'Das Postfach wird aufgeschlossen …', 'Briefmarken werden angeleckt …'] },
+      telefon: { held: 'smartphone', teil: ')', saetze: ['Die Leitung wird freigepustet …', 'Kabelsalat wird entwirrt …',
+        'Die Antenne wird ausgefahren …', 'Das Freizeichen wird geübt …'] },
+      werkstatt: { held: 'sliders', teil: '✦', saetze: ['Zahnräder werden geölt …', 'Schrauben werden nachgezogen …',
+        'Der Pinsel wird ausgewaschen …', 'Regler werden poliert …'] },
+      lernen: { held: 'cap', teil: '?', saetze: ['Karteikarten werden gemischt …', 'Bleistifte werden gespitzt …',
+        'Die Tafel wird gewischt …', 'Eselsohren werden geglättet …'] },
+      netz: { held: 'globe', teil: '·', saetze: ['Der Krabbler zieht seine Schuhe an …', 'Das Netz wird gespannt …',
+        'Links werden eingesammelt …'] },
+      rakete: { held: 'zap', teil: '★', saetze: ['Countdown läuft …', 'Triebwerke glühen vor …', 'Gleich geht’s los …',
+        'Noch kurz die Schnürsenkel binden …'] },
+    };
+    const ZIEL = { adblocker: 'werbung', schutz: 'werbung', virenscan: 'scan', waechter: 'scan', kirat: 'gehirne',
+      proben: 'gehirne', entwicklerteam: 'gehirne', automaton: 'gehirne', modi: 'gehirne', musik: 'musik', mitschnitt: 'musik',
+      mail: 'post', wegwerfmail: 'post', discord: 'post', telefon: 'telefon', kopplung: 'telefon', geraete: 'telefon',
+      einstellungen: 'werkstatt', design: 'werkstatt', farben: 'werkstatt', werkstatt: 'werkstatt', zugaenge: 'werkstatt',
+      strata: 'werkstatt', lernen: 'lernen', tagesbrief: 'lernen', webcrawler: 'netz', aktivitaet: 'rakete', dauer: 'rakete' };
+    let aktuell = null;
+    const modus = () => { try { return localStorage.getItem(KEY) || 'an'; } catch (_) { return 'an'; } };
+    function weg() {
+      if (!aktuell) return;
+      const el = aktuell.el; clearInterval(aktuell.takt); aktuell = null;
+      el.classList.add('wl-weg'); setTimeout(() => el.remove(), 260);
+    }
+    function bauen(art, titel, schlicht) {
+      const sz = SZENEN[art] || SZENEN.rakete;
+      const el = h('div', 'wl-lader wl-' + art + (schlicht ? ' wl-schlicht' : ''));
+      el.setAttribute('role', 'status');
+      const buehne = h('div', 'wl-buehne');
+      const held = h('div', 'wl-held'); held.appendChild(icon(sz.held)); buehne.appendChild(held);
+      if (!schlicht) for (let i = 1; i <= 4; i++) buehne.appendChild(h('span', 'wl-t wl-t' + i, sz.teil));
+      el.appendChild(buehne);
+      el.appendChild(h('div', 'wl-titel', titel || ''));
+      const satz = h('div', 'wl-satz', schlicht ? 'Lädt …' : sz.saetze[Math.floor(Math.random() * sz.saetze.length)]);
+      el.appendChild(satz);
+      const balken = h('div', 'wl-balken'); balken.appendChild(h('i')); el.appendChild(balken);
+      return { el, satz, sz };
+    }
+    /** ziel = Werkzeug-Name, anfragen = gesammelte Promises, ort = Element, über dem er erscheint. */
+    function zeigen(ziel, titel, anfragen, ort, sofort) {
+      const m = modus();
+      weg();
+      if (m === 'aus' || !ort || (!sofort && (!anfragen || !anfragen.length))) return;
+      let fertig = false;
+      const alle = Promise.allSettled(anfragen || []).then(() => { fertig = true; });
+      const nr = {};
+      aktuell = nr;
+      setTimeout(() => {
+        if (aktuell !== nr || (fertig && !sofort)) { if (aktuell === nr) aktuell = null; return; }
+        const b = bauen(ZIEL[ziel] || 'rakete', titel, m === 'schlicht');
+        nr.el = b.el;
+        if (getComputedStyle(ort).position === 'static') ort.style.position = 'relative';
+        ort.appendChild(b.el);
+        let i = b.sz.saetze.indexOf(b.satz.textContent);
+        if (m !== 'schlicht') nr.takt = setInterval(() => { i = (i + 1) % b.sz.saetze.length; b.satz.textContent = b.sz.saetze[i]; }, 1400);
+        const seit = Date.now(), mindest = sofort ? 2600 : 700;
+        const schluss = () => { if (aktuell === nr) setTimeout(() => { if (aktuell === nr) weg(); }, Math.max(0, mindest - (Date.now() - seit))); };
+        alle.then(schluss);
+        setTimeout(() => { if (aktuell === nr) weg(); }, 6000);     // nie länger als 6 s im Weg
+      }, sofort ? 0 : 180);
+    }
+    return { zeigen, weg, modus, KEY, ZIEL };
+  })();
+
   const Werkzeug = (() => {
     const panel = byId('werkzeug');
     const bodyEl = byId('wz-body');
@@ -2301,6 +2387,40 @@
             vk.disabled = false;
             toast(r && r.ok ? 'Auf dem Desktop liegt jetzt „Nova Grand“.' : ((r && r.error) || 'Das ging nicht.'), r && r.ok ? 'ok' : 'error');
           });
+          // Nova Grand anpassen: Knöpfe der Leiste und Teile der Status-Spalte an- und abwählen
+          const ga = grandAnpassung();
+          s1.appendChild(h('div', 'ds-label', 'Knöpfe in der Leiste links'));
+          const leisteReihe = h('div', 'ds-chips'); s1.appendChild(leisteReihe);
+          for (const [k, [ic, titel]] of Object.entries(GRAND_KNOEPFE)) {
+            const an = ga.leiste.includes(k);
+            const b = h('button', 'ds-chip' + (an ? ' an' : '')); b.type = 'button';
+            b.setAttribute('aria-pressed', an ? 'true' : 'false');
+            b.append(icon(ic), document.createTextNode(' ' + titel.split(':')[0]));
+            if (k === 'menu') { b.disabled = true; b.title = 'Das Menü bleibt immer – sonst käme man nicht mehr überall hin.'; }
+            b.addEventListener('click', () => {
+              const jetzt = grandAnpassung().leiste;
+              const neuL = jetzt.includes(k) ? jetzt.filter((x) => x !== k) : jetzt.concat([k]);
+              grandAnpassen({ leiste: neuL });
+              b.classList.toggle('an', neuL.includes(k)); b.setAttribute('aria-pressed', neuL.includes(k) ? 'true' : 'false');
+            });
+            leisteReihe.appendChild(b);
+          }
+          s1.appendChild(h('div', 'ds-label', 'Status-Spalte rechts'));
+          const hudReihe = h('div', 'ds-chips'); s1.appendChild(hudReihe);
+          for (const [k, label] of [['uhr', 'Uhr & Datum'], ['karten', 'Gehirn, Autopilot, Kosten'], ['deck', 'Prozessor, RAM, Aktiv']]) {
+            const b = h('button', 'ds-chip' + (ga[k] ? ' an' : ''), label); b.type = 'button';
+            b.setAttribute('aria-pressed', ga[k] ? 'true' : 'false');
+            b.addEventListener('click', () => {
+              const wert = !grandAnpassung()[k];
+              grandAnpassen({ [k]: wert });
+              b.classList.toggle('an', wert); b.setAttribute('aria-pressed', wert ? 'true' : 'false');
+            });
+            hudReihe.appendChild(b);
+          }
+          knopf(s1, 'Grand-Aufbau zurücksetzen', 'secondary', 'refresh', () => {
+            try { localStorage.removeItem(GRAND_KEY); } catch (_) { /* egal */ }
+            grandRahmen.neu(); neu();
+          });
         }
         s1.appendChild(h('div', 'ds-label', 'Hell oder dunkel'));
         dsChips(s1, [['auto', 'Wie Windows'], ['light', 'Hell'], ['dark', 'Dunkel']],
@@ -2326,6 +2446,20 @@
             toast(w === '0' ? 'Der Ladebildschirm bleibt nur so lange, wie Nova lädt.'
               : 'Der Ladebildschirm bleibt mindestens ' + w + ' Sekunden.', 'ok');
           });
+        s1.appendChild(h('div', 'ds-label', 'Ladebildschirm beim Wechseln (Reiter & Anwendungen)'));
+        dsChips(s1, [['an', 'Lustige Szenen'], ['schlicht', 'Schlicht'], ['aus', 'Aus']], wechselLader.modus(), (w) => {
+          ladeSetz(wechselLader.KEY, w);
+          toast(w === 'aus' ? 'Beim Wechseln kommt kein Ladebildschirm mehr.' : w === 'schlicht'
+            ? 'Beim Wechseln kommt – nur wenn etwas lädt – ein schlichter Ladebildschirm.'
+            : 'Beim Wechseln kommt – nur wenn etwas lädt – eine kleine Szene je Reiter.', 'ok');
+        });
+        knopf(s1, 'Vorschau ansehen', 'secondary', 'eye', () => {
+          const ziele = Object.keys(wechselLader.ZIEL);
+          const z = ziele[Math.floor(Math.random() * ziele.length)];
+          const ort = byId('werkzeug') || document.body;
+          if (wechselLader.modus() === 'aus') { toast('Der Ladebildschirm beim Wechseln ist aus.', 'ok'); return; }
+          wechselLader.zeigen(z, 'Vorschau', [], ort, true);
+        });
         s1.appendChild(h('div', 'ds-label', 'Feiertage und Jahreszeiten'));
         dsChips(s1, [['an', 'An – passt sich dem Tag an'], ['aus', 'Aus']], ladeHol('nova-ladebildschirm-anlaesse', 'an'), (w) => {
           ladeSetz('nova-ladebildschirm-anlaesse', w);
@@ -6171,12 +6305,15 @@
       app.classList.add('wz-auf');
       imChatSetzen(willImChat(name));
       ansichtZeigen();
-      render();
+      const gesammelt = []; WECHSEL.sammeln = gesammelt;
+      try { render(); } finally { WECHSEL.sammeln = null; }
+      try { wechselLader.zeigen(name, m.titel, gesammelt, panel); } catch (_) { /* nur Zierde */ }
       requestAnimationFrame(() => { const f = bodyEl.querySelector('button, input, textarea'); if (f) f.focus(); });
     }
     function close() {
       if (!aktiv) return;
       if (SOLO_WZ && aktiv === SOLO_WZ) return;   // im eigenen Fenster bleibt das Werkzeug stehen
+      try { wechselLader.weg(); } catch (_) { /* egal */ }
       aktiv = '';
       ungelesen = 0;
       imChatSetzen(false);
@@ -7814,7 +7951,8 @@
     }
     function tick() { uhr(); messen(); }
     function sichtbar() {
-      el.hidden = !(stil === 'cockpit' || stil === 'neon' || document.documentElement.dataset.ui === 'grand');
+      el.hidden = !(stil === 'cockpit' || stil === 'neon' || (document.documentElement.dataset.ui === 'grand'
+        && (() => { try { return grandAnpassung().deck; } catch (_) { return true; } })()));
       clearInterval(timer);
       timer = 0;
       if (!el.hidden) { tick(); timer = setInterval(tick, 4000); }
@@ -7848,6 +7986,39 @@
   // nur vorhandene Bedienelemente UMGEHÄNGT (Klick-Logik bleibt dieselbe) – „Version 1“ hängt sie zurück.
   const UI_KEY = 'nova-oberflaeche';
   const grandBreit = window.matchMedia ? window.matchMedia('(min-width: 1100px)') : null;
+  // Nova Grand anpassen (Design-Seite): welche Knöpfe in der Leiste stehen und was die Status-Spalte zeigt.
+  const GRAND_KEY = 'nova-grand-anpassung';
+  const wzOeffnen = (id) => () => { try { Werkzeug.open(id); } catch (_) { /* egal */ } };
+  const GRAND_KNOEPFE = {
+    menu: ['menu', 'Menü: Gespräche, Modi, Einstellungen', () => (app.classList.contains('sb-open') ? closeSidebar() : openSidebar(true))],
+    neu: ['plusSquare', 'Neues Gespräch', () => { const b = byId('sb-new'); if (b) b.click(); }],
+    sprache: ['mic', 'Sprachmodus', () => { const b = byId('tb-jarvis'); if (b) b.click(); }],
+    einstellungen: ['sliders', 'Einstellungen', wzOeffnen('einstellungen')],
+    design: ['palette', 'Design', wzOeffnen('design')],
+    kirat: ['bot', 'KI-Rat', wzOeffnen('kirat')],
+    adblocker: ['shield', 'Adblocker', wzOeffnen('adblocker')],
+    virenscan: ['bug', 'Virenscanner', wzOeffnen('virenscan')],
+    musik: ['music', 'Musik', wzOeffnen('musik')],
+    telefon: ['smartphone', 'Telefon', wzOeffnen('telefon')],
+    mail: ['mail', 'Mail', wzOeffnen('mail')],
+    lernen: ['cap', 'Lernen', wzOeffnen('lernen')],
+    webcrawler: ['globe', 'Webcrawler', wzOeffnen('webcrawler')],
+    aktivitaet: ['activity', 'Aktivität', wzOeffnen('aktivitaet')],
+  };
+  const GRAND_STANDARD = { leiste: ['menu', 'neu', 'sprache', 'einstellungen', 'design'], uhr: true, karten: true, deck: true };
+  function grandAnpassung() {
+    let a = {};
+    try { a = JSON.parse(localStorage.getItem(GRAND_KEY) || '{}') || {}; } catch (_) { a = {}; }
+    const out = Object.assign({}, GRAND_STANDARD, a);
+    out.leiste = (Array.isArray(out.leiste) ? out.leiste : GRAND_STANDARD.leiste).filter((k) => GRAND_KNOEPFE[k]);
+    if (!out.leiste.includes('menu')) out.leiste.unshift('menu');      // ohne Menü käme man nicht mehr überall hin
+    return out;
+  }
+  function grandAnpassen(teil) {
+    const a = Object.assign(grandAnpassung(), teil);
+    try { localStorage.setItem(GRAND_KEY, JSON.stringify(a)); } catch (_) { /* egal */ }
+    grandRahmen.neu();
+  }
   const grandRahmen = (() => {
     let rail = null, hud = null, uhrTimer = 0;
     const umgezogen = [];
@@ -7859,16 +8030,14 @@
       rail = h('nav', 'grand-rail'); rail.setAttribute('aria-label', 'Schnellzugriff');
       const logo = h('div', 'gr-logo'); const img = h('img'); img.src = '/static/nova-grand.png'; img.alt = '';
       img.addEventListener('error', () => { img.remove(); logo.textContent = 'N'; }); logo.appendChild(img); rail.appendChild(logo);
-      railKnopf('menu', 'Menü: Gespräche, Modi, Einstellungen', () => (app.classList.contains('sb-open') ? closeSidebar() : openSidebar(true)));
-      railKnopf('plusSquare', 'Neues Gespräch', () => byId('sb-new').click());
-      railKnopf('mic', 'Sprachmodus', () => byId('tb-jarvis').click());
-      railKnopf('sliders', 'Einstellungen', () => { try { Werkzeug.open('einstellungen'); } catch (_) {} });
-      railKnopf('palette', 'Design', () => { try { Werkzeug.open('design'); } catch (_) {} });
+      const a = grandAnpassung();
+      for (const k of a.leiste) { const [ic, titel, fn] = GRAND_KNOEPFE[k]; railKnopf(ic, titel, fn); }
       rail.appendChild(h('span', 'gr-luft'));
       railKnopf('contrast', 'Zur Oberfläche „Version 1“ wechseln', () => applyUi('v1'));
       hud = h('aside', 'grand-hud'); hud.setAttribute('aria-label', 'Status');
       const kopf = h('div', 'gh-kopf');
       kopf.append(h('div', 'gh-marke', 'NOVA GRAND'), h('div', 'gh-uhr'), h('div', 'gh-datum'));
+      kopf.hidden = !a.uhr;
       hud.append(kopf, h('div', 'gh-slot gh-karten'), h('div', 'gh-slot gh-deck'));
     }
     function umziehen(el, ziel) {
@@ -7891,11 +8060,15 @@
     function an() {
       if (!rail) bauen();
       if (!rail.isConnected) app.prepend(rail);
-      if (!grandBreit || grandBreit.matches) {
+      const a = grandAnpassung();
+      if ((!grandBreit || grandBreit.matches) && (a.uhr || a.karten || a.deck)) {
         if (!hud.isConnected) app.appendChild(hud);
-        umziehen(document.querySelector('.sb-cards'), hud.querySelector('.gh-karten'));
-        umziehen(byId('deck'), hud.querySelector('.gh-deck'));
+        if (a.karten) umziehen(document.querySelector('.sb-cards'), hud.querySelector('.gh-karten'));
+        if (a.deck) umziehen(byId('deck'), hud.querySelector('.gh-deck'));
+        app.classList.remove('gr-ohne-hud');
+        try { deck.sichtbar(); } catch (_) { /* egal */ }
       } else {
+        app.classList.toggle('gr-ohne-hud', !(a.uhr || a.karten || a.deck));
         zurueck();
         hud.remove();
       }
@@ -7908,10 +8081,18 @@
       clearInterval(uhrTimer); uhrTimer = 0;
       closeSidebar();
     }
+    function neu() {          // nach einer Anpassung: Leiste und Spalte frisch aufbauen
+      zurueck();
+      if (rail) rail.remove();
+      if (hud) hud.remove();
+      rail = hud = null;
+      app.classList.remove('gr-ohne-hud');
+      if (document.documentElement.dataset.ui === 'grand') an();
+    }
     if (grandBreit && grandBreit.addEventListener) {
       grandBreit.addEventListener('change', () => { if (document.documentElement.dataset.ui === 'grand') an(); });
     }
-    return { an, aus };
+    return { an, aus, neu };
   })();
   function applyUi(u, still) {
     const neu = u === 'grand' ? 'grand' : 'v1';

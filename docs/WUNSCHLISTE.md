@@ -79,6 +79,7 @@ Nicht ausgewählt (vorerst): 7 Kosten-Wächter, 10 Geräte-Hände, 11 Handy+PC a
 
 - 16.12.2026: Liste angelegt. Parallel läuft die Fehlersuche („alles ausführlich testen“) und „App individueller
   machen“.
+- 16.12.2026: **18 Ladebildschirme beim Wechseln erledigt** (kommt mit 2.85): 10 Szenen, nur wenn etwas lädt, abschaltbar unter Design.
 
 ---
 

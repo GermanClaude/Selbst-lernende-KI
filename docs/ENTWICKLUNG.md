@@ -16,6 +16,26 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **Nach 2.84, noch ohne eigene Version (16.12.2026) – „alles ausführlich testen, Bugs suchen, App individueller“ (Claude):**
+  - **UI-Durchlauf** (wiederholbar, Skripte im Scratchpad):
+    - Echte App aus dem Quellcode mit leerem Testordner, `feedback.selbsttest_markieren()` (kein Netz, keine Telemetrie), im unsichtbaren Edge.
+    - `app.js` wird per CDP-`Fetch` mit Debug-Haken ausgeliefert (`window.__novaDbg`, `__wzModi`).
+    - Geklickt: alle 28 Werkzeug-Seiten, alle 6 Stile, Grand bei 1440/1000/375 px. Ergebnis: 0 JS-Ausnahmen, 0 HTTP-Fehler.
+    - Alle 48 GET-Routen einzeln abgefragt.
+  - **Gefunden und behoben:**
+    1. **Lokale Gehirne +2 s je Anfrage:** Windows löst `localhost` zuerst als `::1` auf, Ollama und LM Studio lauschen nur auf IPv4. `ollama.verbindungs_adresse` verbindet über 127.0.0.1, wenn der Dienst dort antwortet (`Dienst._basis`, OpenAI-`base_url`). Gemessen: 2,05 s → 0,02 s je Anfrage; die Ollama-Seite öffnete vorher in 15 s.
+    2. **Nova Grand: schwebende Fenster durchsichtig** (Einrichtung, Stil-Fenster, Stufen-Menü: `--surface` mit Alpha 0,04). Jetzt dichter Hintergrund für `.dialog/.setup/.stil-pop/…/[role=dialog]`.
+    3. **Server-Protokoll voller Tracebacks**, wenn ein Gegenüber die Verbindung trennt (Handy-Long-Poll). `server._LeiserServer.handle_error` schweigt jetzt bei Reset/Abort/BrokenPipe.
+  - **Neu – Ladebildschirm beim Wechseln** (Wunschliste 18, `wechselLader`):
+    - `post`/`getJson` sammeln die Anfragen, die eine eben geöffnete Seite stellt (`WECHSEL.sammeln`).
+    - Ist nach 180 ms noch etwas offen, kommt eine kleine Szene je Ziel. 10 Szenen in CSS: AD-Schilder prallen am Schild ab, die Lupe jagt Käfer, Sprechblasen reden reihum, Noten steigen auf … Dazu wechselnde Sprüche.
+    - Mindestens 0,7 s, höchstens 6 s. Respektiert „weniger Bewegung“.
+    - Design → „Ladebildschirm beim Wechseln“: Lustige Szenen / Schlicht / Aus, mit Vorschau.
+  - **Neu – Nova Grand anpassen** (Design, nur wenn Grand aktiv):
+    - Leisten-Knöpfe frei wählbar aus 14: KI-Rat, Adblocker, Musik, Telefon … Das Menü bleibt immer.
+    - Status-Spalte: Uhr / Karten / Kacheln einzeln abwählbar. Ohne alles bekommt der Chat die volle Breite (`.gr-ohne-hud`).
+    - Zurücksetzen. Gespeichert in localStorage `nova-grand-anpassung`.
+  - Owner-Wunschliste vom 16.12.: oben in `docs/WUNSCHLISTE.md`; die bestehende Roadmap ist erhalten.
 - **Nach 2.84, noch ohne eigene Version (16.12.2026) – Adblocker „funktioniert nicht“ (Claude):**
   - **Live geprüft, nur lesend:** Der hosts-Block des Owners ist aktiv (≈100.000 Einträge, StevenBlack-Liste). Windows und Edge beachten ihn: Werbeskripte von doubleclick/googlesyndication laden in Edge nicht.
   - **Ursachen:**
