@@ -175,7 +175,7 @@ class OllamaProvider(DeepSeekProvider):
             return "aus"
         from ..modelle import ollama_denken
 
-        return "an" if ollama_denken(self.config, self.effort_override) else "aus"
+        return "an" if ollama_denken(self.config, self.effort_wunsch()) else "aus"
 
     def _max_tokens(self, level: str) -> int:
         return int(self.config.ollama.max_tokens or 8192)

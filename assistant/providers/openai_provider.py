@@ -63,7 +63,7 @@ class OpenAIProvider(DeepSeekProvider):
             return "aus"
         from ..modelle import openai_denken
 
-        return openai_denken(self.config, self.effort_override)
+        return openai_denken(self.config, self.effort_wunsch())
 
     def _reasoning_effort(self, level: str) -> str | None:
         """Was als 'reasoning_effort' gesendet wird (None = ganz weglassen)."""

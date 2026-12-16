@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova – Team</title>
+  <link rel="icon" href="/static/nova.svg">
+  <style>
+    /* Nova-Team: alle Neben-Novas in EINEM eigenen Fenster - jede nur mit Verlauf und Eingabe (Text, Dateien, Bilder). */
+    :root {
+      --bg: #111318; --surface: #171b22; --surface-2: #1b2029; --border: #2a2f3a;
+      --text: #e8ebf0; --text-2: #aeb6c2; --text-3: #7b8494; --accent: #6b6bff; --ok: #4fd18b; --fehler: #ff8a8a;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+           display: flex; flex-direction: column; }
+    .tm-kopf { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; flex-wrap: wrap; }
+    .tm-titel { font-size: 18px; font-weight: 800; }
+    .tm-pille { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+    .tm-fuell { flex: 1; }
+    .tm-neu { display: flex; gap: 6px; align-items: center; }
+    .tm-neu input { width: 250px; }
+    input, textarea { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; }
+    textarea { resize: none; width: 100%; min-height: 38px; max-height: 140px; }
+    .tm-btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 8px 13px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; font: inherit; font-weight: 700; }
+    .tm-btn:hover { filter: brightness(1.08); }
+    .tm-btn.sek { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .tm-btn:disabled { opacity: .5; cursor: default; }
+    .tm-info { font-size: 12.5px; color: var(--text-2); padding: 0 16px 8px; line-height: 1.5; }
+    .tm-raster { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 12px; display: grid; gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); grid-auto-rows: minmax(360px, 1fr); }
+    .tm-leer { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--text-3); font-size: 14px;
+      line-height: 1.6; padding: 40px 20px; }
+    .tm-nova { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; }
+    .tm-nova.arbeitet { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+    .tm-nkopf { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .tm-punkt { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); flex: none; }
+    .arbeitet .tm-punkt { background: var(--accent); animation: tmPuls 1.2s ease-in-out infinite; }
+    @keyframes tmPuls { 50% { opacity: .35; } }
+    .tm-name { font-weight: 800; }
+    .tm-zustand { font-size: 12px; color: var(--text-3); }
+    .tm-x { margin-left: auto; background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 18px; line-height: 1;
+      padding: 2px 6px; border-radius: 6px; }
+    .tm-x:hover { color: var(--text); background: var(--surface-2); }
+    .tm-log { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .tm-msg { padding: 7px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+    .tm-msg.du { border-left: 3px solid var(--accent); }
+    .tm-msg.ki { border-left: 3px solid var(--text-3); }
+    .tm-von { display: block; font-size: 11px; font-weight: 700; color: var(--text-2); margin-bottom: 2px; }
+    .tm-schritt { font-size: 11.5px; color: var(--text-3); padding-left: 4px; }
+    .tm-fehlertext { color: var(--fehler); font-size: 12.5px; }
+    .tm-frage { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; background: var(--bg); }
+    .tm-frage .tm-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .tm-eingabe { border-top: 1px solid var(--border); padding: 8px; }
+    .tm-zeile { display: flex; gap: 6px; align-items: flex-end; }
+    .tm-tray { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+    .tm-tray[hidden] { display: none; }
+    .tm-chip { display: flex; align-items: center; gap: 5px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 2px 6px; font-size: 11.5px; max-width: 180px; }
+    .tm-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+    .tm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tm-chip b { cursor: pointer; color: var(--text-2); }
+    .tm-auftrag { font-size: 11px; color: var(--text-3); font-weight: 700; }
+    .tm-fehler { color: var(--fehler); font-size: 12px; padding: 0 16px; min-height: 14px; }
+  </style>
+</head>
+<body>
+  <div class="tm-kopf">
+    <span class="tm-titel">Nova-Team</span>
+    <span id="tm-anzahl" class="tm-pille">0 Neben-Novas</span>
+    <span class="tm-fuell"></span>
+    <div class="tm-neu">
+      <input id="tm-neu-name" type="text" maxlength="24" placeholder="Name (frei lassen = Nova wählt)" aria-label="Name der neuen Neben-Nova">
+      <button id="tm-neu" class="tm-btn" type="button">+ Neue Neben-Nova</button>
+    </div>
+  </div>
+  <div class="tm-info">Hier arbeiten Neben-Novas gleichzeitig an Teilaufgaben – die Haupt-Nova verteilt die Aufträge und
+    sammelt die Ergebnisse ein. Du kannst jeder auch selbst schreiben (Text, Dateien, Bilder).</div>
+  <div id="tm-fehler" class="tm-fehler"></div>
+  <div id="tm-raster" class="tm-raster"></div>
+  <script src="/static/team.js"></script>
+</body>
+</html>

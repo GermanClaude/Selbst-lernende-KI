@@ -298,7 +298,7 @@ class DeepSeekProvider(LLMProvider):
             return "aus"
         from ..modelle import deepseek_denken
 
-        return deepseek_denken(self.config, self.effort_override, getattr(self, "_auftrag_text", ""))
+        return deepseek_denken(self.config, self.effort_wunsch(), getattr(self, "_auftrag_text", ""))
 
     def _max_tokens(self, level: str) -> int:
         # Der Denk-Text zaehlt mit - beim Nachdenken mehr Platz lassen.

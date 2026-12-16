@@ -36,8 +36,8 @@ def test_skala_und_anzeige():
     assert K.stufe_nr("sparflamme") == 1
     assert K.stufe_nr("normal") == 2
     assert K.stufe_nr("volle_kraft") == 3
-    assert K.skala("normal") == {"stufe": "normal", "label": "Normalbetrieb", "nr": 2, "von": 3}
-    assert "2/3" in K.skala_text("normal")
+    assert K.skala("normal") == {"stufe": "normal", "label": "Normalbetrieb", "nr": 2, "von": 4}  # seit 16.12.2026 mit "Extrem tief"
+    assert "2/4" in K.skala_text("normal")
     assert K.anzeige(4) == "Werkzeuge 4"          # nur ein Zaehler, keine Obergrenze
 
 

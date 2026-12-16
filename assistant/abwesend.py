@@ -154,6 +154,9 @@ def sounds_like_back(text: str) -> bool:
 # (dann bremsen nur noch Budget und "Ich bin zurueck"). 0 Minuten aus der App = unbegrenzt.
 UNBEGRENZT_MIN = 100 * 365 * 24 * 60
 
+# So viele Schritte in Folge nur Gesperrtes -> AFK haelt an (Grund "blockiert").
+FRUCHTLOS_GRENZE = 2
+
 
 @dataclass
 class AfkSession:
@@ -174,7 +177,8 @@ class AfkSession:
     darf_loeschen: bool = False  # ausdrueckliche Vorab-Zustimmung: im AFK loeschen/archivieren erlaubt?
     done: str = ""
     ended: str = ""          # warum Schluss ist ("zurueck", "fertig", "zeit", "budget", "schritte", "fehler")
-    limit_hit: str = ""      # vom Waechter mitten im Schritt erkannt ("zeit"/"budget")
+    limit_hit: str = ""      # vom Waechter mitten im Schritt erkannt ("zeit"/"budget"/"blockiert")
+    fruchtlos: int = 0       # Schritte in Folge, in denen nur Gesperrtes versucht und nichts geschafft wurde
     stop_event: threading.Event = field(default_factory=threading.Event)
     eingaben: list[str] = field(default_factory=list)   # Zusatz-Auftraege, die der Mensch im AFK schickt
     wake: threading.Event = field(default_factory=threading.Event, repr=False)  # weckt die Pause bei neuer Eingabe
@@ -207,6 +211,37 @@ class AfkSession:
     def unbegrenzt(self) -> bool:
         return self.max_minutes >= UNBEGRENZT_MIN
 
+    def zeit_text(self, jetzt: float | None = None) -> str:
+        """Zeitgefuehl fuer Nova (Owner-Wunsch 16.12.2026): Wann ist dein Mensch zurueck, wie viel Zeit bleibt -
+        und wie sie sich die Zeit einteilen soll. Viel Zeit = in Ruhe und gruendlich, wenig Zeit = sauber
+        abschliessen. Ohne Zeitlimit: kein Hetzen."""
+        if self.unbegrenzt:
+            return ("Ohne Zeitlimit - er sagt Bescheid, wenn er zurueck ist. Du hast Zeit: arbeite in Ruhe und "
+                    "gruendlich, denke tief nach und pruefe deine Arbeit, statt zu hetzen")
+        jetzt = time.time() if jetzt is None else jetzt
+        ende = self.started + self.max_minutes * 60
+        rest = max(0, int((ende - jetzt) // 60))
+        uhr = _dt.datetime.fromtimestamp(ende).strftime("%H:%M")
+        text = f"Er ist etwa um {uhr} Uhr zurueck - noch etwa {rest} Min. Zeit"
+        if rest >= 45:
+            text += (". Das ist reichlich: teile dir die Zeit ein, arbeite in Ruhe und gruendlich, denke tief nach "
+                     "und pruefe deine Arbeit - kein Hetzen. Plane so, dass bis dahin alles sauber fertig ist")
+        elif rest < 15:
+            text += ". Das ist knapp: bring Begonnenes sauber zu Ende, fang nichts Grosses mehr an und halte den Bericht bereit"
+        return text
+
+    def schritt_auswerten(self, zaehler) -> None:
+        """Nach jedem Schritt: Steckt Nova fest? Zwei Schritte in Folge nur Gesperrtes versucht und nichts
+        geschafft -> anhalten (Grund "blockiert"), statt Schritt fuer Schritt Budget zu verbrennen
+        (Owner-Screenshot 16.12.2026: Schritt 27-31 jeweils dieselbe gesperrte Datei-Aktion)."""
+        z = zaehler if isinstance(zaehler, dict) else {}
+        if int(z.get("blockiert", 0)) > 0 and int(z.get("erfolg", 0)) == 0:
+            self.fruchtlos += 1
+        else:
+            self.fruchtlos = 0
+        if self.fruchtlos >= FRUCHTLOS_GRENZE and not self.limit_hit:
+            self.limit_hit = "blockiert"
+
     def limit_reached(self) -> str:
         if self.stop_event.is_set():
             return "zurueck"
@@ -226,8 +261,7 @@ class AfkSession:
         task = _TASK_GIVEN.format(auftrag=self.auftrag) if self.auftrag.strip() else _TASK_OPEN
         left_eur = f"{max(0.0, self.max_eur - self.spent_eur):.2f}".replace(".", ",")
         rules = _RULES_AUTONOM if self.autonom else _RULES_VORSICHTIG
-        zeit_rest = ("Ohne Zeitlimit" if self.unbegrenzt
-                     else f"Noch etwa {max(0, self.max_minutes - self.minutes)} Min. Zeit")
+        zeit_rest = self.zeit_text()
         max_rounds_txt = "unbegrenzt" if self.unbegrenzt else self.max_rounds
         return _ROUND_PROMPT.format(n=self.rounds, max_rounds=max_rounds_txt, minutes=self.minutes,
                                     zeit_rest=zeit_rest, left_eur=left_eur, task=task, rules=rules)
@@ -258,6 +292,8 @@ class AfkSession:
             "budget": "Das Kosten-Budget ist aufgebraucht.",
             "schritte": "Die maximale Zahl an Schritten ist erreicht.",
             "fehler": "Es gab ein Problem \u2013 ich habe sicherheitshalber aufgehoert.",
+            "blockiert": ("Ich kam ohne dich nicht weiter \u2013 mehrere Schritte hintereinander war alles gesperrt. "
+                          "Statt weiter Budget zu verbrennen, habe ich angehalten."),
         }
         cost = f"{self.spent_eur:.2f}".replace(".", ",")
         lines = [f"**Waehrend du weg warst** ({self.minutes} Min., {self.rounds} Schritte, ca. {cost} EUR). "

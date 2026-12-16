@@ -721,6 +721,15 @@ class Brain:
         except Exception:  # noqa: BLE001
             pass
 
+    def prompt_auffrischen(self) -> None:
+        """Nach einer Einstellung, die im System-Prompt steht (Kraftstufe, extrem beim Coden, Folgefehler ...):
+        gilt so ab der naechsten Antwort statt erst nach einem Neustart."""
+        try:
+            self.system_prompt = build_system_prompt(self.config, self.memory)
+            self.provider.system_prompt = self.system_prompt
+        except Exception:  # noqa: BLE001 - dann eben nach dem naechsten Neustart
+            pass
+
     def gedaechtnis_neu_laden(self) -> None:
         """Nach einem Abgleich: das neu dazugekommene Wissen in den System-Prompt uebernehmen."""
         self.system_prompt = build_system_prompt(self.config, self.memory)

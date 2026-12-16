@@ -137,7 +137,7 @@ def _herkunft(quellen) -> str:
 
 
 def entscheiden(werkzeug: str, *, quellen=(), vertrauen: str = "mittel", afk: bool = False,
-                modus: str = "auto", fremder_auftrag: bool = False) -> Entscheidung:
+                modus: str = "auto", fremder_auftrag: bool = False, ohne_bremse: bool = False) -> Entscheidung:
     """Darf `werkzeug` jetzt laufen? Siehe Tabelle oben. `quellen` = Werkzeuge, die in dieser Anfrage
     schon Fremdinhalt geliefert haben (leer = unbelastet -> alles erlaubt). `fremder_auftrag` = die
     Anfrage kommt nicht von deinem Menschen (Fremd-App, Dauer-Aktiv-Runde) - dann wirkt "aus" nicht."""
@@ -145,9 +145,13 @@ def entscheiden(werkzeug: str, *, quellen=(), vertrauen: str = "mittel", afk: bo
     quellen = [q for q in (quellen or ()) if q]
     if not quellen:
         return ERLAUBT
+    schild_aus_afk = False
     if modus == "aus":
-        if not afk and not fremder_auftrag:
-            return ERLAUBT          # Mensch ist da und hat es selbst so gewollt (eigenes Risiko)
+        if not fremder_auftrag and (not afk or ohne_bremse):
+            # Mensch ist da und hat es selbst so gewollt - oder er hat Nova mit Rechte "alles" ausdruecklich jede
+            # Bremse genommen (Owner-Wunsch 16.12.2026), dann auch im AFK fuer SEINEN eigenen Auftrag. Eigenes Risiko.
+            return ERLAUBT
+        schild_aus_afk = afk and not fremder_auftrag
         modus = "auto"              # Fremde / niemand da: der Schild bleibt
     stufe = einstufen(werkzeug)
     if stufe == "lesen":
@@ -166,6 +170,8 @@ def entscheiden(werkzeug: str, *, quellen=(), vertrauen: str = "mittel", afk: bo
             f"Inhalt. Sag deinem Menschen in Worten, was du tun wuerdest - er kann es mit einer eigenen "
             f"Nachricht ausloesen."))
     if afk:
+        if schild_aus_afk and stufe == "arbeitsordner":
+            return ERLAUBT          # Schild "aus": im AFK wenigstens Arbeitsordner-Schritte (umkehrbar) zulassen
         return Entscheidung("sperren", text_ohne_menschen(werkzeug, quellen))
     return Entscheidung("fragen", (
         f"{FRAGE_ANFANG}: Nova moechte '{werkzeug}' ausfuehren. In dieser Anfrage "

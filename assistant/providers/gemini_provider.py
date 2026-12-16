@@ -67,7 +67,7 @@ class GeminiProvider(DeepSeekProvider):
             return "aus"
         from ..modelle import gemini_denken
 
-        return gemini_denken(self.config, self.effort_override)
+        return gemini_denken(self.config, self.effort_wunsch())
 
     def _max_tokens(self, level: str) -> int:
         extra = {"medium": 24576, "high": 32768}.get(level, 0)

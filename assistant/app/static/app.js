@@ -8935,8 +8935,9 @@
     }
 
     gedanken(t) {
-      // Live-Gedanken: eigenes, aufklappbares Feld vor der Antwort; zeigt waehrend des Denkens das
-      // Ende des Denk-Texts (die Antwort selbst bleibt davon getrennt).
+      // Live-Gedanken: eigenes, aufklappbares Feld vor der Antwort; zeigt den GANZEN Denk-Text (die Antwort
+      // selbst bleibt davon getrennt). Liest du darin weiter oben, bleibt die Stelle stehen – nachgefuehrt
+      // wird nur, solange du ganz unten bist (Owner-Wunsch 16.12.2026: nicht immer nach unten springen).
       if (!t) return;
       if (!this.denk || this.denk.zu) {
         const box = h('details', 'gedanken');
@@ -8946,27 +8947,50 @@
         box.append(kopf, inhalt);
         this.content.append(box);
         this.seg = null;   // folgender Antwort-Text beginnt NACH den Gedanken
-        this.denk = { box, kopf, inhalt, roh: '', t0: Date.now(), timer: 0, zu: false };
+        const d = { box, kopf, inhalt, roh: '', t0: Date.now(), timer: 0, zu: false, leser: false };
+        this.denk = d;
+        // Hochgescrollt = du liest -> nicht mehr nachfuehren; wieder ganz unten = wieder mitlaufen.
+        inhalt.addEventListener('scroll', () => {
+          if (d.setzt) return;
+          d.leser = inhalt.scrollHeight - inhalt.scrollTop - inhalt.clientHeight > 24;
+        }, { passive: true });
+        // Selbst auf- oder zugeklappt: dann entscheidest du, nicht der Antwortbeginn.
+        kopf.addEventListener('click', () => { d.angefasst = true; });
       }
       const d = this.denk;
       d.roh += t;
       if (!d.timer) {
         d.timer = setTimeout(() => {
           d.timer = 0;
-          d.inhalt.textContent = d.roh.length > 1400 ? '… ' + d.roh.slice(-1400) : d.roh;
-          d.inhalt.scrollTop = d.inhalt.scrollHeight;
+          const el = d.inhalt;
+          const roh = d.roh.length > 200000 ? '… ' + d.roh.slice(-200000) : d.roh;
+          if (d.leser) {
+            const oben = el.scrollTop;      // Lesestelle halten
+            el.textContent = roh;
+            d.setzt = true; el.scrollTop = oben; d.setzt = false;
+          } else {
+            el.textContent = roh;
+            d.setzt = true; el.scrollTop = el.scrollHeight; d.setzt = false;
+          }
           keepBottom();
         }, 90);
       }
     }
 
     gedankenZu() {
-      // Antwort beginnt: Gedanken einklappen (bleiben zum Nachlesen aufklappbar).
+      // Antwort beginnt: Gedanken einklappen (bleiben zum Nachlesen aufklappbar). Liest du gerade darin
+      // (hochgescrollt) oder hast das Feld selbst angefasst, bleibt es offen und an deiner Stelle.
       const d = this.denk;
       if (!d || d.zu) return;
       if (d.timer) { clearTimeout(d.timer); d.timer = 0; }
+      const oben = d.inhalt.scrollTop;
       d.inhalt.textContent = d.roh;
-      d.box.open = false;
+      d.box.classList.add('fertig');
+      if (d.leser || d.angefasst) {
+        d.setzt = true; d.inhalt.scrollTop = oben; d.setzt = false;
+      } else {
+        d.box.open = false;
+      }
       d.kopf.textContent = 'Gedanken (' + Math.max(1, Math.round((Date.now() - d.t0) / 1000)) + ' s)';
       d.zu = true;
     }
@@ -9747,7 +9771,41 @@
     return { aktiv: g ? g.aktiv : null, liste: list.filter((e) => e && e.id != null) };
   }
 
+  // "Weitermachen, wo wir waren" auf der leeren Startseite (Owner-Wunsch 16.12.2026: ein Projekt nicht jedes Mal neu
+  // anfangen). Zeigt die letzten benannten Chats (nicht den aktuellen, nicht die, die Nova vergessen soll).
+  let weiterSig = '';
+  function renderWeitermachen() {
+    const g = gespraecheStand();
+    const kandidaten = g.liste.filter((e) => String(e.id) !== String(g.aktiv) && String(e.titel || '').trim()
+      && !e.vergessen).slice(0, 3);
+    const sig = JSON.stringify(kandidaten.map((e) => [e.id, e.titel]));
+    if (sig === weiterSig) return;
+    weiterSig = sig;
+    let box = byId('weiter-box');
+    if (!kandidaten.length) { if (box) box.hidden = true; return; }
+    if (!box) {
+      box = h('div', 'weiter-box');
+      box.id = 'weiter-box';
+      const sb = byId('suggestions');
+      sb.parentNode.insertBefore(box, sb);
+    }
+    box.hidden = false;
+    const kopf = h('div', 'weiter-kopf');
+    kopf.append(icon('refresh'), h('span', null, 'Weitermachen, wo wir waren'));
+    const reihe = h('div', 'weiter-reihe');
+    kandidaten.forEach((e) => {
+      const b = h('button', 'weiter-chip');
+      b.type = 'button';
+      b.title = 'Zu diesem Chat wechseln und dort weitermachen';
+      b.append(h('span', 'weiter-titel', String(e.titel).trim()));
+      b.addEventListener('click', () => gesprAct('wechseln', String(e.id)));
+      reihe.append(b);
+    });
+    box.replaceChildren(kopf, reihe);
+  }
+
   function renderGespraeche() {
+    renderWeitermachen();
     if (gesprUmId) return;   // mitten im Umbenennen nicht neu zeichnen (sonst ist das Eingabefeld weg)
     const g = gespraecheStand();
     const sig = JSON.stringify(g);

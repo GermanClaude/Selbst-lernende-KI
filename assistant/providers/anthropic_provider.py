@@ -65,7 +65,7 @@ class AnthropicProvider(LLMProvider):
             # "summarized": waehrend des Nachdenkens kommen weiter Daten - sonst wirkt eine
             # lange Denkpause wie eine tote Verbindung (Zeitlimit) und Strg+C reagiert spaet.
             "thinking": {"type": "adaptive", "display": "summarized"},
-            "output_config": {"effort": self.effort_override or self.config.claude.effort},
+            "output_config": {"effort": self.effort_wunsch() or self.config.claude.effort},
             # Automatisches Prompt-Caching: der wachsende Verlauf wird bei jedem
             # Werkzeug-Schritt erneut gesendet - aus dem Cache kostet er ~10 %.
             "extra_body": {"cache_control": {"type": "ephemeral"}},
@@ -123,6 +123,7 @@ class AnthropicProvider(LLMProvider):
         sackgasse: bool = True,
     ) -> str:
         self._sackgasse_start(sackgasse)
+        self._auftrag_text = user_text or ""   # "extrem beim Coden" richtet sich nach dieser Nachricht
         self._verlauf_reparieren()             # z.B. nach PC-Neustart mitten in einem Werkzeug
         start = len(self.messages)
         if bilder:

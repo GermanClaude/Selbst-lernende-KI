@@ -391,6 +391,7 @@ def run_native_window(server, ctl, title: str, storage: Path, on_quit_holder: di
                 background_color="#111318", text_select=True)
             ctl._blank_url = f"http://127.0.0.1:{server.port}/blank?t={server.token}"
             ctl._live_url = f"http://127.0.0.1:{server.port}/live?t={server.token}"   # Live-Fenster (2 Modi)
+            ctl._team_url = f"http://127.0.0.1:{server.port}/team?t={server.token}"   # Nova-Team (Neben-Novas)
             ctl._haupt_url = server.url   # Werkzeuge als eigenes Fenster (?werkzeug=...&solo=1)
         except Exception:  # noqa: BLE001 - aeltere pywebview: dann Browser-Ersatz
             pass

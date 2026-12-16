@@ -128,7 +128,9 @@ COMMANDS = [
     ("/scan", "Sicherheits-Check: Malware, Spyware, Trojaner, Infostealer (gruendlich, datei <pfad>)"),
     ("/dauer", "Dauer-Aktiv: Nova bleibt dran und reagiert sofort auf neue Nachrichten - stopp, weiter"),
     ("/modell", "Modell waehlen - schnell oder besonders stark"),
-    ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal)"),
+    ("/denken", "wie gruendlich die KI nachdenkt (schnell ... maximal, extrem; extrem coden = nur beim Programmieren)"),
+    ("/chatvergessen", "Nova vergisst einen Chat (Titel angeben) - der Chat selbst bleibt sichtbar"),
+    ("/team", "Fenster Nova-Team: Neben-Novas, die parallel an Teilaufgaben arbeiten"),
     ("/feedback", "Feedback & Bewertung an den Entwickler schicken"),
     ("/community", "Zur Nova-Discord-Gemeinschaft (Fragen, Ideen, Austausch)"),
     ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
@@ -570,6 +572,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from .. import gespraeche
 
         root = self.config.project_root
+        try:   # Chat-Gedaechtnis: neue Episoden wissen, aus welchem Chat sie stammen
+            self.brain.memory.faden_fn = lambda: getattr(self, "_gespraech_aktiv", "")
+        except Exception:  # noqa: BLE001
+            pass
         idx = gespraeche.liste(root)
         if idx["aktiv"]:
             self._gespraech_aktiv = idx["aktiv"]
@@ -597,7 +603,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         except Exception:  # noqa: BLE001
             logger.info("Aktiven Faden beim Start nicht wiederhergestellt", exc_info=True)
 
-    def _gespraech_id(self) -> str:
+    def _gespraech_id(self) -> str | None:
+        # Parallele Neben-Spuren (Reiter-Chats, Neben-Novas) haben KEINEN eigenen Faden auf der Platte. Frueher
+        # uebernahmen sie hier den aktiven Faden der Haupt-Spur - und ihr Autospeichern (alle 3 s) schrieb dann
+        # IHREN Verlauf in deinen Haupt-Chat (gefunden 16.12.2026 beim Bau der Neben-Novas).
+        if not getattr(self, "primary", True):
+            return None
         if self._gespraech_aktiv is None:
             self._gespraeche_init()
         return self._gespraech_aktiv
@@ -610,7 +621,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             aktiv = self._gespraech_id()
             idx = gespraeche.liste(self.config.project_root)
             return {"aktiv": aktiv,
-                    "liste": [{"id": e["id"], "titel": e["titel"]} for e in idx["liste"]]}
+                    "liste": [{"id": e["id"], "titel": e["titel"], "zuletzt": int(e["zuletzt"]),
+                               "vergessen": bool(e.get("vergessen"))} for e in idx["liste"]]}
         except Exception:  # noqa: BLE001
             logger.info("Gespraechsliste nicht verfuegbar", exc_info=True)
             return {"aktiv": None, "liste": []}
@@ -621,8 +633,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         from .. import gespraeche
 
         fid = self._gespraech_aktiv
-        if not fid:
-            return
+        if not fid or not getattr(self, "primary", True):
+            return                       # Neben-Spuren schreiben nie in einen Faden (s. _gespraech_id)
         root, prov = self.config.project_root, self._provider_name()
         msgs = list(getattr(self.brain.provider, "messages", []) or [])
         anzeige = list(self.history)
@@ -3016,8 +3028,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     auftraege += ("[Dein Mensch hat dir geschrieben, waehrend du allein arbeitest - er ist noch "
                                  "weg, es ist KEINE Rueckkehr. Beziehe das ab jetzt in deine Arbeit ein:]\n"
                                  + "\n".join(f"- {e}" for e in neue) + "\n\n")
+                self.tool_ctx.extra["runde_zaehler"] = {}
                 self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=gesehen + auftraege + prompt,
                              as_notice=True, max_tool_rounds=session.max_tool_rounds)
+                session.schritt_auswerten(self.tool_ctx.extra.get("runde_zaehler"))  # steckt Nova fest?
 
             run_session(session, one_round, cost_eur=self.brain.cost_now_eur, on_update=self._state_changed,
                         cancel=self.brain.provider.cancel)
@@ -4325,6 +4339,36 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                          "inhalt": text[:40000], "gekappt": len(text) > 40000})
         except Exception:  # noqa: BLE001 - die Anzeige darf einen Schreibvorgang nie stoeren
             pass
+
+    def team_fenster_oeffnen(self) -> dict:
+        """Das Fenster "Nova-Team" (alle Neben-Novas nebeneinander) als EIGENES Programmfenster - ausserhalb der
+        Nova-App, auf den zweiten Bildschirm ziehbar. Schon offen -> nach vorne. Ohne echtes Fenster: 'browser'."""
+        neu = getattr(self, "_neues_fenster", None)
+        url = getattr(self, "_team_url", "")
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser"}
+        vorhanden = self.__dict__.get("_team_window")
+        if vorhanden is not None:
+            try:
+                vorhanden.show()
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                self._team_window = None
+        try:
+            win = neu("Nova \u2013 Team", url)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Team-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        self._team_window = win
+        try:
+            win.events.closed += lambda *_a: self.__dict__.__setitem__("_team_window", None)
+        except Exception:  # noqa: BLE001
+            pass
+        try:   # groesser als das Standard-Nebenfenster: hier sitzen mehrere Novas nebeneinander
+            win.resize(1280, 860)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True, "fenster": "nativ"}
 
     def live_fenster_oeffnen(self, modus: str = "") -> dict:
         """Das Live-Fenster als EIGENES Programmfenster oeffnen - zwei Modi: 'ruhe' (immer aktueller,

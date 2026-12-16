@@ -280,11 +280,13 @@ class ToolRegistry:
         # werden Seiteneffekte gesperrt oder der Mensch gefragt. Ohne Fremdinhalt geht es sofort weiter.
         sperre = _schild_pruefen(ctx, name, raw_input)
         if sperre is not None:
+            _runde_zaehlen(ctx, "blockiert")
             return (sperre, True)
         _beobachten(ctx, name, raw_input)
         try:
             result = tool.run(ctx, **raw_input)
             _fremdinhalt_merken(ctx, name, tool, result)
+            _runde_zaehlen(ctx, "erfolg")
             if isinstance(result, ToolOutput):
                 return (result, False)
             from ..geheimnisse import werte_schwaerzen
@@ -294,7 +296,9 @@ class ToolRegistry:
             return (f"Falsche Argumente fuer '{name}': {exc}", True)
         except Exception as exc:  # noqa: BLE001 - Fehler als Tool-Ergebnis zurueckgeben
             from ..geheimnisse import werte_schwaerzen
+            from ..permissions import PermissionError_
 
+            _runde_zaehlen(ctx, "blockiert" if isinstance(exc, PermissionError_) else "fehler")
             return (werte_schwaerzen(f"Fehler bei '{name}': {exc}"), True)
 
     def _meta_pruefen(self, tool: Tool, eingabe: dict, erlaubt, ctx: ToolContext) -> str | None:
@@ -328,6 +332,17 @@ def _beobachten(ctx: ToolContext, name: str, eingabe: dict) -> None:
             pass
 
 
+def _runde_zaehlen(ctx: ToolContext, art: str) -> None:
+    """Zaehlt je Antwort-Runde: erfolg / blockiert / fehler (fuer die AFK-Schleife: steckt Nova fest?)."""
+    extra = ctx.extra if isinstance(ctx.extra, dict) else None
+    if extra is None:
+        return
+    z = extra.get("runde_zaehler")
+    if not isinstance(z, dict):
+        z = extra["runde_zaehler"] = {}
+    z[art] = int(z.get(art, 0)) + 1
+
+
 # -- Schutzschild (assistant/schutzschild.py) -----------------------------------------------------
 def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     """None = das Werkzeug darf laufen; sonst der Text fuer die KI (gesperrt bzw. vom Menschen abgelehnt).
@@ -343,6 +358,10 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
         return None                       # kein Fremdinhalt im Kontext -> nichts zu pruefen
     if name == META_WERKZEUG:
         return None                       # prueft der innere Aufruf (das eigentliche Werkzeug) selbst
+    if name == "abwesenheit" and str((eingabe or {}).get("aktion") or "") in ("notiz", "vorschlag", "frage", "fertig"):
+        # Novas eigenes AFK-Notizbuch wirkt nur auf den Bericht. Frueher war es mitgesperrt: Nova konnte im AFK
+        # nicht einmal "fertig" sagen und lief Schritt fuer Schritt ins Leere (Owner-Screenshot 16.12.2026).
+        return None
     freigabe = extra.get("schild_freigabe")
     if callable(freigabe):
         try:
@@ -353,11 +372,17 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     pm = ctx.permissions
     # Auftrag von ANDEREN (Fremd-App, Dauer-Aktiv-Runde): dann wirkt auch Schild "aus" nicht.
     fremder_auftrag = bool(extra.get("schild_fremder_auftrag") or extra.get("dauer_runde"))
+    einst = getattr(pm, "settings", None)
+    # Keine Bremse: Rechte "alles" mit Vollzugriff - oder ein UNBEGRENZTER AFK-Auftrag deines Menschen (Owner-Wunsch
+    # 16.12.2026: "im unbegrenzten Modus soll sie es tun ohne irgendwelche Rueckfragen").
+    afk_sitzung = extra.get("afk_session")
+    ohne_bremse = bool((getattr(pm, "modus", "") == "alles" and getattr(einst, "vollzugriff", False))
+                       or (getattr(pm, "away", False) and getattr(afk_sitzung, "unbegrenzt", False)))
     entscheidung = _schild.entscheiden(name, quellen=quellen,
                                        vertrauen=extra.get("modell_vertrauen") or "mittel",
                                        afk=bool(getattr(pm, "away", False)),
                                        modus=extra.get("schild_modus") or "auto",
-                                       fremder_auftrag=fremder_auftrag)
+                                       fremder_auftrag=fremder_auftrag, ohne_bremse=ohne_bremse)
     if entscheidung.aktion == "erlauben":
         return None
     if entscheidung.aktion == "sperren":

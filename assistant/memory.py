@@ -147,7 +147,12 @@ class Memory:
             )
         # Vergessene Fakten (fuer den Abgleich PC <-> Cloud: sonst kaemen sie von der anderen Seite zurueck)
         self._conn.execute("CREATE TABLE IF NOT EXISTS vergessen (content TEXT PRIMARY KEY, zeit REAL NOT NULL)")
+        # Aus welchem Chat stammt eine Episode? (Chat-Gedaechtnis: "vergiss den Chat X" loescht dessen Episoden)
+        spalten = {r[1] for r in self._conn.execute("PRAGMA table_info(episodes)").fetchall()}
+        if "faden" not in spalten:
+            self._conn.execute("ALTER TABLE episodes ADD COLUMN faden TEXT NOT NULL DEFAULT ''")
         self._conn.commit()
+        self.faden_fn = None   # die App setzt: lambda -> id des aktiven Chats (neue Episoden merken sich den Chat)
 
     # -- Schreiben ----------------------------------------------------------
     @_locked
@@ -264,11 +269,28 @@ class Memory:
         if not summary:
             return 0
         cur = self._conn.execute(
-            "INSERT INTO episodes (summary, created_at) VALUES (?, ?)",
-            (summary, time.time()),
+            "INSERT INTO episodes (summary, created_at, faden) VALUES (?, ?, ?)",
+            (summary, time.time(), self.aktiver_faden()),
         )
         self._conn.commit()
         return int(cur.lastrowid)
+
+    def aktiver_faden(self) -> str:
+        fn = getattr(self, "faden_fn", None)
+        try:
+            return str(fn() or "") if callable(fn) else ""
+        except Exception:  # noqa: BLE001
+            return ""
+
+    @_locked
+    def episoden_vergessen(self, faden: str) -> int:
+        """Alle Gespraechs-Zusammenfassungen aus einem Chat loeschen (Chat-Gedaechtnis "vergessen")."""
+        faden = str(faden or "")
+        if not faden:
+            return 0
+        cur = self._conn.execute("DELETE FROM episodes WHERE faden = ?", (faden,))
+        self._conn.commit()
+        return int(cur.rowcount or 0)
 
     # -- Lesen --------------------------------------------------------------
     def _row_to_fact(self, row: sqlite3.Row) -> Fact:

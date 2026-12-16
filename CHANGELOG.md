@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.188.0 – 2026-12-16
+
+- **Keine AFK-Endlosschleife mehr:** Kam Nova im AFK-Modus nicht weiter, versuchte sie Schritt für Schritt dieselbe gesperrte Aktion und verbrauchte dabei Budget. Jetzt hält sie nach zwei Schritten ohne Fortschritt an und schreibt dir einen Bericht. Außerdem kann sie im AFK jetzt immer Notizen machen und „fertig“ sagen. Hast du den Schutzschild aus und „Rechte: alles“ an oder einen AFK ohne Zeitlimit gegeben, wird sie auch nicht mehr unnötig ausgebremst.
+- **AFK mit Uhrzeit:** Sag „bin bis 22:50 weg“, dann weiß Nova, wann du zurück bist und wie viel Zeit sie hat. Bei viel Zeit arbeitet sie in Ruhe und gründlich, bei wenig Zeit bringt sie Begonnenes sauber zu Ende.
+- **Denktiefe „extrem“:** `/denken extrem` lässt dein Gehirn auf seiner höchsten Stufe denken. Nova versteht dann erst, plant, setzt um, prüft und kontrolliert sich selbst. Das dauert länger und kostet mehr. Nur beim Programmieren: `/denken extrem coden`. Ausschalten: `/denken extrem aus`. Geht auch in den Einstellungen.
+- **Gedanken in Ruhe lesen:** Novas Gedanken werden jetzt vollständig angezeigt. Scrollst du darin hoch, springt nichts mehr nach unten, und das Feld bleibt offen, auch wenn Nova schon antwortet.
+- **Chat-Gedächtnis:** Nova weiß jetzt, was in deinen anderen Chats und im Entwickler-Team zuletzt lief. Passt etwas dazu, schlägt sie vor, dort weiterzumachen. Auf der leeren Startseite steht „Weitermachen, wo wir waren“ mit deinen letzten Chats. Mit `/chatvergessen <Titel>` (oder „vergiss den Chat …“) nimmst du einen Chat aus ihrem Gedächtnis. Der Chat selbst bleibt für dich sichtbar. Abschaltbar in den Einstellungen.
+- **Neben-Novas – Nova teilt sich auf:** Bei mehreren größeren Aufgaben fragt Nova einmal: „Soll ich das parallel erledigen?“. Danach startet sie Neben-Novas mit eigenen Namen, die gleichzeitig arbeiten. Alle erscheinen zusammen in einem eigenen Fenster „Nova-Team“ (`/team`), außerhalb der App und auf den zweiten Bildschirm ziehbar. Jede hat dort nur ihren Verlauf und ein Eingabefeld für Text, Dateien und Bilder. Die Haupt-Nova verteilt die Aufträge, wartet auf die Ergebnisse und fügt sie zusammen. Einstellbar: fragen / immer / aus.
+- **Fehler behoben:** Parallele Chats, also eigene Reiter, konnten beim automatischen Speichern deinen Haupt-Chat überschreiben. Außerdem wirkt eine geänderte Kraftstufe jetzt sofort und nicht erst nach einem Neustart.
+
 ## 1.187.0 – 2026-12-16
 
 - **„Alles erlauben“ fragt jetzt wirklich nichts mehr:** Steht dein Rechte-Modus auf „alles“, kam bisher in zwei Fällen trotzdem die Rückfrage „Weitreichende Aktion“: wenn sich ein Programm seit dem letzten Start verändert hatte (z. B. nach einem Update) und bei Befehlen, die Zugangsdaten berühren. Beides läuft jetzt ohne Rückfrage durch und steht nur noch im Protokoll – auf dein eigenes Risiko, wie bei „alles“ vorgesehen. In „mittel“ und „streng“ fragt Nova weiter, während du weg bist (AFK) bleibt beides gesperrt, und Novas eigene Schlüssel bleiben immer tabu.

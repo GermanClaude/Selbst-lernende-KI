@@ -3020,7 +3020,12 @@ class CLI:
         from ..modelle import DENKTIEFEN, aktuelle_denktiefe, modell_name
 
         provider, args = self._split_provider(args)
+        if args and args[0].lower() in ("extrem", "extremtief", "extrem-tief", "tief", "ultra"):
+            self._extrem_command(args[1:])
+            return
         if args:
+            if self._extrem_zuruecksetzen():
+                print(_c("Kraftstufe \"Extrem tief\" ist aus (sonst wuerde sie deine Wahl ueberstimmen).", GREY))
             self._apply_model_choice(provider, denken=" ".join(args))
             return
         current = aktuelle_denktiefe(self.config, provider)
@@ -3031,6 +3036,88 @@ class CLI:
             print(_c(f"{mark} {name:<16} {info}", CYAN))
         print(_c("Aendern z.B.: /denken schnell  bzw.  /denken gruendlich. Schneller antworten = weniger "
                  "nachdenken; fuer schwere Aufgaben lieber gruendlich.", GREY))
+        from .. import kraftstufe as _ks
+        conv = self.config.conversation
+        extrem = _ks.normalisiere_stufe(conv.kraftstufe) == "extrem"
+        coden = bool(getattr(conv, "extrem_beim_coden", False))
+        print(_c(f"{'->' if extrem else '  '} {'extrem':<16} hoechste Stufe + plant, prueft und kontrolliert sich "
+                 "selbst - immer (/denken extrem)", CYAN))
+        print(_c(f"{'->' if coden else '  '} {'extrem coden':<16} nur Programmier-Auftraege extrem tief "
+                 "(/denken extrem coden)  -  aus: /denken extrem aus", CYAN))
+
+    def _chat_vergessen_command(self, titel: str) -> None:
+        """/chatvergessen <Titel> (Owner-Wunsch 16.12.2026): Nova vergisst, was in diesem Chat lief. Der Chat bleibt."""
+        from .. import chat_gedaechtnis as cg
+
+        root = self.config.project_root
+        titel = titel.strip()
+        if not titel:
+            print(_c("Welchen Chat soll ich vergessen? z.B. /chatvergessen Steuererklaerung 2026  -  "
+                     "(der Chat bleibt sichtbar, nur ich vergesse ihn)", YELLOW))
+            return
+        chat, kandidaten = cg.finde(root, titel, auch_vergessene=True)
+        if chat is None:
+            if kandidaten:
+                print(_c("Mehrere Chats passen - bitte genauer: " +
+                         ", ".join(f"\"{k['titel']}\"" for k in kandidaten[:8]), YELLOW))
+            else:
+                print(_c(f"Keinen Chat mit dem Titel \"{titel}\" gefunden.", YELLOW))
+            return
+        brain = getattr(self, "brain", None)
+        weg = cg.vergessen(root, chat["id"], getattr(brain, "memory", None))
+        self._prompt_auffrischen()
+        zusatz = f" ({weg} Zusammenfassung(en) daraus geloescht)" if weg else ""
+        print(_c(f"Vergessen: \"{chat['titel']}\"{zusatz}. Der Chat bleibt fuer dich sichtbar - ich erwaehne ihn in "
+                 "anderen Chats nicht mehr.", GREEN))
+
+    def _extrem_zuruecksetzen(self) -> bool:
+        """Eine normale Denk-Tiefe gewaehlt, waehrend "Extrem tief" laeuft: Extrem aus (sonst ueberstimmt es
+        die Wahl). "extrem beim Coden" bleibt - das betrifft nur Programmier-Auftraege."""
+        from .. import einstellungen, kraftstufe as _ks
+        if _ks.normalisiere_stufe(self.config.conversation.kraftstufe) != "extrem":
+            return False
+        res = einstellungen.schreiben(self.config.project_root, self.config, "conversation", "kraftstufe", "normal")
+        self._prompt_auffrischen()
+        return bool(res.get("ok"))
+
+    def _prompt_auffrischen(self) -> None:
+        brain = getattr(self, "brain", None)
+        if brain is not None and hasattr(brain, "prompt_auffrischen"):
+            brain.prompt_auffrischen()
+
+    def _extrem_command(self, args: list[str]) -> None:
+        """/denken extrem [coden|aus] (Owner-Wunsch 16.12.2026): wirklich tief denken - vor allem beim Coden."""
+        from .. import einstellungen
+        rest = " ".join(a.lower() for a in args)
+        root, cfg = self.config.project_root, self.config
+        if rest in ("aus", "off", "normal", "stop"):
+            einstellungen.schreiben(root, cfg, "conversation", "extrem_beim_coden", False)
+            from .. import kraftstufe as _ks
+            if _ks.normalisiere_stufe(cfg.conversation.kraftstufe) == "extrem":
+                einstellungen.schreiben(root, cfg, "conversation", "kraftstufe", "normal")
+            self._prompt_auffrischen()
+            print(_c("Extrem tief ist aus - Nova denkt wieder in deiner normalen Denk-Tiefe.", GREEN))
+            return
+        if rest.startswith(("cod", "prog", "code")):
+            res = einstellungen.schreiben(root, cfg, "conversation", "extrem_beim_coden", True)
+            if not res.get("ok"):
+                print(_c(res.get("error") or "Konnte nicht speichern.", YELLOW))
+                return
+            self._prompt_auffrischen()
+            print(_c("Extrem tief beim Programmieren ist an: Code-Auftraege laufen auf der hoechsten Denkstufe "
+                     "deines Gehirns - Nova liest erst den Code, plant, setzt um, testet und kontrolliert sich "
+                     "selbst. Das dauert laenger und kostet mehr; alles andere bleibt schnell. Aus: /denken extrem aus",
+                     GREEN))
+            return
+        res = einstellungen.schreiben(root, cfg, "conversation", "kraftstufe", "extrem")
+        if not res.get("ok"):
+            print(_c(res.get("error") or "Konnte nicht speichern.", YELLOW))
+            return
+        self._prompt_auffrischen()
+        print(_c("Extrem tief ist an: Nova denkt bei JEDER Aufgabe auf der hoechsten Stufe deines Gehirns und "
+                 "nimmt sich Zeit - verstehen, planen, umsetzen, pruefen, selbst kontrollieren. Antworten dauern "
+                 "deutlich laenger und kosten mehr. Nur beim Programmieren: /denken extrem coden  -  aus: "
+                 "/denken extrem aus", GREEN))
 
     def _budget_command(self, args: list[str]) -> None:
         """Es gibt kein Werkzeug-Budget mehr - Werkzeuge sind unbegrenzt (Korrektur 03.12.2026)."""
@@ -3055,13 +3142,15 @@ class CLI:
             for key, data in kraftstufe.STUFEN.items():
                 mark = "->" if key == kraftstufe.normalisiere_stufe(conv.kraftstufe) else "  "
                 print(_c(f"{mark} {data['label']:<16} {data['beschreibung']}", CYAN))
-            print(_c("Aendern z.B.: /kraftstufe sparflamme  bzw.  /kraftstufe volle_kraft", GREY))
+            print(_c("Aendern z.B.: /kraftstufe sparflamme  bzw.  /kraftstufe volle_kraft  bzw.  /kraftstufe extrem",
+                     GREY))
             return
         res = einstellungen.schreiben(self.config.project_root, self.config, "conversation",
                                       "kraftstufe", args[0])
         if not res.get("ok"):
             print(_c(res.get("error") or "Erlaubt: sparflamme, normal, volle_kraft.", YELLOW))
             return
+        self._prompt_auffrischen()
         print(_c(f"Kraftstufe gesetzt: {res.get('label')}. Gilt ab der naechsten Antwort.", GREEN))
 
     def _journal_command(self, args: list[str]) -> None:
@@ -3654,6 +3743,8 @@ class CLI:
             self._lizenzserver_command(cmd.split()[1:])
         elif base in ("/livecode", "/livecoding", "/mitschauen"):
             self._livecode_command(cmd.split()[1:])
+        elif base in ("/team", "/nebennovas", "/neben-novas", "/parallel"):
+            self._team_command()
         elif base in ("/mitteilen", "/nutzerinfo"):
             self._mitteilen_command(cmd.split()[1:])
         elif base in ("/benutzername", "/username", "/nutzername"):
@@ -3749,6 +3840,8 @@ class CLI:
             self._kontolos_command()
         elif base in ("/denken", "/denktiefe", "/effort"):
             self._think_command(cmd.split()[1:])
+        elif base in ("/chatvergessen", "/chat-vergessen", "/vergisschat", "/vergiss-chat"):
+            self._chat_vergessen_command(cmd.split(None, 1)[1] if len(cmd.split(None, 1)) > 1 else "")
         elif base in ("/budget", "/werkzeugbudget", "/werkzeug-budget"):
             self._budget_command(cmd.split()[1:])
         elif base in ("/kraftstufe", "/kraft", "/stufe"):
@@ -4952,6 +5045,19 @@ class CLI:
             print(_c("  Es laeuft erst nach einem bestaetigten Plan (/automaton plan ... , dann bestaetigen).", GREY))
         print(_c("  Reine Simulation - es fliesst kein echtes Geld. (Leitplanken aktiv: KI gibt sich als KI zu "
                  "erkennen, taeuscht nicht, der Mensch entscheidet.)", GREY))
+
+    def _team_command(self) -> None:
+        """/team: das Fenster "Nova-Team" (Neben-Novas, die parallel arbeiten) oeffnen - nur in der App."""
+        oeffnen = getattr(self, "team_fenster_oeffnen", None)
+        if not callable(oeffnen) or not (getattr(self, "tool_ctx", None) and self.tool_ctx.extra.get("neben_novas")):
+            print(_c("Neben-Novas gibt es nur in der App (nicht im Terminal).", YELLOW))
+            return
+        r = oeffnen()
+        if r.get("fenster") == "nativ":
+            print(_c("Nova-Team ist offen. Sag mir z.B. \"mach das parallel\" - dann teile ich mich auf. Oder lege dort "
+                     "selbst eine Neben-Nova an.", GREEN))
+        else:
+            print(_c("Hier geht kein eigenes Fenster auf - die Neben-Novas laufen trotzdem (Reiter oben).", GREY))
 
     def _livecode_command(self, args: list) -> None:
         """Live-Coding-Fenster (Premium) oeffnen/schliessen: zeigt live, was Nova schreibt."""

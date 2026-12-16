@@ -21,7 +21,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
                lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
-               fachmodus_tool, zusatzrollen_tool, optimierung_tool)
+               fachmodus_tool, zusatzrollen_tool, optimierung_tool, neben_nova_tool)
 from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -69,6 +69,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     film_tool.register(registry)        # Filmemacher: umwandeln (mp3/mp4), zusammenschneiden, Tonspuren
     musikmacher_tool.register(registry)  # Musikmacher: Melodie vorsingen -> Noten/MIDI, Musikstudio oeffnen
     team_tool.register(registry)        # KI-Team: mehrere Gehirne gleichzeitig an einer Aufgabe
+    neben_nova_tool.register(registry)  # Neben-Novas: Nova teilt sich auf (eigenes Fenster "Nova-Team")
     selbsttest.register(registry)       # Code-Selbsttest (pytest) - Nova prueft ihren eigenen Programmcode
     drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
     drucker3d_tool.register(registry)   # 3D-Drucker im Heimnetz (OctoPrint/Moonraker): Status, drucken

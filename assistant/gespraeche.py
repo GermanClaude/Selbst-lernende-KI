@@ -90,6 +90,8 @@ def _index(root) -> dict:
             "provider": str(e.get("provider") or ""),
             "erstellt": float(e.get("erstellt") or 0) or jetzt,
             "zuletzt": float(e.get("zuletzt") or 0) or jetzt,
+            # Aus Novas Chat-Gedaechtnis genommen ("vergiss den Chat X") - der Chat selbst bleibt.
+            "vergessen": bool(e.get("vergessen")),
         })
     aktiv = gueltige_id(daten.get("aktiv"))
     if aktiv and not any(e["id"] == aktiv for e in sauber):
@@ -181,6 +183,17 @@ def umbenennen(root, fid: str, titel: str) -> bool:
         return False
     neuer = " ".join(str(titel or "").split())[:_TITEL_MAX]
     e["titel"] = neuer      # leer erlaubt: die Oberflaeche zeigt dann wieder ihren Platzhalter
+    _speichere_index(root, idx)
+    return True
+
+
+def vergessen_setzen(root, fid: str, vergessen: bool = True) -> bool:
+    """Chat aus Novas Chat-Gedaechtnis nehmen (bzw. wieder aufnehmen). Der Chat selbst bleibt sichtbar."""
+    idx = _index(root)
+    e = _eintrag(idx, fid)
+    if e is None:
+        return False
+    e["vergessen"] = bool(vergessen)
     _speichere_index(root, idx)
     return True
 

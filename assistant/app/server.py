@@ -171,7 +171,9 @@ class AppServer:
 
     SPERRE_VERSUCHE = 10      # so viele falsche Schluessel ...
     SPERRE_FENSTER = 600.0    # ... in 10 Minuten -> 10 Minuten gesperrt (Raten zwecklos)
-    MAX_SPUREN = 6            # hoechstens so viele parallele Chats (Haupt + 5: KI-Rat, Proben, eigene Reiter ...)
+    # hoechstens so viele parallele Chats (Haupt + 5: KI-Rat, Proben, eigene Reiter ...). Neben-Novas ("neben-...",
+    # assistant/neben_novas.py) zaehlen extra - ihre Grenze (10) haelt das Team selbst.
+    MAX_SPUREN = 6
 
     # -- Wer darf X-Forwarded-For setzen? -----------------------------------------
     # Standard: nur Loopback (lokaler Proxy auf demselben Rechner). In der Cloud (Render & Co.) kommt die
@@ -267,6 +269,14 @@ class AppServer:
         except Exception:  # noqa: BLE001 - z.B. ein Test-Dummy ohne diese Felder
             pass
         self.lanes = {"haupt": self.controller}
+        from ..neben_novas import Team
+
+        self.team = Team(self)   # Neben-Novas (parallele Spuren) - nur die Haupt-Nova darf sie steuern
+        try:
+            self.controller.tool_ctx.extra["neben_novas"] = self.team
+            self.controller.tool_ctx.extra["team_fenster"] = self.controller.team_fenster_oeffnen
+        except Exception:  # noqa: BLE001 - Test-Dummy ohne tool_ctx
+            pass
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
         self._kopplung_vorbereiten()
         self._schutz_vorbereiten()
@@ -351,7 +361,8 @@ class AppServer:
             return self.controller
         if spur in self.lanes:
             return self.lanes[spur]
-        if len(self.lanes) >= self.MAX_SPUREN:
+        normale = [s for s in self.lanes if not str(s).startswith("neben-")]
+        if not str(spur).startswith("neben-") and len(normale) >= self.MAX_SPUREN:
             return None   # Limit erreicht: nicht beliebig viele Spuren gleichzeitig
         ctl = self._factory(self._lane_broadcast(spur))
         ctl.primary = False
@@ -375,6 +386,18 @@ class AppServer:
                 ctl.shutdown()
             except Exception:  # noqa: BLE001
                 logger.exception("Neben-Spur %s schliessen", spur)
+
+    def team_aktion(self, body):
+        """Nova-Team-Fenster (Klick = Zustimmung des Menschen): neue Neben-Nova, an eine schreiben, eine schliessen."""
+        aktion = str((body or {}).get("aktion") or "")
+        team = self.team
+        if aktion == "neu":
+            return team.starten(str(body.get("auftrag") or ""), str(body.get("name") or ""), von_mensch=True)
+        if aktion == "senden":
+            return team.senden(str(body.get("spur") or ""), str(body.get("text") or ""), images=body.get("images"))
+        if aktion == "schliessen":
+            return team.schliessen(str(body.get("spur") or ""))
+        return {"ok": False, "error": "Unbekannte Aktion."}
 
     def spur_aktion(self, body):
         aktion = str((body or {}).get("action") or "liste")
@@ -509,6 +532,10 @@ class AppServer:
                     # /custom.css braucht den Schluessel - die (schon gepruefte) Seite bekommt ihn in den Link.
                     return self._static("index.html", ersetzen=(
                         b'href="/custom.css"', b'href="/custom.css?t=' + quote(server.token, safe="").encode() + b'"'))
+                if url.path == "/team":            # Nova-Team: alle Neben-Novas in EINEM eigenen Fenster
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("team.html")
                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -577,6 +604,8 @@ class AppServer:
                     return self._json(ctl.dauer_zustand())
                 if url.path == "/api/blank":           # Blanke KI: Zustand (aktiv? Katalog, Verlauf)
                     return self._json(ctl.blank_zustand())
+                if url.path == "/api/team":            # Nova-Team-Fenster: alle Neben-Novas mit Verlauf
+                    return self._json({"ok": True, "novas": server.team.liste()})
                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
                     return self._json(ctl.strata_dienst_zustand())
                 if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
@@ -939,6 +968,8 @@ class AppServer:
                     return self._json(ctl.mitschnitte_aktion(body or {}))
                 if url.path == "/api/dauer":           # Dauer-Aktiv: start/stopp/weiter
                     return self._json(ctl.dauer_aktion(body or {}))
+                if url.path == "/api/team":            # Nova-Team-Fenster: neu / senden / schliessen
+                    return self._json(server.team_aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
                     akt = str((body or {}).get("aktion") or "")
                     if akt == "start":

@@ -8,12 +8,18 @@ Werkzeugaufrufe. Es gibt kein Werkzeug-Budget mehr: Nova darf so viele Werkzeuge
 wie die Aufgabe braucht (siehe assistant/sackgasse.py fuer die einzige, zahllose Bremse -
 die Sackgassen-Erkennung).
 
-Drei Stufen:
+Vier Stufen:
 * Sparflamme      - schnell + knapp (denkt knapp, antwortet kurz)
 * Normalbetrieb   - ausgewogen (Standard, kein Zusatz)
 * Volle Kraft     - sehr gruendlich + ausfuehrlich
+* Extrem tief     - (Owner-Wunsch 16.12.2026) das Gehirn denkt auf seiner HOECHSTEN Stufe (siehe
+                    LLMProvider.effort_wunsch) und arbeitet wie ein sorgfaeltiger Profi: verstehen, planen,
+                    umsetzen, pruefen, selbst kontrollieren. Dauert deutlich laenger und kostet mehr.
+Zusaetzlich "extrem beim Coden" (conversation.extrem_beim_coden): nur Programmier-Auftraege laufen extrem tief.
 """
 from __future__ import annotations
+
+import re
 
 STANDARD = "normal"
 
@@ -30,7 +36,26 @@ _VOLLE_KRAFT_PROMPT = (
     "Knappheit.\n\n"
 )
 
-# Reihenfolge = Anzeige-Reihenfolge (sparsam -> stark). stufe_nr 1..3 fuer die kleine Skala.
+_EXTREM_PROMPT = (
+    "=== KRAFTSTUFE: EXTREM TIEF ===\n"
+    "Dein Mensch will hier hoechste Qualitaet und gibt dir ausdruecklich ZEIT - Tempo ist egal. Arbeite so:\n"
+    "1. Verstehen: Was genau ist das Ziel? Lies den betroffenen Code/Inhalt wirklich, bevor du etwas aenderst.\n"
+    "2. Planen: Ueberlege mehrere Wege, waehle den besten und begruende ihn kurz fuer dich.\n"
+    "3. Umsetzen: sorgfaeltig, vollstaendig, ohne Platzhalter oder 'TODO'.\n"
+    "4. Pruefen: teste, was sich testen laesst (Tests, Probelauf, Gegenrechnung). Beim Programmieren: "
+    "Randfaelle, Fehlerpfade und Folgefehler mitdenken.\n"
+    "5. Selbstkontrolle: Lies dein Ergebnis wie ein strenger Pruefer gegen. Findest du etwas, behebe es, bevor "
+    "du antwortest.\n"
+    "Lieber langsamer und richtig als schnell und halb.\n\n"
+)
+_EXTREM_CODEN_PROMPT = (
+    "=== PROGRAMMIEREN: EXTREM TIEF ===\n"
+    "Bei Programmier-Auftraegen (Code schreiben, Fehler suchen, Apps/Skripte bauen) hast du ausdruecklich "
+    "Zeit: erst den betroffenen Code lesen und verstehen, dann planen, sorgfaeltig umsetzen, testen und dein "
+    "Ergebnis wie ein strenger Pruefer gegenlesen, bevor du antwortest. Lieber langsamer und richtig.\n\n"
+)
+
+# Reihenfolge = Anzeige-Reihenfolge (sparsam -> stark). stufe_nr 1..4 fuer die kleine Skala.
 STUFEN: dict[str, dict] = {
     "sparflamme": {
         "label": "Sparflamme",
@@ -50,6 +75,13 @@ STUFEN: dict[str, dict] = {
         "beschreibung": "Sehr gruendliches Denken, ausfuehrliche Antworten. (Werkzeuge bleiben unbegrenzt.)",
         "prompt": _VOLLE_KRAFT_PROMPT,
     },
+    "extrem": {
+        "label": "Extrem tief",
+        "stufe_nr": 4,
+        "beschreibung": ("Hoechste Denkstufe des Gehirns, plant, prueft und kontrolliert sich selbst - "
+                         "dauert deutlich laenger, kostet mehr."),
+        "prompt": _EXTREM_PROMPT,
+    },
 }
 
 _ALIASE = {
@@ -57,7 +89,29 @@ _ALIASE = {
     "normalbetrieb": "normal", "mittel": "normal", "standard": "normal",
     "voll": "volle_kraft", "vollekraft": "volle_kraft", "vollkraft": "volle_kraft",
     "maximal": "volle_kraft",
+    "extrem_tief": "extrem", "extremtief": "extrem", "tief": "extrem", "ultra": "extrem", "tiefst": "extrem",
 }
+
+# Programmier-Auftrag? (fuer "extrem beim Coden") - lieber ein paar Treffer zu viel als zu wenig.
+_CODE = re.compile(
+    r"\b(code|coden|programm\w*|skript\w*|script\w*|funktion\w*|klasse|methode|bug\w*|debug\w*|"
+    r"refactor\w*|compil\w*|kompil\w*|python|javascript|typescript|java|kotlin|rust|golang|c\+\+|c#|html|"
+    r"css|sql|api|endpoint|repo\w*|git|commit|pull request|unit.?test\w*|pytest|stacktrace|traceback|"
+    r"exception|syntax\w*|variable\w*|algorithm\w*|algorithmus|app bauen|webseite bauen|website bauen)\b"
+    r"|\.(py|js|ts|tsx|jsx|java|kt|rs|go|cpp|cs|html|css|json|toml|yml|yaml|sh|ps1|bat)\b",
+    re.IGNORECASE)
+
+
+def ist_code_auftrag(text) -> bool:
+    return bool(_CODE.search(str(text or "")[:4000]))
+
+
+def extrem_aktiv(conversation, auftrag_text: str = "") -> bool:
+    """Soll das Gehirn JETZT auf hoechster Stufe denken? Kraftstufe "extrem" - oder "extrem beim Coden"
+    und die Nachricht ist ein Programmier-Auftrag."""
+    if normalisiere_stufe(getattr(conversation, "kraftstufe", STANDARD)) == "extrem":
+        return True
+    return bool(getattr(conversation, "extrem_beim_coden", False)) and ist_code_auftrag(auftrag_text)
 
 
 def normalisiere_stufe(stufe) -> str:
@@ -72,17 +126,22 @@ def label(stufe) -> str:
 
 
 def stufe_nr(stufe) -> int:
-    """Platz der Stufe auf der Skala: 1 (Sparflamme) .. 3 (Volle Kraft)."""
+    """Platz der Stufe auf der Skala: 1 (Sparflamme) .. 4 (Extrem tief)."""
     return int(STUFEN[normalisiere_stufe(stufe)]["stufe_nr"])
 
 
-def prompt_block(stufe) -> str:
-    """System-Prompt-Zusatz fuer die Stufe (normal = leer)."""
-    return STUFEN[normalisiere_stufe(stufe)]["prompt"]
+def prompt_block(stufe, extrem_beim_coden: bool = False) -> str:
+    """System-Prompt-Zusatz fuer die Stufe (normal = leer). Mit "extrem beim Coden" kommt der
+    Programmier-Block dazu (ausser die Stufe ist ohnehin "extrem")."""
+    s = normalisiere_stufe(stufe)
+    block = STUFEN[s]["prompt"]
+    if extrem_beim_coden and s != "extrem":
+        block += _EXTREM_CODEN_PROMPT
+    return block
 
 
 def skala(stufe) -> dict:
-    """Kleine Skala fuer die Statuszeile (nicht als Modellname): welche Stufe von 3."""
+    """Kleine Skala fuer die Statuszeile (nicht als Modellname): welche Stufe von 4."""
     s = normalisiere_stufe(stufe)
     return {"stufe": s, "label": label(s), "nr": stufe_nr(s), "von": len(STUFEN)}
 

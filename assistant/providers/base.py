@@ -377,6 +377,23 @@ class LLMProvider(ABC):
         # drop_turn sie wiedererkennt, obwohl dort Bild-Bloecke/Beschreibungen mit drinstehen.
         self._bild_turn: tuple[int, str] | None = None
 
+    def effort_wunsch(self) -> str | None:
+        """Denk-Stufe fuer DIESE Anfrage: effort_override (Live-/Jarvis-Tempo, Kreis-Eskalation) - ausser die
+        Kraftstufe "extrem" (bzw. "extrem beim Coden" + Programmier-Auftrag) ist aktiv, dann die hoechste Stufe
+        ("max"; jedes Gehirn bildet sie auf seine hoechste ab). Live-Tempo bleibt Live-Tempo."""
+        ov = self.effort_override
+        kreis = bool(getattr(self, "_kreis_denken", False)) and ov == KREIS_EFFORT
+        if ov is not None and not kreis:
+            return ov                     # Live-/Jarvis-Tempo (auch wenn es "high" heisst) bleibt Tempo
+        try:
+            from ..kraftstufe import extrem_aktiv
+
+            if extrem_aktiv(getattr(self.config, "conversation", None), getattr(self, "_auftrag_text", "")):
+                return "max"
+        except Exception:  # noqa: BLE001 - die Denk-Stufe darf eine Antwort nie verhindern
+            pass
+        return ov
+
     def _runde_gemessen(self, start: float, erstes: float | None, ende: float, modell: str = "") -> None:
         """Eine Modell-Runde ist durch: Zeit bis zum ersten Wort/Werkzeug und Gesamtdauer (Protokoll + Autopilot)."""
         erstes_s = None if erstes is None else max(0.0, erstes - start)

@@ -657,6 +657,15 @@ class ConversationSettings:
     # Kraftstufe: steuert NUR Denk-Tiefe/Antwortlaenge ueber einen System-Prompt-Block (NICHT die
     # Werkzeugzahl). "sparflamme" (knapp), "normal" (Standard), "volle_kraft" (gruendlich/ausfuehrlich).
     kraftstufe: str = "normal"
+    # "Extrem tief" nur fuer Programmier-Auftraege (Owner-Wunsch 16.12.2026): Code-Nachrichten laufen dann auf
+    # der hoechsten Denkstufe des Gehirns, alles andere normal. /denken extrem coden bzw. Einstellungen.
+    extrem_beim_coden: bool = False
+    # Chat-Gedaechtnis (Owner-Wunsch 16.12.2026): Nova kennt kurz, was in deinen anderen Chats und im Entwickler-
+    # Team zuletzt lief, und schlaegt vor, dort weiterzumachen. Einzelne Chats: "vergiss den Chat <Titel>".
+    chat_gedaechtnis: bool = True
+    # Neben-Novas (Owner-Wunsch 16.12.2026): mehrere Sachen parallel - "fragen" (einmal fragen, Standard), "immer"
+    # (ohne Frage aufteilen, wenn sinnvoll), "aus". Im AFK-Modus teilt sie sich ohne Frage auf, wenn es hilft.
+    parallel_arbeiten: str = "fragen"
     # Folgefehler-Kontrolle: Nach einer Reparatur auch nach Folgefehlern schauen, statt nur den einen
     # gemeldeten Punkt abzuhaken. "auto" (Standard: mit Vollzugriff wie "immer", sonst wie "fragen"),
     # "immer" (prueft/behebt immer selbst), "fragen" (kurze Zwischenfrage), "aus". Siehe

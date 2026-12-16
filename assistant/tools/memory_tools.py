@@ -128,5 +128,66 @@ class ForgetTool(Tool):
 
 
 def register(registry) -> None:
-    for tool in (RememberTool(), RecallTool(), ForgetTool()):
+    for tool in (RememberTool(), RecallTool(), ForgetTool(), ChatVerlaufTool()):
         registry.register(tool)
+
+
+class ChatVerlaufTool(Tool):
+    """Chat-Gedaechtnis (assistant/chat_gedaechtnis.py): andere Chats nachlesen, durchsuchen, vergessen."""
+    name = "chat_verlauf"
+    description = ("Deine ANDEREN Chats mit deinem Menschen (und was dort zuletzt lief): 'liste' zeigt alle Chats, "
+                   "'lesen' den Verlauf eines Chats (titel), 'suchen' ein Stichwort in allen Chats, 'vergessen' nimmt "
+                   "einen Chat aus deinem Gedaechtnis (nur wenn ER das sagt - der Chat selbst bleibt), 'erinnern' "
+                   "nimmt ihn wieder auf. Nutze es, um an fruehere Projekte anzuknuepfen statt neu anzufangen.")
+    input_schema = {
+        "type": "object",
+        "properties": {
+            "aktion": {"type": "string", "enum": ["liste", "lesen", "suchen", "vergessen", "erinnern"]},
+            "titel": {"type": "string", "description": "Titel des Chats (oder ein eindeutiger Teil davon)"},
+            "stichwort": {"type": "string"},
+        },
+        "required": ["aktion"],
+    }
+
+    def run(self, ctx: ToolContext, aktion: str, titel: str = "", stichwort: str = "") -> str:
+        from .. import chat_gedaechtnis as cg, gespraeche
+
+        root = (getattr(ctx.extra.get("config"), "project_root", None) or ctx.extra.get("app_root")
+                or getattr(ctx.permissions, "app_root", None))
+        if root is None:
+            return "Chat-Gedaechtnis ist hier nicht verfuegbar."
+        if aktion == "liste":
+            ctx.permissions.require(Risk.SAFE, "Chats auflisten")
+            eintraege = gespraeche.liste(root)["liste"]
+            if not eintraege:
+                return "Es gibt noch keine anderen Chats."
+            return "\n".join(f"- \"{e['titel'] or '(ohne Titel)'}\" ({cg._wann(e['zuletzt'])})"
+                             + (" [vergessen]" if e.get("vergessen") else "") for e in eintraege)
+        if aktion == "suchen":
+            ctx.permissions.require(Risk.SAFE, "In den Chats suchen")
+            treffer = cg.suchen(root, stichwort or titel)
+            return "\n".join(treffer) if treffer else f"Nichts zu '{stichwort or titel}' in deinen Chats gefunden."
+        if aktion not in ("lesen", "vergessen", "erinnern"):
+            return f"Unbekannte aktion '{aktion}'."
+        chat, kandidaten = cg.finde(root, titel, auch_vergessene=aktion != "lesen")
+        if chat is None:
+            if kandidaten:
+                return ("Mehrere Chats passen - welcher genau? " +
+                        ", ".join(f"\"{k['titel']}\"" for k in kandidaten[:8]))
+            return f"Keinen Chat mit dem Titel '{titel}' gefunden (aktion 'liste' zeigt alle)."
+        if aktion == "lesen":
+            ctx.permissions.require(Risk.SAFE, "Einen anderen Chat nachlesen")
+            text = cg.lesen(root, chat["id"])
+            return f"Chat \"{chat['titel']}\" ({cg._wann(chat['zuletzt'])}):\n{text}" if text else "Der Chat ist leer."
+        if aktion == "erinnern":
+            ctx.permissions.require(Risk.SAFE, "Chat wieder ins Gedaechtnis nehmen")
+            gespraeche.vergessen_setzen(root, chat["id"], False)
+            return f"Chat \"{chat['titel']}\" ist wieder in deinem Gedaechtnis."
+        ctx.permissions.require(Risk.SAFE, "Einen Chat aus dem Gedaechtnis nehmen")
+        if getattr(ctx.permissions, "away", False) and not ctx.permissions.afk_darf_loeschen():
+            return ("Nicht, solange dein Mensch weg ist (AFK-Modus) - schreib es als Vorschlag auf "
+                    "(abwesenheit, aktion 'vorschlag').")
+        weg = cg.vergessen(root, chat["id"], ctx.memory)
+        zusatz = f" ({weg} Zusammenfassung(en) daraus geloescht)" if weg else ""
+        return (f"Chat \"{chat['titel']}\" ist aus deinem Gedaechtnis{zusatz}. Der Chat selbst bleibt fuer deinen "
+                "Menschen sichtbar; in anderen Chats erwaehnst du ihn nicht mehr.")

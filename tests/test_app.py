@@ -32,7 +32,13 @@ def app(tmp_path):
         cfg.anthropic_api_key = cfg.anthropic_api_key or "sk-ant-test-schluessel"
         for key, value in perm.items():
             setattr(cfg.permissions, key, value)
-        server = AppServer(lambda broadcast: AppController(cfg, broadcast))
+        def fabrik(broadcast):
+            ctl = AppController(cfg, broadcast)
+            # Jede Spur (auch parallele Neben-Spuren) bekommt ein Skript-Gehirn - Tests gehen NIE ins Netz.
+            ctl.brain.provider.client = AnthroClient(list(scripted))
+            return ctl
+
+        server = AppServer(fabrik)
         server.start()
         server.controller.brain.provider.client = AnthroClient(scripted)
         server.events = server.hub.subscribe()
@@ -1198,3 +1204,25 @@ def test_journal_endpoint_liste_und_zurueck(app):
     nr = r["eintraege"][0]["nr"]
     st, r = _req(server, "/api/journal", {"aktion": "zurueck", "nr": nr})
     assert st == 200 and r["ok"]
+
+
+def test_neben_spur_ueberschreibt_nie_den_haupt_chat(app):
+    """Eine parallele Spur darf nie den Gespraechs-Faden der Haupt-Spur uebernehmen und ueberschreiben (frueher
+    tat das ihr Autospeichern alle 3 s, sobald ihr Zustand einmal abgefragt war)."""
+    from assistant import gespraeche
+
+    server = app(_slow_script(0), safe_mode=False, auto_confirm=True)
+    _req(server, "/api/state")                       # Haupt-Spur: aktiven Faden bestimmen (wie die echte App)
+    root = server.controller.config.project_root
+    aktiv = gespraeche.liste(root)["aktiv"]
+    gespraeche.sichern(root, aktiv, "claude", [], [{"role": "user", "text": "haupt-nachricht"}])
+    _req(server, "/api/spur", {"action": "neu", "spur": "b"})
+    _req(server, "/api/state?spur=b")
+    neben = server.lane("b")
+    assert neben._gespraech_aktiv is None
+    neben.history.append({"role": "user", "text": "neben-nachricht"})
+    neben._gespraech_aktiv = aktiv                   # selbst wenn sie die Kennung haette: sie schreibt nicht
+    with neben._lock:
+        neben._gespraech_sichern_locked()
+    texte = [m.get("text") for m in (gespraeche.laden(root, aktiv) or {}).get("anzeige", [])]
+    assert texte == ["haupt-nachricht"]

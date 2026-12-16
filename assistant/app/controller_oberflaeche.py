@@ -489,6 +489,11 @@ class OberflaecheMixin:
                                     str((body or {}).get("section") or ""),
                                     str((body or {}).get("key") or ""), (body or {}).get("wert"))
         if r.get("ok"):
+            if str((body or {}).get("section") or "") == "conversation":
+                try:
+                    self.brain.prompt_auffrischen()   # Kraftstufe & Co. gelten ab der naechsten Antwort
+                except Exception:  # noqa: BLE001
+                    pass
             self._state_changed()
         return r
 
