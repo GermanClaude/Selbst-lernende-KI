@@ -329,3 +329,67 @@ def test_fenster_icon_zuruecksetzen_holt_das_exe_symbol():
     assert fenster_icon_zuruecksetzen("Nova", "C:/x/KI-App.exe", user32=u, shell32=S32())
     assert u.gesendet == [(42, WM_SETICON, 1, 777), (42, WM_SETICON, 0, 777)]
     assert not fenster_icon_zuruecksetzen("Nova", "C:/x/KI-App.exe", user32=U32(0), shell32=S32())
+
+
+# --- Symbol-Handles: beim Wechsel freigeben (sonst bleibt bei jedem Wechsel ein Satz liegen) -------------------
+
+class Icon32(FalschesUser32):
+    def __init__(self, hwnd=99, hicon=(), kaputt=False):
+        super().__init__(hwnd=hwnd, hicon=hicon)
+        self.zerstoert = []
+        self.kaputt = kaputt
+
+    def DestroyIcon(self, h):
+        self.zerstoert.append(h)
+        if self.kaputt:
+            raise OSError("kaputt")
+        return 1
+
+
+class Shell32:
+    def __init__(self, *icons):
+        self.icons = list(icons)
+
+    def ExtractIconW(self, inst, pfad, nr):
+        return self.icons.pop(0)
+
+
+@pytest.fixture
+def frische_handles(monkeypatch):
+    monkeypatch.setattr(O, "_eigene_icons", {})
+
+
+def test_wechsel_gibt_alte_symbole_frei_aber_nie_das_gesetzte(ico, frische_handles):
+    u = Icon32(hicon=(111, 222, 333, 444, 555, 666))
+    s = Shell32(777, 778)
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u) and u.zerstoert == []    # nichts Eigenes davor
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u) and sorted(u.zerstoert) == [111, 222]
+    assert O.fenster_icon_zuruecksetzen("Nova Grand", "C:/x/KI.exe", user32=u, shell32=s)
+    assert sorted(u.zerstoert) == [111, 222, 333, 444]           # Grand frei, das exe-Symbol (777) bleibt gesetzt
+    assert O.fenster_icon_zuruecksetzen("Nova Grand", "C:/x/KI.exe", user32=u, shell32=s)
+    assert u.zerstoert[-1] == 777 and 778 not in u.zerstoert    # erst frei, wenn ersetzt
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u)
+    assert u.zerstoert[-1] == 778 and not {555, 666} & set(u.zerstoert)
+
+
+def test_gleiches_handle_gross_und_klein_nur_einmal_frei(ico, frische_handles):
+    u = Icon32(hicon=(111, 0, 222, 0))                            # kleines Symbol faellt aufs grosse zurueck
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u)
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u)
+    assert u.zerstoert == [111]
+
+
+def test_freigeben_wirft_nie_und_ungesetztes_wird_sofort_frei(ico, frische_handles):
+    u = Icon32(hicon=(111, 222, 333, 444), kaputt=True)
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u)
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=u) is True     # DestroyIcon wirft - egal
+
+    class LadenKaputt(Icon32):
+        def LoadImageW(self, *a):
+            if self.namen("LoadImageW"):
+                raise OSError("kaputt")
+            return super().LoadImageW(*a)
+
+    v = LadenKaputt(hwnd=5, hicon=(901,))
+    assert O.fenster_icon_setzen("Nova Grand", ico, user32=v) is False
+    assert v.zerstoert == [901] and v.namen("SendMessageW") == []         # nie gesetzt -> gleich wieder frei

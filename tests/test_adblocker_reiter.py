@@ -132,3 +132,31 @@ def test_grosse_liste_behaelt_die_eingebaute_und_die_ergaenzung(tmp_path):
 def test_demo_testseite_ist_die_laufende():
     assert A.demo_seite("test")["url"] == "https://adblock.turtlecute.org/"
     assert all("d3ward" not in s["url"] for s in A.DEMO_SEITEN)
+
+
+def test_urteil_kennt_alle_eingebauten_listen():
+    """Frueher kannte urteil() nur STANDARD_DOMAINS - Domains, die Nova selbst sperrt (Ergaenzung, deutsche Liste des
+    Browser-Blockers), hiessen dann "Unauffaellig ... sieht nach normalem Inhalt aus"."""
+    from assistant import werbeblocker_browser as W
+
+    for d in A.ERGAENZUNG_DOMAINS + W.DEUTSCH_ERGAENZUNG:
+        assert A.urteil(d)["kategorie"] == "werbung", d
+    assert A.urteil("ioam.de")["kategorie"] == "werbung" and "ioam.de" in A.urteil("script.ioam.de")["grund"]
+    assert A.urteil("identify.hotjar.com")["kategorie"] == "werbung"
+    assert A.urteil("careers.hotjar.com")["kategorie"] == "unbekannt"        # bewusst nicht auf der Liste
+    assert "doubleclick.net" in A.urteil("doubleclick.net")["grund"]         # Standard-Liste wie bisher
+
+
+def test_pfad_kopieren_meldet_erfolg_erst_nach_dem_kopieren():
+    """navigator.clipboard.writeText liefert ein Promise: ohne await kam "Pfad kopiert." auch, wenn es scheiterte."""
+    from pathlib import Path
+
+    js = (Path(A.__file__).resolve().parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    start = js.index("function renderAdblocker(")
+    stelle = js.index("'Pfad kopieren'", start)
+    handler = js[stelle:js.index("});", stelle)]
+    assert "async () =>" in handler
+    warten = handler.index("await navigator.clipboard.writeText(")
+    assert handler.index("toast('Pfad kopiert.', 'ok')") > warten
+    assert handler.index("catch") > handler.index("toast('Pfad kopiert.', 'ok')")
+    assert "toast('Kopieren ging nicht.', 'error')" in handler

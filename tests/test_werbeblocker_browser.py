@@ -91,3 +91,51 @@ def test_nicht_in_der_cloud_und_ordner_erst_nach_dem_erstellen(tmp_path, monkeyp
         assert not W.vorhanden(tmp_path)
     finally:
         ctl.shutdown()
+
+
+# ---------------------------------------------------------------------------------- Erlaubnisliste vs. Sperren
+def _dnr(regeln, host):
+    """Wie Chromes declarativeNetRequest entscheidet (vereinfacht): requestDomains / excludedRequestDomains gelten
+    samt Unteradressen, die hoechste Prioritaet gewinnt, bei Gleichstand 'allow' vor 'block'."""
+    def passt(liste):
+        return any(host == d or host.endswith("." + d) for d in liste or ())
+
+    treffer = [r for r in regeln if passt(r["condition"].get("requestDomains"))
+               and not passt(r["condition"].get("excludedRequestDomains"))]
+    if not treffer:
+        return None
+    return max(treffer, key=lambda r: (r["priority"], r["action"]["type"] == "allow"))["action"]["type"]
+
+
+def test_erlaubte_domain_gibt_gesperrte_unteradressen_nicht_frei(tmp_path):
+    """Frueher galt die Erlaubnis-Regel ("requestDomains", Vorrang 2) auch fuer alle Unteradressen: "example.com"
+    erlauben gab ein selbst gesperrtes "ads.example.com" frei, "google.com" das eingebaute adservice.google.com."""
+    hosts = tmp_path / "hosts"
+    hosts.write_text("127.0.0.1 localhost\n", encoding="utf-8")
+    A.einschalten(hosts, list(A.EINGEBAUT) + ["x.stats.doubleclick.net", "tief.ads.example.com"])
+    A.gesperrt_setzen(tmp_path, "ads.example.com", an=True)
+    for frei in ("example.com", "google.com", "stats.doubleclick.net", "shop.example"):
+        A.erlaubt_setzen(tmp_path, frei, an=True)
+    A.neu_anwenden(hosts, A.erlaubt_laden(tmp_path), dazu=A.gesperrt_laden(tmp_path))
+    assert W.erzeugen(hosts, tmp_path)["ok"]
+    regeln = json.loads((W.ordner_fuer(tmp_path) / "regeln.json").read_text(encoding="utf-8"))
+    geblockt = A.block_domains(hosts)
+    assert {"ads.example.com", "adservice.google.com", "x.stats.doubleclick.net"} <= geblockt
+    for d in geblockt:                                     # was in hosts gesperrt ist, ist es auch im Browser
+        assert _dnr(regeln, d) == "block", d
+    for d in ("example.com", "www.example.com", "google.com", "www.google.com", "stats.doubleclick.net",
+              "shop.example"):                             # erlaubt (samt harmloser Unteradressen) bleibt offen
+        assert _dnr(regeln, d) == "allow", d
+    assert _dnr(regeln, "doubleclick.net") == "block"
+    assert len({r["id"] for r in regeln}) == len(regeln)
+
+
+def test_regeln_ausnahmen_nur_wo_noetig():
+    rs = W.regeln(["ads.example.com", "doubleclick.net"], ["shop.example", "example.com"],
+                  gesperrt=["ads.example.com", "tief.ads.example.com", "doubleclick.net"])
+    assert rs[0] == {"id": 1, "priority": 2, "action": {"type": "allow"},
+                     "condition": {"requestDomains": ["shop.example"]}}
+    assert rs[1] == {"id": 2, "priority": 2, "action": {"type": "allow"},
+                     "condition": {"requestDomains": ["example.com"], "excludedRequestDomains": ["ads.example.com"]}}
+    assert [r["action"]["type"] for r in rs[2:]] == ["block"] and rs[2]["id"] == 3
+    assert W.ausnahmen(["a.example"], ["a.example", "b.example"]) == {}       # nur echte Unteradressen

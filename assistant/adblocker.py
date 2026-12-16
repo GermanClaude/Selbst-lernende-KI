@@ -63,6 +63,16 @@ _WERBE_WORTE = ("adserver", "adservice", "adsystem", "doubleclick", "pagead", "p
 _TRACK_WORTE = ("analytics", "telemetry", "tracker", "tracking", "scorecard", "quantserve", "clarity")
 
 
+def _bekannte_listen() -> tuple[str, ...]:
+    """Alle eingebauten Sperrlisten: Standard + Ergaenzung (hosts) und die deutsche Ergaenzung des
+    Browser-Blockers - was Nova selbst sperrt, darf das Urteil nicht als harmlos beschreiben."""
+    try:
+        from .werbeblocker_browser import DEUTSCH_ERGAENZUNG   # spaet: werbeblocker_browser importiert dieses Modul
+    except Exception:  # noqa: BLE001 - ohne die Ergaenzung urteilt die Heuristik trotzdem
+        DEUTSCH_ERGAENZUNG = ()
+    return tuple(EINGEBAUT) + tuple(DEUTSCH_ERGAENZUNG)
+
+
 def urteil(domain: str) -> dict:
     """Heuristisches Urteil zu einer Domain: 'werbung', 'tracker' oder 'unbekannt' (nur ein Hinweis,
     kein sicheres Wissen). -> {domain, kategorie, grund}."""
@@ -72,7 +82,7 @@ def urteil(domain: str) -> dict:
     dom = dom.split("/", 1)[0].split(":", 1)[0]
     if not dom or not _DOMAIN.match(dom):
         return {"domain": dom, "kategorie": "ungueltig", "grund": "keine gueltige Domain"}
-    for bekannt in STANDARD_DOMAINS:
+    for bekannt in _bekannte_listen():
         if dom == bekannt or dom.endswith("." + bekannt):
             return {"domain": dom, "kategorie": "werbung",
                     "grund": f"steht auf der bekannten Werbe-/Tracker-Liste ({bekannt})"}

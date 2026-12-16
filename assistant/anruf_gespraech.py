@@ -129,7 +129,10 @@ class Gespraech(V.Rueckkanal):
             antwort = self.fragen(f"Darf ich: {beschreibung[:200]}? Sag ja oder nein.")
         except AnrufFehler:
             return False
-        return bool(JA.search(antwort or ""))
+        from .app_anruf import ja_oder_nein
+
+        # Jede Verneinung gewinnt ("Sicher nicht", "Mach das nicht") - frueher galt das als Ja (Review 16.12.2026).
+        return ja_oder_nein(antwort) is True
 
     def auflegen(self) -> None:
         if self.call_id and self.vonage is not None and not self.beendet.is_set():

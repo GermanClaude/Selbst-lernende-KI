@@ -55,6 +55,17 @@ Fehler: `{"ok": false, "error": "…"}` (z.B. unbekannte `aid`, Anruf schon been
   eingerichtet ist (Erinnerung, Lagebericht, auf Wunsch).
 - Owner in der App/am PC: Knopf „Testanruf aufs Handy“ (`POST /api/app-anruf {"aktion":"testen"}`).
 
+## Weiterleitung PC → Handy-Nova (seit 2.85)
+
+- Die PC-Nova leitet `klingeln`/`testen` an die Nova weiter, deren Link unter Telefon hinterlegt ist. Gesendet wird mit
+  `X-KI-Token`, dazu `X-Nova-Weiter: 1` und `"weitergeleitet": true` im Body.
+- Eine weitergeleitete Anfrage wird nie erneut weitergeleitet, so kann kein Kreis entstehen. Die eigene Adresse lässt
+  sich nicht als Ziel speichern.
+- Umleitungen (3xx) werden nie befolgt, damit der Schlüssel nie bei einem fremden Rechner landet.
+- Nur https erlaubt, Ausnahme ist http im Heimnetz.
+- Rückfragen im Anruf: Jede Verneinung gewinnt („Sicher nicht“ = Nein, `app_anruf.ja_oder_nein`). Ist eine Antwort
+  unklar, fragt Nova einmal nach; bleibt sie unklar, gilt Nein.
+
 ## Grenzen
 
 - Ohne laufende Verbindung zur Nova (Handy aus, kein Netz, Nova aus) klingelt nichts. Nova schreibt den Anlass dann in

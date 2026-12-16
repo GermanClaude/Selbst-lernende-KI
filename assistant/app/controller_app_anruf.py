@@ -18,13 +18,62 @@ logger = get_logger()
 ANRUF_SYMBOL = "\U0001F4DE"
 ZIEL_DATEI = "app_anruf_ziel.json"   # data/: Link der Handy-Nova (Cloud), ueber die die PC-Nova anruft
 
+# Hop-Schutz: Eine weitergeleitete Anfrage traegt diese Marke (Kopf und - weil der Server dem Controller nur den
+# Koerper gibt - auch ein Feld im Koerper). Eine Nova, die so etwas bekommt, leitet NIE weiter, sondern klingelt
+# selbst. Sonst liefe "testen" im Kreis, wenn der hinterlegte Link auf diese Nova selbst zeigt.
+WEITER_KOPF = "X-Nova-Weiter"
+WEITER_FELD = "weitergeleitet"
+
+# Klartext (http) nur im eigenen Rechner bzw. Heimnetz - sonst ginge der Schluessel unverschluesselt durchs Internet.
+_HEIMNETZE = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+              "::1/128", "fc00::/7", "fe80::/10")
+
+
+def _ip(host: str):
+    import ipaddress
+
+    h = str(host or "").strip().strip("[]").lower()
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return None
+    if ip.version == 6 and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip
+
+
+def _ist_loopback(host: str) -> bool:
+    if str(host or "").strip().lower() in ("localhost", "0.0.0.0"):
+        return True
+    ip = _ip(host)
+    return ip is not None and (ip.is_loopback or ip.is_unspecified)
+
+
+def _ist_heimnetz(host: str) -> bool:
+    """Loopback oder privates Heimnetz (nur IP-Adressen und "localhost" - ein Name kann ueberall hinzeigen)."""
+    import ipaddress
+
+    if str(host or "").strip().lower() == "localhost":
+        return True
+    ip = _ip(host)
+    return ip is not None and any(ip in ipaddress.ip_network(n) for n in _HEIMNETZE)
+
 
 def ziel_aus_link(link: str) -> tuple[str, str] | None:
-    """Aus dem Verbindungs-Link der Handy-App (https://host/?t=SCHLUESSEL): (Basis, Schluessel) - sonst None."""
+    """Aus dem Verbindungs-Link der Handy-App (https://host/?t=SCHLUESSEL): (Basis, Schluessel) - sonst None.
+    Nur https; http nur zu Loopback/Heimnetz (sonst reiste der Schluessel im Klartext durchs Internet)."""
     from urllib.parse import parse_qs, urlsplit
 
     teile = urlsplit(str(link or "").strip())
     if teile.scheme not in ("http", "https") or not teile.hostname:
+        return None
+    if "@" in teile.netloc:                       # keine Zugangsdaten in der Adresse (verschleiert den Host)
+        return None
+    try:
+        teile.port                                # ungueltiger Port -> ValueError
+    except ValueError:
+        return None
+    if teile.scheme == "http" and not _ist_heimnetz(teile.hostname):
         return None
     schluessel = (parse_qs(teile.query).get("t") or [""])[0].strip()
     if len(schluessel) < 16:
@@ -32,15 +81,38 @@ def ziel_aus_link(link: str) -> tuple[str, str] | None:
     return f"{teile.scheme}://{teile.netloc}", schluessel
 
 
-def weiterleiten(basis: str, schluessel: str, body: dict, timeout: float = 15.0) -> dict:
-    """POST /api/app-anruf an die Handy-Nova (Schluessel nur im Kopf, nie in der Adresse oder im Protokoll)."""
-    import json
+def _ohne_umleitung():
+    """urllib-Opener, der KEINE Umleitung folgt: urllib schickt bei 301/302/303/307/308 sonst alle Koepfe (auch
+    X-KI-Token) an die neue Adresse - der Schluessel landete bei einem fremden Host. Umleitung = Fehler."""
+    import urllib.error
     import urllib.request
 
-    anfrage = urllib.request.Request(basis.rstrip("/") + "/api/app-anruf", data=json.dumps(body).encode("utf-8"),
-                                     headers={"Content-Type": "application/json", "X-KI-Token": schluessel},
+    class _KeineUmleitung(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401, ARG002
+            raise urllib.error.HTTPError(req.full_url, code, f"Umleitung abgelehnt ({code})", headers, fp)
+
+    return urllib.request.build_opener(_KeineUmleitung)
+
+
+def weiterleiten(basis: str, schluessel: str, body: dict, timeout: float = 15.0) -> dict:
+    """POST /api/app-anruf an die Handy-Nova (Schluessel nur im Kopf, nie in der Adresse oder im Protokoll).
+    Folgt keiner Umleitung, schickt den Schluessel nie im Klartext ins Internet und markiert die Anfrage als
+    weitergeleitet (die Gegenseite leitet dann nicht noch einmal weiter)."""
+    import json
+    import urllib.request
+    from urllib.parse import urlsplit
+
+    teile = urlsplit(str(basis or ""))
+    if teile.scheme not in ("http", "https") or not teile.hostname or (
+            teile.scheme == "http" and not _ist_heimnetz(teile.hostname)):
+        raise ValueError("unsichere Adresse der Handy-Nova")
+    daten = dict(body or {})
+    daten[WEITER_FELD] = True
+    anfrage = urllib.request.Request(basis.rstrip("/") + "/api/app-anruf", data=json.dumps(daten).encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "X-KI-Token": schluessel,
+                                              WEITER_KOPF: "1"},
                                      method="POST")
-    with urllib.request.urlopen(anfrage, timeout=timeout) as r:  # noqa: S310 - Adresse hat der Owner hinterlegt
+    with _ohne_umleitung().open(anfrage, timeout=timeout) as r:  # noqa: S310 - Adresse hat der Owner hinterlegt
         return json.loads(r.read().decode("utf-8") or "{}")
 
 
@@ -98,7 +170,8 @@ class AppAnrufMixin:
         if aktion == "ziel_zeigen":
             z = self._app_anruf_ziel()
             return {"ok": True, "gesetzt": bool(z), "host": (z[0].split("://", 1)[-1] if z else "")}
-        if aktion == "testen" and self._app_anruf_ziel() is not None:
+        weitergeleitet = bool(body.get(WEITER_FELD))   # kam von einer anderen Nova: nie nochmal weiterleiten
+        if aktion == "testen" and not weitergeleitet and self._app_anruf_ziel() is not None:
             return self._app_anruf_weiter({"aktion": "testen"})
         if aktion == "testen":
             r = d.klingeln(AA.TEST_GRUND, AA.TEST_TEXT, verzoegerung=AA.TEST_VERZOEGERUNG_S)
@@ -136,9 +209,28 @@ class AppAnrufMixin:
             return None     # die Cloud-Nova ist selbst das Ziel
         try:
             roh = json.loads(self._app_anruf_ziel_pfad().read_text(encoding="utf-8"))
-            return ziel_aus_link(str(roh.get("link") or ""))
+            ziel = ziel_aus_link(str(roh.get("link") or ""))
         except (OSError, ValueError, AttributeError):
             return None
+        if ziel is not None and self._app_anruf_ist_eigene_adresse(ziel[0]):
+            return None     # zeigt auf diese Nova selbst (frueher gespeichert): hier klingeln, nicht im Kreis senden
+        return ziel
+
+    def _app_anruf_ist_eigene_adresse(self, basis: str) -> bool:
+        """Zeigt die Adresse auf den Server DIESER Nova (Loopback + eigener Fenster-Port)? Nie ein Fehler."""
+        from urllib.parse import urlsplit
+
+        try:
+            from .fensterport import gemerkter_port
+
+            teile = urlsplit(str(basis or ""))
+            if not _ist_loopback(teile.hostname or ""):
+                return False
+            port = teile.port or (443 if teile.scheme == "https" else 80)
+            eigener = gemerkter_port(self.config.project_root)    # Port des laufenden Fensters (launcher.py)
+            return bool(eigener) and port == eigener
+        except Exception:  # noqa: BLE001 - im Zweifel nicht blockieren (der Hop-Schutz faengt Schleifen ab)
+            return False
 
     def _app_anruf_ziel_setzen(self, link: str) -> dict:
         import json
@@ -152,7 +244,11 @@ class AppAnrufMixin:
             return {"ok": True, "gesetzt": False, "host": ""}
         ziel = ziel_aus_link(link)
         if ziel is None:
-            return {"ok": False, "error": "Das ist kein Verbindungs-Link der Handy-App (https://\u2026/?t=\u2026)."}
+            return {"ok": False, "error": "Das ist kein Verbindungs-Link der Handy-App (https://\u2026/?t=\u2026). "
+                                          "Ohne https geht nur eine Adresse im eigenen Heimnetz."}
+        if self._app_anruf_ist_eigene_adresse(ziel[0]):
+            return {"ok": False, "error": "Das ist die Adresse dieser Nova selbst \u2013 hier geh\u00f6rt der Link "
+                                          "deiner Handy-Nova hin."}
         pfad.parent.mkdir(parents=True, exist_ok=True)
         pfad.write_text(json.dumps({"link": link.strip()}), encoding="utf-8")
         return {"ok": True, "gesetzt": True, "host": ziel[0].split("://", 1)[-1]}
@@ -253,7 +349,6 @@ class AppAnrufMixin:
     def _app_anruf_antworten(self, text: str, z: int, satz) -> None:
         """antworten(text, z, satz) fuer den Dienst - laeuft im Arbeits-Faden des Anrufs."""
         from .. import app_anruf as AA
-        from ..anruf_gespraech import JA
 
         if not satz.verbunden():                           # aufgelegt, bevor Nova anfangen konnte
             self._app_anruf_liegen_lassen(text)
@@ -279,14 +374,23 @@ class AppAnrufMixin:
         alt = self.permissions.confirm_fn
 
         def bestaetigen(beschreibung, risk=None) -> bool:
-            """Rueckfrage im Anruf - ist der Anruf vorbei, wie gewohnt im Chat."""
+            """Rueckfrage im Anruf - ist der Anruf vorbei, wie gewohnt im Chat. Nur ein klares Ja ohne jede
+            Verneinung erlaubt ("Sicher nicht" ist nein); Unklares wird einmal nachgefragt, dann gilt nein."""
             kurz = " ".join(str(beschreibung or "").split())[:200]
             antwort = satz.frage(f"Darf ich: {kurz}? Sag ja oder nein.")
+            urteil = AA.ja_oder_nein(antwort) if antwort else False
+            if antwort and urteil is None:                 # unklar: genau einmal nachfragen
+                antwort = satz.frage(f"Ich habe dich nicht sicher verstanden. Darf ich: {kurz}? "
+                                     "Sag bitte nur ja oder nein.")
+                urteil = AA.ja_oder_nein(antwort) if antwort else False
             if antwort is None:
-                return alt(beschreibung, risk)
-            ja = bool(JA.search(antwort))
-            self._notice(f"{ANRUF_SYMBOL} R\u00fcckfrage im Anruf: {kurz} \u2013 "
-                         f"{'ja' if ja else 'nein'}{'' if antwort else ' (keine Antwort)'}", "afk")
+                if satz.verbunden():                       # nie still im PC-Dialog haengen, solange der Anruf steht
+                    return False
+                return alt(beschreibung, risk)             # aufgelegt: wie gewohnt im Chat
+            ja = urteil is True
+            zusatz = " (keine Antwort)" if not antwort else (" (unklar)" if urteil is None else "")
+            self._notice(f"{ANRUF_SYMBOL} R\u00fcckfrage im Anruf: {kurz} \u2013 {'ja' if ja else 'nein'}{zusatz}",
+                         "afk")
             return ja
 
         self.permissions.confirm_fn = bestaetigen

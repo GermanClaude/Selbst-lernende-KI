@@ -87,6 +87,48 @@ def ist_tschuess(text: str) -> bool:
     return bool(_TSCHUESS.search(t) or _NUR_ENDE.match(t))
 
 
+# Rueckfragen im Anruf ("Darf ich ...? Sag ja oder nein."): Ein Nein darf NIE als Ja durchgehen. Jede Verneinung
+# irgendwo in der Antwort ("Sicher nicht", "Mach das bloss nicht", "Okay, nein, lieber nicht") heisst nein. Ja nur
+# bei einem klaren Ja ohne Verneinung; Rueckfragen, Vorbehalte und alles andere sind unklar.
+# (Texte werden vorher klein geschrieben und Umlaute als ae/oe/ue/ss geschrieben, siehe _jn_normal.)
+_JN_NEIN = re.compile(
+    r"\b(nein|ne+|n(oe)+|n(ae)+h?|nich|nicht\w*|kein\w*|nie|niemals|nimmer|jein|"
+    r"stop\w*|abbrech\w*|abbruch|abgebrochen|storn\w*|ablehn\w*|abgelehnt|verbiet\w*|verboten|untersag\w*|"
+    r"vergiss\w*|lass (es|das|mal|lieber|bleiben|sein|gut)|lassen wir|bleiben lassen|sein lassen|"
+    r"warte|wart|abwarten|"
+    r"no|nope|not|never|dont|don't|do not|cancel\w*|abort\w*|wait)\b")
+_JN_UNKLAR = re.compile(
+    r"\?|\b(was|wie|wieso|warum|weshalb|wer|wo|welche\w*|bist du|ist das|vielleicht|eventuell|evtl|"
+    r"moeglicherweise|spaeter|aber|egal|weiss|wenn|falls|oder|moment)\b")
+_JN_JA = re.compile(
+    r"\b(ja+|jawohl|jo+|joa|jup|jep|jap|yes|yeah|yep|yup|sure|"
+    r"klar|klaro|okay|ok|oke|okey|okidoki|gerne?|mach|mache|machs|mach's|tu (das|es)|tus|leg los|los|"
+    r"einverstanden|genau|sicher|natuerlich|selbstverstaendlich|freilich|logo|passt|in ordnung|richtig|korrekt|"
+    r"absolut|unbedingt|auf jeden fall|darfst du|du darfst|erlaubt|erlaube|bestaetig\w*|zustimm\w*|"
+    r"go|go ahead|do it)\b")
+
+
+def _jn_normal(text) -> str:
+    t = str(text or "").lower()
+    for alt, neu in (("\u00e4", "ae"), ("\u00f6", "oe"), ("\u00fc", "ue"), ("\u00df", "ss"),
+                     ("\u2019", "'"), ("\u2018", "'"), ("\u00b4", "'"), ("`", "'")):
+        t = t.replace(alt, neu)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def ja_oder_nein(text) -> bool | None:
+    """Antwort auf eine Rueckfrage im Anruf: True = klares Ja, False = Nein (jede Verneinung gewinnt),
+    None = unklar oder leer (dann einmal nachfragen bzw. als Nein werten)."""
+    t = _jn_normal(text)
+    if not t:
+        return None
+    if _JN_NEIN.search(t):
+        return False
+    if _JN_UNKLAR.search(t):
+        return None
+    return True if _JN_JA.search(t) else None
+
+
 def _kurz(text, grenze: int) -> str:
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     return t if len(t) <= grenze else t[: grenze - 1].rstrip() + "\u2026"
@@ -176,7 +218,7 @@ class _Anruf:
         self.z = 0                       # Nummer der letzten Aeusserung (0 = Begruessung)
         self.antworten: dict[int, dict] = {}   # z -> {"saetze": [...], "fertig": bool}
         self.ausgabe_z: int | None = None      # hierhin gehen die Saetze der laufenden Antwort
-        self.frage: dict | None = None         # wartende Rueckfrage {"antwort": None | str}
+        self.frage: dict | None = None         # wartende Rueckfrage {"antwort": None | str, "text", "gestellt"}
         self.warteschlange: deque = deque()    # (text, z), die noch beantwortet werden
         self.arbeitet = False
         self.aktiv = ab                  # letztes Lebenszeichen
@@ -502,11 +544,15 @@ class AppAnrufDienst:
                 eintrag = {"saetze": [], "fertig": False}
                 a.antworten[z] = eintrag
                 antwort = {"ok": True, "z": z}
+                frage = a.frage if a.frage is not None and a.frage["antwort"] is None else None
                 if not text:                                   # Spracherkennung hat nichts verstanden
-                    eintrag["saetze"].append(NICHT_VERSTANDEN)
-                    eintrag["fertig"] = True
-                elif a.frage is not None and a.frage["antwort"] is None:
-                    a.frage["antwort"] = text                  # Antwort auf "Darf ich ...?"
+                    if frage is not None and not frage["gestellt"]:
+                        self._frage_stellen_locked(frage, eintrag)     # wartende Rueckfrage jetzt stellen
+                    else:
+                        eintrag["saetze"].append(NICHT_VERSTANDEN)
+                        eintrag["fertig"] = True
+                elif frage is not None and frage["gestellt"]:
+                    frage["antwort"] = text                    # Antwort auf "Darf ich ...?"
                     a.frage = None
                     a.ausgabe_z = z                            # die laufende Antwort spricht hier weiter
                     eintrag["saetze"].append(NACH_FRAGE)
@@ -514,6 +560,15 @@ class AppAnrufDienst:
                     eintrag["saetze"].append(TSCHUESS_ANTWORT)
                     eintrag["fertig"] = True
                     self._beenden_locked(a, BEENDET, rueck)
+                elif frage is not None:
+                    # Die Rueckfrage konnte noch nicht gestellt werden (die laufende Antwort hatte keinen Platz mehr im
+                    # Gespraech, z.B. nach einer unbeantworteten Rueckfrage): jetzt als Antwort hierauf stellen. Das
+                    # Gesagte geht nicht verloren - es wird danach beantwortet.
+                    self._frage_stellen_locked(frage, eintrag)
+                    a.warteschlange.append((text, z))
+                    if not a.arbeitet:
+                        a.arbeitet = True
+                        starten = True
                 else:
                     fueller = None
                     try:
@@ -526,6 +581,10 @@ class AppAnrufDienst:
                     if not a.arbeitet:
                         a.arbeitet = True
                         starten = True
+                    elif a.ausgabe_z is None and a.frage is None:
+                        # Die laufende Antwort hatte keinen Platz mehr im Gespraech (ihre Rueckfrage blieb
+                        # unbeantwortet): sie spricht ab jetzt hier weiter, danach kommt die Antwort hierauf.
+                        a.ausgabe_z = z
                 self._cond.notify_all()
         self._ausfuehren(rueck)
         if starten:
@@ -567,10 +626,22 @@ class AppAnrufDienst:
             with self._cond:
                 if not a.warteschlange:
                     a.arbeitet = False
+                    a.ausgabe_z = None
                     self._cond.notify_all()
                     return
                 text, z = a.warteschlange.popleft()
-                a.ausgabe_z = z if a.status == VERBUNDEN else None
+                e = a.antworten.get(z)
+                offen = a.antworten.get(a.ausgabe_z) if a.ausgabe_z is not None else None
+                if a.status != VERBUNDEN:
+                    a.ausgabe_z = None
+                elif e is not None and not e["fertig"]:
+                    if offen is not None and offen is not e and not offen["fertig"]:
+                        offen["fertig"] = True                # (nur zur Sicherheit: nie zwei offene Antworten)
+                    a.ausgabe_z = z
+                elif offen is None or offen["fertig"]:
+                    a.ausgabe_z = None
+                # sonst: der Eintrag zu z wurde schon mit einer Rueckfrage geschlossen - die Antwort spricht in dem
+                # Eintrag weiter, in dem das Handy gerade zuhoert (von der Antwort davor offen gelassen)
                 a.zeichen, a.gesagt, a.rest_gesagt = 0, 0, False
             sprecher = _Sprecher(self, a, z)
             antworten = self.antworten
@@ -585,13 +656,36 @@ class AppAnrufDienst:
             with self._cond:
                 ziel = a.ausgabe_z
                 e = a.antworten.get(ziel) if ziel is not None else None
-                if e is not None and not e["fertig"]:
-                    if a.gesagt == 0 and not a.rest_gesagt and a.status == VERBUNDEN:
-                        e["saetze"].append(ERLEDIGT)          # nichts Sprechbares (z.B. nur Werkzeuge)
-                    e["fertig"] = True
-                a.ausgabe_z = None
+                if e is not None and not e["fertig"] and self._weiter_offen_locked(a, ziel):
+                    pass                                      # die naechste Antwort spricht hier weiter
+                else:
+                    if e is not None and not e["fertig"]:
+                        if a.gesagt == 0 and not a.rest_gesagt and a.status == VERBUNDEN:
+                            e["saetze"].append(ERLEDIGT)      # nichts Sprechbares (z.B. nur Werkzeuge)
+                        e["fertig"] = True
+                    a.ausgabe_z = None
                 a.aktiv = self._uhr()
                 self._cond.notify_all()
+
+    @staticmethod
+    def _weiter_offen_locked(a: _Anruf, ziel: int) -> bool:
+        """Bleibt der Eintrag `ziel` nach dem Ende einer Antwort offen? Ja, wenn die naechste Aeusserung genau hier
+        hineinspricht oder ihr eigener Eintrag schon durch eine Rueckfrage geschlossen wurde - das Handy hoert
+        gerade bei `ziel` zu, sonst bliebe die naechste Antwort stumm."""
+        if a.status != VERBUNDEN or not a.warteschlange:
+            return False
+        naechste = a.warteschlange[0][1]
+        if naechste == ziel:
+            return True
+        n = a.antworten.get(naechste)
+        return n is None or bool(n["fertig"])
+
+    @staticmethod
+    def _frage_stellen_locked(frage: dict, eintrag: dict) -> None:
+        """Eine wartende, noch nicht gestellte Rueckfrage als Antwort auf eine Aeusserung stellen."""
+        eintrag["saetze"].append(frage["text"])
+        eintrag["fertig"] = True
+        frage["gestellt"] = True
 
     def _satz(self, a: _Anruf, satz) -> bool:
         satz = _sprechbar(satz)
@@ -616,25 +710,32 @@ class AppAnrufDienst:
 
     def _frage(self, a: _Anruf, text: str, timeout: float) -> str | None:
         """Rueckfrage: als letzten Satz der laufenden Antwort sprechen (die ist damit fertig - das Handy hoert
-        zu) und auf die naechste Aeusserung warten. Die Antwort spricht danach in deren Nummer weiter."""
+        zu) und auf die naechste Aeusserung warten. Die Antwort spricht danach in deren Nummer weiter.
+
+        Hat die laufende Antwort keinen offenen Platz mehr im Gespraech (z.B. weil eine fruehere Rueckfrage
+        unbeantwortet blieb), wird die Frage mit der naechsten Aeusserung gestellt - solange der Anruf steht, geht
+        sie nie an den PC. Die Wartezeit zaehlt ab dem Stellen (bis dahin hoechstens einmal `timeout`)."""
         text = _sprechbar(text)
         if not text:
             return None
         with self._cond:
-            if a.status != VERBUNDEN or a.ausgabe_z is None:
+            if a.status != VERBUNDEN:
                 return None
-            e = a.antworten.get(a.ausgabe_z)
-            if e is None or e["fertig"]:
-                return None
-            e["saetze"].append(text)
-            e["fertig"] = True
+            f: dict = {"antwort": None, "text": text, "gestellt": False}
+            e = a.antworten.get(a.ausgabe_z) if a.ausgabe_z is not None else None
+            if e is not None and not e["fertig"]:
+                self._frage_stellen_locked(f, e)
             a.ausgabe_z = None
-            f: dict = {"antwort": None}
             a.frage = f
             a.aktiv = self._uhr()
             self._cond.notify_all()
-            ende = self._uhr() + max(0.0, float(timeout))
+            frist = max(0.0, float(timeout))
+            ende = self._uhr() + frist
+            gestellt = f["gestellt"]
             while f["antwort"] is None and a.status == VERBUNDEN:
+                if f["gestellt"] and not gestellt:           # eben erst gestellt: ab jetzt die volle Zeit
+                    gestellt = True
+                    ende = self._uhr() + frist
                 rest = ende - self._uhr()
                 if rest <= 0:
                     break

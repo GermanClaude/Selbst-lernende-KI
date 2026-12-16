@@ -4140,8 +4140,9 @@
           brSchritte.appendChild(h('div', 'ab-testzeile', s));
         }
         const pfad = h('div', 'ab-dom', bb.ordner || ''); brSchritte.appendChild(pfad);
-        knopf(brSchritte, 'Pfad kopieren', 'secondary', 'copy', () => {
-          try { navigator.clipboard.writeText(bb.ordner || ''); toast('Pfad kopiert.', 'ok'); } catch (e) { toast('Kopieren ging nicht.', 'error'); }
+        knopf(brSchritte, 'Pfad kopieren', 'secondary', 'copy', async () => {
+          // writeText liefert ein Promise: Erfolg erst melden, wenn es wirklich geklappt hat (sonst Fehlermeldung).
+          try { await navigator.clipboard.writeText(bb.ordner || ''); toast('Pfad kopiert.', 'ok'); } catch (e) { toast('Kopieren ging nicht.', 'error'); }
         });
         brSchritte.appendChild(h('div', 'ab-testzeile', '4. Fertig – „Nova-Werbeblocker“ steht jetzt in der Liste.'));
       }

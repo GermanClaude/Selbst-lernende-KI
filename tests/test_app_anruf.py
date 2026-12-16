@@ -616,3 +616,301 @@ def test_handy_nova_nimmt_klingeln_von_der_pc_nova_an_und_ignoriert_ziel_in_der_
         assert ctl._app_anruf_ziel() is None
     finally:
         ctl.shutdown()
+
+
+# ================================================================== Review-Fixes (16.12.2026)
+# --- 1. Ein gesprochenes "nein" darf nie als Ja durchgehen -----------------------------------------------
+@pytest.mark.parametrize("antwort", [
+    "Sicher nicht.", "Mach das nicht!", "Mach es blo\u00df nicht", "Klar nicht", "Okay, nein, lieber nicht",
+    "Genau nicht", "Nein", "N\u00f6", "Nee", "Lieber nicht", "Stopp", "Abbrechen", "Auf keinen Fall", "Niemals",
+    "No", "Don't", "don\u2019t do it", "Ja, aber nicht jetzt", "Warte mal", "Lass es", "Vergiss es",
+])
+def test_ja_oder_nein_verneinung_ist_immer_nein(antwort):
+    assert AA.ja_oder_nein(antwort) is False
+
+
+@pytest.mark.parametrize("antwort", ["Ja", "Ja, mach", "Jawohl", "Okay", "Klar", "Genau", "Sicher.", "Gerne",
+                                     "Ja bitte", "Mach!", "Einverstanden", "Yes", "Jo, leg los"])
+def test_ja_oder_nein_klares_ja(antwort):
+    assert AA.ja_oder_nein(antwort) is True
+
+
+@pytest.mark.parametrize("antwort", ["", "   ", "Hmm", "\u00c4hm", "Bist du sicher?", "Ja?", "Vielleicht",
+                                     "Sp\u00e4ter", "Was?"])
+def test_ja_oder_nein_unklar(antwort):
+    assert AA.ja_oder_nein(antwort) is None
+
+
+class _FalscherSatz:
+    """Das 'satz' des Dienstes - Antworten auf Rueckfragen kommen aus einer Liste (None = Anruf vorbei)."""
+
+    anlass = "Test"
+
+    def __init__(self, antworten, aufgelegt=False):
+        self.antworten = list(antworten)
+        self.fragen = []
+        self._aufgelegt = aufgelegt          # True: None aus frage() heisst "aufgelegt" (sonst: Anruf steht noch)
+        self._verbunden = True
+
+    def __call__(self, satz):
+        return True
+
+    def verbunden(self):
+        return self._verbunden
+
+    def frage(self, text, timeout=60.0):
+        self.fragen.append(text)
+        antwort = self.antworten.pop(0) if self.antworten else None
+        if antwort is None and self._aufgelegt:
+            self._verbunden = False
+        return antwort
+
+
+def _bestaetigen_im_anruf(tmp_path, monkeypatch, satz):
+    """Laesst den Controller im Anruf um Erlaubnis fragen -> (erlaubt?, Rueckfragen am PC)."""
+    ctl = _ctl_ohne_server(tmp_path)
+    am_pc, ergebnis = [], []
+    try:
+        monkeypatch.setattr(ctl.permissions, "confirm_fn", lambda b, r=None: am_pc.append(b) or True)
+        monkeypatch.setattr(ctl, "_answer", lambda *a, **k: ergebnis.append(
+            ctl.permissions.confirm_fn("die Datei l\u00f6schen", None)))
+        ctl._app_anruf_antworten("L\u00f6sch die Datei", 1, satz)
+    finally:
+        ctl.shutdown()
+    assert len(ergebnis) == 1
+    return ergebnis[0], am_pc
+
+
+@pytest.mark.parametrize("antwort", ["Sicher nicht.", "Mach das nicht!", "Mach es blo\u00df nicht", "Klar nicht",
+                                     "Okay, nein, lieber nicht", "Genau nicht"])
+def test_rueckfrage_im_anruf_nein_wird_nie_ja(tmp_path, monkeypatch, antwort):
+    satz = _FalscherSatz([antwort])
+    erlaubt, am_pc = _bestaetigen_im_anruf(tmp_path, monkeypatch, satz)
+    assert erlaubt is False and am_pc == [] and len(satz.fragen) == 1
+
+
+def test_rueckfrage_im_anruf_unklar_fragt_einmal_nach(tmp_path, monkeypatch):
+    satz = _FalscherSatz(["Hmm", "Ja"])
+    assert _bestaetigen_im_anruf(tmp_path, monkeypatch, satz) == (True, [])
+    assert len(satz.fragen) == 2 and "nicht sicher verstanden" in satz.fragen[1]
+    satz = _FalscherSatz(["Hmm", "\u00c4hm"])                    # zweimal unklar -> nein, kein drittes Mal
+    assert _bestaetigen_im_anruf(tmp_path, monkeypatch, satz) == (False, [])
+    assert len(satz.fragen) == 2
+    satz = _FalscherSatz(["Ja"])
+    assert _bestaetigen_im_anruf(tmp_path, monkeypatch, satz) == (True, []) and len(satz.fragen) == 1
+
+
+def test_rueckfrage_nie_still_am_pc_solange_der_anruf_steht(tmp_path, monkeypatch):
+    erlaubt, am_pc = _bestaetigen_im_anruf(tmp_path, monkeypatch, _FalscherSatz([None]))
+    assert erlaubt is False and am_pc == []                       # Anruf steht: nein statt PC-Dialog ohne Ende
+    erlaubt, am_pc = _bestaetigen_im_anruf(tmp_path, monkeypatch, _FalscherSatz([None], aufgelegt=True))
+    assert erlaubt is True and am_pc == ["die Datei l\u00f6schen"]   # aufgelegt: wie gewohnt im Chat
+
+
+def test_rueckfrage_im_anruf_sicher_nicht_ueber_den_server(app, tmp_path):
+    ziel = tmp_path / "workspace" / "notiz.txt"
+    script = [
+        (anthro_msg([tool_use_block("datei_schreiben", "t1", {"pfad": "notiz.txt", "inhalt": "hallo"})],
+                    stop_reason="tool_use"), []),
+        _streamed("Dann nicht."),
+    ]
+    server = app(script, safe_mode=False, auto_confirm=False)
+    server.controller.tool_ctx.extra["app_anruf"]("Kurzer Anlass")
+    aid = AA.DIENST.klingelnd()["aid"]
+    _req(server, "/api/app-anruf", {"aktion": "annehmen", "aid": aid})
+    _req(server, "/api/app-anruf", {"aktion": "sagen", "aid": aid, "text": "Schreib eine Notiz"})
+    saetze, _r = _bis_fertig(server, aid, 1)
+    assert saetze[-1].startswith("Darf ich")
+    assert _req(server, "/api/app-anruf", {"aktion": "sagen", "aid": aid, "text": "Sicher nicht."})[1]["z"] == 2
+    saetze, _r = _bis_fertig(server, aid, 2)
+    assert saetze == [AA.NACH_FRAGE, "Dann nicht."]
+    assert not ziel.exists()                                       # "Sicher nicht." hat NICHT erlaubt
+
+
+# --- 3. Nach einer unbeantworteten Rueckfrage bleibt die naechste im Anruf ---------------------------------
+def test_zweite_rueckfrage_nach_unbeantworteter_bleibt_im_anruf():
+    ergebnisse = []
+
+    def antworten(text, z, satz):
+        if text == "Hallo?":
+            satz("Ich bin da.")
+            return
+        ergebnisse.append(satz.frage("Darf ich A? Sag ja oder nein.", timeout=0.3))   # bleibt unbeantwortet
+        satz("Dann nicht A.")
+        ergebnisse.append(satz.frage("Darf ich B? Sag ja oder nein.", timeout=10))
+        satz("B ist erledigt.")
+
+    d = AA.AppAnrufDienst(antworten=antworten, waechter=False, fueller=lambda z: None)
+    aid = d.klingeln("x", "y")["aid"]
+    d.annehmen(aid)
+    z1 = d.sagen(aid, "Mach A und B")["z"]
+    assert _bis(lambda: d.antwort(aid, z1, 0, 0)["fertig"])
+    assert d.antwort(aid, z1, 0, 0)["saetze"] == ["Darf ich A? Sag ja oder nein."]
+    assert _bis(lambda: ergebnisse == [""] and d._anruf.frage is not None)   # A: keine Antwort; B wartet
+    assert d.status()["status"] == "verbunden"
+    z2 = d.sagen(aid, "Hallo?")["z"]                       # das Handy hoert zu: B wird jetzt hier gestellt
+    r = d.antwort(aid, z2, 0, 5)
+    assert r["fertig"] and r["saetze"] == ["Darf ich B? Sag ja oder nein."]
+    z3 = d.sagen(aid, "Ja")["z"]
+    assert _bis(lambda: d.antwort(aid, z3, 0, 0)["fertig"])
+    assert ergebnisse == ["", "Ja"]                        # B im Anruf beantwortet - nicht None (PC-Dialog)
+    assert d.antwort(aid, z3, 0, 0)["saetze"] == [AA.NACH_FRAGE, "B ist erledigt.", "Ich bin da."]   # nichts stumm
+    assert _bis(lambda: not d._anruf.arbeitet)
+
+
+def test_nach_unbeantworteter_rueckfrage_spricht_die_antwort_bei_der_naechsten_aeusserung_weiter():
+    weiter = threading.Event()
+
+    def antworten(text, z, satz):
+        if text == "Hallo?":
+            satz("Und hallo.")
+            return
+        satz.frage("Darf ich? Sag ja oder nein.", timeout=0.2)
+        weiter.wait(5)
+        satz("Ich habe es gelassen.")
+
+    d = AA.AppAnrufDienst(antworten=antworten, waechter=False, fueller=lambda z: None)
+    aid = d.klingeln("x", "y")["aid"]
+    d.annehmen(aid)
+    z1 = d.sagen(aid, "Mach was")["z"]
+    assert _bis(lambda: d.antwort(aid, z1, 0, 0)["fertig"] and d._anruf.frage is None and d._anruf.arbeitet)
+    z2 = d.sagen(aid, "Hallo?")["z"]
+    weiter.set()
+    assert _bis(lambda: d.antwort(aid, z2, 0, 0)["fertig"])
+    assert d.antwort(aid, z2, 0, 0)["saetze"] == ["Ich habe es gelassen.", "Und hallo."]
+
+
+# --- 2. Hop-Schutz: weitergeleitete Anfragen werden nie nochmal weitergeleitet ------------------------------
+def test_weitergeleitetes_testen_klingelt_hier(tmp_path, monkeypatch):
+    from assistant.app import controller_app_anruf as M
+
+    gesendet = []
+    monkeypatch.setattr(M, "weiterleiten", lambda *a, **k: gesendet.append(a) or {"ok": True, "aid": "x"})
+    ctl = _ctl_ohne_server(tmp_path)
+    try:
+        ctl.app_anruf_aktion({"aktion": "ziel", "link": "https://nova-ab12.onrender.com/?t=ABCDEFGHIJKLMNOPQRSTUVWX"})
+        r = ctl.app_anruf_aktion({"aktion": "testen", M.WEITER_FELD: True})
+        assert r["ok"] and gesendet == [] and AA.DIENST.status()["status"] == "klingelt"
+    finally:
+        ctl.shutdown()
+
+
+def test_link_auf_sich_selbst_laeuft_nicht_im_kreis(app):
+    server = app([])
+    ctl = server.controller
+    assert ctl._app_anruf_ziel_setzen(f"http://127.0.0.1:{server.port}/?t={server.token}")["ok"]
+    start = time.monotonic()
+    st, r = _req(server, "/api/app-anruf", {"aktion": "testen"}, timeout=20)
+    assert st == 200 and r["ok"] and "Handy-Nova" in r["text"] and time.monotonic() - start < 10
+    assert AA.DIENST.status()["status"] == "klingelt"                  # einmal weitergeleitet, dann hier geklingelt
+
+
+def test_eigene_adresse_wird_nicht_als_ziel_gespeichert(tmp_path):
+    from assistant.app.fensterport import port_merken
+
+    port_merken(tmp_path, 51734)
+    ctl = _ctl_ohne_server(tmp_path)
+    try:
+        for eigen in ("http://127.0.0.1:51734/?t=ABCDEFGHIJKLMNOPQRSTUVWX",
+                      "http://localhost:51734/?t=ABCDEFGHIJKLMNOPQRSTUVWX"):
+            r = ctl.app_anruf_aktion({"aktion": "ziel", "link": eigen})
+            assert r["ok"] is False and "dieser Nova selbst" in r["error"]
+        assert ctl._app_anruf_ziel() is None
+        (tmp_path / "data" / "app_anruf_ziel.json").write_text(              # frueher gespeichert: wird ignoriert
+            json.dumps({"link": "http://127.0.0.1:51734/?t=ABCDEFGHIJKLMNOPQRSTUVWX"}), encoding="utf-8")
+        assert ctl._app_anruf_ziel() is None
+        assert ctl.app_anruf_aktion({"aktion": "ziel",
+                                     "link": "http://127.0.0.1:51735/?t=ABCDEFGHIJKLMNOPQRSTUVWX"})["ok"] is True
+    finally:
+        ctl.shutdown()
+
+
+# --- 4. Der Schluessel geht nie an einen fremden Host und nie im Klartext ins Internet ------------------------
+def test_link_nur_https_oder_heimnetz():
+    from assistant.app.controller_app_anruf import ziel_aus_link
+
+    t = "?t=ABCDEFGHIJKLMNOPQRSTUVWX"
+    for gut in ("https://nova.example.com/", "https://8.8.8.8/", "http://127.0.0.1:8765/", "http://localhost:8765/",
+                "http://192.168.1.20:8765/", "http://10.0.0.5/", "http://172.16.3.4:80/", "http://[::1]:8765/",
+                "http://[fd00::1]:8765/"):
+        assert ziel_aus_link(gut + t) is not None, gut
+    for schlecht in ("http://nova.example.com/", "http://8.8.8.8/", "http://172.32.0.1/", "http://fritz.box/",
+                     "http://192.168.1.5@evil.example.com/", "https://user@nova.example.com/",
+                     "https://nova.example.com:99999/"):
+        assert ziel_aus_link(schlecht + t) is None, schlecht
+
+
+@pytest.fixture
+def loopback_server():
+    """Kleine HTTP-Server nur auf 127.0.0.1: antwort(handler) -> (code, koepfe, json). Merkt sich jede Anfrage."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    server = []
+
+    def make(antwort):
+        gesehen = []
+
+        class H(BaseHTTPRequestHandler):
+            def _alles(self):
+                laenge = int(self.headers.get("Content-Length") or 0)
+                roh = self.rfile.read(laenge) if laenge else b""
+                gesehen.append({"methode": self.command, "token": self.headers.get("X-KI-Token"),
+                                "weiter": self.headers.get("X-Nova-Weiter"), "body": json.loads(roh or b"{}")})
+                code, koepfe, body = antwort(self)
+                daten = json.dumps(body).encode()
+                self.send_response(code)
+                for k, v in koepfe.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(daten)))
+                self.end_headers()
+                self.wfile.write(daten)
+
+            do_GET = do_POST = _alles
+
+            def log_message(self, *a):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        server.append(srv)
+        return f"http://127.0.0.1:{srv.server_address[1]}", gesehen
+
+    yield make
+    for srv in server:
+        srv.shutdown()
+        srv.server_close()
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_weiterleitung_folgt_keiner_umleitung(loopback_server, code):
+    from assistant.app import controller_app_anruf as M
+
+    fremd, fremd_gesehen = loopback_server(lambda h: (200, {}, {"ok": True, "aid": "x"}))
+    umleiter, gesehen = loopback_server(lambda h: (code, {"Location": fremd + "/api/app-anruf"}, {}))
+    with pytest.raises(urllib.error.HTTPError):
+        M.weiterleiten(umleiter, "GEHEIMER-SCHLUESSEL-1234567890", {"aktion": "testen"}, timeout=5)
+    assert len(gesehen) == 1 and fremd_gesehen == []           # der Schluessel ging nie an die neue Adresse
+
+
+def test_weiterleitung_traegt_die_hop_marke_und_bleibt_bei_klartext_weg(loopback_server):
+    from assistant.app import controller_app_anruf as M
+
+    basis, gesehen = loopback_server(lambda h: (200, {}, {"ok": True, "aid": "x"}))
+    assert M.weiterleiten(basis, "S" * 24, {"aktion": "klingeln", "text": "Hallo"}, timeout=5) == {"ok": True, "aid": "x"}
+    assert gesehen[0]["token"] == "S" * 24 and gesehen[0]["weiter"] == "1"
+    assert gesehen[0]["body"] == {"aktion": "klingeln", "text": "Hallo", M.WEITER_FELD: True}
+    with pytest.raises(ValueError):                             # http ins Internet: gar nicht erst senden
+        M.weiterleiten("http://nova.example.com", "S" * 24, {"aktion": "testen"}, timeout=1)
+
+
+def test_telefon_ueber_anbieter_und_sim_stick_werten_ein_nein_nie_als_ja():
+    from assistant.anruf_gespraech import Gespraech
+    from assistant.sim_telefon import SimGespraech
+
+    for klasse in (Gespraech, SimGespraech):
+        g = object.__new__(klasse)
+        for antwort, erwartet in (("Sicher nicht.", False), ("Mach das nicht!", False), ("Okay, nein, lieber nicht", False),
+                                  ("Ja, mach das.", True), ("Klar, gerne.", True), ("", False)):
+            g.fragen = lambda frage, a=antwort: a
+            assert g.darf_ich("Datei l\u00f6schen") is erwartet, (klasse.__name__, antwort)

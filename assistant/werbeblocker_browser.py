@@ -71,23 +71,57 @@ def verdichten(domains) -> list[str]:
     return sorted(raus)
 
 
-def domains_fuer(hosts, root) -> tuple[list[str], list[str]]:
-    """(zu sperren, erlaubt): Novas hosts-Block + eingebaute Listen + deutsche Ergaenzung + eigene Sperrliste,
-    ohne die Erlaubnisliste."""
+def _sperr_und_frei(hosts, root) -> tuple[set[str], list[str]]:
+    """(alle zu sperrenden Domains, unverdichtet; Erlaubnisliste)."""
     erlaubt = A._gueltige_domains(A.erlaubt_laden(root))
     frei = set(erlaubt)
     roh = set(A.block_domains(hosts)) | set(A.EINGEBAUT) | set(DEUTSCH_ERGAENZUNG) | set(A.gesperrt_laden(root))
     roh -= frei
     roh = {d for d in roh if d not in ("localhost", "localhost.localdomain", "local", "broadcasthost")
            and not all(t.isdigit() for t in d.split("."))}      # IP-Adressen gehoeren nicht in die Domain-Liste
+    return roh, erlaubt
+
+
+def domains_fuer(hosts, root) -> tuple[list[str], list[str]]:
+    """(zu sperren, erlaubt): Novas hosts-Block + eingebaute Listen + deutsche Ergaenzung + eigene Sperrliste,
+    ohne die Erlaubnisliste."""
+    roh, erlaubt = _sperr_und_frei(hosts, root)
     return verdichten(roh), erlaubt
 
 
-def regeln(domains: list[str], erlaubt: list[str]) -> list[dict]:
+def ausnahmen(erlaubt, gesperrt) -> dict[str, list[str]]:
+    """Erlaubte Domain -> gesperrte Unteradressen davon (verdichtet).
+
+    Eine Erlaubnis-Regel mit "requestDomains" gilt in Chrome auch fuer ALLE Unteradressen - und hat Vorrang vor
+    den Sperr-Regeln. "example.com" erlauben gaebe so ein gesperrtes "ads.example.com" frei, "google.com" erlauben
+    das eingebaute "adservice.google.com". Die hosts-Datei kennt nur genaue Namen und sperrt beide weiter. Darum
+    bekommt jede erlaubte Domain ihre gesperrten Unteradressen als "excludedRequestDomains" - was in hosts
+    gesperrt ist, bleibt auch im Browser gesperrt. gesperrt: die UNverdichtete Sperrliste (eine verdichtete
+    koennte "x.ads.example.com" schon wegen "example.com" weggelassen haben)."""
+    frei = {d for d in erlaubt}
+    aus: dict[str, set[str]] = {}
+    for d in gesperrt:
+        teile = d.split(".")
+        for i in range(1, len(teile) - 1):
+            eltern = ".".join(teile[i:])
+            if eltern in frei:
+                aus.setdefault(eltern, set()).add(d)
+    return {e: verdichten(s) for e, s in aus.items()}
+
+
+def regeln(domains: list[str], erlaubt: list[str], gesperrt=None) -> list[dict]:
+    """Filterregeln: Erlaubnis (Vorrang 2) vor Sperre (Vorrang 1). gesperrt = alle gesperrten Domains
+    (unverdichtet) fuer die Ausnahmen der Erlaubnis-Regeln - ohne Angabe die Sperrliste selbst."""
     rs: list[dict] = []
-    if erlaubt:
+    aus = ausnahmen(erlaubt, domains if gesperrt is None else gesperrt)
+    einfach = [d for d in erlaubt if d not in aus]
+    if einfach:
         rs.append({"id": 1, "priority": 2, "action": {"type": "allow"},
-                   "condition": {"requestDomains": list(erlaubt)}})
+                   "condition": {"requestDomains": list(einfach)}})
+    for d in erlaubt:                       # erlaubt, aber mit gesperrten Unteradressen: eigene Regel mit Ausnahmen
+        if d in aus:
+            rs.append({"id": len(rs) + 1, "priority": 2, "action": {"type": "allow"},
+                       "condition": {"requestDomains": [d], "excludedRequestDomains": list(aus[d])}})
     for i in range(0, len(domains), JE_REGEL):
         rs.append({"id": len(rs) + 1, "priority": 1, "action": {"type": "block"},
                    "condition": {"requestDomains": domains[i:i + JE_REGEL], "resourceTypes": list(_ARTEN)}})
@@ -113,7 +147,8 @@ def manifest(mit_symbol: bool = True) -> dict:
 def erzeugen(hosts, root, ordner: Path | None = None) -> dict:
     """Die Erweiterung (neu) schreiben. -> {"ok", "ordner", "anzahl"}"""
     ziel = Path(ordner) if ordner is not None else ordner_fuer(root)
-    domains, erlaubt = domains_fuer(hosts, root)
+    gesperrt, erlaubt = _sperr_und_frei(hosts, root)
+    domains = verdichten(gesperrt)
     if not domains:
         return {"ok": False, "error": "Keine Adressen zum Blocken."}
     try:
@@ -124,7 +159,7 @@ def erzeugen(hosts, root, ordner: Path | None = None) -> dict:
         mit_symbol = (ziel / "symbol.png").is_file()
         (ziel / "manifest.json").write_text(json.dumps(manifest(mit_symbol), ensure_ascii=False, indent=1),
                                             encoding="utf-8")
-        (ziel / "regeln.json").write_text(json.dumps(regeln(domains, erlaubt), separators=(",", ":")),
+        (ziel / "regeln.json").write_text(json.dumps(regeln(domains, erlaubt, gesperrt), separators=(",", ":")),
                                           encoding="utf-8")
         (ziel / "flaechen.css").write_text(FLAECHEN_CSS, encoding="utf-8")
     except OSError as exc:

@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -265,7 +266,54 @@ def _user32_laden():
     u.SendMessageW.restype = wintypes.LPARAM
     u.GetSystemMetrics.argtypes = [ctypes.c_int]
     u.GetSystemMetrics.restype = ctypes.c_int
+    u.DestroyIcon.argtypes = [wintypes.HICON]
+    u.DestroyIcon.restype = wintypes.BOOL
     return u
+
+
+def _shell32_laden():
+    """Eigene shell32-Instanz: ExtractIconW liefert ein HICON (64 Bit) - ctypes.windll bliebe unberuehrt."""
+    import ctypes
+    from ctypes import wintypes
+    s = ctypes.WinDLL("shell32", use_last_error=True)
+    s.ExtractIconW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT]
+    s.ExtractIconW.restype = wintypes.HICON
+    return s
+
+
+# Symbole, die WIR geladen und einem Fenster gesetzt haben (hwnd -> Handles). WM_SETICON uebernimmt sie nicht:
+# Sie muessen leben, solange sie gesetzt sind, und danach freigegeben werden - sonst bleibt bei jedem Wechsel der
+# Oberflaeche ein Satz Symbole liegen. Fremde Symbole (z.B. das, mit dem das Fenster entstand) gehoeren uns nicht.
+_eigene_icons: dict[int, set[int]] = {}
+_icons_sperre = threading.Lock()
+
+
+def _freigeben(user32, handles) -> None:
+    """DestroyIcon fuer jedes Handle. Wirft nie (Attrappe ohne DestroyIcon: nichts zu tun)."""
+    zerstoeren = getattr(user32, "DestroyIcon", None)
+    if zerstoeren is None:
+        return
+    for h in handles:
+        try:
+            zerstoeren(h)
+        except Exception:
+            pass
+
+
+def _gesetzt_merken(user32, hwnd, neue, ersetzt: bool = True) -> None:
+    """Nach dem Setzen: die neuen Symbole merken und die vorher von uns gesetzten freigeben - nie eines, das
+    gerade (wieder) gesetzt ist. ersetzt=False (Setzen ging nur halb): nur dazumerken, nichts freigeben - die
+    alten koennten noch gesetzt sein; der naechste vollstaendige Wechsel gibt dann alle frei. Wirft nie."""
+    try:
+        schluessel = int(hwnd)
+        neu = {int(h) for h in neue if h}
+        with _icons_sperre:
+            alt = _eigene_icons.get(schluessel, set())
+            _eigene_icons[schluessel] = neu if ersetzt else (alt | neu)
+        if ersetzt:
+            _freigeben(user32, sorted(alt - neu))
+    except Exception:
+        pass
 
 
 def _klein_px(user32) -> int:
@@ -281,8 +329,9 @@ def fenster_icon_setzen(titel: str, ico_pfad, user32=None) -> bool:
     """Setzt das Symbol (gross + klein) des Fensters mit genau diesem Titel.
 
     False, wenn nicht Windows, die .ico fehlt, das Fenster nicht gefunden wird oder das
-    Laden scheitert. Rein kosmetisch - wirft nie. Die geladenen Symbole bleiben absichtlich
-    bestehen (WM_SETICON kopiert sie nicht; sie muessen leben, solange das Fenster lebt).
+    Laden scheitert. Rein kosmetisch - wirft nie. Die geladenen Symbole bleiben bestehen, solange
+    sie gesetzt sind (WM_SETICON kopiert sie nicht); beim naechsten Wechsel werden die vorher von
+    uns gesetzten freigegeben (DestroyIcon).
     """
     if not titel:
         return False
@@ -296,6 +345,7 @@ def fenster_icon_setzen(titel: str, ico_pfad, user32=None) -> bool:
             user32 = _user32_laden()
         except Exception:
             return False
+    hwnd, neue, gesendet = None, [], False
     try:
         hwnd = user32.FindWindowW(None, str(titel))
         if not hwnd:
@@ -304,30 +354,39 @@ def fenster_icon_setzen(titel: str, ico_pfad, user32=None) -> bool:
                                   LR_LOADFROMFILE | LR_DEFAULTSIZE)
         if not gross:
             return False
+        neue.append(gross)
         px = _klein_px(user32)
         klein = user32.LoadImageW(None, str(pfad), IMAGE_ICON, px, px, LR_LOADFROMFILE) or gross
+        neue.append(klein)
+        gesendet = True
         user32.SendMessageW(hwnd, WM_SETICON, ICON_GROSS, gross)
         user32.SendMessageW(hwnd, WM_SETICON, ICON_KLEIN, klein)
+        _gesetzt_merken(user32, hwnd, neue)
         return True
     except Exception:
+        if gesendet:
+            _gesetzt_merken(user32, hwnd, neue, ersetzt=False)   # evtl. schon gesetzt: nur merken
+        else:
+            _freigeben(user32, sorted({int(h) for h in neue if h}))   # nie gesetzt: gleich wieder freigeben
         return False
 
 
 def fenster_icon_zuruecksetzen(titel: str, exe_pfad, user32=None, shell32=None) -> bool:
     """Zurueck zum normalen Symbol (Oberflaeche "Version 1"): das erste Symbol aus der laufenden .exe holen
-    (ExtractIconW) und wieder als grosses und kleines Fenster-Symbol setzen. Wirft nie."""
+    (ExtractIconW) und wieder als grosses und kleines Fenster-Symbol setzen. Wirft nie.
+    Die vorher von uns gesetzten Symbole (z.B. Nova Grand) werden danach freigegeben; das Symbol aus der .exe
+    erst, wenn es selbst wieder ersetzt ist."""
     if not titel or not exe_pfad:
         return False
     if user32 is None or shell32 is None:
         if not _ist_windows():
             return False
         try:
-            import ctypes
-
             user32 = user32 or _user32_laden()
-            shell32 = shell32 or ctypes.windll.shell32
+            shell32 = shell32 or _shell32_laden()
         except Exception:
             return False
+    hwnd, hicon, gesendet = None, None, False
     try:
         hwnd = user32.FindWindowW(None, str(titel))
         if not hwnd:
@@ -335,10 +394,14 @@ def fenster_icon_zuruecksetzen(titel: str, exe_pfad, user32=None, shell32=None) 
         hicon = shell32.ExtractIconW(None, str(exe_pfad), 0)
         if not hicon or hicon == 1:          # 1 = Datei ist kein Programm mit Symbol
             return False
+        gesendet = True
         user32.SendMessageW(hwnd, WM_SETICON, ICON_GROSS, hicon)
         user32.SendMessageW(hwnd, WM_SETICON, ICON_KLEIN, hicon)
+        _gesetzt_merken(user32, hwnd, [hicon])
         return True
     except Exception:
+        if gesendet:
+            _gesetzt_merken(user32, hwnd, [hicon], ersetzt=False)
         return False
 
 
