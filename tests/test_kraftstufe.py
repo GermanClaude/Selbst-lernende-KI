@@ -228,3 +228,25 @@ def test_warten_ist_kein_kreis():
     for _ in range(20):
         assert s.beobachte("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}, "laeuft noch") is None
     assert not s.gesperrt
+
+
+def test_kreis_denktiefe_bleibt_nach_abgebrochener_runde_nicht_haengen(tmp_path):
+    # Review: Stopp-Knopf mitten im Kreis -> Brain._kreis_hilfe lief nie, die naechste Runde loeschte nur den
+    # Kreis-Zustand und die Denk-Tiefe blieb fuer immer auf "high" (auch "Live-Modus hat Vorrang" danach).
+    from assistant.sackgasse import KREIS_DENKEN
+
+    prov, mem = _ds(tmp_path, [])
+    prov.effort_override = "low"                       # z.B. Sprachmodus "schnell antworten"
+    prov._sackgasse_start(True)
+    prov._sackgasse.gesperrt_folge = KREIS_DENKEN
+    prov._kreis_eskalation()
+    assert prov.effort_override == "high"
+    prov._sackgasse_start(True)                        # naechste Runde, ohne dass jemand zurueckgesetzt hat
+    assert prov.effort_override == "low" and not prov._kreis_denken
+    # Hat inzwischen jemand anderes die Denk-Tiefe umgestellt (Sprachmodus beendet), bleibt dessen Wert.
+    prov._sackgasse.gesperrt_folge = KREIS_DENKEN
+    prov._kreis_eskalation()
+    prov.effort_override = None
+    prov._sackgasse_start(True)
+    assert prov.effort_override is None
+    mem.close()

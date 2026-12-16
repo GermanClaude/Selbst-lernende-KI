@@ -32,6 +32,10 @@ KREIS_ABBRUCH_NOTE = (
     "\n\n[Hier komme ich gerade nicht weiter - derselbe Schritt liefert immer wieder dasselbe, auch nach "
     "gr\u00fcndlichem Nachdenken. Gib mir kurz einen Tipp oder sag \u201eweiter\u201c, dann mache ich sofort weiter.]"
 )
+# Denk-Tiefe, auf die ein Gehirn im Kreis hochgesetzt wird (LLMProvider._kreis_eskalation).
+KREIS_EFFORT = "high"
+# Steht als Antwort da, wenn eine Runde ganz ohne Text endete.
+KEINE_TEXTANTWORT = "(keine Textantwort)"
 # Werkzeug-Ergebnis, wenn ein Aufruf abgeschnitten wurde und nicht ausgefuehrt wird.
 TRUNCATED_TOOL_ERROR = (
     "Nicht ausgefuehrt: Deine Antwort wurde wegen der Laengenbegrenzung (max_tokens) "
@@ -600,6 +604,9 @@ class LLMProvider(ABC):
     def _sackgasse_start(self, aktiv: bool = True) -> None:
         """Zu Beginn jeder Antwort eine frische Sackgassen-Erkennung setzen."""
         from ..sackgasse import Sackgasse
+        # Endete die letzte Runde mitten im Kreis (Stopp-Knopf, Fehler, Aufruf ausserhalb von Brain.respond),
+        # steht die Denk-Tiefe noch auf "high" - erst zuruecksetzen, sonst bleibt sie fuer immer dort haengen.
+        self.kreis_zuruecksetzen()
         self._sackgasse = Sackgasse(aktiv=aktiv)
         self.kreis_hilfe = False                 # wird gesetzt, wenn ein anderes Gehirn uebernehmen soll
         self._kreis_denken = False
@@ -669,8 +676,8 @@ class LLMProvider(ABC):
 
         if s.gesperrt_folge >= KREIS_DENKEN and not getattr(self, "_kreis_denken", False):
             self._kreis_denken = True
-            self._kreis_effort_alt = self.effort_override
-            self.effort_override = "high"
+            self._kreis_effort_alt = self.effort_override     # Wert von VOR der Eskalation (kreis_zuruecksetzen)
+            self.effort_override = KREIS_EFFORT
             logger.info("Kreis: %s denkt jetzt gruendlich nach (%d gesperrte Versuche).", getattr(self, "name", "?"),
                         s.gesperrt_folge)
         if (s.gesperrt_folge >= KREIS_HILFE and getattr(self, "kreis_hilfe_moeglich", False)
@@ -682,10 +689,14 @@ class LLMProvider(ABC):
         return ""
 
     def kreis_zuruecksetzen(self) -> None:
-        """Nach der Antwort: die fuer den Kreis hochgesetzte Denk-Tiefe wieder auf den alten Wert."""
+        """Die fuer den Kreis hochgesetzte Denk-Tiefe wieder auf den Wert von VOR der Eskalation - nach der Antwort,
+        nach Stopp/Fehler, nach einer Nachbesserung und spaetestens vor der naechsten Runde (_sackgasse_start).
+        Hat inzwischen jemand anderes die Denk-Tiefe umgestellt (z.B. Sprachmodus beendet), bleibt dessen Wert."""
         if getattr(self, "_kreis_denken", False):
-            self.effort_override = getattr(self, "_kreis_effort_alt", None)
+            if getattr(self, "effort_override", None) == KREIS_EFFORT:
+                self.effort_override = getattr(self, "_kreis_effort_alt", None)
             self._kreis_denken = False
+            self._kreis_effort_alt = None
 
     def _sackgasse_abbruch(self) -> bool:
         """True, wenn die KI mehrmals HINTEREINANDER nur noch gesperrte Aufrufe versucht hat (siehe

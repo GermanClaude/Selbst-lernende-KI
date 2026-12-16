@@ -64,18 +64,64 @@ NOTBREMSE = 15
 KREIS_HILFE = 4
 # Ab so vielen denkt das Gehirn gruendlich nach.
 KREIS_DENKEN = 2
-# Absichtliches Warten: liefert immer wieder dasselbe, bis es fertig ist - das ist kein Kreis.
-_WARTEN = re.compile(r"start-sleep|\bsleep\b|timeout\s+/t|wait-process|wait-job|wait-event|ping\s+-n\s+\d|"
-                     r"time\.sleep|\bwarte(n)?\b", re.I)
+# Absichtliches Warten: liefert immer wieder dasselbe, bis es fertig ist - das ist kein Kreis. Gilt NUR fuer echte
+# Warte-Befehle: ein Shell-Befehl, in dem eine Anweisung selbst ein Warten ist (Start-Sleep, sleep, timeout /t,
+# Wait-Process, ping -n ...), oder ein eigenes Warte-Werkzeug bzw. eine Warte-Aktion ("aktion": "warten"). Freier
+# Text in anderen Angaben (ein Brief mit "warten", eine Adresse mit "/sleep") macht nie einen Warte-Aufruf - sonst
+# waere der Kreis-Schutz fuer solche Aufrufe aus.
+_WARTE_WERKZEUGE = ("warten", "pause", "sleep", "wait")
+_WARTE_AKTIONEN = ("warten", "wait", "sleep")
+_SHELL_WERKZEUGE = ("shell_befehl", "ssh_geraet")
+_SHELL_FELDER = ("befehl", "command", "kommando", "cmd")
+# Trennt einen Shell-Befehl in einzelne Anweisungen (;  &&  ||  |  &  Zeilenumbruch  { }).
+_ANWEISUNGEN = re.compile(r"[;&|\n{}]+")
+# Vorspann vor der eigentlichen Anweisung: Schleifen-Schluesselwoerter und Huellen wie 'powershell -Command "..."'.
+_VORSPANN = re.compile(r"^(?:\s|[\"'(]|\b(?:do|then|else|try|begin)\b"
+                       r"|\b(?:powershell(?:\.exe)?|pwsh)(?:\s+-(?!c(?:ommand)?\b)\w+)*\s+(?:-c(?:ommand)?\b)?"
+                       r"|\bcmd(?:\.exe)?\s+/[ck]\b)*", re.I)
+_WARTE_ANWEISUNG = re.compile(
+    r"(?:start-sleep|sleep|wait-process|wait-job|wait-event)\b"
+    r"|timeout(?:\.exe)?\b[^\n]*?/t\b"
+    r"|ping(?:\.exe)?\b[^\n]*?\s-n\s+\d"
+    r"|time\.sleep\s*\("
+    r"|(?:py|python[\d.]*)(?:\.exe)?\s+(?:-\w+\s+)*-c\s+[\"']?\s*(?:import\s+time\s*;\s*)?time\.sleep\s*\(", re.I)
+
+
+def _ist_shell(name) -> bool:
+    n = str(name or "").lower()
+    return n in _SHELL_WERKZEUGE or "shell" in n or "powershell" in n or "terminal" in n
+
+
+def _befehl_wartet(befehl: str) -> bool:
+    """Ist eine der Anweisungen im Shell-Befehl SELBST ein Warten (und nicht nur ein Text, in dem das Wort vorkommt)?"""
+    for teil in _ANWEISUNGEN.split(str(befehl or "")):
+        teil = _VORSPANN.sub("", teil, count=1)
+        if teil and _WARTE_ANWEISUNG.match(teil):
+            return True
+    return False
+
+
+def _ist_warte_aktion(wert) -> bool:
+    return isinstance(wert, str) and wert.strip().lower() in _WARTE_AKTIONEN
 
 
 def ist_warten(name, args) -> bool:
-    """Ist das ein Warte-Aufruf (z.B. 'Start-Sleep 10; Get-Process x')? Dann zaehlt Wiederholung nicht."""
-    try:
-        roh = json.dumps(args, ensure_ascii=False, default=str)
-    except (TypeError, ValueError):
-        roh = str(args)
-    return bool(_WARTEN.search(roh)) or str(name) in ("warten", "pause")
+    """Ist das ein echter Warte-Aufruf (z.B. shell_befehl 'Start-Sleep 10; Get-Process x', ein Warte-Werkzeug oder
+    eine Warte-Aktion)? Dann zaehlt Wiederholung nicht. Freier Text in den Angaben zaehlt nie."""
+    if str(name or "").lower() in _WARTE_WERKZEUGE:
+        return True
+    if not isinstance(args, dict):
+        return False
+    if _ist_warte_aktion(args.get("aktion")) or _ist_warte_aktion(args.get("typ")):
+        return True
+    aktionen = args.get("aktionen")
+    if isinstance(aktionen, list) and aktionen and all(
+            isinstance(a, dict) and (_ist_warte_aktion(a.get("typ")) or _ist_warte_aktion(a.get("aktion")))
+            for a in aktionen):
+        return True                                      # z.B. spiel_aktion: nur warten
+    if _ist_shell(name):
+        return any(_befehl_wartet(args.get(feld)) for feld in _SHELL_FELDER if isinstance(args.get(feld), str))
+    return False
 
 
 def _kurz(text: str, grenze: int = 4000) -> str:

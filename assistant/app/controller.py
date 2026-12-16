@@ -5109,7 +5109,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
 
     def _sofort_aktion(self, text: str) -> str | None:
         """Eindeutige Kurzbefehle (assistant/sofortaktion.py) ohne Gehirn-Runde: App oeffnen, Uhrzeit, Datum.
-        Klappt das Oeffnen nicht, None -> die Nachricht geht normal ans Gehirn."""
+        Klappt das Oeffnen nicht, None -> die Nachricht geht normal ans Gehirn. Sagt der Mensch bei der Rueckfrage
+        Nein, ist die Sache erledigt (kurze Antwort) - sonst fragte das Gehirn gleich noch einmal dasselbe."""
         from .. import sofortaktion
         from ..providers.base import werkzeug_ankuendigen
 
@@ -5128,6 +5129,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             raise
         except Exception:  # noqa: BLE001
             return None
+        if fehler and sofortaktion.abgelehnt(ausgabe):
+            return sofortaktion.ABGELEHNT_ANTWORT
         if fehler or not str(ausgabe).startswith("Gestartet"):
             return None
         return f"Ich habe {a.ziel} ge\u00f6ffnet."

@@ -7,7 +7,9 @@ pro Runde, 2-3 Runden, der Mailtext entstand unsichtbar als Werkzeug-Argument (n
 
 Jetzt:
 1. erkennen(): reine Textregeln - "schreib/verfass ... (E-)Mail an ..." oder ein langer Text ("16 Seiten",
-   "2000 Woerter"). Mails, die erst gelesen werden muessen ("antworte auf die letzte Mail"), gehen den normalen Weg.
+   "2000 Woerter"). Mails, die erst gelesen werden muessen ("antworte auf die letzte Mail"), gehen den normalen Weg -
+   ebenso alles, was nur das Wort Mail enthaelt, aber keinen Schreib-Auftrag ("mach den Mail-Client auf", "schick
+   die Mail an Tom weiter", "schick mir eine Mail, wenn ...").
 2. EIN schneller Aufruf ohne Werkzeuge und ohne Nachdenken, schlanker Prompt, live gestreamt (man sieht die Mail
    entstehen). Ergebnis: Betreff + Text.
 3. Lange Texte: erst eine Gliederung (kurz), dann schreiben ALLE Abschnitte GLEICHZEITIG (bis zu 12 parallel),
@@ -33,9 +35,31 @@ LANG_AB_WOERTERN = 1200          # ab hier: Gliederung + Abschnitte parallel
 WOERTER_PRO_ABSCHNITT = 450
 MAX_PARALLEL = 12
 
-_MAIL = re.compile(r"\b(schreib|verfass|formulier|entwirf|entwerf|schick|send|mach)\w*\b[^.?!\n]{0,80}?"
-                   r"\b(e-?mail|mail)\b", re.I)
-_MAIL_UMGEKEHRT = re.compile(r"\b(e-?mail|mail)\b[^.?!\n]{0,60}?\b(schreib|verfass|formulier|aufsetz|entwerf)", re.I)
+# Nur "schreib/verfass eine Mail"-Auftraege. Der Schreib-Auftrag muss VORN stehen (hoechstens Fuellwoerter oder
+# "Kannst du" davor) - "Mach mir eine Notiz, dass ich Tom eine Mail schreiben muss", "Mach den Mail-Client auf" oder
+# "mach eine Zusammenfassung der Mail" sind keine Mail-Entwuerfe und brauchen Werkzeuge (normaler Weg).
+_VORSPANN = (r"^\W*(?:(?:hey|hallo|hi|ok(?:ay)?|gut|super|prima|also|so|und|dann|jetzt|nun|bitte|nova)\b\W*)*"
+             r"(?:(?:kannst|k(?:oe|\u00f6)nntest|w(?:ue|\u00fc)rdest)\s+du\s+)?(?:(?:bitte|mal|noch|kurz|schnell)\s+)*")
+# "Mail" als eigenes Wort - nicht "Mail-Client", "Mail-Programm", "Mail-Adresse" ...
+_MAILWORT = r"\b(?:e-?mail|mail)\b(?!-\w)"
+# "Schreib/Verfass/Formulier/Entwirf (mir) eine Mail an Tom ..."
+_MAIL = re.compile(_VORSPANN + r"(?:schreib|verfass|formulier|entwirf|entwerf)\w*\b[^.?!\n]{0,80}?" + _MAILWORT,
+                   re.I)
+# "Kannst du Tom eine Mail schreiben?", "Bitte eine Bewerbungs-Mail schreiben fuer ..." - hoechstens drei Woerter
+# vor der Mail, das Schreib-Verb danach (und nicht "... schreiben muss").
+_MAIL_UMGEKEHRT = re.compile(
+    _VORSPANN + r"(?:[\w'-]+\s+){0,3}?(?:\w+-)?" + _MAILWORT
+    + r"[^.?!\n]{0,60}?\b(?:schreib|verfass|formulier|aufsetz|entwerf)\w*\b"
+    r"(?!\s+(?:muss|musst|m(?:ue|\u00fc)ssen|soll|sollst|sollte|will|wollte|kann|darf|werde|wird))", re.I)
+# "Schick/Sende Tom eine Mail, dass ..." - nur eine NEUE Mail ("eine Mail"), nicht "die Mail" (weiterleiten,
+# abschicken) und nicht "schick mir eine Mail, wenn ..." (Benachrichtigung = Werkzeug/Zeitplan).
+_MAIL_SENDEN = re.compile(_VORSPANN + r"(?:schick|send)\w*\b(?!\s+(?:mir|uns)\b)[^.?!\n]{0,40}?"
+                          r"\b(?:eine|ne)\s+(?:[\w-]+\s+){0,2}?(?:\w+-)?" + _MAILWORT, re.I)
+_SENDEN_NICHT = re.compile(r"\b(weiter\w*|wenn|sobald|falls|nachdem|bevor|jeden|jede|t(?:ae|\u00e4)glich|immer)\b",
+                           re.I)
+# "Schreib mir eine Mail, wenn der Download fertig ist" = Benachrichtigung, kein Entwurf.
+_AN_MICH_WENN = re.compile(r"^[^.?!\n]*?\b(?:schreib|schick|send)\w*\s+(?:mir|uns)\b[^.?!\n]*\b(?:wenn|sobald|falls)\b",
+                           re.I)
 # Diese Auftraege brauchen erst das Postfach (lesen) -> normaler Weg mit Werkzeugen.
 _POSTFACH = re.compile(r"\b(antwort\w*\s+auf|beantworte|letzte[nm]?\s+mail|die\s+mail\s+von|weiterleit|"
                        r"lies|zeig|posteingang|ungelesen|anhang|entwurf)\b"
@@ -72,12 +96,24 @@ def _laenge(text: str, standard: int) -> int:
     return standard
 
 
+def _ist_mail_auftrag(t: str) -> bool:
+    """Will der Mensch eine NEUE Mail geschrieben haben (nicht: Mail-Programm oeffnen, weiterleiten, zusammenfassen,
+    sich spaeter benachrichtigen lassen)? Im Zweifel nein - dann der normale Weg mit Werkzeugen."""
+    if _POSTFACH.search(t):
+        return False
+    if _AN_MICH_WENN.search(t) and not (_ADRESSE.search(t) or _EMPFAENGER.search(t)):
+        return False                                     # an mich + Bedingung, kein anderer Empfaenger
+    if _MAIL.search(t) or _MAIL_UMGEKEHRT.search(t):
+        return True
+    return bool(_MAIL_SENDEN.search(t)) and not _SENDEN_NICHT.search(t)
+
+
 def erkennen(text: str) -> Auftrag | None:
     """Ist das ein reiner Schreib-Auftrag, den der schnelle Weg erledigen kann?"""
     t = str(text or "").strip()
     if not t or len(t) > 6000:
         return None
-    if (_MAIL.search(t) or _MAIL_UMGEKEHRT.search(t)) and not _POSTFACH.search(t):
+    if _ist_mail_auftrag(t):
         adressen = _ADRESSE.findall(t)
         name = ""
         if not adressen:

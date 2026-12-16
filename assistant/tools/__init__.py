@@ -21,7 +21,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
                lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
                fachmodus_tool, zusatzrollen_tool, optimierung_tool)
-from .base import Tool, ToolContext, ToolRegistry
+from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
 
@@ -110,10 +110,18 @@ READ_ONLY_TOOLS = ("datei_lesen", "ordner_auflisten", "web_suche", "web_abrufen"
 
 
 def subset(registry: ToolRegistry, names) -> ToolRegistry:
-    """Neues Registry mit nur den genannten Werkzeugen (die es im Original gibt)."""
+    """Neues Registry mit nur den genannten Werkzeugen (die es im Original gibt).
+
+    Das Meta-Werkzeug 'werkzeug_nutzen' wird NICHT geteilt: seine Instanz im Original zeigt aufs volle Registry -
+    ein eingeschraenkter Agent kaeme darueber an jedes Werkzeug. Der Ausschnitt bekommt ein eigenes, das nur
+    seine eigenen Werkzeuge kennt."""
     result = ToolRegistry()
     for name in names:
         tool = registry.get(name)
-        if tool is not None:
-            result.register(tool)
+        if tool is None:
+            continue
+        if name == META_WERKZEUG:
+            tool = WerkzeugNutzenTool()
+            tool._registry = result
+        result.register(tool)
     return result

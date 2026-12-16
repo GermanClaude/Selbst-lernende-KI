@@ -43,6 +43,34 @@ def test_kein_schnellweg(text):
     assert S.erkennen(text) is None
 
 
+@pytest.mark.parametrize("text", [
+    "Mach den Mail-Client auf",                                   # Programm oeffnen
+    "Mach Thunderbird auf und check meine Mail",
+    "Schick die Mail an Tom weiter",                              # weiterleiten (vorhandene Mail)
+    "Schick mir eine Mail, wenn der Download fertig ist",         # Benachrichtigung spaeter
+    "Schreib mir eine Mail, wenn der Download fertig ist",
+    "mach eine Zusammenfassung der Mail",
+    "Mach mir eine Notiz, dass ich Tom eine Mail schreiben muss",  # Notiz, kein Mail-Auftrag
+    "Schreib mir die Mail-Adresse von Tom auf",
+    "Schick Tom jeden Morgen eine Mail mit dem Wetter",           # wiederkehrend = Zeitplan
+])
+def test_nur_das_wort_mail_ist_kein_schreibauftrag(text):
+    # Review: der Mail-Erkenner fing auch solche Auftraege ab und machte daraus einen Entwurf ohne Werkzeuge.
+    assert S.erkennen(text) is None
+
+
+@pytest.mark.parametrize("text,an_name", [
+    ("Schreib eine Mail an Tom, dass ich spaeter komme", "Tom"),
+    ("Nova, schreib bitte eine Mail an Tom", "Tom"),
+    ("Kannst du Tom eine Mail schreiben?", ""),
+    ("Schick Tom eine Mail, dass ich spaeter komme", ""),
+    ("Sende eine E-Mail an Lisa: Termin verschoben", "Lisa"),
+])
+def test_schreibauftraege_bleiben_schnell(text, an_name):
+    a = S.erkennen(text)
+    assert a is not None and a.art == "mail" and a.an_name == an_name
+
+
 def test_langer_text_wird_erkannt():
     a = S.erkennen("Schreib einen Bericht ueber erneuerbare Energien, 16 Seiten")
     assert a.art == "text" and a.woerter == 16 * S.WOERTER_PRO_SEITE

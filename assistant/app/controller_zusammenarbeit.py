@@ -206,10 +206,13 @@ class ZusammenarbeitMixin:
     # Werkzeuge, die eine Fremd-App NIE ueber Nova bekommt - auch nicht mit 'pc_steuern': Zugaenge/Rechte
     # verwalten, weitere KIs/Teams starten, Novas Verhalten oder Einstellungen dauerhaft aendern, sich
     # dauerhaft einnisten (Zeitplan/Autostart), Passwort-Tresor, Novas Gedaechtnis ueber ihren Menschen.
+    # Auch nicht 'werkzeug_nutzen' (Katalog der schlanken Werkzeugliste): der Fremd-App-Lauf bekommt seine
+    # Werkzeuge ohnehin voll, und ueber den Katalog waeren sonst die gesperrten wieder erreichbar.
     _EXTERN_NIE = frozenset({"extern_zugang", "agent_beauftragen", "ki_team", "ecc_rollen", "skill",
                              "zusatz_charakter", "fachmodus", "vertretung", "dauer_aktiv", "abwesenheit",
                              "gehirn_einstellen", "erfahrungsstufe", "app_anpassen", "wachwort", "zugang",
-                             "merken", "vergessen", "erinnern", "zeitplan", "autostart", "nutzerliste_diagnose"})
+                             "merken", "vergessen", "erinnern", "zeitplan", "autostart", "nutzerliste_diagnose",
+                             "werkzeug_nutzen"})
     # Stufe 2 ('arbeitsordner'): Dateien NUR im Arbeitsordner + reines Rechnen - kein Netz, keine Shell.
     _EXTERN_ARBEITSORDNER = ("datei_lesen", "ordner_auflisten", "datei_schreiben", "datei_bearbeiten",
                              "rechner", "einheiten_umrechnen", "datum_rechnen")

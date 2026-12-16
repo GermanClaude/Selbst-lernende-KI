@@ -175,6 +175,9 @@ class WerkzeugNutzenTool(Tool):
                 "bekommst du Beschreibung und Parameter, MIT 'argumente' wird es ausgefuehrt.\n" + "\n".join(zeilen))
 
     def run(self, ctx: ToolContext, name: str = "", argumente: dict | None = None) -> Any:
+        # Nur Werkzeuge des Registry, an das dieses Meta-Werkzeug gebunden ist (ToolRegistry.execute prueft
+        # zusaetzlich, dass das das aufrufende Registry ist) - ein Agent mit eingeschraenkter Werkzeugliste
+        # kommt so nie an Werkzeuge, die ihm fehlen.
         reg = self._registry
         tool = reg.get(name) if reg is not None and name != META_WERKZEUG else None
         if tool is None:
@@ -258,11 +261,9 @@ class ToolRegistry:
         if tool is None:
             return (f"Unbekanntes Werkzeug: {name}", True)
         erlaubt = ctx.extra.get("nur_diese_werkzeuge")
-        if erlaubt is not None and name not in erlaubt:
+        if erlaubt is not None and name not in erlaubt and name != META_WERKZEUG:
             # Wortmeldung von Live-Sehen bzw. eingehender Anruf: nur lesen
-            return (ctx.extra.get("nur_diese_werkzeuge_grund")
-                    or ("Das geht in einer Wortmeldung von Live-Sehen nicht - hier darfst du nur lesen. Schlag es "
-                        "deinem Menschen in Worten vor."), True)
+            return (_nur_lesen_grund(ctx), True)
         # Eingabe ist bereits ein dict (vom SDK geparst); defensiv absichern.
         if isinstance(raw_input, str):
             try:
@@ -271,6 +272,10 @@ class ToolRegistry:
                 return ("Konnte die Werkzeug-Eingabe nicht als JSON lesen.", True)
         if not isinstance(raw_input, dict):
             return ("Werkzeug-Eingabe muss ein Objekt sein.", True)
+        if name == META_WERKZEUG:
+            sperre = self._meta_pruefen(tool, raw_input, erlaubt, ctx)
+            if sperre is not None:
+                return (sperre, True)
         # Schutzschild gegen Prompt-Injection (assistant/schutzschild.py): steht Fremdinhalt im Kontext,
         # werden Seiteneffekte gesperrt oder der Mensch gefragt. Ohne Fremdinhalt geht es sofort weiter.
         sperre = _schild_pruefen(ctx, name, raw_input)
@@ -291,6 +296,24 @@ class ToolRegistry:
             from ..geheimnisse import werte_schwaerzen
 
             return (werte_schwaerzen(f"Fehler bei '{name}': {exc}"), True)
+
+    def _meta_pruefen(self, tool: Tool, eingabe: dict, erlaubt, ctx: ToolContext) -> str | None:
+        """werkzeug_nutzen darf nur an Werkzeuge DIESES Registry weiterreichen - und bei einer eingeschraenkten
+        Liste (Live-Sehen-Wortmeldung, eingehender Anruf: nur lesen) nur an Werkzeuge, die dort selbst erlaubt
+        sind. None = darf laufen, sonst der Text fuer die KI."""
+        ziel = str(eingabe.get("name") or "")
+        if isinstance(tool, WerkzeugNutzenTool) and tool._registry is not self:
+            # Fremde Instanz (gehoert zu einem anderen, groesseren Registry): nie darueber weiterreichen.
+            return f"Unbekanntes Werkzeug '{ziel}'. Verfuegbar: " + ", ".join(self.zurueckgestellt())
+        if erlaubt is not None and ziel not in erlaubt:
+            return _nur_lesen_grund(ctx)
+        return None
+
+
+def _nur_lesen_grund(ctx: ToolContext) -> str:
+    return (ctx.extra.get("nur_diese_werkzeuge_grund")
+            or ("Das geht in einer Wortmeldung von Live-Sehen nicht - hier darfst du nur lesen. Schlag es "
+                "deinem Menschen in Worten vor."))
 
 
 def _beobachten(ctx: ToolContext, name: str, eingabe: dict) -> None:

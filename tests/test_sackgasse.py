@@ -3,7 +3,9 @@
 Grundsatz: Werkzeuge sind unbegrenzt. Nur wenn sich DERSELBE Aufruf (gleicher Name + gleiche
 Parameter) mit DEMSELBEN Ergebnis im Kreis dreht, kommt ein Hinweis - der Lauf wird NIE gestoppt.
 """
-from assistant.sackgasse import Sackgasse, signatur, ergebnis_marke, WIEDERHOLUNGEN
+import pytest
+
+from assistant.sackgasse import Sackgasse, signatur, ergebnis_marke, WIEDERHOLUNGEN, ist_warten
 
 
 def test_erst_ab_der_schwelle_ein_hinweis():
@@ -84,3 +86,43 @@ def test_wortlaut_wird_ab_dem_dritten_mal_eindringlicher():
     drittes = s.beobachte("w", {}, "gleich")               # 3. Mal
     assert "im kreis" in zweites.lower()
     assert "offensichtlich nicht" in drittes.lower()
+
+
+# -- Review: Warte-Ausnahme nur fuer echte Warte-Befehle ----------------------------------------
+def _gesperrt_nach(name, args, runden=12):
+    s = Sackgasse()
+    for _ in range(runden):
+        if s.sperre_pruefen(name, args):
+            return True
+        s.beobachte(name, args, "Fehler: Zugriff verweigert")
+    return False
+
+
+@pytest.mark.parametrize("name,args", [
+    ("datei_schreiben", {"pfad": "brief.txt", "inhalt": "Ich kann kaum warten, dich zu sehen."}),
+    ("web_abrufen", {"url": "https://example.org/sleep"}),
+    ("datei_schreiben", {"pfad": "x.ps1", "inhalt": "Start-Sleep 5"}),          # nur Text, kein Befehl
+    ("shell_befehl", {"befehl": "echo bitte warten"}),
+    ("shell_befehl", {"befehl": "curl https://example.org/sleep"}),
+    ("anrufen", {"anliegen": "Termin bestaetigen", "warten": True}),
+])
+def test_freier_text_mit_warte_wort_zaehlt_als_kreis(name, args):
+    # Der Warte-Ausdruck wurde ueber das GANZE Argument-JSON gesucht - ein Brief mit "warten" oder eine Adresse
+    # mit "/sleep" schaltete so den Kreis-Schutz aus.
+    assert not ist_warten(name, args)
+    assert _gesperrt_nach(name, args)
+
+
+@pytest.mark.parametrize("name,args", [
+    ("shell_befehl", {"befehl": "Start-Sleep 10; Get-Process steam"}),
+    ("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}),
+    ("shell_befehl", {"befehl": "ping -n 6 127.0.0.1 > nul"}),
+    ("shell_befehl", {"befehl": "Get-Process setup | Wait-Process"}),
+    ("shell_befehl", {"befehl": "while (-not (Test-Path fertig.txt)) { Start-Sleep 2 }"}),
+    ("ssh_geraet", {"aktion": "befehl", "name": "pi", "befehl": "sleep 10; uptime"}),
+    ("handy_bedienen", {"aktion": "warten", "sekunden": 2}),
+    ("warten", {"sekunden": 5}),
+])
+def test_echte_warte_befehle_bleiben_ausgenommen(name, args):
+    assert ist_warten(name, args)
+    assert not _gesperrt_nach(name, args)

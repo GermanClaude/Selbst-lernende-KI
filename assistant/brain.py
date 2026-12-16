@@ -17,7 +17,7 @@ from .logging_setup import get_logger
 from .memory import Memory
 from .personality import build_agent_prompt, build_system_prompt
 from .providers import LLMProvider, Usage, build_provider
-from .providers.base import _has_tool_parts
+from .providers.base import KEINE_TEXTANTWORT, _has_tool_parts
 from .tools import READ_ONLY_TOOLS, ToolContext, ToolRegistry, subset
 
 logger = get_logger()
@@ -37,6 +37,25 @@ AGENT_REPORT_PROMPT = (
 
 WORTMELDUNG_SCHLUSS = ("[Live-Sehen: Ende der Wortmeldung. Sag jetzt ohne Werkzeuge in ein, zwei Saetzen, was dir "
                        "aufgefallen ist (oder nur [still]). Das ist kein Auftrag, weiterzuarbeiten.]")
+
+
+def _kreis_ende(provider) -> None:
+    """Kreis-Eskalation eines Gehirns beenden: die Denk-Tiefe zurueck auf den Wert von VOR dem Kreis
+    (LLMProvider.kreis_zuruecksetzen). Stoert nie eine Antwort."""
+    fn = getattr(provider, "kreis_zuruecksetzen", None)
+    if callable(fn):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _zusammen(*teile: str, trenner: str = "\n\n") -> str:
+    """Antwort-Teile verbinden - ohne den Platzhalter einer Runde ganz ohne Text, sobald es echten Text gibt."""
+    echte = [t for t in teile if t and t.strip() != KEINE_TEXTANTWORT]
+    if echte:
+        return trenner.join(echte)
+    return next((t for t in teile if t), "")
 
 
 class Brain:
@@ -131,6 +150,7 @@ class Brain:
         verlauf_uebertragen(alt, neu)
         neu.usage, neu.wait_fn, neu.cancel_event = alt.usage, alt.wait_fn, alt.cancel_event
         neu.denk_fn = getattr(alt, "denk_fn", None)
+        _kreis_ende(alt)        # nie das Kreis-"high" mitnehmen - sonst bliebe es beim neuen Gehirn fuer immer
         neu.effort_override = getattr(alt, "effort_override", None)
         self._anschliessen(neu)
         self.provider = neu
@@ -143,6 +163,8 @@ class Brain:
     def _autopilot_vor(self, user_text: str, bilder, on_text: StreamFn | None):
         """Vor der Antwort: Art der Aufgabe erkennen, ggf. Gehirn wechseln, Denk-Tiefe fuer DIESE Antwort setzen.
         Gibt (wahl, gesetzt) zurueck - gesetzt=True heisst: effort_override nach der Antwort zuruecksetzen."""
+        # Ein Rest-"high" aus einem abgebrochenen Kreis ist KEIN Live-/Sprachmodus (siehe unten) - erst weg damit.
+        _kreis_ende(self.provider)
         if not self._autopilot_an():
             return None, False
         from .gehirnwahl import waehlen
@@ -224,8 +246,12 @@ class Brain:
         if ergebnis.ok:
             return antwort + "\n\n" + ergebnis.anzeige
         self.autopilot_stand = {**self.autopilot_stand, "gegenpruefung": ergebnis.pruefer}
-        nachbesserung = self.provider.respond(ergebnis.auftrag_an_nova, on_text=on_text, sackgasse=True)
-        return "\n\n".join(x for x in (antwort, ergebnis.anzeige, nachbesserung) if x)
+        self._kreis_hilfe_aus()     # in der Nachbesserung uebernimmt niemand -> Kreis nie als "Runde beenden"
+        try:
+            nachbesserung = self.provider.respond(ergebnis.auftrag_an_nova, on_text=on_text, sackgasse=True)
+        finally:
+            _kreis_ende(self.provider)  # auch bei Stopp/Fehler: Denk-Tiefe nicht auf "high" stehen lassen
+        return _zusammen(antwort, ergebnis.anzeige, nachbesserung)
 
     def _kreis_hilfe_vorbereiten(self, wahl) -> None:
         """Darf bei einem Kreis ein anderes Gehirn uebernehmen? (Autopilot an und ein zweites gesundes Gehirn da)"""
@@ -244,13 +270,22 @@ class Brain:
         except Exception:  # noqa: BLE001
             pass
 
-    def _kreis_hilfe(self, antwort: str, wahl, on_text: StreamFn | None, **kw) -> str:
-        """Das Gehirn drehte sich im Kreis (gesperrter Aufruf immer wieder): ein ANDERES Gehirn uebernimmt mit dem
-        ganzen Verlauf und frischem Blick und arbeitet weiter - statt die Antwort abzubrechen (Owner 15.12.2026)."""
+    def _kreis_hilfe_aus(self) -> None:
+        """Ab jetzt darf ein Kreis die Runde NICHT mehr beenden, damit ein anderes Gehirn uebernimmt - nur die
+        Hauptrunde in respond() hat danach _kreis_hilfe, das wirklich uebergibt. Sonst endete z.B. eine
+        Nachbesserung (Gegenpruefung) mitten im Kreis ohne Text, und niemand machte weiter."""
         try:
-            self.provider.kreis_zuruecksetzen()
+            self.provider.kreis_hilfe_moeglich = False
         except Exception:  # noqa: BLE001
             pass
+
+    def _kreis_hilfe(self, antwort: str, wahl, on_text: StreamFn | None, **kw) -> str:
+        """Das Gehirn drehte sich im Kreis (gesperrter Aufruf immer wieder): ein ANDERES Gehirn uebernimmt mit dem
+        ganzen Verlauf und frischem Blick und arbeitet weiter - statt die Antwort abzubrechen (Owner 15.12.2026).
+        Laesst sich kein anderes Gehirn starten, arbeitet dasselbe Gehirn mit frischem Blick weiter (die Runde
+        endete sonst ohne Text)."""
+        _kreis_ende(self.provider)
+        self._kreis_hilfe_aus()
         if not getattr(self.provider, "kreis_hilfe", False):
             return antwort
         from .gehirnwahl import ausweich_gehirn
@@ -261,31 +296,35 @@ class Brain:
         schritt = getattr(sackgasse, "letzter_gesperrter", "") or "derselbe Schritt"
         art = wahl.art if wahl is not None else "denken"
         neu = ausweich_gehirn(self.config, alt, art, self._gesundheit())
-        if not neu or not self._gehirn_wechseln(
+        if neu and self._gehirn_wechseln(
                 neu, f"{gehirn_label(alt)} h\u00e4ngt an einer Stelle fest \u2013 {gehirn_label(neu)} \u00fcbernimmt "
                      "mit frischem Blick", on_text):
-            return antwort
-        auftrag = (f"Du uebernimmst eine laufende Aufgabe von einem anderen Gehirn. Es hat sich im Kreis gedreht: "
-                   f"Es hat immer wieder denselben Schritt ('{schritt}') versucht, der jedes Mal genau dasselbe "
-                   "ergab. Lies den Verlauf, finde heraus, warum es dort nicht weiterging, und erledige die Aufgabe "
-                   "auf einem ANDEREN Weg. Hoer erst auf, wenn die Aufgabe erledigt ist oder du klar sagen kannst, "
-                   "was noch fehlt.")
+            auftrag = (f"Du uebernimmst eine laufende Aufgabe von einem anderen Gehirn. Es hat sich im Kreis "
+                       f"gedreht: Es hat immer wieder denselben Schritt ('{schritt}') versucht, der jedes Mal genau "
+                       "dasselbe ergab. Lies den Verlauf, finde heraus, warum es dort nicht weiterging, und erledige "
+                       "die Aufgabe auf einem ANDEREN Weg. Hoer erst auf, wenn die Aufgabe erledigt ist oder du klar "
+                       "sagen kannst, was noch fehlt.")
+        else:
+            auftrag = (f"Du hast dich im Kreis gedreht: Du hast immer wieder denselben Schritt ('{schritt}') "
+                       "versucht, der jedes Mal genau dasselbe ergab. Halte inne, finde heraus, warum es dort nicht "
+                       "weiterging, und erledige die Aufgabe auf einem ANDEREN Weg. Hoer erst auf, wenn die Aufgabe "
+                       "erledigt ist oder du klar sagen kannst, was noch fehlt.")
         if getattr(self.provider, "effort_override", None) is None:
             self.provider.effort_override = "high"
             gesetzt = True
         else:
             gesetzt = False
         try:
-            self.provider.kreis_hilfe_moeglich = False      # nur einmal pro Antwort uebergeben
+            self._kreis_hilfe_aus()      # nur einmal pro Antwort uebergeben
             weiter = self.provider.respond(auftrag, on_text=on_text, **kw)
         finally:
-            try:
-                self.provider.kreis_zuruecksetzen()
-                if gesetzt:
+            _kreis_ende(self.provider)
+            if gesetzt:
+                try:
                     self.provider.effort_override = None
-            except Exception:  # noqa: BLE001
-                pass
-        return "\n\n".join(x for x in (antwort, weiter) if x)
+                except Exception:  # noqa: BLE001
+                    pass
+        return _zusammen(antwort, weiter)
 
     def _kompaktierung_abwarten(self) -> None:
         t = self._kompakt_faden
@@ -377,14 +416,19 @@ class Brain:
                 snapshot = len(getattr(self.provider, "messages", []) or [])
                 self._runde_ok, self._runde_status = None, None
                 self._kreis_hilfe_vorbereiten(wahl)
-                answer = self.provider.respond(
-                    text,
-                    on_text=on_text,
-                    max_tool_rounds=rounds_limit,
-                    announce_limit=(part == extra),
-                    sackgasse=sackgasse_an,
-                    **mit_bildern,
-                )
+                try:
+                    answer = self.provider.respond(
+                        text,
+                        on_text=on_text,
+                        max_tool_rounds=rounds_limit,
+                        announce_limit=(part == extra),
+                        sackgasse=sackgasse_an,
+                        **mit_bildern,
+                    )
+                finally:
+                    # Nur diese Hauptrunde darf fuer eine Uebergabe enden (provider.kreis_hilfe sagt, ob es dazu
+                    # kam) - jeder spaetere Aufruf (Ausweich-Gehirn, Nachbesserung, Wortmeldung) nicht mehr.
+                    self._kreis_hilfe_aus()
                 if self._runde_ok is False and self._runde_status not in (400, 413, 422) and self._autopilot_an():
                     # Das Gehirn ist gescheitert (nicht die Anfrage selbst) -> Ausweich-Gehirn.
                     ersatz = self._ausweichen(text, snapshot, wahl, on_text, max_tool_rounds=rounds_limit,
@@ -403,12 +447,16 @@ class Brain:
                     break
                 text = CONTINUE_PROMPT
         finally:
+            # Auch nach Stopp-Knopf oder Fehler mitten im Kreis: Denk-Tiefe zurueck auf den Wert von vor dem Kreis -
+            # sonst haelt _autopilot_vor das uebrig gebliebene "high" fuer den Live-Modus und es bleibt fuer immer.
+            _kreis_ende(self.provider)
+            self._kreis_hilfe_aus()
             if stufe_gesetzt:
                 try:
                     self.provider.effort_override = None
                 except Exception:  # noqa: BLE001
                     pass
-        antwort = "\n".join(p for p in parts if p).strip()
+        antwort = _zusammen(*parts, trenner="\n").strip()
         antwort = self._gegenpruefen(user_text, antwort, wahl, on_text)
         self._kompaktieren_danach()
         # Letzte, vom Modell unabhaengige Schutzschicht: zitiert die Antwort Novas internen
@@ -628,6 +676,7 @@ class Brain:
         new = build_provider(self.config, self.system_prompt, self.registry, self.tool_ctx, client=old.client)
         new.usage, new.wait_fn, new.cancel_event = old.usage, old.wait_fn, old.cancel_event
         new.denk_fn = getattr(old, "denk_fn", None)   # Gedanken live weiter zeigen
+        _kreis_ende(old)   # ein Kreis-"high" nie ins neue Gehirn mitnehmen
         new.effort_override = getattr(old, "effort_override", None)  # z.B. Jarvis-Modus: schnell antworten
         self._anschliessen(new)
         self.autopilot_stand = {}
@@ -651,6 +700,7 @@ class Brain:
             new.messages = old.messages
         new.usage, new.wait_fn, new.cancel_event = old.usage, old.wait_fn, old.cancel_event
         new.denk_fn = getattr(old, "denk_fn", None)   # Gedanken live weiter zeigen
+        _kreis_ende(old)
         new.effort_override = getattr(old, "effort_override", None)
         self._anschliessen(new)
         self.autopilot_stand = {}
