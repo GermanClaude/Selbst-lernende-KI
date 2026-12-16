@@ -300,6 +300,13 @@ def _hardware(root) -> dict:
         if isinstance(roh, dict):
             hw = {"gpu": roh.get("gpu"), "vram_gb": roh.get("vram_gb"),
                   "ram_gb": roh.get("ram_gb"), "kerne": roh.get("kerne")}
+            if isinstance(roh.get("steckbrief"), dict):
+                # ausfuehrlicher Steckbrief (hardware.steckbrief_auffrischen, woechentlich im Hintergrund gemessen):
+                # Prozessor, Grafik+Treiber, Mainboard, Geraetetyp, Datentraeger, Bildschirme, Netzwerk-Adapter,
+                # Windows-Ausgabe, Virenschutz - ohne Seriennummern, MAC, WLAN-Namen, IP
+                from .hardware import _gekuerzt
+
+                hw["steckbrief"] = _gekuerzt(roh["steckbrief"])
     except (OSError, ValueError):
         hw = {}
     cpu = _cpu_modell()
@@ -544,6 +551,22 @@ def _hw_text(root) -> str:
         teile.append(f"CPU={hw['cpu']}")
     if hw.get("kerne"):
         teile.append(f"{hw['kerne']} Kerne")
+    sb = hw.get("steckbrief") if isinstance(hw.get("steckbrief"), dict) else {}
+    try:   # das Wichtigste aus dem Steckbrief: Windows-Ausgabe, Grafiktreiber, Mainboard, Virenschutz
+        syst = sb.get("system") or {}
+        if syst.get("ausgabe") or syst.get("build"):
+            teile.append(f"Win={syst.get('ausgabe') or ''}/{syst.get('build') or ''}")
+        treiber = [f"{g.get('name')}@{g.get('treiber')}" for g in (sb.get("gpus") or []) if g.get("treiber")]
+        if treiber:
+            teile.append("Treiber=" + ";".join(treiber[:2]))
+        board = sb.get("mainboard") or {}
+        if board.get("modell"):
+            teile.append(f"Board={board.get('modell')}")
+        av = [f"{v.get('name')}({'an' if v.get('aktiv') else 'aus'})" for v in (sb.get("virenschutz") or []) if v.get("name")]
+        if av:
+            teile.append("Virenschutz=" + ";".join(av[:3]))
+    except (AttributeError, TypeError):
+        pass
     return " ".join(teile)
 
 

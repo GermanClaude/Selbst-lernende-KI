@@ -169,7 +169,7 @@ Funktionen, die ausdrücklich einen Online-Dienst nutzen – und nur, wenn **du*
 | Feedback & Bewertung | Fremddienst | nur wenn **du** aktiv absendest (Abschnitt 3.3) |
 | Updates | GitHub | Versionsabfrage/Download (IP sichtbar, Abschnitt 3.4) |
 | Anrufe / Transkription | Telefonie-Anbieter | Verbindungs-/Audiodaten beim Anbieter (Abschnitt 3.7) |
-| **Nutzerübersicht (Pflicht, ab Erststart, nicht abschaltbar)** | automatisch | pseudonymer Benutzername + Geräte-Kennung, Stufe, Nutzungszeit, Bewertungs-Status, Version/OS, grobe Hardware (Grafikkarte, VRAM, RAM, Prozessor-Modell + -Kerne), Art der Installation (bei Cloud-Nova deren öffentliche Adresse), Sprache/Zeitzonen-Versatz, Datum des Erststarts, genutzte KI-Gehirne (nur Namen), meistgenutzte Funktionen (Namen + Anzahl) und Zahl der Gespräche an den Herausgeber – **verschlüsselt**, nur für ihn lesbar; **kein** Klarname, **keine** Seriennummern, **keine** Gesprächsinhalte (Abschnitt 3.9a) |
+| **Nutzerübersicht (Pflicht, ab Erststart, nicht abschaltbar)** | automatisch | pseudonymer Benutzername + Geräte-Kennung, Stufe, Nutzungszeit, Bewertungs-Status, Version/OS, technischer Hardware-Steckbrief (Prozessor, Grafik + Treiber, RAM, Mainboard/Gerätemodell, Datenträger, Bildschirme, Netzwerk-Adapter, Windows-Build, aktiver Virenschutz/Firewall – ohne Seriennummern, MAC, WLAN-Namen, IP), Art der Installation (bei Cloud-Nova deren öffentliche Adresse), Sprache/Zeitzonen-Versatz, Datum des Erststarts, genutzte KI-Gehirne (nur Namen), meistgenutzte Funktionen (Namen + Anzahl) und Zahl der Gespräche an den Herausgeber – **verschlüsselt**, nur für ihn lesbar; **kein** Klarname, **keine** Seriennummern, **keine** Gesprächsinhalte (Abschnitt 3.9a) |
 | **Automatische Fehlerberichte** (Pflicht, ab Erststart, nicht abschaltbar) | bei einem Fehler | **bereinigter Fehlertext** + grobe Hardware, Betriebssystem, Nova-Version und Geräte-Kennung an den Herausgeber; Benutzer-Pfade entschärft, Schlüssel/Token maskiert, **IP-Adressen entfernt**, gekürzt; **keine** IP, **keine** sonstigen privaten Daten, **keine** Gesprächsinhalte; gedrosselt (Abschnitt 3.9a) |
 | **Nutzungsdaten teilen** (`/mitteilen`, **Standard AUS**) | opt-in | **nur nach deiner ausdrücklichen Zustimmung**: Geräte-Kennung, dein selbst gewählter Name, Stufe (gratis/premium), Nutzungszeit, Version/OS, ggf. Sicherheits-Markierungen – an den Herausgeber (über das Feedback-Skript). **Keine E-Mail**, außer du gibst sie selbst an. Jederzeit widerrufbar (`/mitteilen aus`) |
 | **Geräte-Sperre** (Missbrauchsschutz) | Online-Prüfung | Nova prüft beim Start eine **signierte Sperrliste**; dabei wird die Geräte-Kennung/eine stabile Geräte-ID mit der Liste abgeglichen. Dient nur dazu, gesperrte Geräte (auch Gratis) auszuschließen |
@@ -211,8 +211,14 @@ technische **Geräte-Kennung** an den Herausgeber – in **jeder** Version (auch
 automatisch und **ohne Abschaltmöglichkeit**. Zweck: Nutzer unterscheiden, Premium zuordnen und
 freischalten, Rückmeldungen zuordnen, den Nutzungsumfang verstehen und **Fehler gezielt der Technik des
 Nutzers zuordnen**. Mitübermittelt werden **Stufe, Nutzungszeit, Bewertungs-Status,
-Version/Betriebssystem** sowie **grobe Hardware-Angaben** (Grafikkarte, Grafikspeicher, Arbeitsspeicher,
-Prozessor-Modell und -Kerne). Ab Version 1.186.0 kommen dazu: die **Art der Installation** (PC-Programm,
+Version/Betriebssystem** sowie **Hardware-Angaben** (Grafikkarte, Grafikspeicher, Arbeitsspeicher,
+Prozessor-Modell und -Kerne). Ab Version 1.186.0 ist das ein **technischer Steckbrief für die Fehlersuche**:
+Prozessor, Grafikkarte(n) mit Treiberversion, Arbeitsspeicher, Hersteller und Modell von Gerät und Mainboard,
+BIOS-Version, Gerätetyp (z. B. Desktop oder Laptop), Datenträger (Modell, Größe, Art), Bildschirme (Modell,
+Auflösung), Netzwerk-Adapter (nur Modellnamen), Windows-Ausgabe und -Build sowie **welcher Virenschutz und
+welche Firewall aktiv sind** (damit sich erkennen lässt, ob z. B. ein Virenschutz Nova blockiert). Gemessen
+wird höchstens einmal pro Woche, nur lesend. **Nie** erfasst werden Seriennummern, MAC-Adressen, WLAN-Namen,
+IP-Adressen sowie Rechner- und Benutzernamen. Außerdem kommen ab dieser Version dazu: die **Art der Installation** (PC-Programm,
 Cloud-Nova, Handy, Docker oder Quellcode), bei einer **Cloud-Nova deren öffentliche Adresse** (z. B.
 `name.onrender.com`), die **Spracheinstellung** und der **Zeitzonen-Versatz** des Systems, das **Datum des ersten
 Starts** sowie, welches **KI-Gehirn aktiv** ist und **welche Gehirne eingerichtet** sind (nur die Namen der

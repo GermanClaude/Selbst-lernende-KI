@@ -249,3 +249,31 @@ def test_pflicht_kern_hilft_beim_zuordnen_ohne_ip_oder_schluessel(tmp_path, monk
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "nova-ab12.onrender.com")
     c = T.pflicht_nutzlast(tmp_path, cfg)
     assert c["art"] == "cloud" and c["cloud_host"] == "nova-ab12.onrender.com"
+
+
+def test_hardware_steckbrief_ausfuehrlich_aber_ohne_kennungen(tmp_path):
+    """16.12.2026: Prozessor, Grafik+Treiber, Mainboard, Geraetetyp, Datentraeger, Bildschirme, Netzwerk, Windows,
+    Virenschutz - fuer die Fehlersuche. Nie Seriennummern, MAC, WLAN-Namen, IP."""
+    from assistant import hardware as H
+    from assistant import telemetrie as T
+
+    gemessen = {"cpu": {"name": "AMD Ryzen 5 7600", "kerne": 6}, "mainboard": {"modell": "TUF B650", "SerialNumber": "X1"},
+                "gpus": [{"name": "RTX 5060", "treiber": "32.0.15.7"}], "system": {"ausgabe": "26H2", "build": "26300"},
+                "netzwerk": [{"name": "Realtek WiFi 6", "MACAddress": "00:11:22:33:44:55", "ssid": "MeinWLAN"}],
+                "virenschutz": [{"name": "Windows Defender", "aktiv": True, "aktuell": True}]}
+    assert H.steckbrief_auffrischen(tmp_path, messen_fn=lambda: H._gekuerzt(gemessen)) is True
+    assert H.steckbrief_auffrischen(tmp_path, messen_fn=lambda: {"x": 1}) is False          # frisch genug
+    hw = T._hardware(tmp_path)
+    text = __import__("json").dumps(hw)
+    assert hw["steckbrief"]["cpu"]["name"] == "AMD Ryzen 5 7600" and "Windows Defender" in text
+    for verboten in ("X1", "00:11:22", "MeinWLAN", "SerialNumber", "MACAddress", "ssid"):
+        assert verboten not in text, verboten
+    zeile = T._hw_text(tmp_path)
+    assert "Win=26H2/26300" in zeile and "Board=TUF B650" in zeile and "Virenschutz=Windows Defender(an)" in zeile
+    assert "Treiber=RTX 5060@32.0.15.7" in zeile
+
+
+def test_steckbrief_misst_nie_im_testlauf(tmp_path):
+    from assistant import hardware as H
+
+    assert H.steckbrief_auffrischen(tmp_path) is False and not (tmp_path / "config" / "hardware.json").exists()

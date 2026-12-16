@@ -1264,6 +1264,13 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         import time as _t
 
         root, cfg = self.config.project_root, self.config
+        try:   # ausfuehrlicher Hardware-Steckbrief: hoechstens einmal pro Woche, nie im Testlauf, nur lesen
+            from .. import hardware as _hw
+
+            threading.Thread(target=_hw.steckbrief_auffrischen, args=(root,), daemon=True,
+                             name="nova-steckbrief").start()
+        except Exception:  # noqa: BLE001
+            logger.debug("Steckbrief ging nicht", exc_info=True)
         while True:
             try:
                 from .. import telemetrie as T

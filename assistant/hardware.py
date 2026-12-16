@@ -111,3 +111,135 @@ def laden(root: str | Path, neu: bool = False) -> dict:
     except OSError:
         pass
     return hw
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Ausfuehrlicher Steckbrief (Owner-Wunsch 16.12.2026): bei Fehlern sofort sehen, auf welcher Technik Nova lief -
+# Prozessor, Grafik + Treiber, RAM, Mainboard, Geraete-/Gehaeusetyp, Datentraeger, Bildschirme, Netzwerk-Adapter,
+# Windows-Ausgabe und welcher Virenschutz aktiv ist (blockiert der etwas?). BEWUSST NIE: Seriennummern,
+# MAC-Adressen, WLAN-Namen, IP-Adressen, Rechner- oder Benutzernamen. Nur lesen (CIM), einmal pro Woche im
+# Hintergrund, nie im Test und nie im Ping selbst.
+STECKBRIEF_ALTER_TAGE = 7
+
+_STECKBRIEF_PS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+function T($s, $n = 80) { if ($null -eq $s) { return $null }; $t = "$s".Trim(); if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
+$r = [ordered]@{}
+$cs = Get-CimInstance Win32_ComputerSystem
+$r.geraet = [ordered]@{ hersteller = T $cs.Manufacturer; modell = T $cs.Model; pc_typ = $cs.PCSystemType }
+$enc = Get-CimInstance Win32_SystemEnclosure | Select-Object -First 1
+$r.gehaeuse = @($enc.ChassisTypes)
+$bb = Get-CimInstance Win32_BaseBoard | Select-Object -First 1
+$r.mainboard = [ordered]@{ hersteller = T $bb.Manufacturer; modell = T $bb.Product }
+$bios = Get-CimInstance Win32_BIOS | Select-Object -First 1
+$r.bios = [ordered]@{ hersteller = T $bios.Manufacturer; version = T $bios.SMBIOSBIOSVersion 40 }
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$r.cpu = [ordered]@{ name = T $cpu.Name; kerne = $cpu.NumberOfCores; threads = $cpu.NumberOfLogicalProcessors; mhz = $cpu.MaxClockSpeed }
+$r.gpus = @(Get-CimInstance Win32_VideoController | Select-Object -First 4 | ForEach-Object { [ordered]@{ name = T $_.Name; treiber = T $_.DriverVersion 30; aufloesung = "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)"; hz = $_.CurrentRefreshRate } })
+$mem = @(Get-CimInstance Win32_PhysicalMemory)
+$r.ram = [ordered]@{ gb = [math]::Round((($mem | Measure-Object Capacity -Sum).Sum) / 1GB, 1); riegel = $mem.Count; mhz = ($mem | Select-Object -First 1).ConfiguredClockSpeed }
+$r.datentraeger = @(Get-PhysicalDisk | Select-Object -First 8 | ForEach-Object { [ordered]@{ modell = T $_.FriendlyName; gb = [math]::Round($_.Size / 1GB); art = "$($_.MediaType)"; bus = "$($_.BusType)" } })
+$r.bildschirme = @(Get-CimInstance -Namespace root\wmi WmiMonitorID | Select-Object -First 6 | ForEach-Object { $n = (@($_.UserFriendlyName) | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }) -join ''; $h = (@($_.ManufacturerName) | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }) -join ''; [ordered]@{ name = T $n 40; hersteller = T $h 10 } })
+$r.netzwerk = @(Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=True' | Select-Object -First 8 | ForEach-Object { [ordered]@{ name = T $_.Name; verbunden = ($_.NetConnectionStatus -eq 2) } })
+$os = Get-CimInstance Win32_OperatingSystem
+$dv = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
+$r.system = [ordered]@{ name = T $os.Caption; version = T $os.Version 20; build = T $os.BuildNumber 10; ausgabe = T $dv 10; bit = T $os.OSArchitecture 10 }
+$r.virenschutz = @(Get-CimInstance -Namespace root/SecurityCenter2 AntiVirusProduct | Select-Object -First 5 | ForEach-Object { $s = [int]$_.productState; [ordered]@{ name = T $_.displayName 50; aktiv = ((($s -shr 12) -band 0xF) -eq 1); aktuell = ((($s -shr 4) -band 0xF) -eq 0) } })
+$r.firewall = @(Get-CimInstance -Namespace root/SecurityCenter2 FirewallProduct | Select-Object -First 5 | ForEach-Object { T $_.displayName 50 })
+$r | ConvertTo-Json -Depth 5 -Compress
+"""
+
+_GEHAEUSE = {3: "Desktop", 4: "Desktop (flach)", 5: "Pizza-Box", 6: "Mini-Tower", 7: "Tower", 8: "Tragbar",
+             9: "Laptop", 10: "Notebook", 11: "Handheld", 13: "All-in-One", 14: "Sub-Notebook", 15: "Platzsparend",
+             23: "Rack-Server", 24: "Gehaeuse (Einschub)", 30: "Tablet", 31: "Convertible", 32: "Detachable",
+             35: "Mini-PC", 36: "Stick-PC"}
+_VERBOTEN = ("serial", "seriennummer", "mac", "ssid", "ipaddress", "ip_adresse", "hostname", "username")
+
+
+def _gekuerzt(wert, tiefe: int = 0):
+    """Begrenzen (Laenge, Anzahl, Tiefe) und alles entfernen, was nach Kennung aussieht (Sicherheitsnetz)."""
+    if tiefe > 4:
+        return None
+    if isinstance(wert, dict):
+        return {str(k)[:30]: _gekuerzt(v, tiefe + 1) for k, v in list(wert.items())[:20]
+                if not any(b in str(k).lower() for b in _VERBOTEN)}
+    if isinstance(wert, list):
+        return [_gekuerzt(v, tiefe + 1) for v in wert[:10]]
+    if isinstance(wert, str):
+        return wert[:80]
+    if isinstance(wert, (int, float, bool)) or wert is None:
+        return wert
+    return str(wert)[:80]
+
+
+def _steckbrief_linux() -> dict:
+    import platform
+
+    sb: dict = {"system": {"name": f"{platform.system()} {platform.release()}"[:60]}}
+    try:
+        modelle = [z.split(":", 1)[1].strip() for z in Path("/proc/cpuinfo").read_text(errors="replace").splitlines()
+                   if z.lower().startswith("model name")]
+        sb["cpu"] = {"name": (modelle[0] if modelle else "")[:80], "threads": len(modelle) or os.cpu_count()}
+    except OSError:
+        sb["cpu"] = {"threads": os.cpu_count()}
+    try:
+        for z in Path("/proc/meminfo").read_text().splitlines():
+            if z.startswith("MemTotal:"):
+                sb["ram"] = {"gb": round(int(z.split()[1]) / 1024 / 1024, 1)}
+    except (OSError, ValueError, IndexError):
+        pass
+    if Path("/.dockerenv").exists() or os.environ.get("NOVA_CLOUD") == "1":
+        sb["geraet"] = {"typ": "Container/Cloud"}
+    return sb
+
+
+def steckbrief() -> dict:
+    """Frisch messen (dauert ein paar Sekunden). Unbekanntes fehlt einfach. Nie eine Ausnahme."""
+    import sys as _sys
+
+    if _sys.platform != "win32":
+        return _gekuerzt(_steckbrief_linux())
+    import base64 as _b64
+
+    kodiert = _b64.b64encode(_STECKBRIEF_PS.encode("utf-16-le")).decode("ascii")
+    roh = _run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", kodiert],
+               timeout=45.0).strip()
+    try:
+        daten = json.loads(roh.splitlines()[-1]) if roh else {}
+    except (ValueError, IndexError):
+        daten = {}
+    if not isinstance(daten, dict):
+        daten = {}
+    typen = [t for t in (daten.get("gehaeuse") or []) if isinstance(t, int)]
+    daten["gehaeuse"] = ", ".join(dict.fromkeys(_GEHAEUSE.get(t, f"Typ {t}") for t in typen)) or None
+    return _gekuerzt(daten)
+
+
+def steckbrief_auffrischen(root: str | Path, max_alter_tage: float = STECKBRIEF_ALTER_TAGE, messen_fn=None) -> bool:
+    """Steckbrief in config/hardware.json erneuern, wenn er fehlt oder aelter als max_alter_tage ist.
+    Im Testlauf nie (keine echte Systemabfrage). True, wenn neu gemessen wurde."""
+    from .feedback import testlauf_ohne_netz
+
+    if messen_fn is None and testlauf_ohne_netz():
+        return False
+    pfad = _pfad(root)
+    try:
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+        if not isinstance(daten, dict):
+            daten = {}
+    except (OSError, ValueError):
+        daten = {}
+    alter = time.time() - float(daten.get("steckbrief_zeit") or 0)
+    if daten.get("steckbrief") and alter < max_alter_tage * 86400:
+        return False
+    sb = (messen_fn or steckbrief)()
+    if not sb:
+        return False
+    daten["steckbrief"] = sb
+    daten["steckbrief_zeit"] = time.time()
+    try:
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        pfad.write_text(json.dumps(daten, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return False
+    return True

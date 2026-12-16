@@ -154,3 +154,12 @@ Die App holt Rezensionen stündlich neu; nach dem Löschen zeigt sie binnen ≤ 
 - **Haftung/AGB** (`NUTZUNGSBEDINGUNGEN.md`) und **Lizenz** (`LIZENZVERTRAG.md`) sind Vorlagen – prüfen lassen.
 - **Drittanbieter** (KI-Modelle, mail.tm, Vonage, Render, Google, GitHub, HuggingFace-Downloads für
   Stimmen): deren AGB/Datenschutz gelten zusätzlich; bei EU-Nutzern ggf. Auftragsverarbeitung/SCC prüfen.
+
+## Ausgeweitete Pflicht-Nutzerübersicht (16.12.2026, ab Nova 1.186.0)
+
+Nova meldet jetzt ohne Abschaltmöglichkeit zusätzlich einen technischen Hardware-Steckbrief (inkl. aktivem
+Virenschutz), die Art der Installation, Sprache/Zeitzone, Erststart, genutzte KI-Anbieter, die meistgenutzten
+Funktionen und die Zahl der Gespräche – verschlüsselt, nur für den Herausgeber lesbar, ohne Seriennummern/MAC/
+WLAN-Namen/IP. Bitte prüfen: Reicht „berechtigtes Interesse“ (Art. 6 Abs. 1 lit. f DSGVO) für diesen Umfang als
+Pflicht, oder sollten die Detail-Angaben (Steckbrief, Funktionen) besser per Einwilligung (opt-in) laufen?
+Ist die Beschreibung in DATENSCHUTZ.md 3.9a ausreichend?
