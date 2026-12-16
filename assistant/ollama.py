@@ -149,6 +149,37 @@ def adresse_aus(config: Any) -> str:
         return STANDARD_ADRESSE
 
 
+_SCHNELL_LOKAL: dict[tuple[str, int], bool] = {}
+
+
+def verbindungs_adresse(adresse: str, verbinden=socket.create_connection) -> str:
+    """http://localhost:PORT -> http://127.0.0.1:PORT, wenn der Dienst dort lauscht.
+
+    Grund (gemessen 16.12.2026 beim Owner): Windows loest "localhost" zuerst als ::1 (IPv6) auf. Lauscht der Dienst
+    nur auf IPv4 - Ollama und LM Studio tun das ab Werk -, wartet Windows bei JEDER Verbindung rund 2 Sekunden, bevor
+    es auf 127.0.0.1 ausweicht: 2,05 s statt 0,015 s je Anfrage, also +2 s auf jede Antwort eines lokalen Gehirns.
+    Nur http (bei https passt das Zertifikat auf "localhost"). Antwortet 127.0.0.1 nicht, bleibt alles wie es war."""
+    import re
+    from urllib.parse import urlunsplit
+
+    try:
+        teile = urlsplit(str(adresse or ""))
+        if teile.scheme != "http" or (teile.hostname or "").lower() != "localhost":
+            return adresse
+        port = teile.port or 80
+    except ValueError:
+        return adresse
+    schluessel = ("127.0.0.1", port)
+    if not _SCHNELL_LOKAL.get(schluessel):
+        try:
+            verbinden(schluessel, 0.3).close()
+        except OSError:
+            return adresse          # (noch) nicht da - nichts merken, spaeter neu versuchen
+        _SCHNELL_LOKAL[schluessel] = True
+    netloc = re.sub(r"(?i)(^|@)localhost(?=:|$)", lambda m: m.group(1) + "127.0.0.1", teile.netloc, count=1)
+    return urlunsplit(teile._replace(netloc=netloc))
+
+
 def _ist_lokal(adresse: str) -> bool:
     host = (urlsplit(adresse).hostname or "").lower()
     return host in ("localhost", "127.0.0.1", "::1") or host.endswith(".localhost")
@@ -237,9 +268,11 @@ class Dienst:
     def __init__(self, adresse: str = STANDARD_ADRESSE, http: Callable | None = None):
         self.adresse = (adresse or STANDARD_ADRESSE).rstrip("/")
         self._http = http or _http_standard
+        # Echte Verbindungen ueber 127.0.0.1 statt localhost (spart unter Windows ~2 s je Anfrage, s. oben).
+        self._basis = verbindungs_adresse(self.adresse) if http is None else self.adresse
 
     def _url(self, pfad: str) -> str:
-        return self.adresse + pfad
+        return self._basis + pfad
 
     def anfrage(self, methode: str, pfad: str, daten: dict | None = None,
                 timeout: float = STATUS_TIMEOUT) -> Any:

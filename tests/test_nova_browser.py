@@ -387,3 +387,31 @@ def test_powershell_helfer_protokoll_mit_attrappe(monkeypatch):
     assert a.ausfuehren("Aus @{}", json.dumps({"x": 1}), 2) == '{"ok":true}'
     with pytest.raises(W.SteuerFehler, match="Kein Fenster"):
         a.ausfuehren("Aus @{}", json.dumps({"kaputt": 1}), 2)
+
+
+# ------------------------------------------------------------------------------------------- localhost-Bremse (Tempo)
+def test_lokale_gehirne_ueber_127_statt_localhost():
+    from assistant import ollama
+
+    ollama._SCHNELL_LOKAL.clear()
+    gesehen = []
+
+    class Sock:
+        def close(self):
+            pass
+
+    def da(adr, timeout):
+        gesehen.append(adr)
+        return Sock()
+
+    def weg(adr, timeout):
+        raise ConnectionRefusedError
+
+    assert ollama.verbindungs_adresse("http://localhost:11434", verbinden=da) == "http://127.0.0.1:11434"
+    assert gesehen == [("127.0.0.1", 11434)]
+    assert ollama.verbindungs_adresse("http://localhost:11434", verbinden=weg) == "http://127.0.0.1:11434"  # gemerkt
+    assert ollama.verbindungs_adresse("http://localhost:1234/v1", verbinden=weg) == "http://localhost:1234/v1"
+    assert ollama.verbindungs_adresse("https://localhost:11434", verbinden=da) == "https://localhost:11434"
+    assert ollama.verbindungs_adresse("http://192.168.0.5:11434", verbinden=da) == "http://192.168.0.5:11434"
+    assert ollama.Dienst("http://localhost:11434", http=lambda *a, **k: None)._basis == "http://localhost:11434"
+    ollama._SCHNELL_LOKAL.clear()

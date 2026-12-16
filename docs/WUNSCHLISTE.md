@@ -3,6 +3,85 @@
 Gesammelte Wünsche des Besitzers. **Nichts hier geht verloren, auch wenn ein Chat verschwindet.**
 Reihenfolge = grob nach Aufwand/Risiko. „Heute" = in dieser Sitzung umgesetzt.
 
+## ★ Owner-Auswahl 16.12.2026 – einzigartige Funktionen (Abgrenzung zu ChatGPT/Packstart)
+
+Hintergrund: ChatGPT bedient seit 2026 ebenfalls den ganzen PC („Computer Use“, „Skydive“). Nova soll sich deshalb über
+Dinge abheben, die nur sie kann. Der Owner hat am 16.12.2026 aus einer Ideenliste ausgewählt und ergänzt. Erledigtes hier
+abhaken (mit Version) und kurz in `docs/ENTWICKLUNG.md` vermerken.
+
+### Ausgewählt
+
+1. **Muskelgedächtnis:** Einen Ablauf macht Nova einmal mit KI. Danach spielt sie ihn als festen Ablauf ohne KI ab:
+   in Millisekunden und ohne Kosten.
+
+2. **Passwort-Tresor mit Ausfüllen:**
+   - Nova speichert Passwörter (auch während sie läuft) im lokalen Tresor. Der Schutz soll extrem stark sein: Selbst
+     wenn andere Leute auf dem PC sind, kommen sie nicht heran.
+   - Passwort-Erkennung: Auf einer Login-Seite (z. B. PayPal) füllt Nova das Passwort automatisch ein, **drückt aber
+     nie selbst** auf „Anmelden“ oder „Bestätigen“. Der Mensch bestätigt selbst und kann immer abbrechen.
+   - Das KI-Gehirn sieht das Passwort nie (nur einen Platzhalter); eingesetzt wird es lokal.
+
+3. **Zeitmaschine für den PC:** Nova merkt sich, was sich geändert hat (Installationen, Einstellungen, Dateien), und
+   macht es auf Wunsch rückgängig.
+
+4. **Bildschirm-Gedächtnis, privat** („Top-Idee“): Auf Wunsch merkt Nova sich nur den Text, der auf dem Bildschirm
+   war, und nur lokal. Dann geht z. B. „Welche Seite mit dem roten Sofa hatte ich gestern offen?“.
+
+5. **Offline-Gehirn:** Nova läuft ohne Internet mit einem lokalen Modell weiter.
+
+6. **Rat der Gehirne – als Call:**
+   - Ein Modus wie ein Skype- oder Firmen-Call: Claude, GPT, Gemini, DeepSeek usw. reden miteinander, jedes mit
+     eigener Stimme, und hören sich gegenseitig.
+   - Der Mensch kann dem Call beitreten, mitreden, Aufgaben hineingeben und mit allen gemeinsam brainstormen. Dass es
+     dadurch etwas länger dauert, ist in Ordnung.
+   - Dazu ein zweiter Modus: Die Gehirne sprechen sich untereinander ab, ohne dass man zusehen muss oder kann.
+
+8. **Nova ruft an:** Das interne Anrufsystem in der Nova-App ist mit 2.84 gebaut (App-Anruf, `docs/APP-ANRUF.md`).
+   Der Test auf dem Handy steht noch aus (Datenkabel nötig).
+
+9. **Nova-Sekretärin am Telefon** (SIM-Stick): Anrufe annehmen, Werbeanrufe abwimmeln, Notizen schreiben.
+
+12. **Spiel-Begleiter:**
+    - Braucht schnelles Sehen: wirklich live, **10–20 Bilder pro Sekunde**, nicht 1.
+    - Reagiert von selbst, ohne Ansprechen. Merkt Nova z. B., dass der Spieler nicht weiterkommt, bietet sie Hilfe an,
+      und zwar jedes Mal anders formuliert, nicht immer derselbe Satz.
+    - Greift nie ins Spiel ein.
+
+14. **Live-Übersetzer** (Voice-Chat, Spiel, Discord): Er muss wirklich live sein, mit **0,5–1 s Verzögerung**, nicht
+    10 s.
+
+15. **Behörden-Lotse + Steuererklärung:**
+    - Nova schreibt die Steuererklärung aus den Daten, die sie hat (der Mensch gibt ihr Zugriff).
+    - Zugriff auf Drucker und Scanner: Belege und Kassenbons scannen, lesen und daraus eine Aufstellung machen.
+    - **Abo-Überblick:** alle Abos auf dem Gerät, damit man keins vergisst.
+    - **Abo-Beratung** beim Abschließen: Widerrufsbelehrung, Vor- und Nachteile, bessere Anbieter.
+
+16. **Schutzengel:** Betrugs- und Scam-Prüfung für Mails, SMS und Anrufe.
+
+### Neu dazu
+
+17. **Preisfinder (wie Geizhals), als eigener Chat:**
+    - Ein extra dafür gestalteter Nova-Chat, nicht der normale Chat. Er lässt sich abschalten.
+    - Filter je nach Warenart, wie bei Amazon (PC-Hardware/IT, Garten, Essen …): Hersteller, Seriennummer, Preis usw.
+    - Zusammenfassung zum Produkt: was es kann, Maße, Bilder.
+    - Wo es am billigsten ist, sortiert, mit direktem Link zum Shop.
+    - Auf Wunsch eine persönliche Empfehlung.
+
+18. **Ladebildschirme beim Wechseln:**
+    - Wechselt man zu einem Reiter oder einer Anwendung (KI-Rat, Adblocker …), kommt ein kurzer, eigener Ladebildschirm
+      je Ziel. Nur ein paar Sekunden und nur, wenn wirklich etwas geladen werden muss.
+    - Mit einer kleinen, lustigen Animation zum Zeitvertreib, nicht nur das Nova-Zeichen, sondern etwas Besseres.
+    - Abschaltbar.
+
+Nicht ausgewählt (vorerst): 7 Kosten-Wächter, 10 Geräte-Hände, 11 Handy+PC als ein Körper, 13 Spiel-Modus.
+
+### Stand
+
+- 16.12.2026: Liste angelegt. Parallel läuft die Fehlersuche („alles ausführlich testen“) und „App individueller
+  machen“.
+
+---
+
 ## Umsetzungsstand (Stand 2026-12-01 · aktuell **1.34.3**)
 
 **✅ Erledigt / ausgeliefert:**

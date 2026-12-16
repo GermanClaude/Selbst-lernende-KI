@@ -70,7 +70,7 @@ class OllamaProvider(DeepSeekProvider):
             # Normales Ollama/LM Studio braucht kein Token -> Platzhalter. Verlangt der lokale Server
             # eins (z.B. Locally Uncensored auf :8129/v1), nehmen wir das eingestellte Token.
             key = (getattr(self.config.ollama, "token", "") or "").strip() or "ollama"
-            return OpenAI(api_key=key, base_url=self.adresse,
+            return OpenAI(api_key=key, base_url=ollama.verbindungs_adresse(self.adresse),   # ~2 s schneller je Anfrage
                           timeout=Timeout(ollama.LESE_TIMEOUT, connect=ollama.VERBINDEN_TIMEOUT), max_retries=1)
         return ollama.OllamaClient(self.adresse, kontext=self.config.ollama.kontext)
 
