@@ -4,6 +4,25 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.185.0 – 2026-12-16
+
+- **Lokale Gehirne viel schneller:** Mit Ollama oder LM Studio antwortet Nova jetzt rund 2 Sekunden schneller – bei jeder einzelnen Anfrage. Windows hatte bisher immer erst eine falsche Adresse probiert.
+- **Ladebildschirm beim Wechseln:** Muss ein Reiter erst etwas laden, zeigt Nova eine kleine, lustige Szene. Zum Beispiel prallen Werbe-Schilder am Schutzschild ab, eine Lupe jagt Käfer, oder die Gehirne reden reihum. Unter Design wählst du „Lustige Szenen“, „Schlicht“ oder „Aus“.
+- **Nova Grand nach deinem Geschmack:** Unter Design wählst du, welche Knöpfe links in der Leiste stehen (z. B. KI-Rat, Adblocker, Musik, Telefon) und was die Status-Spalte rechts zeigt.
+- **Werbeblocker auch im Browser:** Im Adblocker-Reiter baut Nova dir einen eigenen kleinen Werbeblocker für Edge und Chrome. Er sperrt Werbe-Adressen samt allen Unteradressen, kennt deutsche Werbedienste und blendet leere Werbeflächen aus. Im Test blockte er 122 statt 91 von 130 Werbe-Adressen. Dazu: Die Vorführ-Testseite war eingestellt und wurde ersetzt, und Novas eigene Liste geht beim Laden der großen Liste nicht mehr verloren.
+- **Mehr Sicherheit:**
+  - Bei Anrufen gilt jedes „nicht“ oder „nein“ wirklich als Nein. Vorher konnte „Sicher nicht“ als Ja verstanden werden.
+  - Novas Browser öffnet nie deinen eigenen PC oder Geräte in deinem Heimnetz, auch nicht über getarnte Adressen oder Weiterleitungen.
+  - Kaufen, Bezahlen und Nachrichten-Abschicken fragt immer vorher, auch per Enter-Taste.
+  - Leitet die PC-Nova einen Anruf an deine Handy-Nova weiter, landet dein Schlüssel nie bei einem fremden Server.
+  - Eingeschränkte Helfer kommen nicht mehr an gesperrte Werkzeuge.
+- **Zuverlässiger:**
+  - Klicks in Windows-Programmen werden bei einem Fehler nie doppelt ausgeführt.
+  - Nova bleibt nach einer festgefahrenen Aufgabe nicht mehr im „gründlich denken“ hängen.
+  - Der Schutz gegen Endlosschleifen greift wieder überall.
+  - „Starte ein neues Gespräch“ startet kein Programm mehr.
+  - In Nova Grand sind Fenster und Menüs nicht mehr durchsichtig.
+
 ## 1.184.0 – 2026-12-15
 
 - **Nova bedient Webseiten jetzt viel schneller:** Nova hat einen eigenen Browser, den sie direkt steuert – ohne Bildschirmfotos und ohne deine Maus. Sie liest die Seite als kurze Liste und klickt oder tippt sofort. Eine Suche eintippen und die neue Seite laden dauert jetzt unter eine Sekunde, ein Klick etwa eine halbe. Mehrere Schritte (z. B. Formular ausfüllen und abschicken) erledigt sie in einem Rutsch. Der Browser läuft unsichtbar im Hintergrund; willst du zusehen oder dich irgendwo anmelden, sag „zeig mir den Browser“. Kaufen, Bestellen, Senden oder Löschen macht Nova nie ohne Nachfrage, und Passwörter oder Kartendaten liest sie nie aus.

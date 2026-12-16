@@ -16,7 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **Nach 2.84, noch ohne eigene Version (16.12.2026) – „alles ausführlich testen, Bugs suchen, App individueller“ (Claude):**
+- **2.85 (1.185.0, 16.12.2026) – Release (Hauptsitzung):**
+  - Enthält Ollama-Tempo `3ce8b59`, Ladebildschirme + Grand anpassbar `e68767e`, Adblocker/Browser-Blocker `19f4e38`/`5f338b0` und drei Review-Fix-Pakete.
+  - **Review** (unabhängiger Prüf-Agent über alle Commits seit 2.79): 20 bestätigte Fehler, behoben in drei parallelen Paketen:
+    - `f6cb141` Browser/PowerShell-Helfer (Hauptsitzung);
+    - `d8ad658` Anruf/Adblocker (Helfer) plus das gleiche Ja/Nein-Problem in `anruf_gespraech`/`sim_telefon`;
+    - `cc829bb` Autopilot/Werkzeuge/Schleifenschutz/Sofort-Aktion/Schnellschreiben (Helfer, `tests/test_review_fixes.py`).
+  - Wichtigste: „Sicher nicht“ galt im Anruf als Ja; PowerShell-Helfer führte fehlgeschlagene Aktionen doppelt aus; gesperrte Werkzeuge über `werkzeug_nutzen` erreichbar; Browser öffnete getarnte Loopback-/LAN-Adressen (jetzt `Fetch`-Prüfung jeder Navigation + `setBlockedURLs`); Enter in Chat/Kauf ohne volle Freigabe; Denktiefe blieb nach Kreis auf high; Warte-Ausnahme schaltete den Schleifenschutz ab.
+- **Mit 2.85 ausgeliefert (16.12.2026) – „alles ausführlich testen, Bugs suchen, App individueller“ (Claude):**
   - **UI-Durchlauf** (wiederholbar, Skripte im Scratchpad):
     - Echte App aus dem Quellcode mit leerem Testordner, `feedback.selbsttest_markieren()` (kein Netz, keine Telemetrie), im unsichtbaren Edge.
     - `app.js` wird per CDP-`Fetch` mit Debug-Haken ausgeliefert (`window.__novaDbg`, `__wzModi`).
@@ -36,7 +43,7 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
     - Status-Spalte: Uhr / Karten / Kacheln einzeln abwählbar. Ohne alles bekommt der Chat die volle Breite (`.gr-ohne-hud`).
     - Zurücksetzen. Gespeichert in localStorage `nova-grand-anpassung`.
   - Owner-Wunschliste vom 16.12.: oben in `docs/WUNSCHLISTE.md`; die bestehende Roadmap ist erhalten.
-- **Nach 2.84, noch ohne eigene Version (16.12.2026) – Adblocker „funktioniert nicht“ (Claude):**
+- **Mit 2.85 ausgeliefert (16.12.2026) – Adblocker „funktioniert nicht“ (Claude):**
   - **Live geprüft, nur lesend:** Der hosts-Block des Owners ist aktiv (≈100.000 Einträge, StevenBlack-Liste). Windows und Edge beachten ihn: Werbeskripte von doubleclick/googlesyndication laden in Edge nicht.
   - **Ursachen:**
     1. Die Vorführ-Testseite d3ward.github.io/toolz/adblock.html ist eingestellt („archived“). Die Vorführung wirkte dadurch kaputt; ersetzt durch adblock.turtlecute.org. Dort mit dem Owner-Block 91/130 geblockt.
