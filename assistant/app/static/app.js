@@ -9781,15 +9781,10 @@
     const sig = JSON.stringify(kandidaten.map((e) => [e.id, e.titel]));
     if (sig === weiterSig) return;
     weiterSig = sig;
-    let box = byId('weiter-box');
-    if (!kandidaten.length) { if (box) box.hidden = true; return; }
-    if (!box) {
-      box = h('div', 'weiter-box');
-      box.id = 'weiter-box';
-      const sb = byId('suggestions');
-      sb.parentNode.insertBefore(box, sb);
-    }
-    box.hidden = false;
+    const box = byId('weiter-box');
+    if (!box) return;
+    box.hidden = !kandidaten.length;
+    if (!kandidaten.length) return;
     const kopf = h('div', 'weiter-kopf');
     kopf.append(icon('refresh'), h('span', null, 'Weitermachen, wo wir waren'));
     const reihe = h('div', 'weiter-reihe');
