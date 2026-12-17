@@ -2,131 +2,179 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nova</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #111318; color: #e7e7ee; }
-  main { max-width: 520px; margin: 0 auto; padding: 28px 18px 40px; }
-  .kugel { width: 96px; height: 96px; margin: 8px auto 18px; border-radius: 50%;
+  :root { color-scheme: dark; --lila: #7c3aed; --lila2: #6d28d9; --rand: #2a2e38; --karte: #1a1d24; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #111318; color: #e7e7ee;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  main { max-width: 540px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  header { text-align: center; margin-bottom: 8px; }
+  .kugel { width: 88px; height: 88px; margin: 6px auto 14px; border-radius: 50%;
            background: radial-gradient(circle at 40% 38%, #ede9fe 0 8%, #a78bfa 22%, #7c3aed 55%, #4f46e5 100%);
-           box-shadow: 0 0 48px #7c3aed88; }
-  h1 { font-size: 22px; text-align: center; margin: 0 0 6px; }
-  p { line-height: 1.5; color: #b9b9c6; }
-  .karte { background: #1a1d24; border: 1px solid #2a2e38; border-radius: 14px; padding: 16px; margin-top: 16px; }
-  button { width: 100%; padding: 13px; margin-top: 10px; border: 0; border-radius: 10px; font-size: 16px;
-           font-weight: 600; background: #7c3aed; color: #fff; }
-  button.zweit { background: #2a2e38; color: #e7e7ee; }
-  code { background: #2a2e38; padding: 2px 6px; border-radius: 6px; color: #ede9fe; }
-  input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #2a2e38;
-          background: #111318; color: #e7e7ee; font-size: 15px; }
-  ol { padding-left: 20px; color: #b9b9c6; line-height: 1.6; }
-  .klein { font-size: 13px; }
+           box-shadow: 0 0 44px #7c3aed88; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .jetzt { color: #b9b9c6; font-size: 14px; margin: 0 0 4px; }
+  .jetzt b { color: #c9b8ff; font-weight: 600; }
+
+  .gruppe { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #8a8a99;
+            margin: 26px 4px 2px; font-weight: 700; }
+
+  .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 16px; padding: 15px 16px; margin-top: 12px; }
+  .kopf { display: flex; align-items: center; gap: 9px; }
+  .kopf .ikon { font-size: 20px; line-height: 1; }
+  .kopf b { font-size: 16px; }
+  .kopf .chip { margin-left: auto; }
+  .was { color: #b9b9c6; font-size: 13.5px; line-height: 1.45; margin: 7px 0 0; }
+  p { line-height: 1.5; color: #b9b9c6; margin: 8px 0 0; }
+
+  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+          background: #2a2e38; color: #c2c2cf; white-space: nowrap; }
+  .chip.an { background: #16432a; color: #7ee2a8; }
+  .chip.warn { background: #4a3a12; color: #ffd27a; }
+
+  button { width: 100%; min-height: 48px; padding: 12px; margin-top: 10px; border: 0; border-radius: 12px;
+           font-size: 15.5px; font-weight: 600; background: var(--lila); color: #fff; }
+  button:active { background: var(--lila2); }
+  button.zweit { background: #262a34; color: #e7e7ee; }
+  button.zweit:active { background: #2f3542; }
+  .knoepfe { display: flex; gap: 10px; }
+  .knoepfe button { margin-top: 10px; }
+
+  code { background: #2a2e38; padding: 2px 6px; border-radius: 6px; color: #ede9fe; font-size: 13px; word-break: break-all; }
+  input { width: 100%; box-sizing: border-box; padding: 13px; border-radius: 12px; border: 1px solid var(--rand);
+          background: #111318; color: #e7e7ee; font-size: 15px; margin-top: 8px; }
+  ol { padding-left: 20px; color: #b9b9c6; line-height: 1.6; margin: 6px 0 0; }
+  .klein { font-size: 12.5px; color: #9a9aa8; line-height: 1.45; }
+  a { color: #a78bfa; }
+
+  details { background: var(--karte); border: 1px solid var(--rand); border-radius: 16px; margin-top: 12px; overflow: hidden; }
+  details > summary { padding: 15px 16px; font-weight: 600; font-size: 15px; cursor: pointer; list-style: none;
+                      display: flex; align-items: center; gap: 9px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after { content: "▾"; margin-left: auto; color: #8a8a99; transition: transform .2s; }
+  details[open] > summary::after { transform: rotate(180deg); }
+  details .inhalt { padding: 0 16px 16px; }
+  details .karte { background: #15171d; margin-top: 10px; }
 </style>
 </head>
 <body>
 <main>
-  <div class="kugel" aria-hidden="true"></div>
-  <h1>Nova ist gerade nicht erreichbar</h1>
-  <p id="jetzt"></p>
-  <button onclick="NovaApp.nochmal()">Nochmal versuchen</button>
-  <p class="klein">Nova in der Cloud schläft nach einer Weile ohne Besuch – das Aufwachen dauert bis zu
-     einer Minute. Einfach kurz warten und nochmal versuchen.</p>
+  <header>
+    <div class="kugel" aria-hidden="true"></div>
+    <h1 id="titel">Nova</h1>
+    <p class="jetzt" id="jetzt"></p>
+    <button id="nochmal" onclick="NovaApp.nochmal()">Nochmal verbinden</button>
+    <p class="klein" id="schlafhinweis" style="display:none">Nova in der Cloud schläft nach einer Weile ohne Besuch –
+       das Aufwachen dauert bis zu einer Minute. Kurz warten und nochmal tippen.</p>
+  </header>
+
+  <div class="gruppe">Was Nova auf diesem Handy kann</div>
 
   <div class="karte">
-    <b>Handy-Steuerung</b> – Nova bedient dieses Handy (Apps öffnen, tippen, schreiben, wischen),
-    auch wenn die App geschlossen ist
-    <p id="steuerung">…</p>
+    <div class="kopf"><span class="ikon">🤖</span><b>Handy-Steuerung</b><span class="chip" id="chip_st">…</span></div>
+    <p class="was">Nova bedient dieses Handy (Apps öffnen, tippen, schreiben, wischen) – auch wenn die App zu ist.</p>
+    <p id="steuerung" class="klein"></p>
     <button id="st_an" onclick="NovaApp.bedienungshilfeOeffnen()">Handy-Steuerung einschalten</button>
     <button id="st_pause" class="zweit" onclick="pause()">Pausieren</button>
-    <p class="klein">In den Einstellungen: <b>Bedienungshilfen</b> → <b>Nova – Handy-Steuerung</b> → an.
-       Ist der Schalter ausgegraut (Android 13+), zuerst hier
-       <a href="#" onclick="NovaApp.appInfoOeffnen();return false" style="color:#a78bfa">App-Info</a> öffnen →
-       ⋮ oben rechts → <b>Eingeschränkte Einstellungen zulassen</b>.<br>
-       Nova fragt vor dem Handeln wie gewohnt nach. Nie: Passwortfelder, Eingaben in die Nova-App selbst,
-       Apps installieren.</p>
+    <details><summary>So geht's einschalten</summary><div class="inhalt">
+      <p class="klein">Einstellungen → <b>Bedienungshilfen</b> → <b>Nova – Handy-Steuerung</b> → an. Ist der Schalter
+         ausgegraut (Android 13+), zuerst hier
+         <a href="#" onclick="NovaApp.appInfoOeffnen();return false">App-Info</a> öffnen → ⋮ oben rechts →
+         <b>Eingeschränkte Einstellungen zulassen</b>. Nova fragt vor dem Handeln wie gewohnt nach. Nie:
+         Passwortfelder, Eingaben in die Nova-App selbst, Apps installieren.</p>
+    </div></details>
   </div>
 
   <div class="karte">
-    <b>Mitschau-Fenster</b> – ein kleines Fenster schwebt über allem und zeigt live, was Nova gerade
-    auf dem Handy macht – auch während sie in einer anderen App arbeitet
-    <p id="fenster">…</p>
-    <button id="f_an" onclick="fenster(true)">Mitschau-Fenster einschalten</button>
-    <button id="f_aus" class="zweit" onclick="fenster(false)">Ausschalten</button>
-    <p class="klein">Beim ersten Mal fragt Android nach dem Recht „Über anderen Apps anzeigen“. Das
-       Fenster lässt sich mit dem Finger verschieben und mit ✕ schließen; der Knopf „Stopp“ pausiert
-       die Handy-Steuerung sofort.</p>
-  </div>
-
-  <div class="karte">
-    <b>Anruf von Nova</b> – Nova kann dich direkt in der App anrufen (wie WhatsApp, ohne Mobilfunk,
-    kostenlos). Es klingelt im Vollbild – auch im Sperrbildschirm –, du nimmst an und sprichst mit ihr.
-    <p id="anruf">…</p>
+    <div class="kopf"><span class="ikon">📞</span><b>Anruf von Nova</b><span class="chip" id="chip_a">…</span></div>
+    <p class="was">Nova ruft dich direkt in der App an (wie WhatsApp, ohne Mobilfunk, kostenlos). Klingelt im
+       Vollbild – auch bei gesperrtem Handy.</p>
     <button onclick="NovaApp.testanruf()">Testanruf aufs Handy</button>
     <button id="w_an" class="zweit" onclick="wache(true)">Auch ohne Handy-Steuerung empfangen</button>
     <button id="w_aus" class="zweit" onclick="wache(false)">Klingel-Wächter ausschalten</button>
-    <p class="klein">Zum Annehmen muss die App mit Nova verbunden sein. Ist die Handy-Steuerung an, kommen
-       Anrufe automatisch. Sonst den Klingel-Wächter einschalten. Nach dem ersten Mal fragt Android evtl.
-       nach „Vollbild-Benachrichtigung zulassen“ – erlauben, dann klingelt es auch bei gesperrtem Handy.</p>
+    <p class="klein">Zum Annehmen muss die App mit Nova verbunden sein. Ist die Handy-Steuerung an, kommen Anrufe
+       automatisch – sonst den Klingel-Wächter einschalten. Beim ersten Mal ggf. „Vollbild-Benachrichtigung
+       zulassen“ erlauben.</p>
   </div>
 
   <div class="karte">
-    <b>Sprachaktivierung</b> – Nova hört im Hintergrund auf dein Wachwort, auch wenn die App zu ist
-    <p id="hoeren">…</p>
+    <div class="kopf"><span class="ikon">🎙️</span><b>Sprachaktivierung</b><span class="chip" id="chip_h">…</span></div>
+    <p class="was">Nova hört im Hintergrund auf dein Wachwort, auch wenn die App zu ist.</p>
     <input id="wort" type="text" placeholder="Hey Nova" autocomplete="off" maxlength="60">
     <label class="klein" style="display:block;margin-top:10px">
       <input id="sprechen" type="checkbox" style="width:auto"> danach gleich zuhören (sonst nur die App öffnen)</label>
     <button id="h_an" onclick="hoeren(true)">Sprachaktivierung einschalten</button>
     <button id="h_aus" class="zweit" onclick="hoeren(false)">Ausschalten</button>
-    <p class="klein">Dein eigenes Wort geht auch („Computer bitte“, „Hallo Nova“). Solange es an ist, zeigt Android
-       die Mitteilung „Nova hört zu“ – darüber schaltest du es auch aus. Die Spracherkennung ist die von Android;
-       manche Handys piepen leise beim Zuhören. Kostet etwas Akku.</p>
+    <p class="klein">Dein eigenes Wort geht auch („Computer bitte“). Solange es an ist, zeigt Android „Nova hört zu“;
+       darüber schaltest du es auch aus. Kostet etwas Akku.</p>
   </div>
 
   <div class="karte">
-    <b>Nova in der Cloud</b> – läuft immer, egal ob dein PC an ist
-    <p>Die Adresse bekommst du beim Einrichten der Cloud-Nova (Anleitung: <code>cloud/ANLEITUNG.md</code>),
-       z. B. <code>https://nova-xyz.onrender.com/?t=…</code></p>
+    <div class="kopf"><span class="ikon">👁️</span><b>Mitschau-Fenster</b><span class="chip" id="chip_f">…</span></div>
+    <p class="was">Ein kleines Fenster schwebt über allem und zeigt live, was Nova gerade auf dem Handy macht.</p>
+    <button id="f_an" onclick="fenster(true)">Mitschau-Fenster einschalten</button>
+    <button id="f_aus" class="zweit" onclick="fenster(false)">Ausschalten</button>
+    <p class="klein">Beim ersten Mal fragt Android nach „Über anderen Apps anzeigen“. Verschiebbar mit dem Finger,
+       mit ✕ schließen; „Stopp“ pausiert die Handy-Steuerung sofort.</p>
+  </div>
+
+  <div class="gruppe">Verbinden</div>
+
+  <div class="karte">
+    <div class="kopf"><span class="ikon">☁️</span><b>Nova in der Cloud</b></div>
+    <p class="was">Läuft immer, egal ob dein PC an ist. Die Adresse bekommst du beim Einrichten der Cloud-Nova
+       (<code>cloud/ANLEITUNG.md</code>), z. B. <code>https://nova-xyz.onrender.com/?t=…</code></p>
     <input id="cloud" type="url" inputmode="url" placeholder="https://…/?t=…" autocomplete="off">
     <button onclick="NovaApp.verbinden(document.getElementById('cloud').value)">Mit der Cloud verbinden</button>
   </div>
 
-  <div class="karte">
-    <b>Nova auf diesem Handy (Termux)</b>
-    <p>Öffne Termux und tippe <code>nova</code> – diese App öffnet sich dann von selbst.</p>
-    <button class="zweit" onclick="NovaApp.termuxOeffnen()">Termux öffnen</button>
-  </div>
+  <details><summary><span class="ikon">📟</span>Weitere Verbindungswege</summary><div class="inhalt">
+    <div class="karte">
+      <div class="kopf"><b>Auf diesem Handy (Termux)</b></div>
+      <p class="was">Öffne Termux und tippe <code>nova</code> – diese App öffnet sich dann von selbst.</p>
+      <button class="zweit" onclick="NovaApp.termuxOeffnen()">Termux öffnen</button>
+    </div>
+    <div class="karte">
+      <div class="kopf"><b>Zum ersten Mal hier?</b></div>
+      <ol>
+        <li>Termux aus <b>F-Droid</b> installieren (die Play-Store-Version ist veraltet).</li>
+        <li>In Termux einfügen:<br><code>curl -fsSL https://raw.githubusercontent.com/GermanClaude/Selbst-lernende-KI/ccr-cfa1ff8c-wgsyxb/termux/installieren.sh | bash</code></li>
+        <li>Danach <code>nova</code> eingeben.</li>
+      </ol>
+    </div>
+    <div class="karte">
+      <div class="kopf"><b>Adresse selbst eingeben</b></div>
+      <p class="was">Die Adresse zeigt Nova beim Start im Terminal an (mit <code>?t=…</code> am Ende).</p>
+      <input id="adr" type="url" inputmode="url" placeholder="http://127.0.0.1:8765/?t=…" autocomplete="off">
+      <button class="zweit" onclick="NovaApp.verbinden(document.getElementById('adr').value)">Verbinden</button>
+    </div>
+  </div></details>
 
-  <div class="karte">
-    <b>Zum ersten Mal hier?</b>
-    <ol>
-      <li>Termux aus <b>F-Droid</b> installieren (die Version aus dem Play Store ist veraltet).</li>
-      <li>In Termux einfügen:<br><code>curl -fsSL https://raw.githubusercontent.com/GermanClaude/Selbst-lernende-KI/ccr-cfa1ff8c-wgsyxb/termux/installieren.sh | bash</code></li>
-      <li>Danach <code>nova</code> eingeben.</li>
-    </ol>
-  </div>
-
-  <div class="karte">
-    <b>Adresse selbst eingeben</b>
-    <p>Die Adresse zeigt Nova beim Start im Terminal an (mit <code>?t=…</code> am Ende).</p>
-    <input id="adr" type="url" inputmode="url" placeholder="http://127.0.0.1:8765/?t=…" autocomplete="off">
-    <button class="zweit" onclick="NovaApp.verbinden(document.getElementById('adr').value)">Verbinden</button>
-  </div>
-  <div class="karte">
-    <b>Nova vom Handy entfernen</b>
+  <details><summary><span class="ikon">🗑️</span>Nova vom Handy entfernen</summary><div class="inhalt">
     <p class="klein">Öffnet Androids eigene Nachfrage zum Deinstallieren. Nova am PC entfernst du dort mit
-       <code>/deinstallieren</code> (mit Sicherung deiner Erinnerungen auf dem Desktop, wenn du willst).</p>
+       <code>/deinstallieren</code> (auf Wunsch mit Sicherung deiner Erinnerungen auf dem Desktop).</p>
     <button class="zweit" onclick="NovaApp.deinstallieren()">Nova-App deinstallieren</button>
-  </div>
+  </div></details>
 </main>
 <script>
+  function chip(id, text, cls) {
+    var e = document.getElementById(id);
+    if (!e) return;
+    e.textContent = text;
+    e.className = 'chip' + (cls ? ' ' + cls : '');
+  }
   function zeigen() {
     try {
       var st = NovaApp.steuerungStatus();
-      var t = {an: 'Eingeschaltet – Nova kann dieses Handy bedienen.',
-               pausiert: 'Pausiert – Nova kann das Handy gerade nicht bedienen.',
-               aus: 'Aus. Einschalten in den Android-Bedienungshilfen.'}[st] || '';
-      document.getElementById('steuerung').textContent = t;
+      document.getElementById('steuerung').textContent = {
+        an: 'Nova kann dieses Handy gerade bedienen.',
+        pausiert: 'Pausiert – gerade keine Bedienung.',
+        aus: 'Aus. Einschalten in den Android-Bedienungshilfen.'}[st] || '';
+      chip('chip_st', {an: 'An', pausiert: 'Pausiert', aus: 'Aus'}[st] || 'Aus',
+           st === 'an' ? 'an' : st === 'pausiert' ? 'warn' : '');
       document.getElementById('st_an').style.display = st === 'aus' ? '' : 'none';
       var p = document.getElementById('st_pause');
       p.style.display = st === 'aus' ? 'none' : '';
@@ -140,10 +188,8 @@
   function fensterZeigen() {
     try {
       var st = NovaApp.fensterStatus();
-      var t = {an: 'An – das Fenster erscheint, sobald Nova etwas auf dem Handy tut.',
-               kein_recht: 'Fast fertig – Android muss noch „Über anderen Apps anzeigen“ erlauben. Nochmal tippen.',
-               aus: 'Aus.'}[st] || '';
-      document.getElementById('fenster').textContent = t;
+      chip('chip_f', {an: 'An', kein_recht: 'Fast', aus: 'Aus'}[st] || 'Aus',
+           st === 'an' ? 'an' : st === 'kein_recht' ? 'warn' : '');
       document.getElementById('f_an').textContent = st === 'aus' ? 'Mitschau-Fenster einschalten' : 'Nochmal versuchen';
       document.getElementById('f_an').style.display = st === 'an' ? 'none' : '';
       document.getElementById('f_aus').style.display = st === 'aus' ? 'none' : '';
@@ -156,8 +202,7 @@
   function hoerenZeigen() {
     try {
       var h = JSON.parse(NovaApp.hoerenStatus());
-      document.getElementById('hoeren').textContent = h.an
-        ? 'An – sag „' + h.wort + '“.' : 'Aus.';
+      chip('chip_h', h.an ? 'An' : 'Aus', h.an ? 'an' : '');
       document.getElementById('wort').value = h.wort || 'Hey Nova';
       document.getElementById('sprechen').checked = h.sprechen !== false;
       document.getElementById('h_an').textContent = h.an ? 'Übernehmen' : 'Sprachaktivierung einschalten';
@@ -176,9 +221,7 @@
   function anrufZeigen() {
     try {
       var st = NovaApp.anrufWacheStatus();
-      document.getElementById('anruf').textContent = st === 'an'
-        ? 'Klingel-Wächter an – Anrufe kommen auch ohne Handy-Steuerung.'
-        : 'Bereit. Tippe „Testanruf aufs Handy“, um es auszuprobieren.';
+      chip('chip_a', st === 'an' ? 'Wächter an' : 'Bereit', st === 'an' ? 'an' : '');
       document.getElementById('w_an').style.display = st === 'an' ? 'none' : '';
       document.getElementById('w_aus').style.display = st === 'an' ? '' : 'none';
     } catch (e) {}
@@ -187,15 +230,17 @@
     try { NovaApp.anrufWache(an); } catch (e) {}
     setTimeout(anrufZeigen, 300);
   }
-  zeigen();
-  hoerenZeigen();
-  fensterZeigen();
-  anrufZeigen();
-  document.addEventListener('visibilitychange', function () { zeigen(); hoerenZeigen(); fensterZeigen(); anrufZeigen(); });
-  try {
-    var a = window.NovaApp && NovaApp.adresse();
-    if (a) document.getElementById('jetzt').textContent = 'Verbunden mit: ' + a;
-  } catch (e) {}
+  function kopf() {
+    var verbunden = false, adr = '';
+    try { adr = (window.NovaApp && NovaApp.adresse()) || ''; verbunden = !!adr; } catch (e) {}
+    document.getElementById('titel').textContent = verbunden ? 'Nova' : 'Nova ist gerade nicht erreichbar';
+    document.getElementById('jetzt').innerHTML = verbunden ? 'Verbunden mit: <b>' + adr + '</b>' : 'Noch nicht verbunden.';
+    document.getElementById('nochmal').style.display = verbunden ? 'none' : '';
+    document.getElementById('schlafhinweis').style.display = verbunden ? 'none' : '';
+  }
+  function alles() { zeigen(); hoerenZeigen(); fensterZeigen(); anrufZeigen(); kopf(); }
+  alles();
+  document.addEventListener('visibilitychange', alles);
 </script>
 </body>
 </html>
