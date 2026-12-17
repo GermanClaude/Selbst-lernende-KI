@@ -53,13 +53,14 @@ NUR_LESEN = frozenset({
     "web_suche", "web_abrufen", "web_crawler", "shodan_suche", "shodan_host", "preisvergleich",
     "bildschirmfoto", "bildschirm_text", "live_sehen", "video_ansehen", "live_fenster",
     "rechner", "einheiten_umrechnen", "datum_rechnen", "wetter", "scam_pruefen", "entscheidung",
-    "passwort", "rechnung_lesen", "erinnern", "onion_suche",
+    "passwort", "rechnung_lesen", "erinnern", "onion_suche", "sicherheit_bericht",
 })
 
 # Geringes Risiko: schreibt nur in den Arbeitsordner bzw. Novas eigene Daten/Ansicht - umkehrbar
 # (Journal, Papierkorb). Mit starkem Modell auch bei Fremdinhalt erlaubt (normaler Coding-Ablauf:
 # Doku lesen -> Code schreiben).
 ARBEITSORDNER = frozenset({
+    "steuererklaerung",
     "datei_schreiben", "datei_bearbeiten", "datei_reparieren", "modell_3d", "bild_erstellen",
     "musik_komponieren", "medien_umwandeln", "video_schneiden", "video_trimmen", "tonspur_bearbeiten",
     "lernkarten", "app_anpassen", "oberflaeche_sprache", "stimme_waehlen", "spiel_notiz",

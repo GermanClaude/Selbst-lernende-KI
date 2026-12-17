@@ -71,6 +71,10 @@ SCHEMA = [
         {"wert": "aus", "label": "Gar nicht annehmen"}]),
     ("telefon", "besitzer_nummern", "Telefon: meine eigenen Nummern (mit Komma getrennt)", "text", None),
     ("telefon", "anrufbeantworter", "Telefon: Anrufbeantworter f\u00fcr fremde Anrufer", "bool", None),
+    ("telefon", "fremde", "Telefon: fremde Anrufer (nicht meine Nummern)", "choice", [
+        {"wert": "anrufbeantworter", "label": "Anrufbeantworter (Nachricht aufnehmen)"},
+        {"wert": "sekretaerin", "label": "Sekret\u00e4rin (fragt nach Name und Anliegen, wimmelt Werbung ab, notiert alles)"},
+        {"wert": "ablehnen", "label": "Nicht annehmen"}]),
     ("telefon", "ausland_erlaubt", "Telefon: Nova darf ins Ausland w\u00e4hlen", "bool", None),
     ("telefon", "max_minuten", "Telefon: h\u00f6chstens so viele Minuten pro Anruf", "int", None),
     ("gehirnwahl", "aktiv", "Gehirn-Autopilot: passende Denk-Tiefe und passendes Gehirn je Aufgabe, "
@@ -100,6 +104,14 @@ SCHEMA = [
     ("bildschirm_gedaechtnis", "aufbewahrung_tage", "Bildschirm-Ged\u00e4chtnis: so viele Tage aufbewahren", "int", None),
     ("bildschirm_gedaechtnis", "max_mb", "Bildschirm-Ged\u00e4chtnis: h\u00f6chstens so viele MB", "int", None),
     ("bildschirm_gedaechtnis", "ausnahmen", "Bildschirm-Ged\u00e4chtnis: nie aufnehmen (z.B. banking.exe, sparkasse.de \u2013 mit Komma)", "text", None),
+    ("preisfinder", "aktiv", "Preisfinder (eigenes Fenster f\u00fcr Preisvergleiche mit Filtern, Produktinfos und pers\u00f6nlicher Empfehlung)", "bool", None),
+    ("tresor", "auto_ausfuellen", "Passwort-Tresor: Login-Seiten im Nova-Browser selbst ausf\u00fcllen (auf Anmelden klickst du immer selbst)", "bool", None),
+    ("tresor", "speichern_anbieten", "Passwort-Tresor: nach deiner Anmeldung im Nova-Browser anbieten, die Zugangsdaten zu speichern", "bool", None),
+    ("spiel_begleiter", "vorlesen", "Spiel-Begleiter: Hilfe-Angebote laut vorlesen", "bool", None),
+    ("spiel_begleiter", "abkuehlen_minuten", "Spiel-Begleiter: h\u00f6chstens alle \u2026 Minuten ein Angebot", "int", None),
+    ("spiel_begleiter", "max_pro_stunde", "Spiel-Begleiter: h\u00f6chstens so viele Angebote pro Stunde", "int", None),
+    ("spiel_begleiter", "fps", "Spiel-Begleiter: Bilder pro Sekunde (10\u201320)", "int", None),
+    ("spiel_begleiter", "ausnahmen", "Spiel-Begleiter: nie ansehen (Programme/Titel, mit Komma)", "text", None),
     ("bildschirm_gedaechtnis", "texterkennung", "Bildschirm-Ged\u00e4chtnis: Texterkennung, wenn ein Fenster keinen Text liefert", "bool", None),
 ]
 

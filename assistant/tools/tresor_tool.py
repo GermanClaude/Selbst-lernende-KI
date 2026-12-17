@@ -2,10 +2,16 @@
 
 Wichtig fuer die Sicherheit: Dieses Werkzeug gibt NIE ein Passwort als Text aus und nimmt auch keines im Chat
 entgegen (sonst liefe es durch den KI-Anbieter). Passwoerter traegt dein Mensch selbst im Tresor ein
-(Befehl /zugang bzw. die App). Beim 'einloggen' tippt die App das Passwort direkt ins Loginfeld - es kommt nie
-zurueck zur KI.
+(Befehl /zugang bzw. die App) - oder Nova bietet nach einer Anmeldung im sichtbaren Nova-Browser an, sie zu
+speichern. Beim 'einloggen' setzt Nova das Passwort direkt ins Loginfeld - es kommt nie zurueck zur KI:
+  1. Zeigt der Nova-Browser die Login-Seite, fuellt er streng nach Adresse aus (nur https, echte Domain) und
+     macht das Fenster sichtbar. Absenden/Anmelden klickt IMMER der Mensch.
+  2. Sonst Rueckfall: blind tippen ins Vordergrundfenster - nur wenn dort ein Passwortfeld ausgewaehlt ist und es
+     kein Nova-Fenster ist (Pruefung ueber die Windows-Bedienungshilfe), mit hoechster Freigabe.
 """
 from __future__ import annotations
+
+from contextlib import nullcontext
 
 from ..permissions import Risk
 from .base import Tool, ToolContext
@@ -19,10 +25,11 @@ class ZugangTool(Tool):
         "'merken' (dienst, benutzer, url, notiz anlegen/aendern - ein PASSWORT kannst du hier NICHT setzen, das "
         "macht dein Mensch mit /zugang bzw. in der App), 'entfernen' (dienst), 'passend' (url - welche "
         "gespeicherten Logins passen zu dieser Seite? nur Dienst/Benutzer, nie Passwoerter), 'einloggen' "
-        "(dienst ODER url - meldet dich an, indem die App Benutzer und Passwort direkt ins Loginfeld tippt; du "
-        "erfaehrst das Passwort dabei nicht; bei url sucht sie den passenden Login selbst). Nutze 'einloggen' "
-        "erst, wenn die Login-Seite offen und das Feld sichtbar ist. Du gibst Passwoerter niemals heraus und "
-        "fragst auch nie danach - der Tresor ist dafuer da."
+        "(dienst ODER url - traegt Benutzer und Passwort direkt ins Loginfeld ein; du erfaehrst das Passwort nie). "
+        "Webseiten: erst im Nova-Browser die Login-Seite oeffnen (browser oeffnen), dann 'einloggen' bzw. browser "
+        "'ausfuellen' - Nova prueft die echte Adresse und zeigt das Fenster. Andere Programme: erst das PASSWORT-Feld "
+        "anklicken lassen, dann 'einloggen' (sonst lehnt Nova ab). Auf Anmelden/Bestaetigen klickt IMMER dein Mensch "
+        "selbst, nie du. Du gibst Passwoerter niemals heraus und fragst auch nie danach - der Tresor ist dafuer da."
     )
     input_schema = {
         "type": "object",
@@ -79,10 +86,15 @@ class ZugangTool(Tool):
                 from .. import codewort
                 if not codewort.frei(root):
                     return codewort.SPERR_HINWEIS
+                if not T.ist_offen(root):
+                    return T.status_text(root) + " Dein Mensch oeffnet ihn mit /zugang oeffnen."
+                im_browser = self._im_nova_browser(ctx, root, dienst, url)
+                if im_browser is not None:
+                    return im_browser
                 filler = ctx.extra.get("tresor_filler")
                 if not callable(filler):
-                    return ("Automatisches Einloggen geht in dieser Ansicht nicht. Oeffne die Login-Seite; dein "
-                            "Mensch kann das Passwort aus dem Tresor einsetzen (/zugang).")
+                    return ("Automatisches Einloggen geht in dieser Ansicht nicht. Oeffne die Login-Seite im "
+                            "Nova-Browser (browser oeffnen) - dann trage ich den Login dort ein.")
                 # Zugangsdaten holen: per Dienstname, sonst per Seite/URL (bleibt in dieser Schicht).
                 try:
                     if dienst and T.hat(root, dienst):
@@ -93,15 +105,46 @@ class ZugangTool(Tool):
                         return "Wobei soll ich dich anmelden? Gib 'dienst' oder 'url' an."
                 except T.TresorFehler as exc:
                     return str(exc)
-                ctx.permissions.require(Risk.DANGEROUS,
-                                        f"Bei '{daten['dienst']}' anmelden (Benutzer und Passwort ins Loginfeld tippen)")
-                ok = filler(daten)        # tippt Benutzer+Passwort; gibt NIE das Passwort zurueck
-                return (f"Benutzer und Passwort fuer '{daten['dienst']}' ins Loginfeld getippt. Pruefe, ob die "
-                        "Anmeldung durchgeht." if ok else
-                        "Konnte gerade nichts eintippen - ist ein Eingabefeld ausgewaehlt?")
+                titel = T.vordergrund_titel()
+                ctx.permissions.require(
+                    Risk.DANGEROUS,
+                    f"Bei '{daten['dienst']}' anmelden: Benutzer + Passwort BLIND in das ausgewaehlte Passwortfeld "
+                    + (f"von '{titel}' " if titel else "des Fensters vorne ") + "tippen (ohne Absenden)")
+                ok = filler(daten)        # tippt Benutzer+Passwort; gibt NIE das Passwort zurueck (Ablehnung: TresorFehler)
+                daten = None
+                return ("Benutzer und Passwort ins Loginfeld getippt. Auf Anmelden klickt dein Mensch selbst - pruefe "
+                        "mit ihm, ob die Anmeldung durchgeht." if ok else
+                        "Konnte gerade nichts eintippen - ist das Passwortfeld ausgewaehlt?")
         except T.TresorFehler as exc:
             return str(exc)
         return "Unbekannte Aktion."
+
+    @staticmethod
+    def _im_nova_browser(ctx: ToolContext, root, dienst: str, url: str) -> str | None:
+        """Zeigt der Nova-Browser gerade eine Seite, zu der ein Tresor-Login gehoert (streng nach Adresse)? Dann dort
+        ausfuellen und das Ergebnis melden. None = Nova-Browser kommt nicht in Frage (Rueckfall blind tippen)."""
+        from .. import nova_browser as NB, tresor as T
+
+        b = ctx.extra.get("nova_browser") or NB._BROWSER
+        if b is None or not hasattr(b, "login_felder"):
+            return None
+        try:
+            if not b.laeuft():
+                return None
+            with (getattr(b, "lock", None) or nullcontext()):
+                seite = b.aktuelle_url()
+                passend = T.logins_fuer_adresse(root, seite)
+                if not passend:
+                    return None
+                if dienst and not any(p["dienst"].lower() == dienst.strip().lower() for p in passend):
+                    return None
+                if url and T._domain(T._host(url)) != T._domain(T._host(seite)):
+                    return None
+                erg = NB.tresor_ausfuellen(b, root, dienst=dienst, erlauben=lambda d, u: ctx.permissions.require(
+                    Risk.MODERATE, f"Nova-Browser: Login '{d}' aus dem Tresor eintragen (ohne Absenden, {u[:80]})"))
+        except (NB.BrowserFehler, NB.CdpFehler, TimeoutError, ConnectionError, OSError):
+            return None
+        return erg["meldung"]
 
 
 def register(registry) -> None:

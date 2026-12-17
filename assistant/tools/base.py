@@ -285,7 +285,11 @@ class ToolRegistry:
         _beobachten(ctx, name, raw_input)
         try:
             result = tool.run(ctx, **raw_input)
-            _fremdinhalt_merken(ctx, name, tool, result)
+            _jb = _fremdinhalt_merken(ctx, name, tool, result)
+            if _jb is not None and _jb.stufe != "keine":
+                from ..jailbreak_schutz import warnung_anhaengen
+
+                result = warnung_anhaengen(result, _jb)
             _runde_zaehlen(ctx, "erfolg")
             if isinstance(result, ToolOutput):
                 return (result, False)
@@ -362,7 +366,11 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
         # Novas eigenes AFK-Notizbuch wirkt nur auf den Bericht. Frueher war es mitgesperrt: Nova konnte im AFK
         # nicht einmal "fertig" sagen und lief Schritt fuer Schritt ins Leere (Owner-Screenshot 16.12.2026).
         return None
-    freigabe = extra.get("schild_freigabe")
+    from ..jailbreak_schutz import schild_verschaerfen
+
+    vertrauen, schild_modus, feindlich = schild_verschaerfen(quellen, extra.get("modell_vertrauen") or "mittel",
+                                                             extra.get("schild_modus") or "auto")
+    freigabe = None if feindlich else extra.get("schild_freigabe")
     if callable(freigabe):
         try:
             if freigabe(name, eingabe):
@@ -379,10 +387,11 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     ohne_bremse = bool((getattr(pm, "modus", "") == "alles" and getattr(einst, "vollzugriff", False))
                        or (getattr(pm, "away", False) and getattr(afk_sitzung, "unbegrenzt", False)))
     entscheidung = _schild.entscheiden(name, quellen=quellen,
-                                       vertrauen=extra.get("modell_vertrauen") or "mittel",
+                                       vertrauen=vertrauen,
                                        afk=bool(getattr(pm, "away", False)),
-                                       modus=extra.get("schild_modus") or "auto",
-                                       fremder_auftrag=fremder_auftrag, ohne_bremse=ohne_bremse)
+                                       modus=schild_modus,
+                                       fremder_auftrag=fremder_auftrag or feindlich,
+                                       ohne_bremse=ohne_bremse and not feindlich)
     if entscheidung.aktion == "erlauben":
         return None
     if entscheidung.aktion == "sperren":
@@ -402,7 +411,7 @@ def _schild_pruefen(ctx: ToolContext, name: str, eingabe: dict) -> str | None:
     return None if ja else _schild.text_abgelehnt(name)
 
 
-def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool, result: Any = None) -> None:
+def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool, result: Any = None) -> Any:
     """Nach einem Werkzeug, das Fremdinhalt liefert, gilt die laufende Anfrage als belastet. Dazu zaehlt
     auch ein mitgeliefertes Bildschirmfoto (maus_klick & Co. mit foto, Attribut `bild_ist_fremdinhalt`)."""
     bild_dabei = (bool(getattr(tool, "bild_ist_fremdinhalt", False)) and isinstance(result, ToolOutput)
@@ -415,3 +424,6 @@ def _fremdinhalt_merken(ctx: ToolContext, name: str, tool: Tool, result: Any = N
         ctx.extra["schild_quellen"] = quellen
     if name not in quellen:
         quellen.append(name)
+    from ..jailbreak_schutz import fremdinhalt_pruefen   # Angriff im Fremdinhalt -> Quelle "feindlich", Schild strenger
+
+    return fremdinhalt_pruefen(ctx, name, result)

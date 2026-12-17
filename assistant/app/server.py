@@ -278,6 +278,10 @@ class AppServer:
         except Exception:  # noqa: BLE001 - Test-Dummy ohne tool_ctx
             pass
         self.gehirne_call = self._call_zentrale()
+        self.uebersetzer = self._uebersetzer_zentrale()
+        from ..preisfinder import fuer_server as _preisfinder
+
+        self.preisfinder = _preisfinder(self)   # Preisfinder (Wunschliste 17): Spur "preisfinder", Fenster /preisfinder
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
         self._kopplung_vorbereiten()
         self._schutz_vorbereiten()
@@ -324,6 +328,11 @@ class AppServer:
         if getattr(self, "schutz", None) is not None:
             try:
                 self.schutz.stoppen()
+            except Exception:  # noqa: BLE001
+                pass
+        if getattr(self, "uebersetzer", None) is not None:
+            try:
+                self.uebersetzer.stoppen()
             except Exception:  # noqa: BLE001
                 pass
         self.hub.broadcast({"type": "bye"})
@@ -437,6 +446,23 @@ class AppServer:
             fenster = getattr(ctl, "call_fenster_oeffnen", None)
             if fenster is not None:
                 extra["call_fenster"] = fenster
+        return zentrale
+
+    def _uebersetzer_zentrale(self):
+        """Live-Uebersetzer (Wunschliste 14): EIN Lauf zur Zeit, gesteuert vom Fenster /uebersetzer und vom Werkzeug."""
+        from ..live_uebersetzer import UebersetzerZentrale
+
+        ctl = self.controller
+        extra = getattr(getattr(ctl, "tool_ctx", None), "extra", None)
+        nutzung = extra.get("nutzung_dazu") if isinstance(extra, dict) else None
+        root = getattr(getattr(ctl, "config", None), "project_root", None)
+        zentrale = UebersetzerZentrale(lambda: ctl.config, root=root, fabrik=getattr(ctl, "_call_fabrik", None),
+                                       on_nutzung=nutzung)
+        if isinstance(extra, dict):
+            extra["live_uebersetzer"] = zentrale
+            fenster = getattr(ctl, "uebersetzer_fenster_oeffnen", None)
+            if fenster is not None:
+                extra["uebersetzer_fenster"] = fenster
         return zentrale
 
     def team_aktion(self, body):
@@ -592,6 +618,18 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("call.html")
+                if url.path == "/uebersetzer":     # Live-Uebersetzer: eigenes Fenster / Untertitel (?klein=1)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("uebersetzer.html")
+                if url.path == "/marktplatz":      # Marktplatz: Skills/Ablaeufe anderer Nutzer (eigenes Fenster/Tab)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("marktplatz.html")
+                if url.path == "/preisfinder":     # Preisfinder: eigener Chat fuer Preisvergleiche (eigenes Fenster)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("preisfinder.html")
                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -668,6 +706,32 @@ class AppServer:
                     except ValueError:
                         seit = 0
                     return self._json(server.gehirne_call.zustand(seit))
+                if url.path == "/api/marktplatz":      # Marktplatz: gepruefter Katalog, Installiertes, Einreichungen
+                    from .. import marktplatz
+
+                    return self._json(marktplatz.zustand(ctl.config))
+                if url.path == "/api/uebersetzer":     # Live-Uebersetzer: Neues ab ?seit=, wartet bis ?warten= s darauf
+                    try:
+                        seit = int((query.get("seit") or ["0"])[0] or 0)
+                        warten = float((query.get("warten") or ["0"])[0] or 0)
+                    except ValueError:
+                        seit, warten = 0, 0.0
+                    return self._json(server.uebersetzer.zustand(seit, warten))
+                if url.path == "/api/preisfinder":     # Preisfinder: Zustand (?seit=stand, ?id=suche)
+                    try:
+                        seit = int(_abfrage(query, "seit") or 0)
+                    except ValueError:
+                        seit = 0
+                    return self._json(server.preisfinder.zustand(seit, _abfrage(query, "id")))
+                if url.path == "/api/preisfinder/bild":   # Produktbild ueber den eigenen Server (CSP img-src 'self')
+                    try:
+                        nr = int(_abfrage(query, "nr") or -1)
+                    except ValueError:
+                        nr = -1
+                    bild = server.preisfinder.bild(_abfrage(query, "id"), nr)
+                    if bild is None:
+                        return self._deny(404)
+                    return self._send(200, bild[0], bild[1], {"Content-Security-Policy": "default-src 'none'; sandbox"})
                 if url.path == "/api/call/probe":      # Gehirne-Call: Probe hoeren (fester Satz, gewaehlte Stimme)
                     from ..gehirne_call import probe_wav
 
@@ -1057,6 +1121,21 @@ class AppServer:
                     return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/team":            # Nova-Team-Fenster: neu / senden / schliessen
                     return self._json(server.team_aktion(body or {}))
+                if url.path == "/api/marktplatz":      # Marktplatz: auffrischen/installieren/entfernen/pruefen/einreichen
+                    from .. import marktplatz
+
+                    if (body or {}).get("aktion") == "fenster":
+                        oeffnen = getattr(ctl, "marktplatz_fenster_oeffnen", None)
+                        return self._json(oeffnen() if callable(oeffnen) else {"ok": True, "fenster": "browser"})
+                    return self._json(marktplatz.aktion(ctl.config, body or {}))
+                if url.path == "/api/uebersetzer":     # Live-Uebersetzer: starten/stoppen/einstellen/spricht/mitschrift/...
+                    if (body or {}).get("aktion") == "fenster":
+                        oeffnen = getattr(ctl, "uebersetzer_fenster_oeffnen", None)
+                        return self._json(oeffnen(bool((body or {}).get("klein"))) if callable(oeffnen)
+                                          else {"ok": True, "fenster": "browser"})
+                    return self._json(server.uebersetzer.aktion(body or {}))
+                if url.path == "/api/preisfinder":     # suchen/filtern/nachfragen/empfehlung/oeffnen/stopp/loeschen/fenster
+                    return self._json(server.preisfinder.aktion(body or {}))
                 if url.path == "/api/call":            # Gehirne-Call: starten / sagen / gehoert / fazit / auflegen
                     if (body or {}).get("aktion") == "fenster":
                         oeffnen = getattr(ctl, "call_fenster_oeffnen", None)

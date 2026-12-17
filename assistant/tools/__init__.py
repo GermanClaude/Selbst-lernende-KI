@@ -22,7 +22,9 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
                lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
                fachmodus_tool, zusatzrollen_tool, optimierung_tool, neben_nova_tool, gehirne_call_tool,
-               pc_ablauf_tool, zeitmaschine_tool, schutzengel_tool, abos_tool, bildschirm_gedaechtnis_tool)
+               pc_ablauf_tool, zeitmaschine_tool, schutzengel_tool, abos_tool, bildschirm_gedaechtnis_tool,
+               anrufnotizen_tool, sicherheit_bericht_tool, spiel_begleiter_tool, marktplatz_tool,
+               steuererklaerung_tool, scanner_drucker_tool, uebersetzer_tool)
 from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -41,6 +43,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
         apps.register(registry)   # jede App bedienen - auch fuer Modelle ohne Bildverstaendnis
         handy_app.register(registry)  # das Handy ueber die Nova-Handy-App bedienen (auch aus der Cloud)
         browser_tool.register(registry)   # Nova-Browser: Webseiten direkt bedienen (schnell, ohne Fotos)
+        scanner_drucker_tool.register(registry)   # Scanner (WIA) + Drucker - drucken nur nach Rueckfrage
     if include_agents:
         agents.register(registry)
     aussehen.register(registry)
@@ -50,6 +53,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     sehen.register(registry)
     bildschirm_gedaechtnis_tool.register(registry)   # privates Bildschirm-Gedaechtnis (suchen/pausieren/loeschen)
     spiel.register(registry)
+    spiel_begleiter_tool.register(registry)  # Spiel-Begleiter: schaut beim Spielen mit, bietet Hilfe an (greift nie ein)
     sicherheit.register(registry)
     stimme.register(registry)
     mitschnitt.register(registry)
@@ -74,7 +78,9 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     neben_nova_tool.register(registry)  # Neben-Novas: Nova teilt sich auf (eigenes Fenster "Nova-Team")
     gehirne_call_tool.register(registry)  # Gehirne-Call: die Gehirne reden miteinander (still beraten / offener Call)
     pc_ablauf_tool.register(registry)   # PC-Tempo: viele PC-Schritte in EINEM Aufruf + Muskelgedaechtnis
+    anrufnotizen_tool.register(registry)  # Telefon-Sekretaerin: Anrufnotizen ansehen/abhaken/loeschen
     zeitmaschine_tool.register(registry)  # Zeitmaschine: Programme/Autostart/Einstellungen/Dateien merken + rueckgaengig
+    uebersetzer_tool.register(registry)  # Live-Uebersetzer: Discord/Spiel/Mikrofon live uebersetzen (Untertitel)
     selbsttest.register(registry)       # Code-Selbsttest (pytest) - Nova prueft ihren eigenen Programmcode
     drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
     drucker3d_tool.register(registry)   # 3D-Drucker im Heimnetz (OctoPrint/Moonraker): Status, drucken
@@ -96,6 +102,9 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     scam_tool.register(registry)        # Sicherheitsbeauftragter: Nachricht auf Betrug/Phishing pruefen (nur warnen)
     schutzengel_tool.register(registry)  # Schutzengel: Mail/SMS/Anruf/Chat auf Betrug pruefen (nur warnen)
     abos_tool.register(registry)         # Abo-Ueberblick + Abo-Beratung (Vorschlaege erst nach Ja eintragen)
+    sicherheit_bericht_tool.register(registry)   # Jailbreak-Schutz: Zaehlung erkannter/abgewehrter Versuche
+    steuererklaerung_tool.register(registry)  # Steuererklaerung vorbereiten (Belege, Aufstellung, ELSTER-Checkliste) - gibt nie ab
+    marktplatz_tool.register(registry)  # Marktplatz: gepruefte Skills/Ablaeufe anderer Nutzer (installieren/einreichen nur nach Ja)
     mail_tool.register(registry)        # Mail schreiben/senden + Werbung aufraeumen (per Chat, nur nach Bestaetigung)
     berater_tool.register(registry)     # Berater: Optionen gewichtet vergleichen (Entscheidungshilfe, rechnet nur)
     passwort_tool.register(registry)    # Passwort-Staerke pruefen + starke Passwoerter erzeugen (sicherer Zufall)

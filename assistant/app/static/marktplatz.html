@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova – Marktplatz</title>
+  <link rel="icon" href="/static/nova.svg">
+  <style>
+    /* Marktplatz (Wunschliste 20): Skills und Abläufe anderer Nova-Nutzer – nur geprüft, nur signiert, kein Programmcode. */
+    :root {
+      --bg: #0e1015; --surface: #161a22; --surface-2: #1c212b; --border: #2a303c;
+      --text: #e8ebf0; --text-2: #aeb6c2; --text-3: #7b8494; --accent: #6b6bff; --rot: #e5484d; --ok: #4fd18b;
+      --warn: #f0a03c; --info: #4f9cf0;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+           display: flex; flex-direction: column; overflow: hidden; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    .kopf { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .titel { font-size: 17px; font-weight: 800; }
+    .pille { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+    .pille.gut { border-color: var(--ok); color: var(--ok); }
+    .pille.schlecht { border-color: var(--rot); color: #ff8a8a; }
+    .fuell { flex: 1; }
+    .reiter { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+    .reiter::-webkit-scrollbar { display: none; }
+    .reiter button { background: none; border: none; padding: 11px 12px; cursor: pointer; font-weight: 700; color: var(--text-2);
+      border-bottom: 2px solid transparent; white-space: nowrap; }
+    .reiter button.an { color: var(--text); border-bottom-color: var(--accent); }
+    .reiter .anzahl { font-size: 11px; background: var(--surface-2); border-radius: 999px; padding: 1px 6px; margin-left: 4px; color: var(--text-2); }
+    main { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+    .breite { width: min(1100px, 100%); margin: 0 auto; }
+    .leiste { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .leiste input[type=search] { flex: 1; min-width: 200px; }
+    input[type=text], input[type=search], textarea, select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; }
+    textarea { width: 100%; min-height: 70px; resize: vertical; }
+    .btn { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 9px 15px; font-weight: 700; cursor: pointer; }
+    .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: .5; cursor: default; filter: none; }
+    .btn.sek { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .btn.rot { background: var(--rot); }
+    .btn.klein { padding: 6px 11px; font-size: 13px; }
+    .hinweis { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+    .kasten { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+    .kasten.warn { border-color: var(--warn); }
+    .kasten.fehler { border-color: var(--rot); }
+    .kasten h2 { margin: 0 0 6px; font-size: 16px; }
+    .gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .karte { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 8px; min-height: 150px; text-align: left; }
+    .karte:hover, .karte:focus-visible { border-color: var(--accent); outline: none; }
+    .karte .name { font-weight: 800; font-size: 15px; overflow-wrap: anywhere; }
+    .karte .wer { font-size: 12px; color: var(--text-3); }
+    .karte .text { font-size: 13px; color: var(--text-2); line-height: 1.45; flex: 1; overflow: hidden; display: -webkit-box;
+      -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+    .marken { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .marke { font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+    .marke.skill { color: var(--info); border-color: color-mix(in srgb, var(--info) 50%, transparent); }
+    .marke.ablauf { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+    .marke.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+    .marke.pruefen { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+    .marke.drin { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+    .marke.update { background: color-mix(in srgb, var(--accent) 22%, transparent); color: #c9c9ff; }
+    .sterne { font-size: 12px; color: #f5c84c; }
+    .zahl { font-size: 12px; color: var(--text-3); }
+    .leer { color: var(--text-3); font-size: 14px; line-height: 1.6; padding: 24px 4px; text-align: center; }
+    .zeile { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); margin-bottom: 8px; flex-wrap: wrap; }
+    .zeile .was { flex: 1; min-width: 200px; }
+    .zeile .was b { overflow-wrap: anywhere; }
+    .zeile .klein { font-size: 12px; color: var(--text-3); }
+    .status-zeile { font-size: 12.5px; font-weight: 700; }
+    .status-zeile.gut { color: var(--ok); } .status-zeile.warte { color: var(--warn); }
+    label.feld { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-2); margin: 14px 0 6px; }
+    label.feld small { font-weight: 400; color: var(--text-3); }
+    .formular { max-width: 680px; }
+    .formular input[type=text], .formular select { width: 100%; }
+    .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+    .meldung { font-size: 13px; min-height: 18px; }
+    .meldung.gut { color: var(--ok); } .meldung.schlecht { color: #ff8a8a; }
+    .vorschau { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px;
+      line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+    .bericht { margin-top: 12px; border-radius: 12px; padding: 12px 14px; border: 1px solid var(--border); background: var(--surface-2); }
+    .bericht.ok { border-color: var(--ok); } .bericht.pruefen { border-color: var(--warn); } .bericht.abgelehnt { border-color: var(--rot); }
+    .bericht .kopf2 { font-weight: 800; margin-bottom: 6px; }
+    .bericht ul { margin: 6px 0 0; padding-left: 18px; }
+    .bericht li { font-size: 13px; line-height: 1.5; margin: 4px 0; }
+    .bericht li .stelle { color: var(--text-3); }
+    .bericht li .auszug { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+    .bericht li.blockiert::marker { color: var(--rot); } .bericht li.pruefen::marker { color: var(--warn); }
+
+    .schleier { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 30; padding: 12px; }
+    .dialog { width: min(680px, 96vw); max-height: 92vh; overflow: auto; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 22px; }
+    .dialog h2 { margin: 0 0 4px; font-size: 19px; overflow-wrap: anywhere; }
+    .dialog .wer { color: var(--text-3); font-size: 13px; margin-bottom: 10px; }
+    .dialog h3 { font-size: 13px; color: var(--text-2); margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .03em; }
+    .schritte { margin: 0; padding-left: 22px; font-size: 13px; line-height: 1.55; }
+    .schritte li { overflow-wrap: anywhere; }
+    .frage-text { white-space: pre-wrap; line-height: 1.55; font-size: 14px; overflow-wrap: anywhere; }
+    .fuss { color: var(--text-3); font-size: 12px; line-height: 1.5; margin-top: 22px; text-align: center; }
+    @media (max-width: 600px) { .zwei { grid-template-columns: 1fr; } main { padding: 10px; } }
+  </style>
+</head>
+<body>
+  <div class="kopf">
+    <span class="titel">Marktplatz</span>
+    <span id="katalog-pille" class="pille">lädt …</span>
+    <span class="fuell"></span>
+    <button id="auffrischen" class="btn sek klein" type="button" title="Katalog neu vom Herausgeber laden">↻ Neu laden</button>
+  </div>
+  <nav class="reiter" role="tablist">
+    <button type="button" data-reiter="entdecken" class="an" role="tab">Entdecken <span id="n-entdecken" class="anzahl">0</span></button>
+    <button type="button" data-reiter="installiert" role="tab">Installiert <span id="n-installiert" class="anzahl">0</span></button>
+    <button type="button" data-reiter="einreichungen" role="tab">Meine Einreichungen <span id="n-einreichungen" class="anzahl">0</span></button>
+    <button type="button" data-reiter="einreichen" role="tab">Einreichen</button>
+  </nav>
+
+  <main>
+    <div class="breite">
+      <div id="katalog-hinweis" class="kasten fehler" hidden>
+        <h2>Kein gültiger Katalog</h2>
+        <p id="katalog-hinweis-text" class="hinweis"></p>
+        <p class="hinweis">Aus Sicherheitsgründen zeigt und installiert Nova nur Pakete aus einem Katalog, den der Herausgeber unterschrieben hat.</p>
+      </div>
+      <div id="katalog-warnung" class="kasten warn" hidden><p id="katalog-warnung-text" class="hinweis" style="margin:0"></p></div>
+
+      <section id="s-entdecken">
+        <div class="leiste">
+          <input id="suche" type="search" placeholder="Suchen – z. B. „kurz“, „Editor“, „Lehrer“" aria-label="Suchen">
+          <select id="art" aria-label="Art">
+            <option value="">Alles</option>
+            <option value="skill">Nur Skills</option>
+            <option value="ablauf">Nur Abläufe</option>
+          </select>
+        </div>
+        <div id="gitter" class="gitter"></div>
+        <div id="leer-entdecken" class="leer" hidden></div>
+      </section>
+
+      <section id="s-installiert" hidden>
+        <p class="hinweis">Was du aus dem Marktplatz installiert hast. Skills gelten ab dem nächsten Gespräch, Abläufe startest du selbst (jeder Schritt hat die normalen Rückfragen).</p>
+        <div id="liste-installiert"></div>
+        <div id="leer-installiert" class="leer" hidden>Noch nichts aus dem Marktplatz installiert.</div>
+      </section>
+
+      <section id="s-einreichungen" hidden>
+        <p class="hinweis">Deine eingereichten Skills und Abläufe. Der Herausgeber prüft jede Einreichung, bevor sie im Marktplatz erscheint.</p>
+        <div id="liste-einreichungen"></div>
+        <div id="leer-einreichungen" class="leer" hidden>Du hast noch nichts eingereicht.</div>
+      </section>
+
+      <section id="s-einreichen" hidden>
+        <div class="kasten formular">
+          <h2>Eigenen Skill oder Ablauf teilen</h2>
+          <p class="hinweis">Nova prüft dein Paket, bevor es losgeht: versteckte Anweisungen, Geheimnisse, Links und gefährliche Schritte werden nicht angenommen. Danach prüft es der Herausgeber noch einmal. Im Marktplatz gibt es nur Regeln in Worten und PC-Abläufe – keinen Programmcode.</p>
+          <div class="zwei">
+            <div>
+              <label class="feld" for="e-art">Was?</label>
+              <select id="e-art"><option value="skill">Skill (Regel in Worten)</option><option value="ablauf">Ablauf (Muskelgedächtnis)</option></select>
+            </div>
+            <div>
+              <label class="feld" for="e-name">Welcher?</label>
+              <select id="e-name"></select>
+            </div>
+          </div>
+          <div id="e-vorschau" class="vorschau" style="margin-top:10px" hidden></div>
+          <div class="zwei">
+            <div>
+              <label class="feld" for="e-autor">Pseudonym <small>(kein echter Name nötig)</small></label>
+              <input id="e-autor" type="text" maxlength="40" placeholder="z. B. Sonnenblume42">
+            </div>
+            <div>
+              <label class="feld" for="e-version">Version</label>
+              <input id="e-version" type="text" maxlength="11" value="1.0">
+            </div>
+          </div>
+          <label class="feld" for="e-beschreibung">Beschreibung <small>(optional, höchstens 300 Zeichen)</small></label>
+          <textarea id="e-beschreibung" maxlength="300" placeholder="Was macht es, wofür ist es gut?"></textarea>
+          <div class="knoepfe">
+            <button id="e-pruefen" class="btn sek" type="button">Prüfen</button>
+            <button id="e-senden" class="btn" type="button" disabled>Einreichen …</button>
+            <span id="e-meldung" class="meldung"></span>
+          </div>
+          <div id="e-bericht"></div>
+        </div>
+      </section>
+
+      <p class="fuss">Nur Skills und Abläufe, kein Programmcode · jede Einreichung wird beim Hochladen und beim Installieren geprüft · der Katalog ist vom Herausgeber unterschrieben.</p>
+    </div>
+  </main>
+
+  <div id="details" class="schleier" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-name">
+      <div id="d-marken" class="marken"></div>
+      <h2 id="d-name"></h2>
+      <div id="d-wer" class="wer"></div>
+      <p id="d-beschreibung" class="hinweis"></p>
+      <h3 id="d-inhalt-titel">Inhalt</h3>
+      <div id="d-inhalt"></div>
+      <h3>Prüfbericht</h3>
+      <div id="d-bericht"></div>
+      <div class="knoepfe">
+        <button id="d-installieren" class="btn" type="button">Installieren</button>
+        <button id="d-entfernen" class="btn rot" type="button" hidden>Entfernen</button>
+        <span class="fuell"></span>
+        <button id="d-zu" class="btn sek" type="button">Schließen</button>
+      </div>
+      <div id="d-meldung" class="meldung"></div>
+    </div>
+  </div>
+
+  <div id="frage" class="schleier" hidden>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="f-titel">
+      <h2 id="f-titel">Bitte bestätigen</h2>
+      <p id="f-text" class="frage-text"></p>
+      <div class="knoepfe">
+        <span class="fuell"></span>
+        <button id="f-nein" class="btn sek" type="button">Abbrechen</button>
+        <button id="f-ja" class="btn" type="button">Ja</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/marktplatz.js"></script>
+</body>
+</html>

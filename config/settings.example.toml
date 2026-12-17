@@ -187,6 +187,10 @@ humor = "etwas"        # kein | etwas | viel
 emojis = "aus"         # aus | an
 
 
+[preisfinder]
+# Preisfinder: eigenes Fenster fuer Preisvergleiche (wie Geizhals). false = Fenster sagt es freundlich, nichts laeuft.
+aktiv = true
+
 [telefon]
 # Nova-Telefon mit eigener SIM-Karte: einen USB-LTE-Stick mit Sprachfunktion anstecken (z.B. SIMCom SIM7600 oder
 # Quectel EC25) - Nova findet ihn von selbst und hat dann eine echte Telefonnummer, ganz ohne Telefonie-Dienst.

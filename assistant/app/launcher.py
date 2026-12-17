@@ -393,6 +393,11 @@ def run_native_window(server, ctl, title: str, storage: Path, on_quit_holder: di
             ctl._live_url = f"http://127.0.0.1:{server.port}/live?t={server.token}"   # Live-Fenster (2 Modi)
             ctl._team_url = f"http://127.0.0.1:{server.port}/team?t={server.token}"   # Nova-Team (Neben-Novas)
             ctl._call_url = f"http://127.0.0.1:{server.port}/call?t={server.token}"   # Gehirne-Call
+            ctl._marktplatz_url = f"http://127.0.0.1:{server.port}/marktplatz?t={server.token}"   # Marktplatz
+            ctl._uebersetzer_url = f"http://127.0.0.1:{server.port}/uebersetzer?t={server.token}"   # Live-Uebersetzer
+            ctl._untertitel_fenster = lambda titel, adresse: webview.create_window(   # klein + immer im Vordergrund
+                titel, adresse, width=900, height=230, min_size=(360, 120), on_top=True,
+                background_color="#111318", text_select=True)
             ctl._haupt_url = server.url   # Werkzeuge als eigenes Fenster (?werkzeug=...&solo=1)
         except Exception:  # noqa: BLE001 - aeltere pywebview: dann Browser-Ersatz
             pass

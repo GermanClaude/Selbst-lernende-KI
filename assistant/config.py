@@ -397,6 +397,9 @@ class TelefonSettings:
     ausland_erlaubt: bool = False       # Nova darf ins Ausland waehlen
     max_minuten: int = 10
     anrufbeantworter: bool = True       # Fremde: Nachricht aufnehmen und in der App zeigen
+    # Fremde Anrufer (nicht deine Nummern): anrufbeantworter (Nachricht aufnehmen) | sekretaerin (Nova fragt nach Name
+    # und Anliegen, wimmelt Werbung/Betrug ab, meldet Dringendes sofort, schreibt Anrufnotizen) | ablehnen
+    fremde: str = "anrufbeantworter"
 
 
 @dataclass
@@ -547,6 +550,41 @@ class BildschirmGedaechtnisSettings:
     ausnahmen: str = ""              # z.B. "banking.exe, sparkasse.de, Steuer" (Programme oder Titel-/Adressteile)
     texterkennung: bool = True       # Windows-Texterkennung, wenn ein Fenster keinen Text liefert
     bei_abwesenheit: bool = False    # auch im AFK-Modus aufnehmen
+
+
+@dataclass
+class PreisfinderSettings:
+    # Preisfinder (assistant/preisfinder.py, Fenster /preisfinder): eigener Chat fuer Preisvergleiche.
+    # Aus = die Seite sagt es freundlich, die Chat-Spur startet nicht.
+    aktiv: bool = True
+
+
+@dataclass
+class TresorSettings:
+    # Passwort-Tresor im Nova-Browser (assistant/tresor.py, nova_browser.py). Absenden/Anmelden macht IMMER der Mensch.
+    auto_ausfuellen: bool = True      # Login-Seite mit passendem Tresor-Login (Tresor offen): Felder selbst ausfuellen
+    speichern_anbieten: bool = True   # nach Anmeldung im sichtbaren Nova-Browser fragen: "Im Tresor speichern?"
+
+
+@dataclass
+class SpielBegleiterSettings:
+    # Spiel-Begleiter (assistant/spiel_begleiter.py, Wunschliste 12): schaut beim Spielen live mit (nur lokal, keine
+    # Bilder an die KI), bietet Hilfe an, wenn du festhaengst. Greift nie ins Spiel ein. An nur auf deinen Wunsch.
+    fps: int = 15                    # Bilder pro Sekunde (10-20 empfohlen, 2-30)
+    ziel: str = "spiel"              # spiel = nur das Spielfenster | bildschirm = ganzer Hauptbildschirm
+    monitor: int = 0
+    aufnahme: str = "auto"           # auto | dxcam | mss
+    ocr: bool = True                 # selten Text lesen (Game Over, Menue) - nie Passwortfelder
+    ocr_sprache: str = "de-DE"
+    abkuehlen_minuten: int = 3       # mindestens so lange zwischen zwei Angeboten
+    max_pro_stunde: int = 4
+    max_gehirn_pro_stunde: int = 6   # danach Saetze aus dem Vorrat (kostenlos)
+    max_euro_pro_stunde: float = 0.05
+    vorlesen: bool = True
+    stillstand_minuten: int = 5
+    menue_minuten: int = 2
+    max_stunden: float = 4.0
+    ausnahmen: str = ""              # Programme/Titel, auf die er nie schaut (mit Komma)
 
 
 @dataclass
@@ -830,6 +868,9 @@ class Config:
     bilder: BilderSettings = field(default_factory=BilderSettings)
     sehen: SehenSettings = field(default_factory=SehenSettings)
     bildschirm_gedaechtnis: BildschirmGedaechtnisSettings = field(default_factory=BildschirmGedaechtnisSettings)
+    spiel_begleiter: SpielBegleiterSettings = field(default_factory=SpielBegleiterSettings)
+    tresor: TresorSettings = field(default_factory=TresorSettings)
+    preisfinder: PreisfinderSettings = field(default_factory=PreisfinderSettings)
     spiel: SpielSettings = field(default_factory=SpielSettings)
     feedback: FeedbackSettings = field(default_factory=FeedbackSettings)
     cloudflare_api_key: str | None = None  # Bildgenerator (optional, eigener Gratis-Schluessel)
@@ -1232,6 +1273,9 @@ def load_config(project_root: Path | None = None) -> Config:
         bilder=_merge(BilderSettings(), raw.get("bilder", {})),
         sehen=_merge(SehenSettings(), raw.get("sehen", {})),
         bildschirm_gedaechtnis=_merge(BildschirmGedaechtnisSettings(), raw.get("bildschirm_gedaechtnis", {})),
+        spiel_begleiter=_merge(SpielBegleiterSettings(), raw.get("spiel_begleiter", {})),
+        tresor=_merge(TresorSettings(), raw.get("tresor", {})),
+        preisfinder=_merge(PreisfinderSettings(), raw.get("preisfinder", {})),
         spiel=_merge(SpielSettings(), raw.get("spiel", {})),
         feedback=_merge(FeedbackSettings(), raw.get("feedback", {})),
         cloudflare_api_key=os.environ.get("CLOUDFLARE_AI_API_KEY") or None,

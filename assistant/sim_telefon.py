@@ -21,7 +21,9 @@ Bausteine:
    vorlesen, Rueckfragen am Telefon) unveraendert benutzen kann.
 5. Schutzregeln: Sonderrufnummern/Notruf/Ausland gesperrt, fremde Nummern nur nach Rueckfrage, eingehend bekommen
    nur die eigenen Nummern Nova (und nur mit lesenden Werkzeugen, weil Rufnummern faelschbar sind), alle anderen
-   den Anrufbeantworter. Die SIM-PIN steht nur in der .env (TELEFON_SIM_PIN) und geht nie an die KI.
+   je nach Einstellung "fremde" den Anrufbeantworter, die Sekretaerin (assistant/sekretaerin.py: fragt nach Name
+   und Anliegen, wimmelt Werbung/Betrug ab, meldet Dringendes sofort, schreibt Anrufnotizen - ohne Werkzeuge)
+   oder gar nichts. Die SIM-PIN steht nur in der .env (TELEFON_SIM_PIN) und geht nie an die KI.
 6. Simulator: ein gespielter Stick fuer Tests (und zum Ausprobieren ohne Hardware).
 
 NOCH NICHT AM ECHTEN STICK GETESTET - gebaut nach den AT-Handbuechern von SIMCom und Quectel.
@@ -92,15 +94,20 @@ def besitzer_nummern(einstellung: str = "", env: dict | None = None) -> set[str]
     return {n for n in (nummer_normalisieren(x) for x in roh) if n}
 
 
-def eingehend_rolle(nummer: str | None, besitzer: set[str], modus: str) -> str:
-    """Wer darf mit Nova sprechen? -> 'nova' (Gespraech, nur lesende Werkzeuge) | 'anrufbeantworter' | 'ablehnen'."""
+FREMDE_ROLLEN = ("anrufbeantworter", "sekretaerin", "ablehnen")
+
+
+def eingehend_rolle(nummer: str | None, besitzer: set[str], modus: str, fremde: str = "anrufbeantworter") -> str:
+    """Wer darf mit Nova sprechen? -> 'nova' (Gespraech, nur lesende Werkzeuge) | fuer alle anderen die Einstellung
+    `fremde`: 'anrufbeantworter' (Standard) | 'sekretaerin' | 'ablehnen'."""
     modus = (modus or "besitzer").lower()
     if modus == "aus":
         return "ablehnen"
     n = nummer_normalisieren(nummer or "") if nummer else None
     if modus == "alle" or (n and n in besitzer):
         return "nova"
-    return "anrufbeantworter"
+    fremde = str(fremde or "").strip().lower()
+    return fremde if fremde in FREMDE_ROLLEN else "anrufbeantworter"
 
 
 def pin_aus_env(env: dict | None = None) -> str:
@@ -554,7 +561,7 @@ class SimGespraech:
     stimme: Callable[[str], bytes]                     # Text -> PCM 8 kHz (Novas Stimme)
     nummer: str = ""
     richtung: str = "ausgehend"                        # ausgehend | eingehend
-    rolle: str = "nova"                                # nova | anrufbeantworter
+    rolle: str = "nova"                                # nova | anrufbeantworter | sekretaerin
     nur_lesen: bool = False                            # eingehend: Rufnummer faelschbar -> nur lesende Werkzeuge
     bei_text: Callable | None = None
     max_sekunden: float = STANDARD_MINUTEN * 60
@@ -835,23 +842,27 @@ class TelefonEinstellungen:
     klingeln_s: float = 3.0             # so lange klingeln lassen, bevor Nova abnimmt
     name: str = "Nova"
     besitzer_name: str = ""
+    fremde: str = "anrufbeantworter"    # andere Nummern: anrufbeantworter | sekretaerin | ablehnen
 
 
 class TelefonDienst:
     """Haelt den Stick: finden, einrichten, eingehende Anrufe annehmen, ausgehende waehlen.
 
     erkennen: PCM 8 kHz -> Text; stimme: Text -> PCM 8 kHz; bei_text(gespraech, text): ein Auftrag am Telefon
-    (der Controller beantwortet ihn wie eine Nachricht); melden(text, art): Hinweis in die App."""
+    (der Controller beantwortet ihn wie eine Nachricht); melden(text, art): Hinweis in die App.
+    gehirn(system, prompt) -> Text: nur fuer die Sekretaerin (Quarantaene: ohne Werkzeuge, ohne Gedaechtnis);
+    None = die Sekretaerin fragt mit einer festen Abfolge (Name, Anliegen, Rueckruf)."""
 
     def __init__(self, root, einstellungen: Callable[[], TelefonEinstellungen], *,
                  erkennen: Callable[[bytes], str], stimme: Callable[[str], bytes],
                  bei_text: Callable | None = None, melden: Callable[[str, str], None] | None = None,
                  ports_fn: Callable[[], list] = ports_finden, oeffnen: Callable = port_oeffnen,
                  env: dict | None = None, uhr: Callable[[], float] = time.monotonic,
-                 schlaf: Callable[[float], None] = time.sleep):
+                 schlaf: Callable[[float], None] = time.sleep, gehirn: Callable[[str, str], str] | None = None):
         self.root = root
         self.einstellungen = einstellungen
         self.erkennen, self.stimme, self.bei_text = erkennen, stimme, bei_text
+        self.gehirn = gehirn
         self.melden = melden or (lambda text, art="info": None)
         self.ports_fn, self.oeffnen = ports_fn, oeffnen
         self.env = env if env is not None else os.environ
@@ -947,7 +958,7 @@ class TelefonDienst:
     def _eingehend(self, nummer: str) -> None:
         try:
             e = self.einstellungen()
-            rolle = eingehend_rolle(nummer, e.besitzer, e.annehmen)
+            rolle = eingehend_rolle(nummer, e.besitzer, e.annehmen, getattr(e, "fremde", "anrufbeantworter"))
             if rolle != "nova":
                 self._schutzengel(nummer, "")
             if rolle == "anrufbeantworter" and not e.anrufbeantworter:
@@ -963,6 +974,13 @@ class TelefonDienst:
                              max_sekunden=e.max_minuten * 60)
             self.gespraech = g
             start = time.time()
+            if rolle == "sekretaerin":
+                notiz = self._sekretaerin(g, e, nummer)
+                anruf_merken(self.root, {"zeit": start, "richtung": "eingehend", "nummer": nummer, "rolle": rolle,
+                                         "art": notiz.get("art", ""), "notiz": notiz.get("id"),
+                                         "dauer": round(time.time() - start),
+                                         "verlauf": notiz.get("gespraech_kurz") or []})   # nur gekuerzt
+                return
             if rolle == "nova":
                 g.sagen(begruessung(e.name))
                 g.zuhoeren(self.uhr)
@@ -986,6 +1004,47 @@ class TelefonDienst:
             logger.warning("Telefon: eingehender Anruf ging schief: %s", exc)
         finally:
             self._eingehend_laeuft = False
+
+    def _sekretaerin(self, g: SimGespraech, e: TelefonEinstellungen, nummer: str) -> dict:
+        """Fremder Anrufer, Einstellung fremde = 'sekretaerin': Name + Anliegen aufnehmen, Werbung/Betrug abwimmeln,
+        Dringendes sofort melden, Anrufnotiz schreiben (assistant/sekretaerin.py). Gibt die Notiz zurueck."""
+        from . import sekretaerin as S
+
+        s = S.Sekretaerin(sagen=g.sagen, hoeren=lambda max_s: self._aeusserung(g, max_s), auflegen=g.auflegen,
+                          aufgelegt=g.beendet.is_set, melden=self.melden, gehirn=self.gehirn, root=self.root,
+                          name=e.name, besitzer_name=e.besitzer_name, nummer=nummer or "",
+                          max_s=min(float(e.max_minuten) * 60, 240.0), uhr=self.uhr)
+        return s.fuehren()
+
+    def _aeusserung(self, g: SimGespraech, max_warten_s: float = 12.0, max_sprechen_s: float = 20.0,
+                    stille_s: float = 1.0) -> str:
+        """Eine Aeusserung des Anrufers hoeren: bis max_warten_s auf den Beginn warten, dann bis zur Sprechpause
+        (stille_s; 1 s, damit Anrufer beim Erklaeren kurz Luft holen koennen). '' = nichts gesagt oder aufgelegt."""
+        pausen = Sprechpausen(stille_s=stille_s, max_s=max_sprechen_s)
+        ende = self.uhr() + max_warten_s
+        while not g.beendet.is_set():
+            if self.uhr() > ende and not pausen._laeuft:
+                return ""
+            if self.uhr() > ende + max_sprechen_s + 2:
+                return ""
+            try:
+                r = g.ton.lesen(0.1)
+            except Exception:  # noqa: BLE001 - Stick weg
+                g.beendet.set()
+                return ""
+            if not r:
+                continue
+            fertig = pausen.rahmen(r)
+            if fertig is None:
+                continue
+            try:
+                text = (self.erkennen(fertig) or "").strip()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Telefon: Spracherkennung ging nicht: %s", exc)
+                text = ""
+            if text:
+                return text[:2000]
+        return ""
 
     def _nachricht_aufnehmen(self, g: SimGespraech, max_s: float = 60.0) -> str:
         pausen = Sprechpausen(stille_s=2.5, max_s=max_s)

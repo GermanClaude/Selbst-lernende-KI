@@ -20,6 +20,16 @@ Datenschutz/Sicherheit:
   Einstellung. Kaufen/Bestellen/Bezahlen/Senden/Loeschen/Kuendigen-Knoepfe und Passwortfelder brauchen die Freigabe
   der hoechsten Stufe (Rueckfrage je nach Rechte-Modus).
 * Kein Zusatzpaket: Der WebSocket-Teil ist hier selbst gebaut (nur Standardbibliothek).
+
+Passwort-Tresor (Wunschliste 2, 17.12.2026):
+* Ausfuellen: Login-Felder erkennen (auch zweistufig: erst Benutzer, dann Passwort), Tresor-Eintrag NUR zur echten
+  Adresse (gleicher Host / gleiche registrierbare Domain, https, keine IP, keine iframes), Werte direkt im Feld setzen
+  (abgeschirmte Welt, Wert geht als Funktions-Argument, nie in Text/Log). Nie Absenden/Enter/Klick auf Anmelden - nach
+  dem Ausfuellen sperrt Nova solche Klicks auf dieser Seite selbst; der Mensch bestaetigt im sichtbaren Fenster.
+* Speichern: Meldet sich der Mensch im SICHTBAREN Fenster selbst an, meldet ein Skript in der abgeschirmten Welt das
+  Absenden (Runtime.addBinding, nur dort sichtbar - die Seite kann es weder sehen noch vortaeuschen, nur echte
+  Eingaben zaehlen). Nova fragt ueber einen Rueckruf "Speichern?" (ohne Passwort) und legt es nur bei Ja und offenem
+  Tresor ab. Ein Lauscher liest dafuer im sichtbaren Betrieb alle 0,3 s die Leitung, wenn Nova gerade nichts tut.
 """
 from __future__ import annotations
 
@@ -50,6 +60,9 @@ TEXT_MAX = 4000          # ... und so viele Zeichen Seitentext (nach einer Aktio
 TEXT_KURZ = 1200
 NACH_AKTION_MAX = 60     # Elemente im Kurz-Stand nach einer Aktion
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+BINDING = "__novaTresor"  # Meldeweg aus der abgeschirmten Welt (nur dort vorhanden, nie in der Seite selbst)
+LAUSCHER_TAKT = 0.3       # sichtbarer Betrieb: so oft schaut Nova nach Meldungen, wenn sie gerade nichts tut
+TRESOR_SPERRE_S = 600     # nach dem Ausfuellen so lange kein Klick auf Anmelden/Enter auf dieser Seite durch Nova
 
 
 class BrowserFehler(RuntimeError):
@@ -284,10 +297,48 @@ class Cdp:
         self.dialoge: list[dict] = []        # Dialoge der Seite (confirm/alert ...) - beantwortet, fuers Modell gemerkt
         self.url_erlaubt = None              # Pruefung fuer Seiten-Navigationen (Fetch, nur Dokumente)
         self.gesperrt: list[str] = []        # abgewiesene Navigationen, fuers Modell gemerkt
+        # Tresor-Meldungen aus der abgeschirmten Welt (Runtime.bindingCalled) - NIE in 'ereignisse', nie ins Log:
+        self.anmeldungen: deque = deque(maxlen=3)        # {url, benutzer, passwort} - der Mensch hat sich angemeldet
+        self.benutzer_eingaben: deque = deque(maxlen=5)  # (url, benutzer, zeit) - Stufe 1 zweistufiger Logins
+        self.felder_neu = ""                             # Seite mit (neuen) Login-Feldern
+        # Sichtbarer Betrieb, Nova tut gerade nichts: Dialoge gehoeren dem Menschen - nicht beantworten, nur vormerken.
+        self.dialoge_stehen_lassen = False
+        self.dialog_wartet: list[dict] = []
+
+    def _tresor_meldung(self, roh: str) -> None:
+        try:
+            d = json.loads(roh)
+        except (ValueError, TypeError):
+            return
+        if not isinstance(d, dict):
+            return
+        typ = str(d.get("typ") or "")
+        url = str(d.get("url") or "")[:2000]
+        if typ == "login":
+            pw = str(d.get("passwort") or "")
+            if pw and len(pw) <= 500:
+                self.anmeldungen.append({"url": url, "benutzer": str(d.get("benutzer") or "")[:200], "passwort": pw})
+        elif typ == "benutzer":
+            b = str(d.get("benutzer") or "")[:200]
+            if b:
+                self.benutzer_eingaben.append((url, b, time.monotonic()))
+        elif typ == "felder":
+            self.felder_neu = url
 
     def _ereignis(self, nachricht: dict) -> None:
         """Ereignis merken. Ein JS-Dialog wuerde die Seite blockieren: sofort beantworten, ohne auf die Antwort zu
         warten (confirm/prompt: abbrechen - sicher; alert: OK; beforeunload: Seite verlassen erlaubt)."""
+        methode = nachricht.get("method")
+        if methode == "Runtime.bindingCalled":
+            p = nachricht.get("params") or {}
+            if p.get("name") == BINDING:
+                self._tresor_meldung(str(p.get("payload") or ""))
+            return
+        if methode == "Page.javascriptDialogClosed":
+            self.dialog_wartet.clear()
+        if methode == "Page.javascriptDialogOpening" and self.dialoge_stehen_lassen:
+            self.dialog_wartet.append(nachricht)       # der Mensch antwortet selbst; sonst beim naechsten Befehl
+            return
         if nachricht.get("method") == "Page.javascriptDialogOpening":
             p = nachricht.get("params") or {}
             art = str(p.get("type") or "")
@@ -328,6 +379,10 @@ class Cdp:
 
     def befehl(self, methode: str, params: dict | None = None, timeout: float = 15.0) -> dict:
         with self._lock:
+            if self.dialog_wartet and not self.dialoge_stehen_lassen:
+                wartend, self.dialog_wartet = self.dialog_wartet, []
+                for n in wartend:                       # wie frueher: offener Dialog blockiert sonst jeden Befehl
+                    self._ereignis(n)
             self._id += 1
             mid = self._id
             self.ws.senden(json.dumps({"id": mid, "method": methode, "params": params or {}}))
@@ -473,6 +528,25 @@ function element(r, d){
   if (!el || !el.isConnected) return {fehler: 'ref_weg'};
   return {el: el};
 }
+function pwForm(el){
+  const f = el.form || (el.closest && el.closest('form'));
+  return !!(f && f.querySelector('input[type=password]'));
+}
+const BEN = /user|e-?mail|login|benutzer|kennung|konto|account|anmeld|nutzer|mail|phone|telefon|handy|kunden|identifier|loginfmt/;
+function ityp(el){ return (el.type || 'text').toLowerCase(); }
+function textig(el){
+  return ['text', 'email', 'tel'].indexOf(ityp(el)) >= 0 &&
+    !/search|such|query|suche/.test(((el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('role') || '')).toLowerCase());
+}
+function merkmal(el){
+  return ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.placeholder || '') +
+    ' ' + (el.labels && el.labels.length ? Array.from(el.labels).map(l => l.innerText).join(' ') : '')).toLowerCase();
+}
+function benutzerArtig(el){
+  const a = (el.autocomplete || '').toLowerCase();
+  return a.indexOf('username') >= 0 || a === 'email' || ityp(el) === 'email' || BEN.test(merkmal(el));
+}
+function formVon(el){ return el ? (el.form || (el.closest && el.closest('form')) || null) : null; }
 function seitentext(max){
   const b = document.querySelector('main,[role=main],article') || document.body;
   if (!b) return '';
@@ -509,7 +583,7 @@ window.__nova = {
     const t = document.elementFromPoint(px, py);
     const ok = drin(el, t);
     return {x: px, y: py, ok: ok, verdeckt: ok ? '' : beschreiben(t), name: name(el), rolle: rolle(el),
-      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el), aus: !!el.disabled};
+      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el), aus: !!el.disabled, pwform: pwForm(el)};
   },
   fokus: function(r, d, ersetzen){
     const x = element(r, d); if (x.fehler) return x;
@@ -522,7 +596,7 @@ window.__nova = {
     }
     const a = document.activeElement;
     return {ok: a === el || el.contains(a) || (a && a.shadowRoot && drin(el, a)), name: name(el), rolle: rolle(el),
-      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el), enter: enterZiel(el)};
+      geheim: (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && geheim(el), enter: enterZiel(el), pwform: pwForm(el)};
   },
   waehlen: function(r, d, wert){
     const x = element(r, d); if (x.fehler) return x;
@@ -548,13 +622,203 @@ window.__nova = {
     if (!a || a === document.body) return {name: '', enter: ''};
     const tag = a.tagName;
     const feld = tag === 'INPUT' || tag === 'TEXTAREA' || a.isContentEditable;
-    return {name: name(a), rolle: rolle(a), enter: feld ? enterZiel(a) : (name(a) || '')};
+    return {name: name(a), rolle: rolle(a), enter: feld ? enterZiel(a) : (name(a) || ''), pwform: pwForm(a)};
   },
-  textDa: function(t){ return (document.body && document.body.innerText || '').toLowerCase().indexOf(String(t).toLowerCase()) >= 0; }
+  textDa: function(t){ return (document.body && document.body.innerText || '').toLowerCase().indexOf(String(t).toLowerCase()) >= 0; },
+  // -- Tresor: Login-Felder finden (nur diese Seite, nie iframes) und Werte sicher setzen ------------------------------
+  loginFelder: function(start){
+    if (zaehler === 0 && start > 0) zaehler = start;
+    const els = []; sammeln(document, els);
+    const felder = els.filter(el => el.tagName === 'INPUT' && !el.disabled && !el.readOnly && sichtbar(el));
+    const pw = felder.filter(el => ityp(el) === 'password');
+    const basis = {doc: doc, url: location.href, zaehler: zaehler};
+    if (pw.length > 1) return Object.assign(basis, {art: 'mehrere'});      // Registrierung / Passwort aendern
+    let pwFeld = null, ben = null, art = '';
+    if (pw.length === 1){
+      pwFeld = pw[0];
+      if ((pwFeld.autocomplete || '').toLowerCase().indexOf('new-password') >= 0) return Object.assign(basis, {art: 'neu'});
+      const f = formVon(pwFeld);
+      const vorher = felder.filter(el => el !== pwFeld && textig(el) &&
+        (pwFeld.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) && (!f || formVon(el) === f));
+      vorher.reverse();
+      ben = vorher.find(benutzerArtig) || vorher[0] || null;
+      art = ben ? 'beide' : 'passwort';
+    } else {
+      const hinweis = /login|log-in|signin|sign-in|sign_in|anmeld|einlogg|logon|auth|identifier|account|konto/i
+        .test(location.href + ' ' + document.title);
+      const kand = felder.filter(el => textig(el) && benutzerArtig(el));
+      const stark = kand.filter(el => (el.autocomplete || '').toLowerCase().indexOf('username') >= 0);
+      if (stark.length === 1) ben = stark[0];
+      else if (kand.length === 1 && hinweis) ben = kand[0];
+      if (!ben) return Object.assign(basis, {art: ''});
+      art = 'benutzer';
+    }
+    const f = formVon(pwFeld || ben);
+    let ziel = '';
+    if (f){
+      try { const act = f.getAttribute('action'); if (act && !/^\s*javascript:/i.test(act)) ziel = new URL(act, location.href).href; } catch (e) {}
+    }
+    return Object.assign(basis, {art: art, benutzer: ben ? ref(ben) : '', passwort: pwFeld ? ref(pwFeld) : '',
+      benutzer_voll: !!(ben && ben.value), passwort_voll: !!(pwFeld && pwFeld.value), ziel: ziel, zaehler: zaehler});
+  },
+  setzen: function(r, d, wert, nurLeer, geheimSoll){
+    // Wert direkt setzen (Setter aus dieser abgeschirmten Welt - Seiten-Skripte koennen ihn nicht umbiegen) und die
+    // Seite per input/change informieren. Passwort nur in ein Passwortfeld, Benutzername nie in eines.
+    const x = element(r, d); if (x.fehler) return x;
+    const el = x.el;
+    if (el.tagName !== 'INPUT' || el.disabled || el.readOnly) return {fehler: 'kein_feld'};
+    if ((ityp(el) === 'password') !== !!geheimSoll) return {fehler: 'falsches_feld'};
+    if (nurLeer && el.value) return {ok: true, uebersprungen: true};
+    el.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, String(wert));
+    el.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+    return {ok: el.value === String(wert)};
+  },
+  wertLaenge: function(r, d){
+    const x = element(r, d); if (x.fehler) return -1;
+    return String(x.el.value || '').length;
+  }
 };
 return window.__nova;
 })()
 """
+
+# Laeuft in JEDEM neuen Dokument in Novas abgeschirmter Welt (Page.addScriptToEvaluateOnNewDocument, worldName=WELT).
+# Nur dort gibt es die Melde-Funktion (Runtime.addBinding mit executionContextName) - Seiten-Skripte sehen sie nicht.
+# Meldet: (1) Der Mensch schickt ein Login ab (nur nach ECHTER Eingabe, genau ein Passwortfeld, nicht 'new-password');
+# (2) Stufe 1 eines zweistufigen Logins (Benutzername, noch kein Passwortfeld); (3) Login-Felder sind (neu) da.
+# Nie in iframes. Werte gehen nur ueber die Melde-Funktion an Nova (lokal), nie in die Seite.
+ABFANG_JS = r"""
+(function(){
+if (window.__novaAbfang) return; window.__novaAbfang = 1;
+let oben = false; try { oben = window.top === window; } catch (e) { oben = false; }
+if (!oben) return;
+// Die Melde-Funktion setzt Nova erst nach dem Entstehen des Dokuments (Runtime.addBinding je Dokument, ohne
+// Runtime.enable - das waere fuer Seiten als Automatisierung erkennbar). Bis dahin warten Meldungen hier.
+const warte = [];
+function melde(text){
+  const f = globalThis.__novaTresor;
+  if (typeof f !== 'function'){ if (warte.length < 5) warte.push(text); return; }
+  while (warte.length) f(warte.shift());
+  f(text);
+}
+window.__novaAbfangNachholen = function(){
+  const f = globalThis.__novaTresor;
+  if (typeof f === 'function') while (warte.length) f(warte.shift());
+  return true;
+};
+let mensch = 0, zuletzt = '';
+const echt = e => { if (e.isTrusted) mensch = Date.now(); };
+for (const t of ['pointerdown', 'mousedown', 'keydown', 'touchstart']) addEventListener(t, echt, true);
+const typ = el => (el.type || 'text').toLowerCase();
+const sichtbar = el => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
+const BEN = /user|e-?mail|login|benutzer|kennung|konto|account|anmeld|nutzer|mail|phone|telefon|handy|kunden|identifier|loginfmt/;
+const merkmal = el => ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.placeholder || '')).toLowerCase();
+const benutzerArtig = el => { const a = (el.autocomplete || '').toLowerCase(); return a.indexOf('username') >= 0 || a === 'email' || typ(el) === 'email' || BEN.test(merkmal(el)); };
+const textig = el => ['text', 'email', 'tel'].indexOf(typ(el)) >= 0;
+function inputs(w, aus){
+  for (const el of w.querySelectorAll('input')) aus.push(el);
+  for (const el of w.querySelectorAll('*')) if (el.shadowRoot) inputs(el.shadowRoot, aus);
+  return aus;
+}
+function benutzerZu(pw, w){
+  const kand = inputs(w, []).filter(el => el !== pw && textig(el) && el.value);
+  const vorher = kand.filter(el => pw.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING).reverse();
+  return vorher.find(benutzerArtig) || vorher.find(sichtbar) ||
+    kand.find(el => (el.autocomplete || '').toLowerCase().indexOf('username') >= 0) || null;
+}
+function login(f){
+  if (Date.now() - mensch > 4000) return;
+  const w = f || document;
+  const pws = inputs(w, []).filter(el => typ(el) === 'password' && el.value && sichtbar(el));
+  if (pws.length !== 1) return;
+  const pw = pws[0];
+  if ((pw.autocomplete || '').toLowerCase().indexOf('new-password') >= 0) return;
+  const b = benutzerZu(pw, w);
+  const schluessel = (b ? b.value : '') + '\n' + pw.value;
+  if (schluessel === zuletzt) return;
+  zuletzt = schluessel;
+  melde(JSON.stringify({typ: 'login', url: location.href, benutzer: b ? b.value : '', passwort: pw.value}));
+}
+function nurBenutzer(el){
+  if (Date.now() - mensch > 4000) return;
+  const f = el ? (el.form || (el.closest && el.closest('form'))) : null;
+  const w = f || document;
+  if (w.querySelector('input[type=password]')) return;
+  const b = inputs(w, []).filter(x => textig(x) && x.value && benutzerArtig(x) && sichtbar(x));
+  if (b.length === 1) melde(JSON.stringify({typ: 'benutzer', url: location.href, benutzer: b[0].value}));
+}
+addEventListener('submit', e => { const f = e.target; login(f && f.querySelectorAll ? f : null); nurBenutzer(f && f.querySelector ? f.querySelector('input') : null); }, true);
+const KNOPF = /anmeld|einlogg|log ?in|sign ?in|weiter|next|continue|fortfahren|submit|absenden|bestaetig|best\u00e4tig|confirm|\bok\b|\blos\b|verif/i;
+addEventListener('click', e => {
+  if (!e.isTrusted) return;
+  const k = e.target && e.target.closest && e.target.closest('button,input[type=submit],input[type=image],[role=button]');
+  if (!k) return;
+  // Nur Absende-Knoepfe (oder so beschriftete) - nicht z.B. "Passwort anzeigen" mitten im Tippen
+  const absenden = !!k.form && ((k.tagName === 'BUTTON' && !/^(button|reset)$/i.test(k.getAttribute('type') || '')) ||
+    /^(submit|image)$/i.test(k.type || ''));
+  const text = String(k.innerText || k.value || k.getAttribute('aria-label') || '').slice(0, 80);
+  if (!absenden && !KNOPF.test(text)) return;
+  login(k.form || k.closest('form')); nurBenutzer(k);
+}, true);
+addEventListener('keydown', e => {
+  if (!e.isTrusted || e.key !== 'Enter') return;
+  const t = e.target; if (!t || t.tagName !== 'INPUT') return;
+  login(t.form || t.closest('form')); nurBenutzer(t);
+}, true);
+let stand = '', uhr = 0;
+function felder(){
+  uhr = 0;
+  const n = document.querySelectorAll('input[type=password]').length;
+  const u = document.querySelector('input[autocomplete~=username],input[type=email]') ? 1 : 0;
+  const s = location.href + '|' + n + '|' + u;
+  if (s === stand) return;
+  stand = s;
+  if (n || u) melde(JSON.stringify({typ: 'felder', url: location.href}));
+}
+try { new MutationObserver(() => { if (!uhr) uhr = setTimeout(felder, 400); }).observe(document, {childList: true, subtree: true}); } catch (e) {}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', felder, {once: true}); else felder();
+})()
+"""
+
+_LOGIN_KNOPF = re.compile(
+    r"anmeld|einlogg|\blog ?in\b|\bsign ?in\b|\bweiter\b|\bnext\b|\bcontinue\b|fortfahren|best\u00e4tig|bestaetig|"
+    r"\bsubmit\b|absenden|\bok\b|\blos\b|verif|\bconfirm\b|\bfertig\b|\bpr\u00fcfen\b", re.I)
+
+
+def ist_login_knopf(name: str) -> bool:
+    return bool(_LOGIN_KNOPF.search(str(name or "")))
+
+
+def _ohne_anker(url: str) -> str:
+    return str(url or "").split("#", 1)[0]
+
+
+def absenden_gesperrt(b, url: str) -> bool:
+    """Hat Nova auf genau dieser Seite gerade Tresor-Daten eingetragen? Dann klickt sie dort nicht auf Anmelden/Weiter
+    und drueckt kein Enter - das macht der Mensch selbst (Owner-Wunsch)."""
+    s = getattr(b, "tresor_sperre", None)
+    if not s:
+        return False
+    u, bis = s
+    if time.monotonic() > bis:
+        try:
+            b.tresor_sperre = None
+        except AttributeError:
+            pass
+        return False
+    return _ohne_anker(url) == u
+
+
+_LOGIN_ADRESSE = re.compile(r"login|log-in|signin|sign-in|sign_in|anmeld|einlogg|logon|/auth|accounts?\.|/account|"
+                            r"identifier|/konto|/session", re.I)
+
+
+def sieht_nach_login_aus(url: str) -> bool:
+    return bool(_LOGIN_ADRESSE.search(str(url or "")))
+
 
 _TASTEN = {
     "enter": ("Enter", "Enter", 13, "\r"), "tab": ("Tab", "Tab", 9, ""), "escape": ("Escape", "Escape", 27, ""),
@@ -648,6 +912,20 @@ class NovaBrowser:
         self.doc = ""
         self._ref_max = 0
         self.lock = threading.RLock()
+        # Tresor: Einstellungen/Rueckrufe kommen vom Werkzeug (tresor_einstellen); Sperre nach dem Ausfuellen
+        self.tresor: dict = {}
+        self.tresor_sperre: tuple[str, float] | None = None
+        self._frage_lock = threading.Lock()
+        self.hintergrund: Callable[..., Any] = lambda fn, *a: threading.Thread(
+            target=fn, args=a, daemon=True, name="nova-browser-tresor").start()
+        self._lauscher: threading.Thread | None = None
+        self._lauscher_stop: threading.Event | None = None
+        try:
+            from .feedback import testlauf_ohne_netz
+
+            self.lauscher_erlaubt = not testlauf_ohne_netz()     # Tests rufen lauscher_runde() selbst auf
+        except Exception:  # noqa: BLE001
+            self.lauscher_erlaubt = True
 
     # -- Start / Verbindung ------------------------------------------------------------------------------------
     @staticmethod
@@ -731,6 +1009,8 @@ class NovaBrowser:
         self._seite_verbinden()
         if letzte_url and letzte_url.startswith("http"):
             self.navigieren(letzte_url)
+        if self.sichtbar:
+            self._lauscher_starten()
 
     def _seiten(self) -> list[dict]:
         roh = json.loads(self._http(f"http://127.0.0.1:{self.port}/json/list"))
@@ -764,6 +1044,12 @@ class NovaBrowser:
             self.cdp.befehl("Network.setBlockedURLs", {"urls": GESPERRTE_ZIELE})
         except (CdpFehler, TimeoutError):
             pass
+        try:
+            # Tresor: Melde-Funktion NUR in Novas abgeschirmter Welt + Abfang-Skript fuer jedes neue Dokument
+            self.cdp.befehl("Runtime.addBinding", {"name": BINDING, "executionContextName": WELT})
+            self.cdp.befehl("Page.addScriptToEvaluateOnNewDocument", {"source": ABFANG_JS, "worldName": WELT})
+        except (CdpFehler, TimeoutError):
+            pass
         self.bekannte_seiten = {self.ziel_id}
         if not self.sichtbar:
             # Unsichtbar steuert nur Nova: jede Seiten-Navigation wird vorher geprueft. (Sichtbar bedient evtl. der Mensch
@@ -783,6 +1069,9 @@ class NovaBrowser:
                 pass
 
     def beenden(self) -> None:
+        if self._lauscher_stop is not None:
+            self._lauscher_stop.set()
+        self.tresor_sperre = None
         cdp, proc, port = self.cdp, self.proc, self.port
         self.cdp, self.proc, self._kontext, self.doc, self.port = None, None, None, "", None
         if cdp is not None:
@@ -854,6 +1143,8 @@ class NovaBrowser:
         self.cdp.warte_auf(("Page.domContentEventFired", "Page.loadEventFired"), max_s)
         self._kontext = None
         time.sleep(0.2)            # Seiten mit Skript-Aufbau (React & Co.) brauchen einen Moment
+        if self.sichtbar:
+            self._abfang_binden()
 
     def navigieren(self, url: str) -> None:
         self.cdp.ereignisse.clear()
@@ -921,6 +1212,333 @@ class NovaBrowser:
     def foto(self) -> bytes:
         r = self.cdp.befehl("Page.captureScreenshot", {"format": "jpeg", "quality": 60}, timeout=20)
         return base64.b64decode(r.get("data") or "")
+
+    # -- Tresor: Felder finden und sicher setzen ---------------------------------------------------------------
+    def aktuelle_url(self) -> str:
+        try:
+            return str(self.js("location.href") or "")
+        except BrowserFehler:
+            return ""
+
+    def login_felder(self) -> dict:
+        r = self.js(f"N.loginFelder({int(self._ref_max)})")
+        if not isinstance(r, dict):
+            return {}
+        if r.get("doc"):
+            self.doc = str(r["doc"])
+        try:
+            self._ref_max = max(self._ref_max, int(r.get("zaehler") or 0))
+        except (TypeError, ValueError):
+            pass
+        return r
+
+    def _js_aufruf(self, aufruf: str, werte: list) -> Any:
+        """Wie js(), aber Werte gehen als Funktions-Argumente (nie in den Skript-Text - so tauchen sie auch in keiner
+        Fehlermeldung auf). Fehler werden ohne Einzelheiten gemeldet."""
+        fn = "function(a, b, c, d, e){ const N = " + HELFER_JS.strip() + "; return (" + aufruf + "); }"
+        for versuch in (1, 2):
+            try:
+                r = self.cdp.befehl("Runtime.callFunctionOn", {
+                    "functionDeclaration": fn, "executionContextId": self._welt(),
+                    "arguments": [{"value": w} for w in werte], "returnByValue": True, "awaitPromise": True}, 10)
+            except CdpFehler as exc:
+                if versuch == 1 and "context" in str(exc).lower():
+                    self._kontext = None
+                    continue
+                raise BrowserFehler("Das Feld ist gerade nicht erreichbar.") from None
+            if r.get("exceptionDetails"):
+                raise BrowserFehler("Das Feld ist gerade nicht erreichbar (Skriptfehler der Seite).")
+            return (r.get("result") or {}).get("value")
+        raise BrowserFehler("Das Feld ist gerade nicht erreichbar.")
+
+    def feld_setzen(self, ref: str, wert: str, nur_leer: bool = False, geheim: bool = False) -> dict:
+        """Wert in GENAU dieses Feld (Passwort nur in ein Passwortfeld). Rueckfall, wenn die Seite den gesetzten Wert
+        nicht annimmt: anwaehlen + echte Texteingabe (Input.insertText), nur wenn genau dieses Feld den Fokus hat."""
+        r = self._js_aufruf("N.setzen(a, b, c, d, e)", [str(ref), self.doc, str(wert), bool(nur_leer), bool(geheim)])
+        r = r if isinstance(r, dict) else {}
+        if r.get("fehler") or r.get("ok") or r.get("uebersprungen"):
+            return r
+        f = self.fokus(ref, ersetzen=True)
+        if not f.get("ok") or bool(f.get("geheim")) != bool(geheim):
+            return {"fehler": "fokus"}
+        self.text_einfuegen(wert)
+        n = self._js_aufruf("N.wertLaenge(a, b)", [str(ref), self.doc])
+        return {"ok": n == len(str(wert))}
+
+    def _abfang_binden(self) -> None:
+        """Melde-Funktion in Novas Welt des AKTUELLEN Dokuments setzen und Wartendes abholen. Noetig je Dokument: ohne
+        Runtime.enable (Automatisierungs-Merkmal) setzt der Browser sie nicht von selbst in neue Dokumente."""
+        try:
+            self.cdp.befehl("Runtime.addBinding", {"name": BINDING, "executionContextName": WELT}, 5)
+            self.js("(window.__novaAbfangNachholen ? window.__novaAbfangNachholen() : false)", 5)
+        except (BrowserFehler, CdpFehler, TimeoutError, KeyError, TypeError, ValueError):
+            pass
+
+    def tresor_einstellen(self, root=None, fragen=None, auto: bool = True, speichern: bool = True, hinweis=None) -> None:
+        """Vom Werkzeug bei jedem Aufruf: wo der Tresor liegt, ob automatisch ausgefuellt/angeboten wird und wer den
+        Menschen fragt ('Speichern?') bzw. ihm Bescheid gibt. Rueckrufe bekommen NIE ein Passwort."""
+        self.tresor = {"root": root, "fragen": fragen if callable(fragen) else None, "auto": bool(auto),
+                       "speichern": bool(speichern), "hinweis": hinweis if callable(hinweis) else None}
+
+    # -- Lauscher (nur sichtbar, nur wenn Nova gerade nichts tut) -------------------------------------------------
+    def _lauscher_starten(self) -> None:
+        if not self.lauscher_erlaubt:
+            return
+        if self._lauscher is not None and self._lauscher.is_alive() and self._lauscher_stop is not None \
+                and not self._lauscher_stop.is_set():
+            return
+        stop = threading.Event()
+        self._lauscher_stop = stop
+        self._lauscher = threading.Thread(target=self._lauscher_lauf, args=(stop,), name="nova-browser-lauscher",
+                                          daemon=True)
+        self._lauscher.start()
+
+    def _lauscher_lauf(self, stop: threading.Event) -> None:
+        while not stop.wait(LAUSCHER_TAKT):
+            if self.cdp is None or not self.sichtbar:
+                break
+            try:
+                self.lauscher_runde()
+            except ConnectionError:
+                break                        # Fenster vom Menschen geschlossen
+            except Exception:  # noqa: BLE001 - nie Einzelheiten (koennten Werte der Seite enthalten)
+                logger.debug("Nova-Browser: Lauscher-Runde ging nicht")
+
+    def lauscher_runde(self) -> None:
+        """Wartende Meldungen der Seite abholen (ohne Nova zu blockieren): Login abgeschickt -> 'Speichern?';
+        Login-Felder da -> automatisch ausfuellen (nur leere Felder, nur mit offenem Tresor und Einstellung an)."""
+        if not self.lock.acquire(blocking=False):
+            return                           # Nova arbeitet gerade selbst im Browser
+        try:
+            cdp = self.cdp
+            if cdp is None:
+                return
+            neues_dokument = False
+            if cdp._lock.acquire(blocking=False):
+                cdp.dialoge_stehen_lassen = True
+                try:
+                    for _ in range(200):
+                        try:
+                            roh = cdp.ws.empfangen(0.01)
+                        except TimeoutError:
+                            break
+                        try:
+                            n = json.loads(roh)
+                        except ValueError:
+                            continue
+                        if "method" not in n:
+                            continue
+                        if n["method"] == "Page.frameNavigated" and \
+                                not ((n.get("params") or {}).get("frame") or {}).get("parentId"):
+                            self._kontext = None          # neues Dokument: Novas Welt neu anlegen
+                            neues_dokument = True
+                        elif n["method"] in ("Page.domContentEventFired", "Page.loadEventFired"):
+                            neues_dokument = True
+                        cdp._ereignis(n)
+                    if neues_dokument:
+                        self._abfang_binden()             # Melde-Funktion ins neue Dokument (Mensch navigiert selbst)
+                finally:
+                    cdp.dialoge_stehen_lassen = False
+                    cdp._lock.release()
+            self._tresor_nach_ereignissen()
+        finally:
+            self.lock.release()
+        self.anmeldungen_verarbeiten()
+
+    def _tresor_nach_ereignissen(self) -> None:
+        cdp = self.cdp
+        if cdp is None or not cdp.felder_neu:
+            return
+        url, cdp.felder_neu = cdp.felder_neu, ""
+        cfg = self.tresor or {}
+        if not cfg.get("root") or not cfg.get("auto", True) or not self.sichtbar:
+            return
+        from . import tresor as T
+
+        if not T.logins_fuer_adresse(cfg["root"], url):
+            return                            # kein passender Login (oder Tresor zu): die Seite gar nicht erst anfassen
+        cdp.dialoge_stehen_lassen = True
+        try:
+            erg = tresor_ausfuellen(self, cfg["root"], nur_leere=True, sichtbar_machen=False)
+        except (BrowserFehler, CdpFehler, TimeoutError):
+            return
+        finally:
+            cdp.dialoge_stehen_lassen = False
+        if erg.get("ok") and cfg.get("hinweis"):
+            self.hintergrund(cfg["hinweis"], erg["meldung"])
+
+    def _letzter_benutzer(self, url: str) -> str:
+        """Benutzername aus Stufe 1 eines zweistufigen Logins (gleiche Domain, hoechstens 10 Min. alt)."""
+        from . import tresor as T
+
+        cdp = self.cdp
+        if cdp is None:
+            return ""
+        dom = T._domain(T._host(url))
+        for u, b, t in reversed(list(cdp.benutzer_eingaben)):
+            if time.monotonic() - t < 600 and T._domain(T._host(u)) == dom:
+                return b
+        return ""
+
+    def anmeldungen_verarbeiten(self) -> None:
+        """Hat sich der Mensch im SICHTBAREN Fenster angemeldet? Dann (im Hintergrund) fragen, ob es in den Tresor soll.
+        Ohne sichtbares Fenster, Rueckruf oder Einstellung wird nichts aufgehoben."""
+        cdp = self.cdp
+        if cdp is None or not cdp.anmeldungen:
+            return
+        liste = list(cdp.anmeldungen)
+        cdp.anmeldungen.clear()
+        cfg = dict(self.tresor or {})
+        if not self.sichtbar or not cfg.get("root") or not cfg.get("speichern", True) or not cfg.get("fragen"):
+            for a in liste:
+                a.clear()
+            return
+        for a in liste:
+            if not a.get("benutzer"):
+                a["benutzer"] = self._letzter_benutzer(a.get("url", ""))
+            self.hintergrund(self._speichern_anbieten, cfg, a)
+
+    def _speichern_anbieten(self, cfg: dict, a: dict) -> None:
+        from . import tresor as T
+
+        root = cfg["root"]
+        with self._frage_lock:                 # immer nur eine Rueckfrage zur Zeit
+            try:
+                vorschlag = T.speichern_vorschlag(root, a.get("url", ""), a.get("benutzer", ""), a.get("passwort", ""))
+                if not vorschlag:
+                    return
+                if not cfg["fragen"](dict(vorschlag)):
+                    return
+                T.zugang_uebernehmen(root, a.get("url", ""), vorschlag["benutzer"], a.get("passwort", ""),
+                                     vorschlag["dienst"])
+                if cfg.get("hinweis"):
+                    cfg["hinweis"](f"Im Tresor gespeichert: {vorschlag['dienst']}")
+            except Exception:  # noqa: BLE001 - nie Einzelheiten (Passwort!)
+                logger.warning("Tresor: Uebernehmen aus dem Nova-Browser ging nicht")
+            finally:
+                a.clear()
+
+
+# ------------------------------------------------------------------------------------------- Tresor: ausfuellen
+def _formular_ziel_grund(seite: str, ziel: str) -> str:
+    """Schickt das Formular die Daten woanders hin? Dann nicht ausfuellen."""
+    from . import tresor as T
+
+    if not ziel:
+        return ""
+    try:
+        teile = urlsplit(ziel)
+    except ValueError:
+        return ""
+    if teile.scheme.lower() == "http":
+        return "Das Anmeldeformular schickt die Daten unverschl\u00fcsselt (http) - da trage ich kein Passwort ein."
+    if teile.scheme.lower() != "https":
+        return ""
+    if T._domain(T._host(ziel)) != T._domain(T._host(seite)):
+        return (f"Das Anmeldeformular schickt die Daten an eine andere Adresse ({T._host(ziel)}) - zur Sicherheit trage "
+                "ich nichts ein.")
+    return ""
+
+
+def _ergebnis(ok: bool, meldung: str, grund: str = "", **mehr) -> dict:
+    d = {"ok": ok, "meldung": meldung, "grund": grund}
+    d.update(mehr)
+    return d
+
+
+def tresor_ausfuellen(b, root, dienst: str = "", nur_leere: bool = False, sichtbar_machen: bool = True,
+                      erlauben: Callable[[str, str], Any] | None = None) -> dict:
+    """Login aus dem Tresor in die Felder der aktuellen Seite setzen - NIE absenden.
+
+    Rueckgabe {ok, meldung, grund, ...} - NIE das Passwort. grund: 'kein_tresor' | 'zu' | 'codewort' | 'adresse' |
+    'kein_eintrag' | 'kein_feld' | 'registrierung' | 'formular' | 'seite_anders' | 'nichts'.
+    erlauben(dienst, url) fragt die Freigabe (wirft bei Nein). sichtbar_machen: vorher Fenster zeigen (unsichtbar ->
+    sichtbar geht nur per Neustart, der die Seite neu laedt - deshalb ZUERST zeigen, dann ausfuellen)."""
+    from . import codewort, tresor as T
+
+    if not T.existiert(root):
+        return _ergebnis(False, "Es gibt noch keinen Tresor. Dein Mensch legt ihn mit /zugang einrichten an.", "kein_tresor")
+    if not T.ist_offen(root):
+        return _ergebnis(False, "Der Tresor ist zu. Dein Mensch \u00f6ffnet ihn mit /zugang oeffnen - dann trage ich den "
+                                "Login ein.", "zu")
+    if not codewort.frei(root):
+        return _ergebnis(False, codewort.SPERR_HINWEIS, "codewort")
+    url = b.aktuelle_url()
+    grund = T.adresse_fuer_tresor_grund(url)
+    if grund:
+        return _ergebnis(False, grund, "adresse")
+    host = T._host(url)
+    if not T.logins_fuer_adresse(root, url):
+        namen = T.nur_namens_treffer(root, url)
+        if namen:
+            return _ergebnis(False, f"Im Tresor passt nur der Name ({', '.join(namen[:3])}), aber keine gespeicherte "
+                                    f"Adresse zu {host} - zur Sicherheit trage ich nichts ein. Die echte Adresse erg\u00e4nzen: "
+                                    "zugang merken (dienst, url).", "kein_eintrag")
+        return _ergebnis(False, f"F\u00fcr {host} ist kein Login im Tresor.", "kein_eintrag")
+
+    def felder_pruefen() -> tuple[dict, dict | None]:
+        f = b.login_felder() or {}
+        art = f.get("art")
+        if art in ("mehrere", "neu"):
+            return f, _ergebnis(False, "Das sieht nach Registrierung oder Passwort-\u00c4ndern aus (mehrere/neue "
+                                       "Passwortfelder) - da trage ich nichts ein.", "registrierung")
+        if art not in ("beide", "passwort", "benutzer"):
+            return f, _ergebnis(False, "Auf dieser Seite finde ich kein Anmeldefeld.", "kein_feld")
+        fremd = _formular_ziel_grund(url, str(f.get("ziel") or ""))
+        if fremd:
+            return f, _ergebnis(False, fremd, "formular")
+        return f, None
+
+    felder, fehler = felder_pruefen()
+    if fehler:
+        return fehler
+    if nur_leere and (felder.get("passwort_voll") or not felder.get("passwort")) and \
+            (felder.get("benutzer_voll") or not felder.get("benutzer")):
+        return _ergebnis(False, "Die Felder sind schon ausgef\u00fcllt.", "nichts")
+    try:
+        daten = T.login_fuer_adresse(root, url, dienst=dienst)
+    except T.TresorFehler as exc:
+        return _ergebnis(False, str(exc), "kein_eintrag")
+    name = daten["dienst"]
+    if erlauben is not None:
+        erlauben(name, url)
+    if sichtbar_machen and not getattr(b, "sichtbar", False):
+        b.starten(sichtbar=True)
+        url = b.aktuelle_url()
+        if T.adresse_fuer_tresor_grund(url) or name not in {e["dienst"] for e in T.logins_fuer_adresse(root, url)}:
+            return _ergebnis(False, "Nach dem Sichtbarmachen zeigt das Fenster eine andere Seite - ich trage nichts ein.",
+                             "seite_anders")
+        felder, fehler = felder_pruefen()
+        if fehler:
+            fehler["meldung"] = ("Das Fenster ist jetzt sichtbar, aber: " + fehler["meldung"]
+                                 + " Dein Mensch kann sich dort selbst anmelden.")
+            return fehler
+    gefuellt = []
+    if felder.get("benutzer") and daten.get("benutzer"):
+        r = b.feld_setzen(str(felder["benutzer"]), str(daten["benutzer"]), nur_leer=nur_leere, geheim=False)
+        if r.get("ok") and not r.get("uebersprungen"):
+            gefuellt.append("Benutzer")
+    if felder.get("passwort") and daten.get("passwort"):
+        r = b.feld_setzen(str(felder["passwort"]), str(daten["passwort"]), nur_leer=nur_leere, geheim=True)
+        if r.get("ok") and not r.get("uebersprungen"):
+            gefuellt.append("Passwort")
+    daten = None                                   # Klartext nicht laenger als noetig halten
+    if not gefuellt:
+        return _ergebnis(False, "Die Felder lie\u00dfen sich nicht ausf\u00fcllen (oder waren schon voll).", "nichts")
+    try:
+        b.tresor_sperre = (_ohne_anker(url), time.monotonic() + TRESOR_SPERRE_S)
+    except AttributeError:
+        pass
+    art = str(felder.get("art"))
+    knopf = "Weiter" if art == "benutzer" else "Anmelden"
+    meldung = (f"Tresor: {' und '.join(gefuellt)} f\u00fcr \u201e{name}\u201c eingetragen. Das Fenster ist sichtbar - "
+               f"dein Mensch pr\u00fcft und klickt selbst auf \u201e{knopf}\u201c (das mache ich nie; abbrechen geht "
+               "jederzeit).")
+    if art == "benutzer":
+        auto = bool((getattr(b, "tresor", None) or {}).get("auto", True))
+        meldung += (" Das Passwort trage ich auf der n\u00e4chsten Seite automatisch ein." if auto else
+                    " Danach f\u00fcr das Passwort nochmal 'ausfuellen'.")
+    return _ergebnis(True, meldung, "", dienst=name, art=art)
 
 
 # ------------------------------------------------------------------------------------------- Ein Browser je Nova

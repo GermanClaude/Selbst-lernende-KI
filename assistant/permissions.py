@@ -226,7 +226,7 @@ class PermissionManager:
     GESPERRT = (".env", "config/settings.toml", "config/permissions.toml", "config/plugins.json",
                 "data/server_token", "data/memory.sqlite3", "data/memory.sqlite3-wal", "data/memory.sqlite3-shm",
                 "data/zeitplan.json", "data/wachwort.json", "data/nova_wachwort.ps1", "data/app.json",
-                "data/premium.json", "data/tresor.bin", "data/tresor.tmp", "data/generator.json",
+                "data/premium.json", "data/tresor.bin", "data/tresor.tmp", "data/tresor.sperre", "data/generator.json",
                 "data/codewort.json", "data/proaktiv.json", "data/lizenzserver.txt",
                 "data/telemetrie.json", "data/geraet.id", "data/freigaben.json", "data/echtheit.json",
                 "data/kontingent.json", "config/mail-konten.json", "data/extern_zugang.json",

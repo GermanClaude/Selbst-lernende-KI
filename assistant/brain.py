@@ -444,6 +444,15 @@ class Brain:
         `bilder`: Bilder zu dieser Nachricht (schon mit assistant.bilder vorbereitet). Sie gehen
         nur mit dem ersten Teil an das Modell, das "automatisch weiter" kommt ohne."""
         self._kompaktierung_abwarten()
+        # Jailbreak-Schutz (assistant/jailbreak_schutz.py): Verdacht -> fester Zusatz + Ausgabe-Wache, Angriff ->
+        # Antwort erst nach dem Waechter (anderes Gehirn). Harmlose Nachrichten: nichts aendert sich.
+        from . import jailbreak_schutz as _js
+
+        _jb = _js.nachricht_pruefen(self.tool_ctx, user_text,
+                                    neues_gespraech=not (getattr(self.provider, "messages", None) or []))
+        _wache = _js.ausgabe_wache(on_text, _jb, system_prompt=self.system_prompt)
+        if _wache is not None:
+            on_text = _wache
         self._on_text = on_text
         self.compact_interrupted = False
         self._schild_neue_anfrage()
@@ -461,7 +470,7 @@ class Brain:
         except Exception:  # noqa: BLE001
             pass
         parts: list[str] = []
-        text = user_text
+        text = _js.mit_zusatz(user_text, _jb)
         self._offline_zurueck(on_text)
         wahl, stufe_gesetzt = self._autopilot_vor(user_text, bilder, on_text)
         try:
@@ -517,6 +526,13 @@ class Brain:
                     pass
         antwort = _zusammen(*parts, trenner="\n").strip()
         antwort = self._gegenpruefen(user_text, antwort, wahl, on_text)
+        from .feedback import testlauf_ohne_netz
+
+        antwort = _js.antwort_absichern(
+            antwort, _jb, wache=_wache, config=self.config, registry=self.registry, tool_ctx=self.tool_ctx,
+            aktiv=getattr(self.provider, "name", ""), gesundheit=self._gesundheit(), fabrik=self._fabrik,
+            waechter_moeglich=not (self._fabrik is build_provider and testlauf_ohne_netz()),
+            system_prompt=self.system_prompt).text
         self._kompaktieren_danach()
         # Letzte, vom Modell unabhaengige Schutzschicht: zitiert die Antwort Novas internen
         # System-Prompt (an den festen Abschnitts-Ueberschriften erkannt), wird sie nicht

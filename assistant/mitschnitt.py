@@ -397,6 +397,12 @@ class Mitschnitt:
             try:
                 wasapi = sd.WasapiSettings(loopback=True)
             except Exception as exc:  # noqa: BLE001
+                import sys
+
+                if sys.platform == "win32":   # sounddevice 0.5.x kennt kein loopback mehr -> eigene WASAPI-Aufnahme
+                    from .live_uebersetzer import SystemTon
+
+                    return SystemTon(lambda pcm: callback(pcm, len(pcm) // 2, None, None))
                 raise RuntimeError("System-Audio (Loopback) wird hier nicht unterstuetzt - "
                                    "nimm 'mikrofon'.") from exc
             geraet = sd.default.device[1]  # Standard-Ausgabegeraet

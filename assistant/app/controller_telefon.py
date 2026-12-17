@@ -59,7 +59,8 @@ class TelefonMixin:
 
         return T.TelefonDienst(self.config.project_root, self._telefon_einstellungen, erkennen=self._telefon_erkennen,
                                stimme=self._telefon_stimme, bei_text=self._telefon_text,
-                               melden=lambda text, art="info": self._notice(text, art), **kw)
+                               melden=lambda text, art="info": self._notice(text, art), gehirn=self._telefon_gehirn,
+                               **kw)
 
     def _telefon_einstellungen(self):
         from .. import sim_telefon as T
@@ -69,7 +70,8 @@ class TelefonMixin:
             annehmen=t.annehmen, besitzer=T.besitzer_nummern(t.besitzer_nummern), ausland=bool(t.ausland_erlaubt),
             max_minuten=max(1, min(60, int(t.max_minuten or 10))), anrufbeantworter=bool(t.anrufbeantworter),
             name=self.config.ki.name or "Nova",
-            besitzer_name=str((getattr(self.config, "about", {}) or {}).get("name") or "").strip())
+            besitzer_name=str((getattr(self.config, "about", {}) or {}).get("name") or "").strip(),
+            fremde=str(getattr(t, "fremde", "anrufbeantworter") or "anrufbeantworter"))
 
     # -- Ohr und Stimme --------------------------------------------------------------------------
     def _telefon_erkennen(self, pcm8k: bytes) -> str:
@@ -78,6 +80,26 @@ class TelefonMixin:
 
         return whisper_motor.transkribieren(T.pcm_zu_float16k(pcm8k), self.config.voice, self.config.project_root,
                                             self.config.ki.name)
+
+    def _telefon_gehirn(self, system: str, prompt: str) -> str:
+        """Gehirn der Telefon-Sekretaerin - QUARANTAENE wie bei der Vertretung: eigener Provider mit LEERER
+        Werkzeugliste, ohne Verlauf und ohne Novas Gedaechtnis. Ein fremder Anrufer kann nur Text ausloesen."""
+        from ..providers import build_provider
+        from ..tools.base import ToolContext, ToolRegistry
+
+        prov = build_provider(self.config, system, ToolRegistry(), ToolContext(permissions=self.permissions),
+                              client=getattr(self.brain.provider, "client", None))
+        prov.wait_fn = None
+        try:
+            return prov.schnell_schreiben(system, prompt, max_tokens=260) or ""
+        finally:
+            u = getattr(prov, "usage", None)
+            if u is not None:
+                try:
+                    self.brain.provider.usage.add(input_full=u.input_full_tokens, cache_hit=u.cache_hit_tokens,
+                                                  output=u.output_tokens, usd=u.usd, bepreist=u.bepreist)
+                except Exception:  # noqa: BLE001
+                    pass
 
     def _telefon_stimme(self, text: str) -> bytes:
         """Text -> PCM 8 kHz: Novas eigene Stimme, sonst die Windows-Stimme (beides lokal, kein Dienst)."""
@@ -148,6 +170,7 @@ class TelefonMixin:
 
     # -- Zustand / Aktionen fuer den Reiter ------------------------------------------------------
     def telefon_zustand(self) -> dict:
+        from .. import sekretaerin as SK
         from .. import sim_telefon as T
 
         dienst = self.__dict__.get("_telefon")
@@ -159,11 +182,13 @@ class TelefonMixin:
         for a in reversed(T.anrufliste(self.config.project_root, 30)):
             liste.append({"zeit": a.get("zeit"), "richtung": a.get("richtung"), "nummer": a.get("nummer", ""),
                           "rolle": a.get("rolle", ""), "ergebnis": a.get("ergebnis", ""), "dauer": a.get("dauer", 0),
+                          "art": a.get("art", ""),
                           "verlauf": [list(x) for x in (a.get("verlauf") or [])][:40]})
         return {"ok": True, "stand": stand, "anrufe": liste,
                 "einstellungen": {"aktiv": t.aktiv, "annehmen": t.annehmen, "besitzer_nummern": t.besitzer_nummern,
                                   "ausland_erlaubt": t.ausland_erlaubt, "max_minuten": t.max_minuten,
-                                  "anrufbeantworter": t.anrufbeantworter},
+                                  "anrufbeantworter": t.anrufbeantworter, "fremde": getattr(t, "fremde", "")},
+                "notizen": SK.notizen(self.config.project_root, nur_offen=True, anzahl=20),
                 "pin_gesetzt": bool(T.pin_aus_env())}
 
     def telefon_aktion(self, body: dict) -> dict:
@@ -184,6 +209,12 @@ class TelefonMixin:
             text = self._sim_anrufen("Das ist ein Testanruf von deinem eigenen Nova-Telefon. Sag etwas, ich "
                                      "wiederhole es.", gespraech=False)
             return {"ok": True, "text": text, "zustand": self.telefon_zustand()}
+        if aktion in ("notiz_erledigt", "notiz_loeschen"):      # direkte Klicks des Menschen
+            from .. import sekretaerin as SK
+
+            nid = (body or {}).get("id")
+            ok = (SK.erledigen if aktion == "notiz_erledigt" else SK.loeschen)(self.config.project_root, nid)
+            return {"ok": ok, "zustand": self.telefon_zustand()}
         return {"ok": False, "error": "Unbekannte Aktion."}
 
     def _telefon_befehl(self, args: list) -> None:
@@ -197,6 +228,12 @@ class TelefonMixin:
             return
         if unter == "suchen":
             print(self.telefon_aktion({"aktion": "suchen"}).get("text", ""))
+            return
+        if unter in ("notizen", "notiz"):
+            from .. import sekretaerin as SK
+
+            n = SK.notizen(self.config.project_root, nur_offen=True, anzahl=10)
+            print("\n".join(SK.notiz_text(x) for x in n) if n else "Keine offenen Anrufnotizen.")
             return
         s = self.telefon_zustand()["stand"]
         if not s.get("gefunden") or s.get("fehler"):

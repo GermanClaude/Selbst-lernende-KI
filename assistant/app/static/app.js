@@ -6241,7 +6241,10 @@
         for (const a of anrufe) {
           const k = h('details', 'tel-anruf');
           const wer = (a.richtung === 'eingehend' ? '↙ von ' : '↗ an ') + (a.nummer || 'unbekannt');
-          const was = a.rolle === 'anrufbeantworter' ? ' · Anrufbeantworter' : (a.ergebnis && a.ergebnis !== 'beendet' ? ' · ' + a.ergebnis : '');
+          const artWort = { werbung: 'Werbung', betrug: 'Betrugsverdacht', wichtig: 'wichtig' };
+          const was = a.rolle === 'anrufbeantworter' ? ' · Anrufbeantworter'
+            : a.rolle === 'sekretaerin' ? ' · Sekretärin' + (a.art && a.art !== 'normal' ? ' (' + (artWort[a.art] || a.art) + ')' : '')
+            : (a.ergebnis && a.ergebnis !== 'beendet' ? ' · ' + a.ergebnis : '');
           k.appendChild(h('summary', null, zeit(a.zeit) + ' · ' + wer + was + (a.dauer ? ' · ' + a.dauer + ' s' : '')));
           const ul = h('ul');
           for (const [wer2, text] of (a.verlauf || [])) ul.appendChild(h('li', null, (wer2 === 'nova' ? kiName() : wer2 === 'du' ? 'Du' : 'Anrufer') + ': ' + text));
@@ -7666,6 +7669,25 @@
       closeSidebar();
       const r = await post('/api/call', { aktion: 'fenster' });
       if (!r || r.fenster !== 'nativ') window.open('/call?t=' + encodeURIComponent(TOKEN), 'nova-call');
+    });
+  }
+  // Live-Uebersetzer: eigenes Programmfenster (Seite /uebersetzer) - im Browser ein neuer Tab.
+  {
+    const bu = byId('sb-uebersetzer');
+    if (bu) bu.addEventListener('click', async () => {
+      closeSidebar();
+      const r = await post('/api/uebersetzer', { aktion: 'fenster', klein: false });
+      if (!r || r.fenster !== 'nativ') window.open('/uebersetzer?t=' + encodeURIComponent(TOKEN), 'nova-uebersetzer');
+    });
+  }
+  // Preisfinder und Marktplatz: eigene Programmfenster - im Browser ein neuer Tab.
+  for (const [knopf, api, seite] of [['sb-preisfinder', '/api/preisfinder', '/preisfinder'],
+                                      ['sb-marktplatz', '/api/marktplatz', '/marktplatz']]) {
+    const b = byId(knopf);
+    if (b) b.addEventListener('click', async () => {
+      closeSidebar();
+      const r = await post(api, { aktion: 'fenster' });
+      if (!r || r.fenster !== 'nativ') window.open(seite + '?t=' + encodeURIComponent(TOKEN), 'nova' + seite.replace('/', '-'));
     });
   }
   byId('tb-update').addEventListener('click', () => send('/update'));
@@ -16995,6 +17017,7 @@
 
   // -- Parallele Chat-Spuren (Oberflaeche) -------------------------------------------------
   function spurHintergrund(spur, ev) {   // Ereignis einer nicht sichtbaren Spur: nur ihren Reiter merken
+    if (spur === 'preisfinder') return;   // eigenes Fenster - kein Reiter im Hauptfenster
     let s = spuren.get(spur);
     if (!s) { s = { id: spur, name: spur, busy: false, unread: false }; spuren.set(spur, s); }
     if (ev.type === 'start' || ev.type === 'user') s.busy = true;
@@ -17278,6 +17301,7 @@
     if (!r || !r.ok || !Array.isArray(r.spuren)) return;
     const ids = new Set(r.spuren.map((x) => x.id));
     for (const x of r.spuren) {
+      if (x.id === 'preisfinder') continue;   // laeuft im eigenen Fenster "Preisfinder"
       const s = spuren.get(x.id) || { id: x.id, unread: false };
       s.name = x.name || x.id; s.busy = !!x.busy; spuren.set(x.id, s);
     }

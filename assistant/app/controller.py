@@ -141,6 +141,14 @@ COMMANDS = [
     ("/ablauf", "Muskelgedaechtnis: gemerkte PC-Ablaeufe ohne KI abspielen (/ablauf = Liste, /ablauf <Name>)"),
     ("/bildschirmgedaechtnis", "Privates Bildschirm-Gedaechtnis: nur Text, nur lokal (an, aus, status, pause, suche, "
                               "loeschen)"),
+    ("/schutzbericht", "Jailbreak-Schutz: wie viele Manipulationsversuche erkannt und abgewehrt wurden"),
+    ("/begleiter", "Spiel-Begleiter: Nova schaut beim Spielen mit und bietet Hilfe an, wenn du festhaengst - greift nie "
+                   "ein (an [Spiel], aus, status, ruhe [min], vorlesen an|aus)"),
+    ("/marktplatz", "Marktplatz: gepruefte Skills und PC-Ablaeufe anderer Nutzer installieren oder eigene teilen"),
+    ("/uebersetzer", "Live-Uebersetzer: Discord, Spiele, Videos oder dich selbst live uebersetzen (/uebersetzer, "
+                     "/uebersetzer system en de, /uebersetzer mikro de en, /uebersetzer stopp|status)"),
+    ("/steuer", "Steuererklaerung vorbereiten: Aufstellung je Anlage + ELSTER-Checkliste (Richtwerte, gibt nie ab) - "
+                "/steuer [Jahr]"),
     ("/musik", "Musik-Werkzeug: Nova schreibt mit dir Songtext, Aufbau und Akkorde (an/aus)"),
     ("/shodan", "Shodan.io durchsuchen: ins Internet gestellte Geraete/Dienste (Sicherheit/OSINT, eigener Schluessel)"),
     ("/terminal", "zur Terminal-Version wechseln"),
@@ -303,6 +311,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self.brain.provider.denk_fn = lambda t: self._event({"type": "gedanken", "text": t})
         self.tool_ctx.extra["cancel_event"] = self.brain.provider.cancel_event
         self.tool_ctx.extra["tresor_filler"] = lambda daten: __import__("assistant.tresor", fromlist=["x"]).tippe_login(daten, self.config.ki.name)
+        # Wunschliste 2: Rueckfrage nach Anmeldung im sichtbaren Nova-Browser (bekommt NIE das Passwort)
+        self.tool_ctx.extra["tresor_speichern_fragen"] = lambda info: self._ask_yes(
+            "Zugang f\u00fcr {d} ({b}) im Tresor {w}?".format(
+                d=info.get("dienst", ""), b=info.get("benutzer") or "ohne Benutzername",
+                w="aktualisieren" if info.get("art") == "aktualisieren" else "speichern"))
+        self.tool_ctx.extra["tresor_hinweis"] = lambda text: self._notice(str(text))
         self.busy = False
         self.history: list[dict] = []
         self.on_quit: Callable[[int], None] = lambda code: None
@@ -3163,6 +3177,31 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._state_changed()
 
     # -- Live-Sehen (assistant/sehen) -------------------------------------------------
+    def _begleiter_melden(self, text: str, vorlesen: bool) -> None:
+        """Spiel-Begleiter (Wunschliste 12): Angebot als Karte mit Knopf "Ja, hilf mir" (+ vorlesen)."""
+        b = getattr(self, "spiel_begleiter", None)
+        letztes = (b.status().get("letztes") or {}) if b is not None else {}
+        knopf = None
+        if letztes.get("text") == text:   # echtes Hilfe-Angebot (keine Statusmeldung)
+            spiel = f" in {b.spiel}" if getattr(b, "spiel", "") else ""
+            knopf = {"label": "Ja, hilf mir", "nachricht": f"Ja, hilf mir bitte{spiel}: {letztes.get('grund', '')}"}
+        self._notice(text, "info", knopf=knopf)
+        if vorlesen:
+            threading.Thread(target=self._begleiter_vorlesen, args=(text,), name="begleiter-vorlesen",
+                             daemon=True).start()
+
+    def _begleiter_vorlesen(self, text: str) -> None:
+        stimme = self.voice_out if getattr(self.voice_out, "enabled", False) else self.__dict__.get("_begleiter_stimme")
+        if stimme is None:
+            from ..voice import VoiceOutput
+
+            stimme = self._begleiter_stimme = VoiceOutput(True, self.config.voice, self.config.stimme_keys)
+        self._event({"type": "speaking", "on": True})
+        try:
+            stimme.speak(text)
+        finally:
+            self._event({"type": "speaking", "on": False})
+
     def _sehen_notiz(self, text: str) -> None:
         self._notice(text, "sehen")
 
@@ -4400,6 +4439,68 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             win.resize(1280, 860)
         except Exception:  # noqa: BLE001
             pass
+        return {"ok": True, "fenster": "nativ"}
+
+    def marktplatz_fenster_oeffnen(self) -> dict:
+        """Marktplatz (gepruefte Skills/Ablaeufe) als eigenes Programmfenster; ohne echtes Fenster: 'browser'."""
+        neu = getattr(self, "_neues_fenster", None)
+        url = getattr(self, "_marktplatz_url", "")
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser"}
+        vorhanden = self.__dict__.get("_marktplatz_window")
+        if vorhanden is not None:
+            try:
+                vorhanden.show()
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                self._marktplatz_window = None
+        try:
+            win = neu("Nova \u2013 Marktplatz", url)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Marktplatz-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        self._marktplatz_window = win
+        try:
+            win.events.closed += lambda *_a: self.__dict__.__setitem__("_marktplatz_window", None)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            win.resize(1100, 800)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True, "fenster": "nativ"}
+
+    def uebersetzer_fenster_oeffnen(self, klein: bool = True) -> dict:
+        """Live-Uebersetzer als EIGENES Programmfenster. klein=True: Untertitel-Fenster (immer im Vordergrund, ueber
+        Spiel/Discord), klein=False: volles Fenster mit Einstellungen. Schon offen -> nach vorne."""
+        url = getattr(self, "_uebersetzer_url", "")
+        neu = (getattr(self, "_untertitel_fenster", None) if klein else None) or getattr(self, "_neues_fenster", None)
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser"}
+        schluessel = "_untertitel_window" if klein else "_uebersetzer_window"
+        vorhanden = self.__dict__.get(schluessel)
+        if vorhanden is not None:
+            try:
+                vorhanden.show()
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001
+                self.__dict__[schluessel] = None
+        try:
+            win = neu("Nova \u2013 Untertitel" if klein else "Nova \u2013 Live-\u00dcbersetzer",
+                      url + ("&klein=1" if klein else ""))
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Uebersetzer-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        self.__dict__[schluessel] = win
+        try:
+            win.events.closed += lambda *_a: self.__dict__.__setitem__(schluessel, None)
+        except Exception:  # noqa: BLE001
+            pass
+        if not klein:
+            try:
+                win.resize(1100, 780)
+            except Exception:  # noqa: BLE001
+                pass
         return {"ok": True, "fenster": "nativ"}
 
     def call_fenster_oeffnen(self) -> dict:

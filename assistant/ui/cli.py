@@ -308,6 +308,18 @@ class CLI:
             afk_aktiv=lambda: self.tool_ctx.extra.get("afk_session") is not None,
             sieht_bilder=self._spiel_sieht_bilder, ocr=OcrLeser(config.sehen.ocr_sprache))
         self.tool_ctx.extra["spiel_vorschlag"] = self.spiel.vorschlagen
+        # Spiel-Begleiter (Wunschliste 12): schaut beim Spielen live mit, bietet Hilfe an - greift nie ein.
+        # Vor "an" laeuft nichts (kein Thread, kein Prozess, keine Aufnahme).
+        from ..spiel_begleiter import SpielBegleiter, gehirn_aus_config, leerlauf_sekunden
+
+        self.spiel_begleiter = SpielBegleiter(
+            melder=self._begleiter_melden, einst=getattr(config, "spiel_begleiter", None),
+            name=lambda: self.config.ki.name,
+            gehirn=gehirn_aus_config(lambda: self.config, on_nutzung=lambda u: (
+                self.tool_ctx.extra.get("nutzung_dazu") or (lambda _u: None))(u)),
+            leerlauf=leerlauf_sekunden, kostenlos=lambda: bool(getattr(self.config, "kostenlos", False)),
+            eigene_pid=os.getpid())
+        self.tool_ctx.extra["spiel_begleiter"] = self.spiel_begleiter
         self.tool_ctx.extra["set_stimme"] = self.set_stimme  # Werkzeug stimme_waehlen nutzt das
         self.voice_out = VoiceOutput(config.voice.speak_responses, config.voice, config.stimme_keys)
         self.mitschnitt = None   # Transkription/Mitschnitt (lazy)
@@ -3784,6 +3796,18 @@ class CLI:
             self._rechte_command(cmd.split()[1:])
         elif base in ("/schutzschild", "/schild"):
             self._schutzschild_command(cmd.split()[1:])
+        elif base in ("/uebersetzer", "/\u00fcbersetzer", "/translator", "/dolmetscher"):
+            self._uebersetzer_command(cmd.split()[1:])
+        elif base in ("/marktplatz", "/markt"):
+            self._marktplatz_command()
+        elif base in ("/steuer", "/steuererklaerung", "/steuererkl\u00e4rung"):
+            self._steuer_command(cmd.split()[1:])
+        elif base in ("/begleiter", "/spielbegleiter", "/spiel-begleiter", "/zocken"):
+            self._begleiter_befehl(cmd.split()[1:])
+        elif base in ("/schutzbericht", "/jailbreak", "/angriffe"):
+            from .. import jailbreak_schutz as _js
+
+            print(_c(_js.bericht_text(self.config.project_root), CYAN))
         elif base in ("/sprachmodus", "/sprechen", "/jarvis"):
             self._jarvis_terminal()
         elif base == "/discord":
@@ -4616,6 +4640,14 @@ class CLI:
             if sub in ("oeffnen", "auf", "entsperren"):
                 print(_c(T.oeffnen(root, frage_haupt(False)), GREEN))
                 return
+            if sub in ("kopie", "umzug") and args[1:]:
+                if not T.ist_offen(root):
+                    print(_c("Tresor ist zu - erst /zugang oeffnen.", YELLOW))
+                    return
+                ziel = T.tragbare_kopie_schreiben(root, " ".join(args[1:]))
+                print(_c(f"Tragbare Kopie (nur Haupt-Passwort-Schutz): {ziel} - auf dem neuen PC als data/tresor.bin "
+                         "ablegen.", GREEN))
+                return
             if sub in ("zu", "schliessen", "sperren"):
                 T.zusperren(root)
                 print(_c("Tresor zu.", GREY))
@@ -5094,6 +5126,69 @@ class CLI:
             pass
         print(_c(text, CYAN))
 
+    def _uebersetzer_command(self, args: list) -> None:
+        """/uebersetzer [system|mikro [von] [nach]] | stopp | status: Live-Uebersetzer (nur App)."""
+        zentrale = getattr(self, "tool_ctx", None) and self.tool_ctx.extra.get("live_uebersetzer")
+        oeffnen = getattr(self, "uebersetzer_fenster_oeffnen", None)
+        if not zentrale or not callable(oeffnen):
+            print(_c("Den Live-Uebersetzer gibt es nur in der App (nicht im Terminal).", YELLOW))
+            return
+        from .. import live_uebersetzer as L
+
+        wort = str(args[0]).lower() if args else ""
+        if wort in ("stopp", "stop", "aus"):
+            zentrale.stoppen()
+            print(_c("Der Live-Uebersetzer ist aus.", GREEN))
+        elif wort == "status":
+            print(_c(L.status_text(zentrale.zustand()), GREEN))
+        elif wort in ("system", "mikro", "mikrofon"):
+            r = zentrale.starten("system" if wort == "system" else "mikrofon", args[1] if len(args) > 1 else "",
+                                 args[2] if len(args) > 2 else "")
+            if not r.get("ok"):
+                print(_c(r.get("error") or "Der Live-Uebersetzer ging nicht los.", YELLOW))
+                return
+            oeffnen(True)
+            print(_c(L.status_text(zentrale.zustand()), GREEN))
+        else:
+            f = oeffnen(False)
+            print(_c("Das Uebersetzer-Fenster ist offen." if f.get("fenster") == "nativ"
+                     else "Hier geht kein eigenes Fenster auf - nutze /uebersetzer system en de.", GREEN))
+
+    def _marktplatz_command(self) -> None:
+        """/marktplatz: Fenster oeffnen (App) bzw. Stand zeigen (Terminal)."""
+        oeffnen = getattr(self, "marktplatz_fenster_oeffnen", None)
+        if callable(oeffnen) and oeffnen().get("fenster") == "nativ":
+            print(_c("Der Marktplatz ist offen.", GREEN))
+            return
+        from ..tools.marktplatz_tool import MarktplatzTool
+
+        print(MarktplatzTool().run(self.tool_ctx, aktion="status"))
+
+    def _steuer_command(self, args: list) -> None:
+        """/steuer [jahr] - Steuer-Aufstellung (Richtwerte) zeigen und in den Arbeitsordner schreiben."""
+        from ..permissions import PermissionError_
+        from ..tools.steuererklaerung_tool import SteuererklaerungTool
+
+        jahr = int(args[0]) if args and args[0].isdigit() else 0
+        try:
+            text = SteuererklaerungTool().run(self.tool_ctx, "aufstellung", jahr=jahr)
+        except PermissionError_ as exc:
+            text = f"Nicht geschrieben: {exc}"
+        print(_c(text, CYAN))
+
+    def _begleiter_melden(self, text: str, vorlesen: bool) -> None:
+        """Spiel-Begleiter: Angebot/Hinweis im Terminal (und vorlesen, wenn gewuenscht)."""
+        print(_c(f"\n[{self.config.ki.name} \u2013 Spiel-Begleiter] {text}", CYAN))
+        if vorlesen:
+            threading.Thread(target=self.voice_out.speak, args=(text,), daemon=True).start()
+
+    def _begleiter_befehl(self, args: list) -> None:
+        """/begleiter an [Spiel] | aus | status | ruhe [min] | vorlesen an|aus"""
+        from ..spiel_begleiter import befehl
+
+        print(_c(befehl(args, getattr(self, "spiel_begleiter", None),
+                        abwesend=lambda: self.tool_ctx.extra.get("afk_session") is not None), CYAN))
+
     def _ablauf_command(self, args: list) -> None:
         """/ablauf [Name] [wert=...]: Muskelgedaechtnis - gemerkte PC-Ablaeufe ohne KI abspielen (0 Cent, Sekunden).
         /ablauf = Liste, /ablauf loeschen <Name>, /ablauf zeigen <Name>."""
@@ -5428,6 +5523,12 @@ class CLI:
             if self.spiel.aktiv:  # nie weiterspielen, wenn die KI endet
                 self.spiel.stoppen("nutzer")
                 self.spiel.warten(10)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            b = self.__dict__.get("spiel_begleiter")
+            if b is not None and b.aktiv:
+                b.stoppen("ende")   # Spiel-Begleiter: nie weiter zusehen, wenn die KI endet
         except Exception:  # noqa: BLE001
             pass
         self._nutzung_speichern()  # Nutzungszeit fuer die Feedback-Nachfrage

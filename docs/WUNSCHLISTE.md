@@ -92,7 +92,8 @@ Nicht ausgewählt (vorerst): 7 Kosten-Wächter, 10 Geräte-Hände, 11 Handy+PC a
   machen“.
 - 16.12.2026: **18 Ladebildschirme beim Wechseln erledigt** (kommt mit 2.85): 10 Szenen, nur wenn etwas lädt, abschaltbar unter Design.
 - 17.12.2026 (**2.89**): erledigt **1 Muskelgedächtnis** (`pc_ablauf merken_als`, `/ablauf`, Auslöser-Sätze), **3 Zeitmaschine**, **4 Bildschirm-Gedächtnis**, **5 Offline-Gehirn**, **6 Gehirne-Call** (beide Modi; dazu Namen, Stimme/Tempo je Gehirn, Unterbrechen, Tagesordnung, Protokoll), **16 Schutzengel** (Mails + SIM-Anrufe; SMS-Empfang fehlt noch im SIM-Modul), aus **15** der **Abo-Überblick + Abo-Beratung**. Dazu „Nova am ganzen PC blitzschnell“ (`pc_ablauf`, Owner 17.12.).
-  Noch offen: 2 (Tresor füllt Login-Seiten im Nova-Browser), 9 Sekretärin, 12 Spiel-Begleiter (10–20 Bilder/s), 14 Live-Übersetzer, 15 Rest (Steuererklärung, Scanner/Belege), 17 Preisfinder-Chat, 19/20 (Sicherheit rundum, sichere Skill-Uploads + Marktplatz).
+- 17.12.2026 (**2.90**): erledigt **2** Tresor füllt Login-Seiten aus (Nova-Browser, nie selbst Anmelden, DPAPI, Sperre), **9** Sekretärin, **12** Spiel-Begleiter, **14** Live-Übersetzer, **15** Rest (Steuererklärung, Scanner, Drucker), **17** Preisfinder, **19** Jailbreak-Schutz mit Wächter-Gehirn, **20** Marktplatz mit sicheren Uploads. Damit ist die Owner-Auswahl vom 16.12. komplett gebaut.
+  Noch nicht an echter Hardware/echten Diensten getestet: SIM-Sekretärin, Scanner/Drucker, Spiel-Begleiter im echten Spiel, Live-Übersetzer mit echtem Gehirn, Preisfinder mit echter Websuche, Tresor auf echten Login-Seiten. Marktplatz: noch kein Katalog veröffentlicht (Release-Tag `marktplatz`, prerelease).
 
 ---
 
