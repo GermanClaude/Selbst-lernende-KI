@@ -4,6 +4,20 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.192.0 – 2026-12-17
+
+- **Nova antwortet auch während einer Aufgabe:** Schreibst du, während Nova noch an etwas arbeitet, wartete deine Nachricht bisher, bis die ganze Aufgabe fertig war – vom Handy bis zu 10 Minuten. Jetzt geht sie nach dem nächsten Arbeitsschritt gleich hinein, meist nach wenigen Sekunden. Nova antwortet dir kurz und macht dann weiter, oder richtet sich nach dir („hör auf“, „mach lieber …“).
+  - Vom Handy (Telegram) bekommst du sofort ein „Angekommen“, und die Antwort kommt garantiert aufs Handy.
+  - Abschaltbar in der Seitenleiste: „Nachrichten sofort einwerfen“.
+  - Nachrichten mit Bildern, Befehle mit „/“ und alles, was der Jailbreak-Schutz verdächtig findet, warten wie bisher und bekommen eine eigene, voll geprüfte Runde.
+- **Kein Warten mehr aufs Zusammenfassen:** Bei sehr langen Gesprächen fasst Nova den Verlauf im Hintergrund zusammen. Die nächste Antwort musste darauf bisher bis zu 1–2 Minuten warten. Jetzt antwortet Nova gleich, und die Zusammenfassung kommt danach dazu.
+- **Bilder per Telegram:** Sag Nova vom Handy oder am PC zum Beispiel „Schick mir ein Bild vom ganzen Bildschirm“, „nur vom zweiten Monitor“, „vom Discord-Fenster“ oder „von der Stelle da“. Sie macht das Bild und schickt es dir auf Telegram.
+  - Fenster klappen auch, wenn sie verdeckt sind, und ohne dass Nova sie nach vorne holt – dein Spiel bleibt ungestört.
+  - Fertige Bilder (z. B. von Nova erstellte) kann sie dir ebenfalls schicken, auf Wunsch in voller Qualität.
+- **Sofort-Bildschirmfoto vom Handy:** Schreib deinem Bot `/bild` (nur Monitor 2: `/bild 2`, ein Fenster: `/fenster discord`). Das Bild kommt in ein, zwei Sekunden, ohne KI und auch dann, wenn Nova gerade beschäftigt ist.
+- **Update-Ladebildschirm:** Beim Aktualisieren siehst du jetzt, was passiert: Herunterladen (mit MB und Tempo), Prüfen, Entpacken, Neu starten. Dazu steht da, wie lange es ungefähr noch dauert, bis du Nova wieder benutzen kannst. Die Schätzung lernt von den letzten Updates auf deinem PC. Mit „Ausblenden“ wird daraus eine kleine Anzeige unten rechts.
+- **Update-Fehler behoben:** „Signatur gilt für Version 1.191.0, heruntergeladen wurde 1.186.0“ – lief Nova schon länger, merkte sie sich eine ältere neue Version und holte dann die Unterschrift der allerneuesten. Jetzt schaut `/update` immer frisch nach, und die Unterschrift kommt immer aus genau der Version, die geladen wird.
+
 ## 1.191.0 – 2026-12-17
 
 - **Der Marktplatz ist eröffnet:** Im Marktplatz (Seitenleiste) gibt es jetzt die ersten 23 geprüften Pakete vom Nova-Team.

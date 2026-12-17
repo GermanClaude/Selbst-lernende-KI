@@ -35,6 +35,23 @@ _API = "https://api.telegram.org/bot{token}/{method}"
 _DATEI_URL = "https://api.telegram.org/file/bot{token}/{pfad}"
 MAX_LEN = 3900  # Telegram erlaubt 4096 Zeichen je Nachricht - mit etwas Reserve.
 MAX_DATEI = 20 * 1024 * 1024  # Bot-API: getFile liefert hoechstens 20 MB (Sprachnachricht ~ 80 Minuten)
+MAX_FOTO = 10 * 1024 * 1024    # Bot-API sendPhoto: hoechstens 10 MB (Telegram verkleinert Fotos selbst)
+MAX_DOKUMENT = 50 * 1024 * 1024  # Bot-API sendDocument: hoechstens 50 MB (volle Qualitaet)
+MAX_BILDTEXT = 1024             # Bildunterschrift (caption) - Telegram erlaubt 1024 Zeichen
+
+# Wann zuletzt etwas an das Handy ging (Text oder Bild) - prozessweit, ueber alle HandyRelay-Objekte
+# (das Werkzeug "telegram" baut sich sein eigenes). Damit merkt die App, ob Nova eine eingeworfene Handy-
+# Nachricht schon selbst beantwortet hat (sonst schickt sie das Ergebnis der Aufgabe hinterher).
+_zuletzt_gesendet = 0.0
+
+
+def zuletzt_gesendet() -> float:
+    return _zuletzt_gesendet
+
+
+def _gesendet_merken() -> None:
+    global _zuletzt_gesendet
+    _zuletzt_gesendet = time.time()
 
 # Antworten auf eine Rueckfrage ("Darf ich ...?").
 _JA = {"ja", "j", "jo", "jep", "jupp", "yes", "y", "ok", "okay", "klar", "mach", "machs",
@@ -128,6 +145,58 @@ def _urllib_transport(token: str, method: str, params: dict, timeout: float) -> 
     return antwort.get("result")
 
 
+def multipart(felder: dict, datei_feld: str, dateiname: str, inhalt: bytes,
+              typ: str = "application/octet-stream") -> tuple[bytes, str]:
+    """multipart/form-data von Hand (ohne Zusatz-Bibliothek) -> (Daten, Content-Type)."""
+    import secrets
+
+    grenze = "----nova" + secrets.token_hex(12)
+    teile: list[bytes] = []
+    for name, wert in felder.items():
+        teile.append(f"--{grenze}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n".encode("utf-8"))
+        teile.append(str(wert).encode("utf-8") + b"\r\n")
+    sicher = "".join(c for c in (dateiname or "bild.png") if c.isalnum() or c in "._-") or "bild.png"
+    teile.append(f"--{grenze}\r\nContent-Disposition: form-data; name=\"{datei_feld}\"; filename=\"{sicher}\"\r\n"
+                 f"Content-Type: {typ}\r\n\r\n".encode("utf-8"))
+    teile.append(bytes(inhalt) + b"\r\n")
+    teile.append(f"--{grenze}--\r\n".encode("utf-8"))
+    return b"".join(teile), f"multipart/form-data; boundary={grenze}"
+
+
+def _urllib_hochladen(token: str, method: str, felder: dict, datei_feld: str, dateiname: str, inhalt: bytes,
+                      timeout: float) -> dict:
+    """Datei an die Bot-API schicken (sendPhoto/sendDocument) - wie _urllib_transport, nur als multipart."""
+    url = _API.format(token=token, method=method)
+    typ = _BILD_TYP.get(Path(dateiname or "").suffix.lower(), "application/octet-stream")
+    daten, content_type = multipart(felder, datei_feld, dateiname, inhalt, typ)
+    req = urllib.request.Request(url, data=daten, method="POST", headers={"Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            roh = resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        beschreibung = ""
+        try:
+            beschreibung = json.loads(exc.read().decode("utf-8", errors="replace")).get("description", "")
+        except Exception:  # noqa: BLE001
+            pass
+        if exc.code in (401, 404):
+            raise TelegramFehler("Der Bot-Token stimmt nicht (von @BotFather neu holen).") from exc
+        raise TelegramFehler(f"Telegram meldet einen Fehler: {beschreibung or exc}") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise TelegramFehler(f"Keine Verbindung zu Telegram ({type(exc).__name__}). Internet da?") from exc
+    try:
+        antwort = json.loads(roh)
+    except ValueError as exc:
+        raise TelegramFehler("Telegram hat etwas Unverstaendliches geschickt.") from exc
+    if not antwort.get("ok"):
+        raise TelegramFehler(f"Telegram: {antwort.get('description', 'unbekannter Fehler')}")
+    return antwort.get("result")
+
+
+_BILD_TYP = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+             ".webp": "image/webp", ".bmp": "image/bmp"}
+
+
 @dataclass
 class HandyRelay:
     """Minimaler Telegram-Bot-Client: verbinden, Nachrichten holen, antworten.
@@ -139,6 +208,7 @@ class HandyRelay:
     offset: int = 0                     # letzte verarbeitete update_id + 1
     bot_name: str = ""
     laden: Callable[[str, float, int], bytes] = _urllib_laden   # Datei-Download (fuer Tests austauschbar)
+    hochladen: Callable[..., object] = _urllib_hochladen        # Bild/Datei senden (fuer Tests austauschbar)
 
     def _call(self, method: str, params: dict | None = None, timeout: float = 35.0):
         return self.transport(self.token, method, params or {}, timeout)
@@ -167,6 +237,39 @@ class HandyRelay:
         text = (text or "").strip() or "(leer)"
         for stueck in _stuecke(text, MAX_LEN):
             self._call("sendMessage", {"chat_id": ziel, "text": stueck}, timeout=20.0)
+        _gesendet_merken()
+
+    def sende_bild(self, daten: bytes, text: str = "", dateiname: str = "bild.png", als_datei: bool = False,
+                   chat_id: int | None = None) -> str:
+        """Schickt ein Bild ans Handy. Normal als Foto (Telegram zeigt es gleich an, verkleinert es aber);
+        als_datei=True - oder wenn es als Foto nicht geht (zu gross, extremes Format) - als Datei in voller
+        Qualitaet. Gibt "foto" oder "datei" zurueck. Wirft TelegramFehler."""
+        ziel = chat_id if chat_id is not None else self.chat_id
+        if ziel is None:
+            raise TelegramFehler("Noch kein Handy gekoppelt - schreib deinem Bot einmal vom Handy.")
+        daten = bytes(daten or b"")
+        if not daten:
+            raise TelegramFehler("Das Bild ist leer.")
+        if len(daten) > MAX_DOKUMENT:
+            raise TelegramFehler("Das Bild ist zu gross fuer Telegram (hoechstens 50 MB).")
+        felder = {"chat_id": ziel}
+        unterschrift = (text or "").strip()
+        if unterschrift:
+            felder["caption"] = unterschrift[:MAX_BILDTEXT]
+        if not als_datei and len(daten) <= MAX_FOTO:
+            try:
+                self.hochladen(self.token, "sendPhoto", felder, "photo", dateiname, daten, 60.0)
+                _gesendet_merken()
+                return "foto"
+            except TelegramFehler as exc:
+                text_fehler = str(exc).lower()
+                # Zu gross/zu breit fuer ein Foto -> als Datei. Andere Fehler (Token, offline) gleich melden.
+                if not any(w in text_fehler for w in ("photo", "dimension", "too big", "too large", "invalid")):
+                    raise
+                logger.info("Handy: Foto ging nicht (%s) - schicke es als Datei.", exc)
+        self.hochladen(self.token, "sendDocument", felder, "document", dateiname, daten, 120.0)
+        _gesendet_merken()
+        return "datei"
 
     def tippt(self, chat_id: int | None = None) -> None:
         """Zeigt am Handy 'tippt ...' an (nett, aber nicht kritisch)."""
@@ -439,8 +542,62 @@ def _stuecke(text: str, grenze: int) -> list[str]:
 BEGRUESSUNG = (
     "Hallo! Ich bin {name} und hoere jetzt auf dein Handy. Schreib mir, was ich am PC tun soll - "
     "du kannst mir auch Sprachnachrichten und Fotos schicken.\n"
+    "Bildschirmfoto sofort: /bild (nur Monitor 2: /bild 2, ein Fenster: /fenster discord).\n"
     "Zum Beenden: schreib \"stop\" (oder am PC Strg+C)."
 )
+
+# Sofort-Befehle vom Handy: laufen OHNE Gehirn und auch, waehrend Nova gerade an etwas anderem arbeitet.
+SCHNELLBEFEHLE = ("/bild", "/screenshot", "/bildschirm", "/fenster")
+
+
+@dataclass
+class Schnellbild:
+    ok: bool
+    text: str      # ok: was fotografiert wurde; sonst die Erklaerung fuer das Handy
+
+
+def schnellbild_senden(relay: "HandyRelay", text: str, root=None, aufnahme=None) -> Schnellbild | None:
+    """/bild [Monitor] bzw. /fenster <Titel>: Bildschirmfoto machen und sofort ans Handy schicken - ohne Gehirn.
+    None = kein Sofort-Befehl. Das Codewort (Sperre) gilt auch hier."""
+    befehl = schnellbefehl(text)
+    if befehl is None:
+        return None
+    from . import bildschirm_foto as BF
+    from . import codewort
+
+    if not codewort.frei(root):
+        return Schnellbild(False, codewort.SPERR_HINWEIS)
+    art, rest = befehl
+    aufnahme = aufnahme or BF.Aufnahme()
+    try:
+        if art == "fenster":
+            foto = aufnahme.fenster(rest)
+        else:
+            foto = aufnahme.bildschirm(int(rest) if rest.isdigit() else 0)
+    except BF.FotoFehler as exc:
+        return Schnellbild(False, str(exc))
+    daten, name = foto.png, "bildschirm.png"
+    if len(daten) > MAX_FOTO:
+        kleiner = BF.als_jpeg(daten)
+        if kleiner and len(kleiner) <= MAX_FOTO:
+            daten, name = kleiner, "bildschirm.jpg"
+    try:
+        relay.sende_bild(daten, text=foto.was, dateiname=name)
+    except TelegramFehler as exc:
+        return Schnellbild(False, f"Das Bild kam nicht an: {exc}")
+    return Schnellbild(True, foto.was)
+
+
+def schnellbefehl(text: str) -> tuple[str, str] | None:
+    """'/bild 2' -> ("bild", "2"); '/fenster Discord' -> ("fenster", "Discord"); sonst None."""
+    teile = (text or "").strip().split(maxsplit=1)
+    if not teile:
+        return None
+    kopf = teile[0].lower().split("@", 1)[0]     # Telegram haengt in Gruppen "@botname" an
+    if kopf not in SCHNELLBEFEHLE:
+        return None
+    rest = teile[1].strip() if len(teile) > 1 else ""
+    return ("fenster" if kopf == "/fenster" else "bild"), rest
 
 HILFE = (
     "Fernzugriff per Telegram - Nova vom Handy steuern, ohne eigenen Server.\n"
@@ -450,11 +607,15 @@ HILFE = (
     "       /handy token 123456:ABC-DEF...\n"
     "  3) Danach nochmal /handy: schreib deinem Bot vom Handy aus - die erste Nachricht legt\n"
     "     fest, dass NUR du Nova fernsteuern darfst. Alle anderen Absender werden ignoriert.\n"
+    "Bildschirmfoto aufs Handy: schreib dem Bot /bild (Monitor 2: /bild 2, ein Fenster: /fenster discord).\n"
     "Beenden: /handy aus (oder im Terminal Strg+C). Der Token bleibt lokal in der .env."
 )
 
 
 _SPRACH_HINWEIS = "[Sprachnachricht vom Handy, per Spracherkennung - kann Hoerfehler haben]: "
+
+# Rueckgabe von beantworte(): "Nova antwortet selbst" (die Nachricht ging als Einwurf in eine laufende Aufgabe).
+STILL = "\x00still\x00"
 
 
 def medien_beantworten(relay: HandyRelay, msg: Nachricht, beantworte: Callable[[str], str],
@@ -485,7 +646,7 @@ def medien_beantworten(relay: HandyRelay, msg: Nachricht, beantworte: Callable[[
         antwort = bild_antwort(text or "Schau dir das Foto an und sag mir kurz, was du siehst.", [bild])
     else:
         antwort = beantworte(text)
-    if gehoert:   # zur Kontrolle: was Nova verstanden hat (Hoerfehler fallen so sofort auf)
+    if gehoert and antwort != STILL:   # zur Kontrolle: was Nova verstanden hat (Hoerfehler fallen so sofort auf)
         kurz = gehoert if len(gehoert) <= 300 else gehoert[:300] + " …"
         antwort = f"\U0001F3A4 Verstanden: \u201e{kurz}\u201c\n\n{(antwort or '').strip()}"
     return antwort
@@ -497,7 +658,8 @@ def relais_schleife(relay: HandyRelay,
                     melde: Callable[[str, str], None] | None = None,
                     poll_timeout: float = 30.0,
                     hoeren: Callable[[bytes], str] | None = None,
-                    bild_antwort: Callable[[str, list[bytes]], str] | None = None) -> str:
+                    bild_antwort: Callable[[str, list[bytes]], str] | None = None,
+                    befehl: Callable[[str], str | None] | None = None) -> str:
     """Die eigentliche Fernzugriffs-Schleife (fuer Terminal UND App gleich).
 
     beantworte(text) -> Antworttext (ruft die KI auf). Rueckfragen vor heiklen Aktionen laufen
@@ -506,6 +668,9 @@ def relais_schleife(relay: HandyRelay,
     melde(richtung, text): optionale Anzeige am PC ('rein' = vom Handy, 'raus' = Antwort).
     hoeren(audio-bytes) -> Text: Sprachnachrichten anhoeren (None = freundlich ablehnen).
     bild_antwort(text, [bild-bytes]) -> Antworttext: Fotos ansehen (None = freundlich ablehnen).
+    befehl(text) -> Antworttext oder None: Sofort-Befehle (z.B. /bild) ohne Gehirn; None = kein Befehl.
+        Antworttext "" = schon erledigt (z.B. das Bild ist da), nichts mehr schicken.
+    antwort == STILL: Nova beantwortet die Nachricht selbst (Einwurf in die laufende Aufgabe) - nichts schicken.
     Gibt den Grund der Rueckkehr zurueck ('handy', 'pc', 'fehler')."""
     def _melde(richtung: str, text: str) -> None:
         if melde:
@@ -529,12 +694,28 @@ def relais_schleife(relay: HandyRelay,
                 relay.sende("Alles klar, ich hoere auf dein Handy jetzt nicht mehr. Bis spaeter!")
                 return "handy"
             _melde("rein", msg.anzeige)
+            if befehl is not None and not msg.sprach_id and not msg.bild_id and schnellbefehl(msg.text):
+                try:
+                    kurz = befehl(msg.text)
+                except Exception as exc:  # noqa: BLE001 - ein Fehler darf den Fernzugriff nicht beenden
+                    logger.warning("Handy: Sofort-Befehl ging nicht: %s", exc)
+                    kurz = f"Das ging nicht: {exc}"
+                if kurz is not None:
+                    if kurz:
+                        _melde("raus", kurz)
+                        try:
+                            relay.sende(kurz)
+                        except TelegramFehler as exc:
+                            logger.warning("Handy: Antwort kam nicht an (%s)", exc)
+                    continue
             relay.tippt()
             try:
                 antwort = medien_beantworten(relay, msg, beantworte, hoeren, bild_antwort)
             except Exception as exc:  # noqa: BLE001 - ein Fehler darf den Fernzugriff nicht beenden
                 logger.exception("Handy: Fehler bei der Antwort")
                 relay.sende(f"Da ist etwas schiefgegangen: {exc}. Versuch es nochmal.")
+                continue
+            if antwort == STILL:      # als Einwurf in die laufende Aufgabe gegeben - Nova antwortet selbst
                 continue
             antwort = (antwort or "").strip() or "(keine Antwort)"
             _melde("raus", antwort)

@@ -124,3 +124,33 @@ def test_ohne_ordnermodus_bleibt_alter_weg(tmp_path):
     up.ordner = False
     up.install(up.check(), say=lambda m: None)
     assert starter.read_bytes() == neu and O.installierte(wurzel) == []
+
+
+def test_signatur_kommt_aus_dem_release_dieser_version_nicht_dem_neuesten(tmp_path):
+    """Owner, 17.12.2026: gemerkt war 1.171.0, inzwischen ist eine neuere Version erschienen. Frueher holte Nova die
+    Starter-Signatur aus "dem neuesten" Release -> "Signatur gilt fuer Version 1.172.0, heruntergeladen wurde
+    1.171.0" und das Update brach ab. Jetzt kommt sie aus genau dem Release, das installiert wird."""
+    neu = b"MZ-starter-2" + b"\0" * 1_100_000
+    up, root, starter, wurzel = _aufbau(tmp_path, starter_neu=neu)
+    info = up.check()                                         # gemerkt: 1.171.0
+    assert info.signatur_url == "starter.sig"
+    # ... jetzt erscheint 1.172.0 und "latest" zeigt dorthin (mit SEINER Signatur)
+    up.fetch.routes[f"https://api.github.com/repos/{REPO}/releases/latest"] = json.dumps(
+        {"tag_name": "v1.172.0", "assets": [{"name": "update.sig", "browser_download_url": "neueste.sig"}]})
+    up.fetch.routes["neueste.sig"] = _sig_datei(b"anderer starter", "1.172.0")
+    up.install(info, say=lambda m: None)
+    assert O.zeiger_lesen(root) == "1.171.0" and starter.read_bytes() == neu
+
+
+def test_ohne_gemerkte_adresse_wird_das_release_der_version_gefragt(tmp_path):
+    neu = b"MZ-starter-2" + b"\0" * 1_100_000
+    up, root, starter, wurzel = _aufbau(tmp_path, starter_neu=neu)
+    info = up.check()
+    info.signatur_url = ""                                    # z.B. aeltere gemerkte Info
+    up.fetch.routes[f"https://api.github.com/repos/{REPO}/releases/latest"] = json.dumps(
+        {"tag_name": "v1.172.0", "assets": [{"name": "update.sig", "browser_download_url": "neueste.sig"}]})
+    up.fetch.routes["neueste.sig"] = _sig_datei(b"anderer starter", "1.172.0")
+    up.fetch.routes[f"https://api.github.com/repos/{REPO}/releases/tags/v1.171.0"] = json.dumps(
+        {"tag_name": "v1.171.0", "assets": [{"name": "update.sig", "browser_download_url": "starter.sig"}]})
+    up.install(info, say=lambda m: None)
+    assert starter.read_bytes() == neu

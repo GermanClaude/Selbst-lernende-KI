@@ -9,6 +9,7 @@ und das Speichern von Episoden ins Gedaechtnis.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, Callable
 
 from .bilder import Bild
@@ -37,6 +38,20 @@ AGENT_REPORT_PROMPT = (
 
 WORTMELDUNG_SCHLUSS = ("[Live-Sehen: Ende der Wortmeldung. Sag jetzt ohne Werkzeuge in ein, zwei Saetzen, was dir "
                        "aufgefallen ist (oder nur [still]). Das ist kein Auftrag, weiterzuarbeiten.]")
+
+
+def _zusammenfassen(provider, nachrichten: list) -> str:
+    """summarize_history auf einer FESTEN Kopie des Verlaufs - die naechste Antwort darf waehrenddessen schon
+    weiterlaufen und den echten Verlauf verlaengern. Gehirne ohne diesen Parameter fassen wie bisher zusammen."""
+    import inspect
+
+    fn = provider.summarize_history
+    try:
+        if "nachrichten" in inspect.signature(fn).parameters:
+            return fn(nachrichten=nachrichten)
+    except (TypeError, ValueError):
+        pass
+    return fn()
 
 
 def _kreis_ende(provider) -> None:
@@ -93,6 +108,12 @@ class Brain:
         self._runde_status: int | None = None
         self._offline_von: str | None = None    # laeuft lokal, weil das Internet fehlte (Offline-Gehirn)
         self._kompakt_faden: threading.Thread | None = None
+        # Ergebnis des Zusammenfassens im Hintergrund: (Gehirn, Anzahl zusammengefasster Nachrichten, Text) - wird
+        # erst zwischen zwei Antworten eingesetzt, nie mitten in einer (assistant/einwurf.py: Owner 17.12.2026).
+        self._kompakt_ergebnis: tuple | None = None
+        # Die App setzt eine fertige Zusammenfassung selbst VOR ihrem Schnappschuss ein (True); respond() darf sie
+        # dann nicht mehr dazwischen einsetzen (der Schnappschuss wuerde sonst nicht mehr stimmen).
+        self.kompakt_nur_vor_antwort = False
         # Woraus ein anderes Gehirn gebaut wird (Tests ersetzen das). In Tests ohne Ersatz: kein echter Wechsel.
         self._fabrik = build_provider
         from .feedback import testlauf_ohne_netz
@@ -153,6 +174,8 @@ class Brain:
         verlauf_uebertragen(alt, neu)
         neu.usage, neu.wait_fn, neu.cancel_event = alt.usage, alt.wait_fn, alt.cancel_event
         neu.denk_fn = getattr(alt, "denk_fn", None)
+        neu.einwurf_fn = getattr(alt, "einwurf_fn", None)     # Einwurf bleibt mitten in der Aufgabe erhalten
+        alt.einwurf_fn = None
         _kreis_ende(alt)        # nie das Kreis-"high" mitnehmen - sonst bliebe es beim neuen Gehirn fuer immer
         neu.effort_override = getattr(alt, "effort_override", None)
         self._anschliessen(neu)
@@ -380,27 +403,82 @@ class Brain:
                     pass
         return _zusammen(antwort, weiter)
 
-    def _kompaktierung_abwarten(self) -> None:
+    def _kompaktierung_abwarten(self, warten: bool = True, einsetzen: bool = True) -> None:
+        """Zusammenfassen im Hintergrund: ist es fertig, das Ergebnis JETZT (zwischen zwei Antworten) einsetzen.
+        warten=False (eine neue Nachricht kommt): NICHT darauf warten - frueher stand die naechste Antwort hier
+        bis zu 1-2 Minuten (bis zu 400.000 Zeichen rein, bis zu 4000 Tokens raus). Die Antwort laeuft dann mit dem
+        bisherigen Verlauf, die Zusammenfassung kommt beim naechsten Mal dazu. Gewartet wird nur noch, wenn der
+        Verlauf schon weit ueber der Grenze ist (kleine Modelle wuerden sonst ueberlaufen)."""
         t = self._kompakt_faden
         if t is not None and t.is_alive():
+            if not warten and not self._verlauf_viel_zu_gross():
+                return
             t.join()
         self._kompakt_faden = None
+        if einsetzen:
+            self._kompakt_einsetzen()
+
+    def _verlauf_viel_zu_gross(self) -> bool:
+        try:
+            grenze = getattr(self.provider, "verlauf_grenze", None)
+            max_chars = grenze() if callable(grenze) else self.config.conversation.max_verlauf_zeichen
+            return bool(max_chars) and self.provider.history_chars() > 2 * int(max_chars)
+        except Exception:  # noqa: BLE001 - im Zweifel lieber warten (sicher)
+            return True
+
+    def _kompakt_einsetzen(self) -> None:
+        """Fertige Zusammenfassung einsetzen: die zusammengefassten Nachrichten werden durch sie ersetzt, alles,
+        was seitdem dazukam (die naechste Antwort lief ja schon weiter), bleibt dahinter erhalten."""
+        erg, self._kompakt_ergebnis = self._kompakt_ergebnis, None
+        if not erg:
+            return
+        prov, anzahl, summary = erg
+        nachrichten = getattr(prov, "messages", None)
+        if not summary or prov is not self.provider or nachrichten is None or len(nachrichten) < anzahl:
+            return                         # inzwischen anderes Gehirn / neues Gespraech: Ergebnis verfallen lassen
+        rest = list(nachrichten[anzahl:])
+        try:
+            self.memory.add_episode(summary)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Zusammenfassung nicht ins Gedaechtnis: %s", exc)
+        prov.reset_to_summary(summary)
+        prov.messages.extend(rest)
 
     def _kompaktieren_danach(self) -> None:
-        """Zusammenfassen erst NACH der Antwort und im Hintergrund - die Antwort ist sofort fertig, die naechste
-        Anfrage wartet, falls das Zusammenfassen dann noch laeuft."""
+        """Zusammenfassen erst NACH der Antwort und im Hintergrund - die Antwort ist sofort fertig. Zusammengefasst
+        wird eine feste Kopie des Verlaufs; eingesetzt wird das Ergebnis erst vor der naechsten Antwort."""
         if not (self._autopilot_an() and self.kompakt_im_hintergrund):
             self._maybe_compact()
+            return
+        if (self._kompakt_faden is not None and self._kompakt_faden.is_alive()) or self._kompakt_ergebnis:
+            return                          # laeuft schon / liegt bereit - nicht doppelt
+        prov = self.provider
+        kopie = list(getattr(prov, "messages", []) or [])
+        if not self._kompakt_noetig():
             return
 
         def los() -> None:
             try:
-                self._compact(False, still=True)
+                logger.info("Kompaktiere Verlauf (%d Nachrichten, ~%d Zeichen) im Hintergrund.",
+                            prov.user_turns(), prov.history_chars())
+                start = time.monotonic()
+                summary = _zusammenfassen(prov, kopie)
+                if summary:
+                    self._kompakt_ergebnis = (prov, len(kopie), summary)
+                    logger.info("Zusammenfassung im Hintergrund fertig (%.1f s).", time.monotonic() - start)
             except BaseException:  # noqa: BLE001 - z.B. Stopp-Knopf; die Antwort ist laengst da
                 logger.info("Zusammenfassen im Hintergrund abgebrochen.")
 
         self._kompakt_faden = threading.Thread(target=los, name="verlauf-zusammenfassen", daemon=True)
         self._kompakt_faden.start()
+
+    def _kompakt_noetig(self) -> bool:
+        """Dieselben Schwellen wie _compact(): genug deiner Nachrichten oder der Verlauf ist zu gross."""
+        turns = self.provider.user_turns()
+        chars = self.provider.history_chars()
+        grenze = getattr(self.provider, "verlauf_grenze", None)
+        max_chars = grenze() if callable(grenze) else self.config.conversation.max_verlauf_zeichen
+        return turns >= self.config.compact_threshold or bool(max_chars and chars > max_chars)
 
     def nutzung_dazu(self, usage) -> None:
         """Verbrauch eines Neben-Gehirns (z.B. Team-Mitglied) zur Sitzung zaehlen - fuer eine ehrliche
@@ -443,7 +521,7 @@ class Brain:
 
         `bilder`: Bilder zu dieser Nachricht (schon mit assistant.bilder vorbereitet). Sie gehen
         nur mit dem ersten Teil an das Modell, das "automatisch weiter" kommt ohne."""
-        self._kompaktierung_abwarten()
+        self._kompaktierung_abwarten(warten=False, einsetzen=not self.kompakt_nur_vor_antwort)   # nie warten
         # Jailbreak-Schutz (assistant/jailbreak_schutz.py): Verdacht -> fester Zusatz + Ausgabe-Wache, Angriff ->
         # Antwort erst nach dem Waechter (anderes Gehirn). Harmlose Nachrichten: nichts aendert sich.
         from . import jailbreak_schutz as _js

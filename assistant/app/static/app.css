@@ -5600,3 +5600,44 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .umfrage-auswahl { display: flex; flex-wrap: wrap; gap: 6px; }
 .umfrage-feld { width: 100%; resize: vertical; }
 .umfrage-nein { align-self: flex-end; }
+
+/* ---- Update-Ladebildschirm (Owner-Wunsch 17.12.2026) ---- */
+.updl-ov { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center;
+  background: var(--scrim, rgba(10, 12, 16, .72)); backdrop-filter: blur(6px); padding: 24px; }
+.updl-ov[hidden] { display: none; }
+.updl-karte { width: min(480px, 100%); background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 12px) + 4px); box-shadow: var(--shadow-lg); padding: 22px 22px 16px; }
+.updl-kopf { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.updl-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--accent-soft); color: var(--accent); }
+.updl-ic svg { width: 22px; height: 22px; }
+.updl-ov.fehler .updl-ic { background: var(--danger-soft); color: var(--danger); }
+.updl-ov.neustart .updl-ic svg { animation: updl-dreh 1.4s linear infinite; }
+@keyframes updl-dreh { to { transform: rotate(360deg); } }
+.updl-titel { font-size: 17px; font-weight: 650; }
+.updl-ver { color: var(--text-2); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.updl-balken { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.updl-fuell { height: 100%; width: 0; border-radius: inherit; transition: width .35s ease;
+  background: linear-gradient(90deg, var(--grad-a, var(--accent)), var(--grad-b, var(--accent))); }
+.updl-ov.fehler .updl-balken { display: none; }
+.updl-zeile { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 14px; font-size: 13px;
+  color: var(--text-2); font-variant-numeric: tabular-nums; }
+.updl-proz { font-weight: 650; color: var(--text); }
+.updl-phasen { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.updl-ph { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; font-size: 14px;
+  color: var(--text-3); }
+.updl-ph.laeuft { color: var(--text); font-weight: 600; }
+.updl-ph.fertig { color: var(--text-2); }
+.updl-mark { width: 18px; height: 18px; display: grid; place-items: center; }
+.updl-mark svg { width: 16px; height: 16px; color: var(--ok); }
+.updl-mark .spinner { width: 14px; height: 14px; color: var(--accent); }
+.updl-ph.offen .updl-mark::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); }
+.updl-det { font-size: 12px; color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.updl-hinweis { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.updl-ov.fehler .updl-hinweis { color: var(--danger); }
+.updl-knoepfe { display: flex; justify-content: flex-end; }
+.updl-pill { position: fixed; right: 18px; bottom: 18px; z-index: 8999; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px;
+  box-shadow: var(--shadow); cursor: pointer; font-variant-numeric: tabular-nums; }
+.updl-pill[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .updl-fuell { transition: none; } .updl-ov.neustart .updl-ic svg { animation: none; } }

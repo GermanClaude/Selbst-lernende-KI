@@ -347,6 +347,18 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._aside: dict | None = None
         self._aside_ids = itertools.count(1)
         self._turn_mark = 0          # ... beim Beginn der laufenden Antwort (spaeter = waehrenddessen getippt)
+        # Einwurf (assistant/einwurf.py): Nachrichten, die waehrend einer laufenden Aufgabe kommen, gehen nach dem
+        # naechsten Arbeitsschritt gleich in die Aufgabe (statt erst danach) - aus dem Fenster und vom Handy.
+        self._einwurf_offen = False  # laeuft gerade eine Antwort, die Einwuerfe annimmt?
+        self.brain.kompakt_nur_vor_antwort = True   # Zusammenfassung nur vor dem Schnappschuss einsetzen (_answer)
+        # Update-Ladebildschirm: der Updater meldet Schritt/Bytes/Restzeit, das Fenster zeigt es (update_fortschritt)
+        self._update_stand: dict | None = None
+        if primary:
+            self.updater.on_fortschritt = self._update_fortschritt
+        self._handy_einwuerfe: list[dict] = []   # wartende Handy-Nachrichten fuer den naechsten Schritt
+        self._handy_eingeworfen: list[float] = []  # wann in DIESER Antwort Handy-Nachrichten angekommen sind
+        self._einwurf_letzte_id = 0  # Warteschlangen-Nummer der zuletzt eingeworfenen Nachricht
+        self._parts_start = 0        # ab hier gehoeren die Antwort-Teile in die aktuelle Blase
         self._gespraech_aktiv: str | None = None  # id des aktiven Gespraechs-Fadens (gespraeche.py), lazy
         self._afk_dropped = False    # vorgemerkter AFK-Modus verworfen -> Hinweis zeigen
         self._closing = False
@@ -509,7 +521,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 self.config.active_provider, self.config.active_provider)),
             "update": {"new": self._pending_update.new} if self._pending_update else None,
             "update_status": self._update_status(),
+            "update_fortschritt": self._update_stand,
             "voice_autosend": bool(self.config.voice.sofort_senden),
+            "einwurf": self._einwurf_an(),
             "jarvis": self._jarvis_active(),
             "jarvis_state": self._live.state if self._jarvis_active() else "off",  # fuer ein neu geoeffnetes Fenster
             "jarvis_live": bool(self._jarvis_active() and self._live.ear.live),
@@ -1675,6 +1689,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                          "sag ruhig etwas mehr, wenn du wirklich zurueck bist.", "afk")
             return {"ok": True, "afk_ignored": True}
         self.sehen.nutzer_aktiv(text)  # du schreibst: Live-Sehen haelt sich kurz zurueck
+        from .. import einwurf as _einwurf
+        einwurf_ok = _einwurf.darf_einwerfen(_mask_key(text)[0], bilder=bilder or anzeigen,
+                                             schluessel=bool(_mask_key(text)[1]))
         for _attempt in range(3):
             with self._lock:
                 busy = self.busy
@@ -1682,7 +1699,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     sent, shown = _mask_key(text)
                     self._last_qid = next(self._queue_ids)
                     item = {"id": self._last_qid, "text": sent, "model_text": None, "shown": shown,
-                            "bilder": bilder, "images": anzeigen, "client_id": cid}
+                            "bilder": bilder, "images": anzeigen, "client_id": cid,
+                            "einwurf_ok": einwurf_ok}
                     afk = self._afk
                     running_afk = afk is not None and not afk.ended and not afk.stop_event.is_set()
                     # Im AFK-Modus beendet nur noch eine klare Rueckmeldung ("bin wieder da") oder der
@@ -1698,6 +1716,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                         # wird ganz zurueckgenommen (kein "abgebrochen" im Verlauf)
                         interrupt = True
                         self._drop_turn = True
+                    if back or interrupt:
+                        item["einwurf_ok"] = False   # haelt die laufende Antwort an - nie als Einwurf hinein
                     if afk_auftrag:
                         afk.eingabe(shown or sent)  # direkt an die laufende Sitzung, NICHT in die Warteschlange
                     elif back or interrupt:
@@ -1733,6 +1753,76 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             if not self.busy:  # anderer Grund (z.B. leer) - nicht "gerade beschaeftigt"
                 return {"ok": False, "error": error}
         return {"ok": False, "error": "Ich arbeite noch - gleich nochmal versuchen."}
+
+    # -- Einwurf: Nachrichten mitten in eine laufende Aufgabe (assistant/einwurf.py) --------------------------------
+    def _einwurf_an(self) -> bool:
+        return bool(getattr(getattr(self.config, "conversation", None), "einwurf", True))
+
+    def _einwurf_abholen(self) -> list[str]:
+        """Vom Gehirn nach jedem Arbeitsschritt aufgerufen: wartende, harmlose Nachrichten (Fenster + Handy)
+        herausnehmen, im Fenster an der richtigen Stelle zeigen und als Texte fuer die Aufgabe zurueckgeben."""
+        from .. import einwurf as EW
+
+        with self._lock:
+            if not self._einwurf_offen:
+                return []
+            fenster = [it for it in self._queue if it.get("einwurf_ok") and not it.get("held")]
+            for it in fenster:
+                self._remove_queued_locked(it)
+                self._einwurf_letzte_id = max(self._einwurf_letzte_id, int(it.get("id") or 0))
+            handy, self._handy_einwuerfe = self._handy_einwuerfe, []
+            for h in handy:
+                h["genommen"] = True
+        if not fenster and not handy:
+            return []
+        # Im Fenster: die bisherige Antwort als eigene Blase abschliessen, deine Nachricht darunter, und was Nova
+        # jetzt schreibt, kommt in eine neue Blase - wie ein normales Hin und Her.
+        teil = "".join(self._answer_parts[self._parts_start:])
+        if teil.strip():
+            self.history.append({"role": "assistant", "text": teil, "zeit": time.time()})
+        self._parts_start = len(self._answer_parts)
+        self._einwurf_in_runde = True
+        self._event({"type": "einwurf"})
+        texte: list[str] = []
+        for it in fenster:
+            self._user_message(it["text"], it.get("images"), it.get("client_id"))
+            texte.append(EW.fuer_fenster(it["text"]))
+        for h in handy:
+            self._notice(f"\U0001F4F1 {h['text']}", "afk")
+            texte.append(EW.fuer_handy(h["text"]))
+            self._handy_eingeworfen.append(time.time())
+            h["event"].set()
+        self._state_changed()
+        return texte
+
+    def _einwurf_schliessen(self) -> None:
+        """Antwort zu Ende: keine Einwuerfe mehr. Nicht abgeholte Handy-Nachrichten bekommen dann eine eigene
+        Runde (der wartende Handy-Faden merkt es selbst)."""
+        with self._lock:
+            self._einwurf_offen = False
+        try:
+            self.brain.provider.einwurf_fn = None
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _einwurf_handy_nachsenden(self) -> None:
+        """Kam waehrend dieser Antwort eine Handy-Nachricht als Einwurf an und hat Nova danach NICHTS aufs Handy
+        geschickt, das Ergebnis hinterherschicken - der Mensch am Handy bleibt nie ohne Antwort."""
+        zeiten, self._handy_eingeworfen = self._handy_eingeworfen, []
+        relay = getattr(self, "_handy_relay", None)
+        if not zeiten or relay is None:
+            return
+        from .. import handy as H
+
+        if H.zuletzt_gesendet() >= min(zeiten):
+            return
+        text = (self._last_answer or "").strip()
+        if not text:
+            return
+        try:
+            relay.sende(text)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Handy: Antwort auf den Einwurf kam nicht an (%s)", exc)
 
     def _bilder_annehmen(self, images: list | None) -> tuple[list, list[dict]]:
         """Bilder aus /api/send -> (Bilder fuer die KI, Anzeige [{url, name}]). Wirft BildFehler.
@@ -2194,7 +2284,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 except TelegramFehler:
                     pass
                 relais_schleife(relay, self._handy_antwort, stop_event,
-                                hoeren=self._handy_sprachnachricht, bild_antwort=self._handy_foto_antwort)
+                                hoeren=self._handy_sprachnachricht, bild_antwort=self._handy_foto_antwort,
+                                befehl=self._handy_schnellbefehl)
             finally:
                 self._notice("Handy-Fernzugriff beendet.", "afk")
                 self._handy_stop = None
@@ -2253,6 +2344,10 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         stop_event = getattr(self, "_handy_stop", None)
         if relay is None:
             return ""
+        if not bilder and self._handy_einwerfen(relay, text, stop_event):
+            from ..handy import STILL
+
+            return STILL      # Nova beantwortet es in der laufenden Aufgabe selbst (Werkzeug telegram)
         wartezeit = 0
         while True:  # warten, bis die App frei ist, dann unter der Sperre uebernehmen
             with self._lock:
@@ -2287,6 +2382,58 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 self.busy = False
             self._afk_dropped_notice()
             self._state_changed()
+
+    def _handy_einwerfen(self, relay, text: str, stop_event) -> bool:
+        """Arbeitet Nova gerade an etwas, geht eine harmlose Handy-Nachricht als Einwurf in die laufende Aufgabe
+        (nach dem naechsten Arbeitsschritt, meist Sekunden) - statt bis zu 10 Minuten zu warten. True = Nova hat
+        sie dort aufgenommen und antwortet selbst. False = normal weiter (App frei, oder nicht einwerfbar)."""
+        from .. import einwurf as EW
+
+        with self._lock:
+            moeglich = self.busy and self._einwurf_offen
+        if not moeglich or not EW.darf_einwerfen(text):
+            return False
+        try:   # zuerst Bescheid geben (vor dem Einreihen: so zaehlt nur eine echte Antwort als "beantwortet")
+            relay.sende("Angekommen \u2013 ich stecke gerade mitten in einer Aufgabe und gehe gleich im "
+                        "n\u00e4chsten Schritt darauf ein.")
+        except Exception:  # noqa: BLE001
+            pass
+        eintrag = {"text": text, "event": threading.Event(), "genommen": False}
+        with self._lock:
+            if not (self.busy and self._einwurf_offen):
+                return False
+            self._handy_einwuerfe.append(eintrag)
+        while True:
+            if eintrag["event"].wait(0.5):
+                return True
+            with self._lock:
+                if eintrag["genommen"]:
+                    return True
+                if not (self.busy and self._einwurf_offen):    # Aufgabe fertig, bevor sie es lesen konnte
+                    if eintrag in self._handy_einwuerfe:
+                        self._handy_einwuerfe.remove(eintrag)
+                    return False
+            if stop_event is not None and stop_event.is_set():
+                with self._lock:
+                    if eintrag in self._handy_einwuerfe:
+                        self._handy_einwuerfe.remove(eintrag)
+                return False
+
+    def _handy_schnellbefehl(self, text: str) -> str | None:
+        """Sofort-Befehle vom Handy (/bild, /bild 2, /fenster discord) - ohne Gehirn und auch, waehrend Nova an
+        etwas anderem arbeitet. None = kein Sofort-Befehl. "" = erledigt (das Bild ist schon unterwegs)."""
+        from .. import handy as H
+
+        relay = getattr(self, "_handy_relay", None)
+        if relay is None:
+            return None
+        ergebnis = H.schnellbild_senden(relay, text, self.config.project_root)
+        if ergebnis is None:
+            return None
+        if ergebnis.ok:
+            self._notice(schoen(f"\U0001F4F1 Bildschirmfoto ({ergebnis.text}) aufs Handy geschickt."), "afk")
+            return ""
+        return schoen(ergebnis.text)
 
     # -- Sprachbefehl vom Handy ("Hey Nova" in der Handy-App): Frage rein, Antwort zurueck ----------
     _SPRACH_HINWEIS = ("[Per Sprachbefehl am Handy gesagt (Spracherkennung, kann Hoerfehler haben). Erledige es; "
@@ -2355,6 +2502,34 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if e["sprechen"]:
             self._event({"type": "aufwachen", "sprechen": True})
         return {"ok": True}
+
+    # -- Update-Ladebildschirm (assistant/update_fortschritt.py) -------------------------------------------------
+    def _update_fortschritt(self, stand: dict) -> None:
+        stand = dict(stand or {})
+        self._update_stand = stand if stand.get("aktiv") else None
+        self._event({"type": "update_fortschritt", **stand})
+
+    def _update_fortschritt_ende(self, fehler: str = "") -> None:
+        """Kein Neustart (z.B. neue Version vom Virenscanner entfernt): den Ladebildschirm ehrlich schliessen."""
+        stand, self._update_stand = self._update_stand, None
+        if stand is not None:
+            self._event({"type": "update_fortschritt", **stand, "aktiv": False,
+                         "fehler": fehler or "Der Neustart hat nicht geklappt - die bisherige Version laeuft weiter."})
+
+    def update_fertig_abholen(self) -> dict | None:
+        """Fuer das erste verbundene Fenster nach einem Update: einmal 'Update fertig' (mit gemessener Dauer des
+        Neustarts - die naechste Restzeit-Schaetzung wird damit genauer)."""
+        if not self.primary or self.__dict__.get("_update_fertig_erledigt"):
+            return None
+        self._update_fertig_erledigt = True
+        try:
+            dauer = self.updater.neustart_messen()
+        except Exception:  # noqa: BLE001
+            return None
+        if dauer is None:
+            return None
+        logger.info("Update: Neustart bis zum fertigen Fenster in %.1f s", dauer)
+        return {"type": "update_fertig", "version": __version__, "dauer_s": dauer}
 
     def aufwachen_abholen(self) -> dict | None:
         """Fuer das erste verbundene Fenster nach einem Start per Wachwort: einmal 'Spracheingabe an'."""
@@ -2767,6 +2942,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             model_text = self._mit_fehler_hinweis(text, model_text)
         self._event({"type": "start"})
         self._answer_parts: list[str] = []
+        self._parts_start = 0
+        self._handy_eingeworfen = []
+        self._einwurf_in_runde = False
         # Werkzeug-Zaehler fuer die Statuszeile: nur ein Zaehler, KEINE Obergrenze mehr (Werkzeuge
         # sind unbegrenzt). budget = 0 heisst "kein Limit" -> die Oberflaeche zeigt nur "Werkzeuge N".
         self._wz_benutzt = 0
@@ -2781,13 +2959,17 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             self.brain.provider.quota_erschoepft = False   # frisch messen (fuer die Fallback-Kette)
         except Exception:  # noqa: BLE001
             pass
-        try:   # Zusammenfassen im Hintergrund (Gehirn-Autopilot) erst fertig - sonst stimmt der Schnappschuss nicht
-            self.brain._kompaktierung_abwarten()
+        try:   # fertige Zusammenfassung JETZT einsetzen (vor dem Schnappschuss) - auf eine laufende nicht warten
+            self.brain._kompaktierung_abwarten(warten=False)
         except Exception:  # noqa: BLE001
             pass
         snapshot = self.brain.provider.history_snapshot()
         filter_ = StillFilter(self._emit) if sehen else None
         mit_bildern = {"bilder": list(bilder)} if bilder else {}
+        if not sehen and self._einwurf_an():   # Einwurf: neue Nachrichten kommen nach dem naechsten Schritt hinein
+            with self._lock:
+                self._einwurf_offen = True
+            self.brain.provider.einwurf_fn = self._einwurf_abholen
         try:
             if sehen:  # Live-Sehen: eigene Runde - kein Weiterarbeiten, nie ins Gedaechtnis
                 answer = self.brain.wortmeldung(model_text or text, on_text=filter_, bilder=bilder)
@@ -2826,7 +3008,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 self._event({"type": "retract"})
                 return
             self.brain.provider.abort_turn(snapshot, text)
-            self.history.append({"role": "assistant", "text": "".join(self._answer_parts) + "\n\n*(angehalten)*",
+            self.history.append({"role": "assistant",
+                                 "text": "".join(self._answer_parts[self._parts_start:]) + "\n\n*(angehalten)*",
                                  "zeit": time.time()})   # zeit: nur fuer die Anzeige
             self._event({"type": "thinking", "on": False})
             self._event({"type": "stopped"})
@@ -2836,6 +3019,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             if sehen:
                 self.brain.provider.als_wortmeldung(snapshot)
             raise
+        finally:
+            if not sehen:
+                self._einwurf_schliessen()
         # Automatische Fallback-Kette: Gehirn am Limit (Guthaben leer) -> aufs naechstbeste wechseln.
         if not sehen and not as_notice:
             answer = self._fallback_bei_limit(text, model_text, answer)
@@ -2850,13 +3036,26 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             return
         if sehen:
             self.brain.provider.als_wortmeldung(snapshot)  # zaehlt nicht als deine Nachricht, nie ins Gedaechtnis
-        self.history.append({"role": "assistant", "text": "".join(self._answer_parts) or answer,
-                             "zeit": time.time()})   # zeit: nur fuer die Anzeige
+        blase = "".join(self._answer_parts[self._parts_start:])
+        if self._einwurf_in_runde and not blase.strip():
+            # Nach einem Einwurf kam der Rest nicht gestreamt (manche Wege liefern Text erst am Ende): sonst stuende
+            # im Fenster unter deiner Nachricht nichts - den noch nicht gezeigten Teil jetzt nachreichen.
+            frueher = "".join(self._answer_parts[:self._parts_start]).strip()
+            rest = str(answer or "").strip()
+            if frueher and rest.startswith(frueher):
+                rest = rest[len(frueher):].strip()
+            if rest and rest != "(keine Textantwort)":
+                self._emit(rest)
+                blase = "".join(self._answer_parts[self._parts_start:])
+        if blase or not self._parts_start:     # nach einem Einwurf steht der Teil davor schon im Verlauf
+            self.history.append({"role": "assistant", "text": blase or answer,
+                                 "zeit": time.time()})   # zeit: nur fuer die Anzeige
         self._event({"type": "thinking", "on": False})
         if not sehen and not as_notice:
             self._rechnungszettel(_rz_start, _rz_tok0, _rz_eur0)   # P1.2: ehrliche Schlusszeile
         self._event({"type": "done"})
         self._last_answer = "".join(self._answer_parts) or answer
+        self._einwurf_handy_nachsenden()
         speak = not as_notice or (sehen and self.sehen.regeln.sprechen)
         if self.voice_out.enabled and not self._jarvis_active() and speak:
             threading.Thread(target=self._speak_aloud, args=(answer,), daemon=True).start()
@@ -2948,7 +3147,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 if not existing.get("auftrag") and auftrag:
                     existing["auftrag"] = auftrag
                 kept = True
-            elif any(item["id"] > self._turn_mark for item in self._queue):
+            elif (any(item["id"] > self._turn_mark for item in self._queue)
+                  or self._einwurf_letzte_id > self._turn_mark):
                 self._afk_dropped = True  # waehrend dieser Antwort weitergeschrieben -> du bist da
                 kept = False
             else:
@@ -5359,6 +5559,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 save_setting(self.config.project_root, "permissions", "auto_confirm", "true" if value else "false")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Einstellung nicht gespeichert: %s", exc)
+        elif name == "einwurf":
+            self.config.conversation.einwurf = bool(value)
+            try:
+                save_setting(self.config.project_root, "conversation", "einwurf", "true" if value else "false")
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Einstellung nicht gespeichert: %s", exc)
         elif name == "sofort_senden":
             self.config.voice.sofort_senden = bool(value)
             try:
@@ -5506,7 +5712,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         Entwurf gezeigt (Karte mit Senden-Knopf) - gesendet wird ausschliesslich auf Klick."""
         from .. import mailclient, schnellschreiben
 
-        self.brain._kompaktierung_abwarten()
+        self.brain._kompaktierung_abwarten(warten=False)
         prov = self.brain.provider
         t0 = time.monotonic()
         if auftrag.art == "mail":
@@ -5902,6 +6108,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             except UpdateError as exc:  # z.B. neue Version vom Virenscanner entfernt: weiterlaufen
                 print(str(exc))
                 unterbrechung.neustart_markieren(False)   # kein Neustart -> normal weiter
+                self._update_fortschritt_ende(str(exc))
                 return False
             except Exception as exc:  # noqa: BLE001
                 print(f"Bitte starte die App jetzt neu ({exc}).")

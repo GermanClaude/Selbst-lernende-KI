@@ -231,6 +231,38 @@ def test_zusammenfassen_im_hintergrund(tmp_path, monkeypatch):
     mem.close()
 
 
+def test_zusammenfassen_bremst_die_naechste_antwort_nicht(tmp_path, monkeypatch):
+    """Owner, 17.12.2026: "manchmal braucht sie Minuten". Frueher wartete die naechste Antwort, bis das Zusammenfassen
+    (bis zu 400.000 Zeichen rein, 4000 Tokens raus) fertig war. Jetzt laeuft sie gleich - und nichts geht verloren."""
+    import threading
+    import time
+
+    brain, erst, _g, mem, team = _brain(tmp_path)
+    monkeypatch.setattr(team, "verfuegbare_gehirne", lambda cfg: ["deepseek"])
+    brain.config.economy.verlauf_kompakt_nach = 1
+    brain.kompakt_im_hintergrund = True
+    frei = threading.Event()
+    gesehen = []
+
+    def langsam(nachrichten=None):
+        gesehen.append([m["content"] for m in nachrichten])
+        frei.wait(10)
+        return "Zusammenfassung"
+
+    erst.summarize_history = langsam
+    brain.respond("eins")
+    start = time.monotonic()
+    brain.respond("zwei")                                    # das Zusammenfassen laeuft noch
+    assert time.monotonic() - start < 2
+    frei.set()
+    brain._kompakt_faden.join(5)
+    assert "zwei" not in gesehen[0]                           # zusammengefasst wurde die feste Kopie
+    brain._kompaktierung_abwarten(warten=False)
+    inhalte = [m["content"] for m in erst.messages]
+    assert inhalte[1] == "Zusammenfassung" and "zwei" in inhalte and "eins" not in inhalte
+    mem.close()
+
+
 # ================================================================ Gegenpruefung
 def test_schritte_seit_sammelt_werkzeuge_und_code():
     verlauf = [{"role": "user", "content": "Schreib main.py"},

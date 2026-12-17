@@ -32,24 +32,46 @@ class TelegramBotTool(Tool):
     description = (
         "Dein Telegram-Bot (Fernzugriff). aktion 'lesen': was dein Mensch dem Bot vom Handy geschrieben hat (neue "
         "Nachrichten und die gespeicherten von 'waehrend du aus warst'). aktion 'senden' (text): schickt IHM eine "
-        "Nachricht auf Telegram - nur an ihn, an niemanden sonst (z.B. 'schick mir das aufs Handy'). Fuer seine "
-        "normalen Chats mit anderen Leuten gibt es das Werkzeug telegram_konto."
+        "Nachricht auf Telegram - nur an ihn, an niemanden sonst (z.B. 'schick mir das aufs Handy'). "
+        "aktion 'bild': macht ein Bild und schickt es IHM aufs Handy (text = Bildunterschrift). quelle: "
+        "'bildschirm' (ganzer Bildschirm; monitor 1/2/... = nur dieser Monitor, 0 = alle), 'fenster' (fenster = "
+        "Titel oder Programmname, leer = das vordere; klappt auch, wenn es verdeckt ist), 'ausschnitt' (x, y, "
+        "breite, hoehe), 'punkt' (x, y, groesse = Kantenlaenge, Standard 700 - fuer 'mach ein Bild von dem Punkt/"
+        "der Stelle'), 'datei' (pfad zu einem vorhandenen Bild, z.B. einem erzeugten). Koordinaten sind echte "
+        "Bildschirm-Pixel wie bei maus_klick (aus einem bildschirmfoto umrechnen). als_datei=true schickt es in "
+        "voller Qualitaet statt als Telegram-Foto. Fuer seine normalen Chats mit anderen Leuten gibt es das "
+        "Werkzeug telegram_konto."
     )
     input_schema = {
         "type": "object",
         "properties": {
-            "aktion": {"type": "string", "enum": ["lesen", "senden"]},
+            "aktion": {"type": "string", "enum": ["lesen", "senden", "bild"]},
             "text": {"type": "string"},
+            "quelle": {"type": "string", "enum": ["bildschirm", "fenster", "ausschnitt", "punkt", "datei"]},
+            "monitor": {"type": "integer"},
+            "fenster": {"type": "string"},
+            "x": {"type": "integer"},
+            "y": {"type": "integer"},
+            "breite": {"type": "integer"},
+            "hoehe": {"type": "integer"},
+            "groesse": {"type": "integer"},
+            "pfad": {"type": "string"},
+            "als_datei": {"type": "boolean"},
         },
         "required": ["aktion"],
     }
 
-    def run(self, ctx: ToolContext, aktion: str, text: str = "") -> str:
+    def run(self, ctx: ToolContext, aktion: str, text: str = "", **bild) -> str:
         relay = _bot()
         if relay is None:
             return ("Der Telegram-Bot ist noch nicht eingerichtet: /handy token <TOKEN> (von @BotFather), danach "
                     "/handy und ihm einmal vom Handy schreiben.")
         try:
+            if aktion == "bild":
+                from .. import codewort
+                if not codewort.frei(ctx.extra.get("app_root")):
+                    return codewort.SPERR_HINWEIS
+                return bild_schicken(ctx, relay, text, **bild)
             if aktion == "senden":
                 if not (text or "").strip():
                     return "Was soll ich schicken? (text fehlt)"
@@ -117,6 +139,81 @@ class TelegramKontoTool(Tool):
             return konto.senden(chat, text)
         except tk.KontoFehler as exc:
             return f"Telegram-Konto: {exc}"
+
+
+_BILD_ENDUNGEN = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+
+
+def _zahl(wert, name: str) -> int:
+    try:
+        return int(round(float(wert)))
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} fehlt oder ist keine Zahl") from None
+
+
+def _aufnahme(ctx: ToolContext):
+    """Die Bildschirm-Aufnahme (Tests legen eine eigene in ctx.extra["bildschirm_aufnahme"])."""
+    from ..bildschirm_foto import Aufnahme
+
+    return ctx.extra.get("bildschirm_aufnahme") or Aufnahme()
+
+
+def bild_schicken(ctx: ToolContext, relay, text: str = "", quelle: str = "bildschirm", monitor=None,
+                  fenster: str = "", x=None, y=None, breite=None, hoehe=None, groesse=None, pfad: str = "",
+                  als_datei=False, **_rest) -> str:
+    """Ein Bild machen (oder eine Bilddatei nehmen) und es dem Menschen auf Telegram schicken."""
+    from .. import bildschirm_foto as BF
+    from .. import handy
+
+    quelle = (quelle or "bildschirm").strip().lower()
+    als_datei = str(als_datei).strip().lower() in ("1", "true", "ja", "yes") if not isinstance(als_datei, bool) \
+        else als_datei
+    try:
+        if quelle == "datei":
+            if not (pfad or "").strip():
+                return "Welches Bild? (pfad fehlt)"
+            datei = ctx.permissions.resolve_path(pfad, must_exist=True)
+            if datei.suffix.lower() not in _BILD_ENDUNGEN:
+                return f"Das ist keine Bilddatei ({datei.suffix or 'ohne Endung'}) - ich schicke nur Bilder."
+            ctx.permissions.require(Risk.MODERATE, f"Das Bild {datei.name} an dich auf Telegram schicken")
+            daten = datei.read_bytes()
+            name, was = datei.name, f"Bild \u201e{datei.name}\u201c"
+        else:
+            aufnahme = _aufnahme(ctx)
+            if quelle == "fenster":
+                beschreibung = f"Fenster '{fenster or 'vorne'}'"
+            elif quelle in ("ausschnitt", "punkt"):
+                beschreibung = f"{quelle} bei ({x}, {y})"
+            else:
+                beschreibung = "Bildschirm" + (f" (Monitor {monitor})" if monitor else "")
+            ctx.permissions.require(Risk.MODERATE, f"Bildschirmfoto ({beschreibung}) an dich auf Telegram schicken")
+            if quelle == "fenster":
+                foto = aufnahme.fenster(fenster or "")
+            elif quelle == "ausschnitt":
+                foto = aufnahme.ausschnitt(_zahl(x, "x"), _zahl(y, "y"), _zahl(breite, "breite"),
+                                           _zahl(hoehe, "hoehe"))
+            elif quelle == "punkt":
+                foto = aufnahme.punkt(_zahl(x, "x"), _zahl(y, "y"),
+                                      _zahl(groesse, "groesse") if groesse else BF.PUNKT_GROESSE)
+            elif quelle == "bildschirm":
+                foto = aufnahme.bildschirm(_zahl(monitor, "monitor") if monitor not in (None, "") else 0)
+            else:
+                return f"Unbekannte quelle '{quelle}' (bildschirm, fenster, ausschnitt, punkt, datei)."
+            daten, name = foto.png, "bildschirm.png"
+            was = f"{foto.was} ({foto.breite}x{foto.hoehe})" if foto.breite else foto.was
+    except ValueError as exc:
+        return f"Fuer das Bild fehlt etwas: {exc}."
+    except BF.FotoFehler as exc:
+        return f"Kein Bild: {exc}"
+    except OSError as exc:
+        return f"Das Bild liess sich nicht lesen ({type(exc).__name__})."
+    if not als_datei and len(daten) > handy.MAX_FOTO and name.endswith(".png"):
+        kleiner = BF.als_jpeg(daten)          # Telegram-Fotos duerfen hoechstens 10 MB haben
+        if kleiner and len(kleiner) <= handy.MAX_FOTO:
+            daten, name = kleiner, name[:-4] + ".jpg"
+    art = relay.sende_bild(daten, text=text, dateiname=name, als_datei=als_datei)
+    return (f"{was} auf Telegram an ihn geschickt" + (" (als Datei in voller Qualitaet)." if art == "datei"
+                                                      else ".") + " Er sieht es jetzt auf dem Handy.")
 
 
 def register(registry) -> None:

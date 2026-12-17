@@ -255,9 +255,10 @@ def _sicherer_name(name: str) -> bool:
     return not (name.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", name) or ".." in teile)
 
 
-def entpacken(quelle, version: str, wurzel: Path | None = None) -> Path:
+def entpacken(quelle, version: str, wurzel: Path | None = None, fortschritt=None) -> Path:
     """Entpackt das Programm-Zip (Bytes oder Datei) als <wurzel>/<version>/ und setzt die Fertig-Marke.
-    Erst in einen Nebenordner, dann umbenennen - ein halb entpackter Ordner gilt nie als fertig."""
+    Erst in einen Nebenordner, dann umbenennen - ein halb entpackter Ordner gilt nie als fertig.
+    fortschritt(fertig_bytes, gesamt_bytes): fuer den Update-Ladebildschirm (optional)."""
     if not _ist_versionsname(version):
         raise ValueError(f"keine Versionsnummer: {version!r}")
     wurzel = Path(wurzel) if wurzel is not None else programm_wurzel()
@@ -269,9 +270,11 @@ def entpacken(quelle, version: str, wurzel: Path | None = None) -> Path:
         datei = io.BytesIO(bytes(quelle)) if isinstance(quelle, (bytes, bytearray)) else open(quelle, "rb")
         with datei, zipfile.ZipFile(datei) as zf:
             eintraege = zf.infolist()
-            if sum(max(0, e.file_size) for e in eintraege) > MAX_ENTPACKT:
+            summe = sum(max(0, e.file_size) for e in eintraege)
+            if summe > MAX_ENTPACKT:
                 raise ValueError("Das Programm-Paket ist unplausibel gross - abgebrochen.")
             basis = tmp.resolve()
+            fertig = 0
             for e in eintraege:
                 if not _sicherer_name(e.filename):
                     raise ValueError(f"Unsicherer Pfad im Programm-Paket: {e.filename}")
@@ -284,6 +287,12 @@ def entpacken(quelle, version: str, wurzel: Path | None = None) -> Path:
                 ziel.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(e) as src, open(ziel, "wb") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
+                fertig += max(0, e.file_size)
+                if fortschritt is not None:
+                    try:
+                        fortschritt(fertig, summe)
+                    except Exception:  # noqa: BLE001 - die Anzeige darf das Entpacken nie stoeren
+                        pass
         inhalt = tmp
         kinder = [p for p in tmp.iterdir()]
         if len(kinder) == 1 and kinder[0].is_dir() and (kinder[0] / APP_EXE).is_file():

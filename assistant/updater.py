@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -142,6 +143,9 @@ class UpdateInfo:
     pflicht: bool = False     # True = Pflicht-Update: installierte Version liegt unter __pflicht_ab__
     programm_url: str = ""    # Ordner-Installation (ab 1.171): Nova-Programm.zip dieses Releases
     programm_sig_url: str = ""  # ... und seine Signatur programm.sig
+    signatur_url: str = ""      # update.sig/update-terminal.sig GENAU dieses Releases (nie "das neueste")
+    download_groesse: int = 0   # Bytes laut Release (fuer Fortschritt und Restzeit; 0 = unbekannt)
+    programm_groesse: int = 0
 
 
 @dataclass
@@ -279,18 +283,41 @@ def sig_pruefen(daten: bytes, huelle, version: str | None = None) -> tuple[bool,
     return True, ""
 
 
-def _http_get(url: str, timeout: float = 15) -> bytes:
+def _groesse(asset) -> int:
+    try:
+        return max(0, int((asset or {}).get("size") or 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
+def _http_get(url: str, timeout: float = 15, fortschritt: Callable[[int, int], None] | None = None) -> bytes:
+    """Datei holen. fortschritt(geladen, gesamt): stueckweise laden und mitzaehlen (Update-Ladebildschirm)."""
     import requests
 
     headers = {"User-Agent": "Selbst-lernende-KI-Updater"}
-    resp = requests.get(url, headers=headers, timeout=timeout)
+    stueckweise = fortschritt is not None
+    resp = requests.get(url, headers=headers, timeout=timeout, stream=stueckweise)
     # Ein Schluessel ist nur fuer private Repos noetig - und nur dann wird er gesendet
     # (ein fuer andere Programme gesetzter GITHUB_TOKEN wuerde sonst stoeren).
     token = os.environ.get("KI_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token and resp.status_code in (401, 403, 404):
-        resp = requests.get(url, headers={**headers, "Authorization": f"Bearer {token}"}, timeout=timeout)
+        resp.close()
+        resp = requests.get(url, headers={**headers, "Authorization": f"Bearer {token}"}, timeout=timeout,
+                            stream=stueckweise)
     resp.raise_for_status()
-    return resp.content
+    if not stueckweise:
+        return resp.content
+    try:
+        gesamt = int(resp.headers.get("Content-Length") or 0)
+    except ValueError:
+        gesamt = 0
+    puffer = bytearray()
+    fortschritt(0, gesamt)
+    for stueck in resp.iter_content(1 << 18):
+        if stueck:
+            puffer.extend(stueck)
+            fortschritt(len(puffer), gesamt)
+    return bytes(puffer)
 
 
 def _is_protected(rel: str) -> bool:
@@ -386,6 +413,10 @@ class Updater:
         self.now = now
         self.state_path = self.root / "data" / "update.json"
         self.last_error: str | None = None
+        # Update-Ladebildschirm: on_fortschritt(stand) bekommt waehrend install() laufend Schritt, Bytes und Restzeit
+        # (assistant/update_fortschritt.py). None = keine Anzeige (Terminal, Tests).
+        self.on_fortschritt: Callable[[dict], None] | None = None
+        self.fortschritt = None
 
     # -- Zustand ------------------------------------------------------------
     @property
@@ -562,6 +593,9 @@ class Updater:
             return None
         namen = {str(a.get("name", "")): a for a in assets}
         programm, programm_sig = namen.get(O.ZIP_NAME), namen.get(O.SIG_NAME)
+        klein = {k.lower(): a for k, a in namen.items()}
+        wunsch = SIG_TERMINAL_DATEIEN if flavor == "terminal" else SIG_DATEIEN
+        sig_asset = next((klein[n] for n in wunsch if n in klein), None)
         notes = release.get("body") or ""
         tag = quote(str(release.get("tag_name")), safe="")
         try:  # alle uebersprungenen Versionen erklaeren, nicht nur die neueste
@@ -585,6 +619,9 @@ class Updater:
             pflicht=self._ist_pflicht(pflicht_ab),
             programm_url=str((programm or {}).get("browser_download_url") or ""),
             programm_sig_url=str((programm_sig or {}).get("browser_download_url") or ""),
+            signatur_url=str((sig_asset or {}).get("browser_download_url") or ""),
+            download_groesse=_groesse(asset),
+            programm_groesse=_groesse(programm),
         )
 
     # -- Signatur -----------------------------------------------------------
@@ -599,19 +636,31 @@ class Updater:
         if info.signatur is not None:          # schon beim Pruefen mitgekommen (z.B. Release-Asset)
             return info.signatur
         if info.kind == "exe":
-            # Neben der .exe als Release-Asset (gleiches Release) - das ist der saubere Weg. Die zur
-            # laufenden Fassung passende Signatur: KI.exe -> update-terminal.sig, KI-App.exe -> update.sig.
+            # Neben der .exe als Release-Asset - aus GENAU DEM Release dieser Version. Frueher kam sie immer aus
+            # "dem neuesten" Release: war seit dem Pruefen eine neuere Version erschienen, passte die Signatur nicht
+            # mehr ("Signatur gilt fuer Version 1.191.0, heruntergeladen wurde 1.186.0" - Owner, 17.12.2026).
+            # Die zur laufenden Fassung passende Signatur: KI.exe -> update-terminal.sig, KI-App.exe -> update.sig.
+            if info.signatur_url:
+                try:
+                    return self.fetch(info.signatur_url, timeout=15)
+                except Exception:  # noqa: BLE001 - unten ueber das Release dieser Version
+                    pass
             wunsch = SIG_TERMINAL_DATEIEN if own_exe_flavor(self.exe_path) == "terminal" else SIG_DATEIEN
-            try:
-                release = json.loads(self.fetch(
-                    f"https://api.github.com/repos/{self._sichere_repo()}/releases/latest", timeout=8))
+            repo = self._sichere_repo()
+            for tag in (f"v{info.new}", info.new):
+                try:
+                    release = json.loads(self.fetch(
+                        f"https://api.github.com/repos/{repo}/releases/tags/{quote(tag, safe='')}", timeout=8))
+                except Exception:  # noqa: BLE001 - offline/kein solches Release: naechste Schreibweise
+                    continue
                 namen = {str(a.get("name", "")).lower(): a for a in release.get("assets", [])}
                 for name in wunsch:
                     asset = namen.get(name)
                     if asset:
-                        return self.fetch(asset["browser_download_url"], timeout=15)
-            except Exception:  # noqa: BLE001 - offline/kein Asset: unten weiter
-                pass
+                        try:
+                            return self.fetch(asset["browser_download_url"], timeout=15)
+                        except Exception:  # noqa: BLE001
+                            continue
             return None
         repo = self._sichere_repo()
         privat = self._privat()
@@ -646,10 +695,19 @@ class Updater:
         self._paused_before = self.paused
         self._retry_hint = "/update"
         self._target_version = info.new
-        if info.kind == "exe":
-            message = self._install_exe(info, say)
-        else:
-            message = self._install_source(info, say)
+        self._fortschritt_start(info)
+        try:
+            if info.kind == "exe":
+                message = self._install_exe(info, say)
+            else:
+                message = self._install_source(info, say)
+        except BaseException as exc:
+            if self.fortschritt is not None:
+                self.fortschritt.fehlgeschlagen(str(exc) or type(exc).__name__)
+                self.fortschritt = None
+            raise
+        self._phase("neustart")          # alles drin - jetzt fehlt nur noch der Neustart
+        self._zeiten_merken()
         state = self._state()
         state.pop("fehlgeschlagen_version", None)  # neuer Versuch - scheitert er, merkt sie es neu
         state.update(automatik_pausiert=False, installiert=info.new)
@@ -658,6 +716,101 @@ class Updater:
         self.current = info.new  # falls ohne Neustart weitergemacht wird (z.B. /zurueck)
         self._prune()
         return message
+
+    # -- Update-Ladebildschirm -----------------------------------------------------------------------------------
+    def _fortschritt_start(self, info: UpdateInfo) -> None:
+        if self.on_fortschritt is None:
+            self.fortschritt = None
+            return
+        from .update_fortschritt import Fortschritt
+
+        if info.kind == "exe" and self.ordner and info.programm_url:
+            gesamt = int(info.programm_groesse or 0) + int(info.download_groesse or 0)
+        else:
+            gesamt = int(info.download_groesse or 0)
+        self.fortschritt = Fortschritt(self.on_fortschritt, self.current, info.new, gesamt,
+                                       zeiten=self._state().get("dauer"))
+        mb = 1024 * 1024
+        if info.kind == "exe" and self.ordner and info.programm_url:
+            self.fortschritt.entpacken_mb = int(info.programm_groesse or 0) / mb or 220.0
+        elif info.kind == "exe":
+            self.fortschritt.entpacken_mb = 0.0           # einzelne .exe: nichts zu entpacken
+        else:
+            self.fortschritt.entpacken_mb = int(info.download_groesse or 0) / mb or 20.0
+        self.fortschritt._senden(erzwingen=True)
+
+    def _phase(self, phase: str) -> None:
+        if self.fortschritt is not None:
+            self.fortschritt.phase_setzen(phase)
+
+    def _laden(self, url: str, timeout: float, datei: str) -> bytes:
+        """Wie fetch - mit Fortschritt, wenn der Ladebildschirm zuschaut (und der Abrufweg es kann)."""
+        f = self.fortschritt
+        if f is None:
+            return self.fetch(url, timeout=timeout)
+        import inspect
+
+        try:
+            kann = "fortschritt" in inspect.signature(self.fetch).parameters
+        except (TypeError, ValueError):
+            kann = False
+        if kann:
+            return self.fetch(url, timeout=timeout, fortschritt=lambda g, t: f.bytes(datei, g, t))
+        daten = self.fetch(url, timeout=timeout)
+        f.bytes(datei, len(daten), len(daten))
+        return daten
+
+    def _zeiten_merken(self) -> None:
+        """Was dieses Update gedauert hat - die naechste Restzeit-Schaetzung wird damit genauer."""
+        f = self.fortschritt
+        if f is None or not f.gemessen:
+            return
+        from .update_fortschritt import mitteln
+
+        try:
+            dauer = dict(self._state().get("dauer") or {})
+            for k, v in f.gemessen.items():
+                dauer[k] = mitteln(dauer.get(k), v)
+            self._save_state(dauer=dauer)
+        except Exception as exc:  # noqa: BLE001 - nur fuer die Schaetzung
+            logger.info("Update-Dauer nicht gespeichert: %s", exc)
+
+    def neustart_merken(self) -> None:
+        """Kurz vor dem Neustart nach einem Update: Zeit merken - die neue Version misst, wie lange es gedauert hat."""
+        if not self._target_version:
+            return
+        try:
+            self._save_state(neustart_beginn=time.time(), neustart_ziel=self._target_version)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def neustart_messen(self) -> float | None:
+        """Beim ersten Start der neuen Version: wie lange der Neustart dauerte (Sekunden) - einmalig; merkt es
+        sich fuer die naechste Restzeit-Schaetzung. None = es gab keinen Update-Neustart."""
+        state = self._state()
+        beginn, ziel = state.get("neustart_beginn"), state.get("neustart_ziel")
+        if beginn is None:
+            return None
+        state.pop("neustart_beginn", None)
+        state.pop("neustart_ziel", None)
+        dauer = None
+        try:
+            sekunden = time.time() - float(beginn)
+            if ziel == self.current and 0 < sekunden < 900:
+                from .update_fortschritt import mitteln
+
+                dauer = round(sekunden, 1)
+                zeiten = dict(state.get("dauer") or {})
+                zeiten["neustart_s"] = mitteln(zeiten.get("neustart_s"), sekunden)
+                state["dauer"] = zeiten
+        except (TypeError, ValueError):
+            pass
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            self.state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        return dauer
 
     def _install_source(self, info: UpdateInfo, say: Callable[[str], None]) -> str:
         if (self.root / ".git").exists():
@@ -671,7 +824,8 @@ class Updater:
                 raise UpdateError("Fuer dieses Update fehlt NOVA_UPDATE_TOKEN.")
             data = _github_holen(info.download_url[len("token:"):], privat[1], 180)
         else:
-            data = self.fetch(info.download_url, timeout=180)
+            data = self._laden(info.download_url, 180, "quelle")
+        self._phase("entpacken")
         with tempfile.TemporaryDirectory() as tmp:
             new_root = _extract_zip(data, Path(tmp))   # Zip-Slip-Schutz greift hier, vor allem anderen
             new_version = read_version(
@@ -703,7 +857,13 @@ class Updater:
         Zeiger (data/programm.json) umstellen. Den Starter nur ersetzen, wenn das Release einen ANDEREN hat
         (selten). Alles wird VOR dem ersten Eingriff geprueft - bei einem Fehler bleibt alles, wie es war."""
         say(f"Lade Nova {info.new} herunter \u2026")
-        data = self.fetch(info.programm_url, timeout=900)
+        data = self._laden(info.programm_url, 900, "programm")
+        neuer_starter_roh = None
+        try:   # den (kleinen) Starter gleich mitladen - dann laeuft die Anzeige "Herunterladen" in einem Stueck
+            neuer_starter_roh = self._laden(info.download_url, 300, "starter") if info.download_url else b""
+        except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
+            logger.warning("Starter nicht geladen: %s", exc)
+        self._phase("pruefen")
         if self.signatur_pflicht:
             try:
                 huelle = self.fetch(info.programm_sig_url, timeout=30) if info.programm_sig_url else None
@@ -717,7 +877,7 @@ class Updater:
             logger.warning("Update-Signaturpruefung ist abgeschaltet (data/update.json: signatur_aus).")
         neuer_starter = None
         try:   # Starter: nur wenn sich die Datei wirklich geaendert hat (gleiche Pruefung wie frueher die exe)
-            kandidat = self.fetch(info.download_url, timeout=300) if info.download_url else b""
+            kandidat = neuer_starter_roh or b""
             if kandidat[:2] == b"MZ" and self.exe_path.is_file() and \
                     O.sha256_datei(kandidat) != O.sha256_datei(self.exe_path):
                 self._signatur_erzwingen(kandidat, info)
@@ -727,8 +887,11 @@ class Updater:
         except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
             logger.warning("Starter nicht aktualisiert: %s", exc)
         say(f"Entpacke Nova {info.new} \u2026")
+        self._phase("entpacken")
+        f = self.fortschritt
         try:
-            ziel = O.entpacken(data, info.new, self.programm_wurzel)
+            ziel = O.entpacken(data, info.new, self.programm_wurzel,
+                               fortschritt=(f.entpacken_anteil if f is not None else None))
         except (OSError, ValueError) as exc:
             raise UpdateError(f"Das neue Programm liess sich nicht entpacken ({exc}) - die bisherige Version "
                               "bleibt.") from exc
@@ -745,7 +908,8 @@ class Updater:
             return self._install_programm(info, say)
         exe = self.exe_path
         say(f"Lade KI.exe {info.new} herunter …")
-        data = self.fetch(info.download_url, timeout=600)
+        data = self._laden(info.download_url, 600, "exe")
+        self._phase("pruefen")
         self._signatur_erzwingen(data, info)      # kryptografisch pruefen, BEVOR etwas ersetzt wird
         if not data.startswith(b"MZ") or len(data) < 1_000_000:
             raise UpdateError("Die heruntergeladene Datei ist keine gueltige KI.exe - nichts geaendert.")
@@ -971,6 +1135,7 @@ class Updater:
     def restart_exe(self, extra_args: list[str] | None = None) -> None:
         """Startet die (neue) KI.exe in einem neuen Fenster (z.B. mit --app). Wartet eine neue
         Version aufs Einsetzen, macht das ein Helfer, sobald diese KI beendet ist."""
+        self.neustart_merken()
         if self.pending_exe is not None:
             from .austausch import replace_by_moving, start_helper
 

@@ -1748,8 +1748,14 @@ class CLI:
         print(_c("[Fernzugriff aktiv - ich hoere auf dein Handy. Strg+C = zurueck zum PC.]\n", BOLD))
         self._handy_relay_aktiv = True
         try:
+            def befehl(text: str) -> str | None:   # /bild, /fenster: sofort ein Bildschirmfoto, ohne Gehirn
+                from ..handy import schnellbild_senden
+
+                erg = schnellbild_senden(relay, text, self.config.project_root)
+                return None if erg is None else ("" if erg.ok else erg.text)
+
             relais_schleife(relay, beantworte, threading.Event(), melde=melde,
-                            hoeren=hoeren, bild_antwort=bild_antwort)
+                            hoeren=hoeren, bild_antwort=bild_antwort, befehl=befehl)
         except KeyboardInterrupt:
             pass
         finally:
@@ -4828,7 +4834,9 @@ class CLI:
         def watch() -> None:
             while not self._stop_watch.wait(3600):
                 try:
-                    if self._pending_update or self.updater.paused or not self.updater.due():
+                    # Auch mit gemerktem Update weiter nachsehen - sonst bliebe eine laengst ueberholte Version
+                    # stehen, solange die App laeuft (Owner, 17.12.2026).
+                    if self.updater.paused or not self.updater.due():
                         continue
                     info = self.updater.check()
                     if info:
@@ -4913,7 +4921,13 @@ class CLI:
 
     def _update_command(self) -> bool:
         print(_c("Schaue nach einer neuen Version …", GREY))
-        info = self._pending_update or self.updater.check()
+        # Immer frisch nachsehen: eine gemerkte Info kann veraltet sein (Owner, 17.12.2026: gemerkt war 1.186.0,
+        # erschienen war laengst 1.191.0 - das Update brach ab). Nur ohne Netz die gemerkte nehmen.
+        info = self.updater.check()
+        if info is None and self.updater.last_error and self._pending_update is not None:
+            info = self._pending_update
+        if info is not None or not self.updater.last_error:
+            self._pending_update = info          # nichts Neueres mehr -> alte Meldung weg
         if info is None:
             if self.updater.last_error:
                 print(_c(f"Konnte nicht nachschauen: {self.updater.last_error}", YELLOW))

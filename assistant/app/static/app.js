@@ -1338,6 +1338,122 @@
   }
 
   let feierWeg = null;
+  // ---- Update-Ladebildschirm (Owner-Wunsch 17.12.2026) ------------------------------------------------------------
+  // "Dass man wirklich sieht, da wird jetzt was runtergeladen – und wie lange der ganze Vorgang ungefähr dauert, bis
+  // man Nova wieder benutzen kann." Der Server meldet Schritt, Bytes, Tempo und eine ehrliche Restzeit
+  // (assistant/update_fortschritt.py); beim Neustart schließt sich das Fenster kurz und kommt mit der neuen Version.
+  const updL = { ov: null, pill: null, aus: false, stand: null };
+  function updMb(b) {
+    const mb = (Number(b) || 0) / 1048576;
+    return mb.toLocaleString('de-DE', { maximumFractionDigits: mb < 10 ? 1 : 0 }) + ' MB';
+  }
+  function updPhaseDetail(p, st) {
+    if (p.id === 'laden' && p.status === 'laeuft') {
+      let t = st.gesamt ? updMb(st.geladen) + ' von ' + updMb(st.gesamt) : updMb(st.geladen);
+      if (st.tempo) t += ' · ' + updMb(st.tempo) + '/s';
+      return t;
+    }
+    if (p.id === 'laden' && p.status === 'fertig' && st.gesamt) return updMb(st.gesamt);
+    if (p.id === 'pruefen' && p.status === 'laeuft') return 'Signatur des Entwicklers';
+    if (p.id === 'entpacken' && p.status === 'laeuft') return 'neue Version wird abgelegt';
+    if (p.id === 'neustart' && p.status === 'laeuft') return 'Fenster schließt sich kurz';
+    return '';
+  }
+  function updLadenBauen() {
+    const ov = h('div', 'updl-ov');
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-labelledby', 'updl-titel');
+    const karte = h('div', 'updl-karte');
+    const kopf = h('div', 'updl-kopf');
+    kopf.append(h('div', 'updl-ic'), h('div', 'updl-kt'));
+    kopf.lastChild.append(h('div', 'updl-titel', 'Nova wird aktualisiert'), h('div', 'updl-ver', ''));
+    kopf.querySelector('.updl-titel').id = 'updl-titel';
+    kopf.firstChild.append(icon('download'));
+    const balken = h('div', 'updl-balken');
+    balken.setAttribute('role', 'progressbar');
+    balken.setAttribute('aria-valuemin', '0');
+    balken.setAttribute('aria-valuemax', '100');
+    balken.append(h('div', 'updl-fuell'));
+    const zeile = h('div', 'updl-zeile');
+    zeile.append(h('span', 'updl-proz', '0 %'), h('span', 'updl-rest', ''));
+    const liste = h('ol', 'updl-phasen');
+    const hinweis = h('p', 'updl-hinweis', '');
+    const knoepfe = h('div', 'updl-knoepfe');
+    const weg = h('button', 'btn small secondary updl-weg', 'Ausblenden');
+    weg.type = 'button';
+    weg.addEventListener('click', () => { updL.aus = true; updLadenZeigen(updL.stand); });
+    knoepfe.append(weg);
+    karte.append(kopf, balken, zeile, liste, hinweis, knoepfe);
+    ov.append(karte);
+    document.body.append(ov);
+    updL.ov = ov;
+  }
+  function updPillBauen() {
+    const b = h('button', 'updl-pill');
+    b.type = 'button';
+    b.title = 'Update-Fortschritt zeigen';
+    b.addEventListener('click', () => { updL.aus = false; updLadenZeigen(updL.stand); });
+    document.body.append(b);
+    updL.pill = b;
+  }
+  function updLadenWeg() {
+    if (updL.ov) { updL.ov.remove(); updL.ov = null; }
+    if (updL.pill) { updL.pill.remove(); updL.pill = null; }
+    updL.stand = null;
+    updL.aus = false;
+  }
+  function updLadenZeigen(st) {
+    if (!st) return;
+    updL.stand = st;
+    if (!st.aktiv && !st.fehler) { updLadenWeg(); return; }
+    const neustart = st.phase === 'neustart' && !st.fehler;
+    if (neustart) updL.aus = false;                  // der Neustart soll nie unbemerkt passieren
+    if (!updL.ov) updLadenBauen();
+    const ov = updL.ov;
+    ov.hidden = updL.aus && !st.fehler;
+    ov.classList.toggle('fehler', !!st.fehler);
+    ov.classList.toggle('neustart', neustart);
+    const ziel = vshow(st.nach || '');
+    ov.querySelector('.updl-titel').textContent = st.fehler ? 'Update nicht installiert'
+      : neustart ? 'Nova startet neu …' : 'Nova wird aktualisiert';
+    ov.querySelector('.updl-ver').textContent = (st.von ? vshow(st.von) + ' → ' : '') + ziel;
+    const ic = ov.querySelector('.updl-ic');
+    ic.replaceChildren(icon(st.fehler ? 'alertCircle' : neustart ? 'refresh' : 'download'));
+    const proz = Math.max(0, Math.min(100, Number(st.prozent) || 0));
+    ov.querySelector('.updl-fuell').style.width = proz + '%';
+    ov.querySelector('.updl-balken').setAttribute('aria-valuenow', String(Math.round(proz)));
+    ov.querySelector('.updl-proz').textContent = st.fehler ? '' : Math.round(proz) + ' %';
+    ov.querySelector('.updl-rest').textContent = st.fehler ? ''
+      : st.rest_s == null ? 'Restzeit wird berechnet …'
+      : 'Noch ' + String(st.rest_text || '') + ', bis du Nova wieder benutzen kannst';
+    const liste = ov.querySelector('.updl-phasen');
+    liste.replaceChildren();
+    for (const p of Array.isArray(st.phasen) ? st.phasen : []) {
+      const li = h('li', 'updl-ph ' + String(p.status || 'offen'));
+      const mark = h('span', 'updl-mark');
+      if (p.status === 'fertig') mark.append(icon('check'));
+      else if (p.status === 'laeuft' && !st.fehler) mark.append(h('span', 'spinner'));
+      li.append(mark, h('span', 'updl-name', String(p.name || '')), h('span', 'updl-det', updPhaseDetail(p, st)));
+      liste.append(li);
+    }
+    ov.querySelector('.updl-hinweis').textContent = st.fehler ? String(st.fehler)
+      : neustart ? 'Alles ist geladen und geprüft. Das Fenster schließt sich gleich und öffnet sich mit der neuen '
+        + 'Version wieder – du musst nichts tun.'
+      : 'Deine Daten, Gespräche und Einstellungen bleiben erhalten. Erst wenn alles geladen und geprüft ist, '
+        + 'startet Nova neu.';
+    const weg = ov.querySelector('.updl-weg');
+    weg.textContent = st.fehler ? 'Schließen' : 'Ausblenden';
+    weg.hidden = neustart;
+    weg.onclick = st.fehler ? () => updLadenWeg() : null;
+    // kleine Anzeige unten rechts, solange die große ausgeblendet ist
+    if (updL.aus && !st.fehler) {
+      if (!updL.pill) updPillBauen();
+      updL.pill.hidden = false;
+      updL.pill.textContent = 'Update ' + Math.round(proz) + ' %' + (st.rest_s == null ? '' : ' · noch ' + st.rest_text);
+    } else if (updL.pill) updL.pill.hidden = true;
+  }
+
   function zeigeNeustart(grund) {
     // Der Premium-Modus hat sich geaendert - das Fenster schliesst gleich und oeffnet frisch.
     if (byId('neustart-overlay')) return;
@@ -7034,6 +7150,12 @@
     byId('sub-sofort').textContent = val('voice_autosend')
       ? 'nach dem Loslassen von Mikrofon/F2 – ohne Enter'
       : 'erst prüfen, dann Enter';
+    // "Nachrichten sofort einwerfen" (nur, wenn die KI den Schalter kennt)
+    byId('row-einwurf').hidden = typeof s.einwurf !== 'boolean';
+    setSwitch(byId('sw-einwurf'), val('einwurf'));
+    byId('sub-einwurf').textContent = val('einwurf')
+      ? 'während einer Aufgabe gleich im nächsten Schritt'
+      : 'warten, bis die Aufgabe fertig ist';
     const w = wheelsState();
     const row = document.querySelector('.switch-row[data-toggle="stuetzraeder"]');
     row.hidden = !w;
@@ -7533,7 +7655,7 @@
   // Schalter (Seitenleiste und Reiter "Sicherheit")
   const TOGGLES = {
     erlauben: 'auto_confirm', vorlesen: 'speak', stuetzraeder: 'stuetzraeder', sofort_senden: 'voice_autosend',
-    vollzugriff: 'vollzugriff',
+    vollzugriff: 'vollzugriff', einwurf: 'einwurf',
   };
   async function toggleSetting(name) {
     const key = pick(TOGGLES, name);
@@ -16341,7 +16463,7 @@
   let resyncWait = false;    // ... sobald der Server ruhig ist (keine Antwort laeuft, nichts wartet)
   let resyncCount = 0;
   let helloCount = 0;
-  const FLOW = new Set(['user', 'start', 'thinking', 'gedanken', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
+  const FLOW = new Set(['user', 'einwurf', 'start', 'thinking', 'gedanken', 'chunk', 'tool', 'agent', 'info', 'done', 'stopped', 'error',
     'notice', 'reset', 'retract', 'afk_report', 'image', 'image_progress', 'sehen_still', 'spiel_bericht',
     'aside_start', 'aside_chunk', 'aside_end', 'aside_error']);
 
@@ -17537,12 +17659,24 @@
         if (SOLO_WZ && !soloLaeuft) soloStarten();
         if (aktiveSpur === 'haupt') { applyState(ev.state); loadHistory(); }
         else { spurReSync(); }   // eine Neben-Spur ist sichtbar: deren Stand frisch holen
+        // Update-Ladebildschirm nach dem (Neu-)Verbinden: laeuft eins, wieder zeigen; sonst wegraeumen
+        if (ev.state && ev.state.update_fortschritt) updLadenZeigen(ev.state.update_fortschritt);
+        else if (updL.stand && !updL.stand.fehler && updL.stand.phase !== 'neustart') updLadenWeg();
         if (helloCount++ > 0) loadAppearance(true); // nach dem Neuverbinden: evtl. verpasste Aenderungen
         break;
       case 'state':
         applyState(ev.state);
         resyncIfQuiet();
         break;
+      case 'update_fortschritt': // Update-Ladebildschirm: Schritt, Bytes, Tempo, Restzeit
+        updLadenZeigen(ev);
+        break;
+      case 'update_fertig': { // erster Start nach einem Update
+        const dauer = Number(ev.dauer_s) || 0;
+        toast('Update fertig – Nova ' + vshow(ev.version || '') + ' ist da'
+          + (dauer ? ' (Neustart: ' + Math.round(dauer) + ' s)' : '') + '.', 'ok', 6000);
+        break;
+      }
       case 'aufwachen': // Wachwort gehoert ("Hey Nova"): gleich zuhoeren (abschaltbar: /wachwort sprechen aus)
         if (ev.sprechen) startJarvis();
         break;
@@ -17602,6 +17736,11 @@
         break;
       case 'user':
         onUserEcho(ev);
+        break;
+      case 'einwurf':
+        // Deine Nachricht kam mitten in der Aufgabe an: die bisherige Antwort abschließen – deine Nachricht
+        // erscheint darunter, und was Nova jetzt schreibt, kommt in eine neue Blase (sie arbeitet weiter).
+        if (reply) endReply('done');
         break;
       case 'start':
         if (reply) endReply('done');

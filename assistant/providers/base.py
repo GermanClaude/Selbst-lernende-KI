@@ -650,6 +650,24 @@ class LLMProvider(ABC):
         except Exception as exc:  # noqa: BLE001 - Sparen ist Beiwerk, die Antwort geht immer vor
             logger.info("Sparmodus uebersprungen: %s", exc)
 
+    # Einwurf (assistant/einwurf.py): liefert neue Nachrichten deines Menschen, die waehrend dieser Aufgabe kamen.
+    # Die App setzt es fuer die Dauer einer Antwort; None = kein Einwurf (Tests, Agenten, Nebenantworten).
+    einwurf_fn = None
+
+    def _einwurf_text(self) -> str:
+        """Nach einer Werkzeug-Runde: neue Nachrichten deines Menschen als Text fuer eine NUTZER-Nachricht
+        ('' = nichts Neues). Ein Fehler hier stoert die Aufgabe nie."""
+        fn = getattr(self, "einwurf_fn", None)
+        if fn is None:
+            return ""
+        try:
+            from ..einwurf import zusammen
+
+            return zusammen(list(fn() or []))
+        except Exception:  # noqa: BLE001
+            logger.exception("Einwurf ging nicht")
+            return ""
+
     def _sackgasse_pruefen(self, name, args, output) -> str | None:
         """Nach dem Ausfuehren eines Werkzeugs aufrufen. Gibt einen Hinweis-Text zurueck, wenn genau
         dieser Aufruf sich im Kreis dreht - sonst None. Bremst nie den Lauf."""

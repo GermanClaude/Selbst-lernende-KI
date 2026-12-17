@@ -208,6 +208,15 @@ class DeepSeekProvider(LLMProvider):
                 # die Bilder als Nachricht hinterher - nur dort duerfen bei DeepSeek Bilder stehen.
                 self.messages.append({"role": "user", "content": _tool_image_content(tool_images)})
                 alte_werkzeugbilder_entfernen(self.messages)   # nur das neueste Bild weiter mitschicken
+            # Einwurf: hat dein Mensch waehrenddessen etwas geschrieben? Als echte Nutzer-Nachricht dazu - die
+            # naechste Runde geht dann gleich darauf ein (statt erst nach der ganzen Aufgabe).
+            einwurf = self._einwurf_text()
+            if einwurf:
+                letzte = self.messages[-1] if self.messages else None
+                if isinstance(letzte, dict) and letzte.get("role") == "user" and isinstance(letzte.get("content"), list):
+                    letzte["content"].append({"type": "text", "text": einwurf})   # an Ort und Stelle: Typ bleibt
+                else:
+                    self.messages.append({"role": "user", "content": einwurf})
             # Haengt die KI an gesperrten Aufrufen? Erst gruendlich denken, dann ein anderes Gehirn, und nur wenn
             # gar nichts hilft, mit einer kurzen Bitte um einen Tipp anhalten (sackgasse.py).
             eskalation = self._kreis_eskalation()
@@ -612,14 +621,15 @@ class DeepSeekProvider(LLMProvider):
         """So viele Zeichen Verlauf gehen hoechstens in die Zusammenfassung."""
         return 60_000
 
-    def summarize_history(self) -> str:
-        if self.client is None or self.history_length() < 2:
+    def summarize_history(self, nachrichten: list | None = None) -> str:
+        quelle = self.messages if nachrichten is None else nachrichten
+        if self.client is None or len(quelle) < 2:
             return ""
         try:
             limit = self._summary_limit()
             resp = self.client.chat.completions.create(**self._simple_kwargs([
                 {"role": "system", "content": SUMMARY_INSTRUCTION},
-                {"role": "user", "content": summary_input(_history_as_text(self.messages), limit=limit,
+                {"role": "user", "content": summary_input(_history_as_text(quelle), limit=limit,
                                                           head=min(8_000, limit // 4))},
             ], 4000))
             self._track_usage(getattr(resp, "usage", None))

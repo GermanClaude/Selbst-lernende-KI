@@ -1362,6 +1362,9 @@ class AppServer:
                     wach = server.controller.aufwachen_abholen()   # vom Wachwort gestartet: Spracheingabe an
                     if wach:
                         self.wfile.write(f"data: {json.dumps(wach, ensure_ascii=False)}\n\n".encode("utf-8"))
+                    fertig = server.controller.update_fertig_abholen()   # erster Start nach einem Update
+                    if fertig:
+                        self.wfile.write(f"data: {json.dumps(fertig, ensure_ascii=False)}\n\n".encode("utf-8"))
                     self.wfile.flush()
                     while not server.stopping.is_set():
                         try:

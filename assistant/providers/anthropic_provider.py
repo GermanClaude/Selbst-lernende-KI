@@ -221,6 +221,11 @@ class AnthropicProvider(LLMProvider):
                         "is_error": is_error,
                     }
                 )
+            # Einwurf: hat dein Mensch waehrenddessen etwas geschrieben? Als Text-Block NACH den Werkzeug-Ergebnissen
+            # in dieselbe Nutzer-Nachricht (so erlaubt es die API) - nie in eine Werkzeug-Ausgabe.
+            einwurf = self._einwurf_text()
+            if einwurf:
+                tool_results.append({"type": "text", "text": einwurf})
             self.messages.append({"role": "user", "content": tool_results})
             alte_werkzeugbilder_entfernen(self.messages)   # nur das neueste Bild weiter mitschicken
             # Haengt die KI an gesperrten Aufrufen? Erst gruendlich denken, dann ein anderes Gehirn, und nur wenn
@@ -456,15 +461,16 @@ class AnthropicProvider(LLMProvider):
             logger.warning("Kurzfrage fehlgeschlagen: %s", exc)
             return ""
 
-    def summarize_history(self) -> str:
-        if len(self.messages) < 2:
+    def summarize_history(self, nachrichten: list | None = None) -> str:
+        quelle = self.messages if nachrichten is None else nachrichten
+        if len(quelle) < 2:
             return ""
         try:
             resp = self.client.messages.create(
                 model=self.config.claude.model,
                 max_tokens=8000,
                 system=SUMMARY_INSTRUCTION,
-                messages=[{"role": "user", "content": summary_input(_history_as_text(self.messages))}],
+                messages=[{"role": "user", "content": summary_input(_history_as_text(quelle))}],
                 output_config={"effort": "low"},
             )
             self._track_usage(getattr(resp, "usage", None))

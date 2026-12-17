@@ -668,6 +668,10 @@ class ConversationSettings:
     # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
     # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)
     hintergrund_modus: bool = False
+    # Einwurf (Owner-Wunsch 17.12.2026): schreibst du, waehrend Nova an einer Aufgabe arbeitet, geht deine Nachricht
+    # nach dem naechsten Arbeitsschritt gleich hinein (Sekunden) - auch vom Handy. Aus = wie frueher: sie wartet in
+    # der Warteschlange, bis die ganze Aufgabe fertig ist. (assistant/einwurf.py)
+    einwurf: bool = True
     # Erklaer-Modus: wenn an, erklaert Nova jeden Schritt zusaetzlich in einfachen Worten
     # (was sie gerade tut und warum), waehrend sie arbeitet. Standard aus. (Wunsch e, Lizenz-Zusatz)
     erklaer_modus: bool = False
