@@ -4,6 +4,13 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.193.0 – 2026-12-17
+
+- **Preisfinder viel schneller:** Bisher las Nova für jede Suche eine Seite nach der anderen und überlegte nach jeder Seite neu – das dauerte 40 Sekunden und mehr. Jetzt holt der Preisfinder die Suchtreffer und bis zu zehn Shopseiten gleichzeitig, liest die Preise direkt aus den Daten der Shops und lässt Nova alles in einem Rutsch prüfen. Das Ergebnis steht meist nach 5–10 Sekunden da.
+  - Ist die Suche ungenau (z. B. „Minigun Blaster“), erkennt Nova das gemeinte Modell und sucht sofort gezielt danach.
+  - Im Preisfinder-Fenster siehst du live, was gerade passiert: suchen, Seiten lesen, prüfen.
+  - Nova zeigt nur Angebote von Seiten, die sie wirklich gelesen hat – nichts Erfundenes. Findet die schnelle Suche nichts Passendes, sucht Nova wie bisher gründlich weiter.
+
 ## 1.192.0 – 2026-12-17
 
 - **Nova antwortet auch während einer Aufgabe:** Schreibst du, während Nova noch an etwas arbeitet, wartete deine Nachricht bisher, bis die ganze Aufgabe fertig war – vom Handy bis zu 10 Minuten. Jetzt geht sie nach dem nächsten Arbeitsschritt gleich hinein, meist nach wenigen Sekunden. Nova antwortet dir kurz und macht dann weiter, oder richtet sich nach dir („hör auf“, „mach lieber …“).

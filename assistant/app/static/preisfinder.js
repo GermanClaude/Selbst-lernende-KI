@@ -39,7 +39,7 @@
     stand: 0, aktiv: true, laeuft: false, auftrag: null, auftragSeit: 0,
     kategorien: [], katById: {}, kategorieWahl: 'auto',
     suche: null, sucheId: '', filterWerte: {}, verlauf: [],
-    bildNr: 0, sort: 'gesamt', schritte: [], fragen: {}, schreibt: false,
+    bildNr: 0, sort: 'gesamt', schritte: [], vorschritte: [], fragen: {}, schreibt: false,
     filterTimer: null, filterOffen: 0, wuenscheBeruehrt: false, katGebaut: false,
   };
 
@@ -492,10 +492,11 @@
     var art = (S.auftrag && S.auftrag.art) || 'suche';
     $('pf-ftitel').textContent = S.schreibt && art !== 'empfehlung' ? 'Nova stellt das Ergebnis zusammen …' : TITEL[art];
     var ul = $('pf-schritte');
-    if (ul.children.length !== S.schritte.length || (S.schritte.length && ul.lastChild &&
-        ul.lastChild.textContent !== S.schritte[S.schritte.length - 1])) {
+    var alle = (S.vorschritte || []).concat(S.schritte);
+    if (ul.children.length !== alle.length || (alle.length && ul.lastChild &&
+        ul.lastChild.textContent !== alle[alle.length - 1])) {
       ul.replaceChildren();
-      S.schritte.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+      alle.forEach(function (t) { ul.appendChild(el('li', null, t)); });
       ul.scrollTop = ul.scrollHeight;
     }
   }
@@ -580,9 +581,16 @@
     S.aktiv = z.aktiv !== false;
     S.laeuft = !!z.laeuft;
     if (z.auftrag) {
-      if (!S.auftrag || S.auftrag.suche_id !== z.auftrag.suche_id || S.auftrag.art !== z.auftrag.art) S.schritte = [];
+      if (!S.auftrag || S.auftrag.suche_id !== z.auftrag.suche_id || S.auftrag.art !== z.auftrag.art) {
+        S.schritte = []; S.vorschritte = []; S.schreibt = false; S.zSchreibt = false;
+      }
       S.auftrag = z.auftrag; S.auftragSeit = Date.now();
-    } else { S.auftrag = null; }
+      // Schnellweg: seine Schritte kommen mit dem Zustand (er hat keine Werkzeug-Ereignisse)
+      if (Array.isArray(z.auftrag.schritte)) S.vorschritte = z.auftrag.schritte.slice(-20);
+      if (z.auftrag.schreibt) S.schreibt = true;
+      else if (S.zSchreibt) S.schreibt = false;   // Schnellweg fertig geschrieben, danach sucht die Spur gründlich
+      S.zSchreibt = !!z.auftrag.schreibt;
+    } else { S.auftrag = null; S.vorschritte = []; }
     if (S.laeuft && !warLaeuft) { $('pf-schritte').replaceChildren(); }
     if (!S.laeuft) { $('pf-fragen').replaceChildren(); S.fragen = {}; }
     $('pf-aus').hidden = S.aktiv;
@@ -627,7 +635,7 @@
     var r = await post({ aktion: 'suchen', anfrage: anfrage, kategorie: wahl, filter: S.filterWerte });
     $('pf-los').disabled = false;
     if (!r || !r.ok) { fehler((r && r.error) || 'Die Suche ließ sich nicht starten.'); return; }
-    S.schritte = []; S.schreibt = false; S.sucheId = r.id; S.bildNr = 0;
+    S.schritte = []; S.vorschritte = []; S.schreibt = false; S.sucheId = r.id; S.bildNr = 0;
     await laden(r.id);
   });
   $('pf-stopp').addEventListener('click', async function () {
@@ -665,7 +673,7 @@
     if (!S.suche) return;
     var r = await post({ aktion: 'nachfragen', id: S.suche.id, filter: S.filterWerte });
     if (!r || !r.ok) { fehler((r && r.error) || 'Ging gerade nicht.'); return; }
-    S.schritte = [];
+    S.schritte = []; S.vorschritte = [];
     pollen();
   });
   $('pf-wuensche').addEventListener('input', function () { S.wuenscheBeruehrt = true; });
@@ -673,7 +681,7 @@
     if (!S.suche) return;
     var r = await post({ aktion: 'empfehlung', id: S.suche.id, wuensche: $('pf-wuensche').value.trim() });
     if (!r || !r.ok) { fehler((r && r.error) || 'Ging gerade nicht.'); return; }
-    S.schritte = [];
+    S.schritte = []; S.vorschritte = [];
     pollen();
   });
   BEISPIELE.forEach(function (b) {
