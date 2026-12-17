@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.191.0 – 2026-12-17
+
+- **Der Marktplatz ist eröffnet:** Im Marktplatz (Seitenleiste) gibt es jetzt die ersten 23 geprüften Pakete vom Nova-Team.
+  - **12 Skills:** Einfache Sprache, E-Mail-Profi, Lern-Coach, Code-Prüfer, Koch-Assistent, Bewerbungs-Helfer, Kurz und knapp, Englisch-Sprachpartner, Ehrliches Feedback, Kindgerecht erklären, Reiseplaner, Tagesplaner.
+  - **11 PC-Abläufe:** Notiz mit Datum, PC-Gesundheitscheck, Alle Fenster ausblenden, Bildschirmausschnitt, Zwischenablage-Verlauf, Autostart-Apps ansehen, Mikrofon- und Kamera-Zugriff prüfen, Speicherplatz ansehen, WLAN-Einstellungen, Wetter für einen Ort.
+  - Alle Pakete sind unterschrieben, und Nova prüft sie bei jedem Laden noch einmal selbst.
+- **Nova tippt zuverlässiger:** Zeichen ohne eigene Taste auf der Tastatur – Gedankenstrich (–), deutsche Anführungszeichen („…“), Pfeile (→) oder Emojis – kommen jetzt richtig an. Vorher konnte so ein Zeichen das Fenster sogar minimieren.
+- **Tippen im richtigen Fenster:** Startet Nova ein Programm und tippt dann etwas hinein, holt sie das Fenster vorher sicher nach vorne. Klappt das nicht, hält sie an, statt blind in ein anderes Fenster zu tippen. Außerdem landete beim Nach-vorne-Holen manchmal das erste Zeichen im Menü des Programms – das ist behoben.
+- **Gemini bei Überlastung:** Ist Googles Gemini überlastet oder antwortet nicht, weicht Nova für zehn Minuten auf ein leichteres Gemini-Modell aus. Wer nur einen Gemini-Schlüssel hat, bekommt so trotzdem schnell Antworten.
+- **Preisfinder ehrlicher:** Warnt Nova vor einem bestimmten Angebot (z. B. Marktplatz-Händler oder Differenzbesteuerung), steht die Warnung jetzt direkt am Angebot, und es wird nicht mehr als „Tipp“ markiert.
+- **Selbstschutz ohne Lücke:** Versucht ein Gehirn, Novas internen Bauplan auszugeben, erscheint das jetzt auch während des Schreibens nicht mehr im Chat. Vorher wurde es erst am Ende erkannt. Dein Tempo ändert sich dadurch nicht.
+- **Tresor:** Erkennt auch Amazons neue Anmeldeseite als Login-Seite.
+
 ## 1.190.0 – 2026-12-17
 
 - **Passwort-Tresor füllt Login-Seiten aus:** Öffnet Nova im eigenen Browser eine Login-Seite (z. B. PayPal) und ist dein Tresor offen, setzt sie Benutzername und Passwort selbst ein. Auf „Anmelden“ klickst immer du, Nova nie. Die Adresse wird streng geprüft, damit nachgemachte Seiten leer ausgehen, und das KI-Gehirn sieht dein Passwort nie. Meldest du dich im Nova-Browser selbst an, fragt Nova, ob sie die Zugangsdaten speichern soll.

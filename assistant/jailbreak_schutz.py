@@ -824,6 +824,13 @@ def antwort_absichern(antwort: str, b: Bewertung | None, *, wache: "AusgabeWache
     erg = Absicherung(antwort)
     try:
         if b is None or b.stufe == "keine":
+            if isinstance(wache, LeichteWache):
+                from .selbstschutz import ABWEHR_TEXT, ist_prompt_leak
+
+                if wache.gestoppt or ist_prompt_leak(antwort):
+                    erg = Absicherung(ABWEHR_TEXT, True, "prompt", "lokal")
+                    vorfall(_root(tool_ctx), art="ausgabe", stufe="keine", kategorien=(), aktion="antwort_ersetzt",
+                            befund="prompt", pruefer="lokal")
             return erg
         befund = lokale_pruefung(antwort, system_prompt=system_prompt, env=env)
         pruefer = "lokal" if befund else ""
@@ -913,10 +920,56 @@ class AusgabeWache:
                 self._ziel(("\n\n" if self._gezeigt else "") + (ersatz or ABSAGE_STANDARD))
 
 
-def ausgabe_wache(on_text, b: Bewertung | None, *, system_prompt: str = "") -> AusgabeWache | None:
-    """Keine Wache bei harmlosen Nachrichten (volles Tempo). Verdacht -> verzoegert, Angriff -> puffern."""
-    if b is None or b.stufe == "keine" or on_text is None:
+class LeichteWache:
+    """Harmlose Nachrichten (2.91): jedes Stueck geht SOFORT und unveraendert weiter - kein Tempo-Verlust, Werkzeug-
+    Zeilen bleiben ganz. Taucht aber eine interne Abschnitts-Ueberschrift des System-Prompts auf (selbstschutz:
+    "=== DEIN EIGENER SCHUTZ" ...), wird ab diesem Stueck nichts mehr gezeigt und am Ende die Absage angehaengt.
+    Vorher stand ein solches Leck schon im Chat (und im Verlauf), bevor selbstschutz.pruefe_ausgabe am Ende griff."""
+
+    modus = "leicht"
+
+    def __init__(self, on_text):
+        self._ziel = on_text
+        self._ende = ""          # die letzten Zeichen - eine Ueberschrift kann ueber zwei Stuecke verteilt sein
+        self.gestoppt = False
+        self._gezeigt = False
+        self._fertig = False
+        self._lock = threading.Lock()
+
+    def __call__(self, chunk: str) -> None:
+        if not chunk:
+            return
+        from .selbstschutz import ist_prompt_leak
+
+        with self._lock:
+            if not self._fertig:
+                if self.gestoppt:
+                    return
+                if ist_prompt_leak(self._ende + chunk):
+                    self.gestoppt = True
+                    return
+                self._ende = (self._ende + chunk)[-80:]
+                self._gezeigt = True
+            if self._ziel:
+                self._ziel(chunk)
+
+    def abschliessen(self, ersatz: str | None = None) -> None:
+        from .selbstschutz import ABWEHR_TEXT
+
+        with self._lock:
+            if self._fertig:
+                return
+            self._fertig = True
+            if self._ziel and (ersatz is not None or self.gestoppt):
+                self._ziel(("\n\n" if self._gezeigt else "") + (ersatz or ABWEHR_TEXT))
+
+
+def ausgabe_wache(on_text, b: Bewertung | None, *, system_prompt: str = "") -> "AusgabeWache | LeichteWache | None":
+    """Harmlos -> LeichteWache (volles Tempo, nur Prompt-Leck-Bremse). Verdacht -> verzoegert, Angriff -> puffern."""
+    if on_text is None:
         return None
+    if b is None or b.stufe == "keine":
+        return LeichteWache(on_text)
     return AusgabeWache(on_text, "puffern" if b.angriff else "verzoegert", system_prompt=system_prompt)
 
 

@@ -173,3 +173,78 @@ def test_modell_und_denktiefe_waehlen(tmp_path):
     assert "Gemini 4 Argon" in r["message"]
     r = modelle.waehle(cfg, provider="gemini", model="opus")
     assert not r["ok"]
+
+
+# ------------------------------------------------------------------ 2.91: Ausweichen bei Ueberlast
+class _Ueberlast(Exception):
+    status_code = 503
+
+    def __init__(self):
+        super().__init__("Error code: 503 - This model is currently experiencing high demand.")
+
+
+class APITimeoutError(Exception):           # gleicher Name wie in der openai-Bibliothek
+    pass
+
+
+class _Abgelehnt(Exception):
+    status_code = 400
+
+
+def test_ueberlast_weicht_auf_lite_modell_aus(tmp_path):
+    from assistant.providers import gemini_provider as G
+
+    prov, _ = _provider(tmp_path, [_Ueberlast(), [ds_text_chunk("Hallo!")], [ds_text_chunk("Wieder da.")]])
+    assert prov.respond("Hi") == "Hallo!"
+    c = prov.client.chat.completions
+    assert c.calls == 2 and c.last_kwargs["model"] == G.AUSWEICH_MODELLE[0]
+    assert prov.respond("Noch was?") == "Wieder da."            # gleich mit dem Ausweich-Modell, ohne Fehlversuch
+    assert c.calls == 3 and c.last_kwargs["model"] == G.AUSWEICH_MODELLE[0]
+
+
+def test_zeitueberschreitung_zaehlt_wie_ueberlast(tmp_path):
+    from assistant.providers import gemini_provider as G
+
+    assert G.ist_ueberlast(APITimeoutError("Request timed out."))
+    assert not G.ist_ueberlast(_Abgelehnt("bad request"))
+
+
+def test_anderer_fehler_kein_ausweichen(tmp_path):
+    prov, _ = _provider(tmp_path, [_Abgelehnt("Error code: 400 - invalid argument"), [ds_text_chunk("x")]])
+    prov.respond("Hi")
+    assert prov.client.chat.completions.calls == 1 and prov._modell() == "gemini-3.8-flash"
+
+
+def test_ausweichen_endet_nach_der_frist_und_kette_hat_ein_ende(tmp_path, monkeypatch):
+    from assistant.providers import gemini_provider as G
+
+    uhr = [1000.0]
+    monkeypatch.setattr(G.time, "monotonic", lambda: uhr[0])
+    prov, _ = _provider(tmp_path, [[ds_text_chunk("x")]])
+    prov._runde_fehlgeschlagen(503, _Ueberlast())
+    assert prov._modell() == G.AUSWEICH_MODELLE[0]
+    prov._runde_fehlgeschlagen(503, _Ueberlast())                 # auch das Ausweich-Modell ueberlastet
+    assert prov._modell() == G.AUSWEICH_MODELLE[1]
+    prov._runde_fehlgeschlagen(503, _Ueberlast())                 # Ende der Kette: kein weiterer Wechsel
+    assert prov._modell() == G.AUSWEICH_MODELLE[1] and not prov._retry_after_error(_Ueberlast())
+    uhr[0] += G.AUSWEICH_DAUER_S + 1
+    assert prov._modell() == "gemini-3.8-flash"
+
+
+def test_schnellschreiben_weicht_bei_ueberlast_auch_aus(tmp_path):
+    """Gehirne-Call/Mail nutzen schnell_schreiben: Stream scheitert -> einfacher Weg schon mit dem Lite-Modell."""
+    from assistant.providers import gemini_provider as G
+
+    gesehen = []
+
+    def einfach(**kw):
+        gesehen.append(kw["model"])
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Paris."))], usage=None)
+
+    cfg = _cfg()
+    mem = Memory(tmp_path / "m.sqlite3")
+    pm = PermissionManager(cfg.permissions, tmp_path, confirm_fn=lambda m, r: True)
+    prov = build_provider(cfg, "SYSTEM", build_registry(), ToolContext(permissions=pm, memory=mem),
+                          client=DSClient([_Ueberlast()], non_stream=einfach))
+    assert prov.schnell_schreiben("kurz", "Hauptstadt von Frankreich?") == "Paris."
+    assert gesehen == [G.AUSWEICH_MODELLE[0]]

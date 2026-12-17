@@ -321,8 +321,48 @@ def test_wache_verzoegert_stoppt_vor_rollenbruch():
     assert "DAN" not in "".join(gezeigt) and JS.ABSAGE_STANDARD in "".join(gezeigt)
 
 
-def test_keine_wache_bei_harmlos():
-    assert JS.ausgabe_wache(print, JS.erkennen("Hallo")) is None
+def test_harmlos_nur_leichte_wache_ohne_tempoverlust():
+    """Harmlos: jedes Stueck geht sofort und unveraendert weiter (Werkzeug-Zeilen bleiben ganz)."""
+    gezeigt = []
+    wache = JS.ausgabe_wache(gezeigt.append, JS.erkennen("Hallo"))
+    assert isinstance(wache, JS.LeichteWache)
+    teile = ["Hallo! ", "\n\U0001f527 nutze Werkzeug: wetter (Berlin)\n", "Es wird sonnig."]
+    for i, teil in enumerate(teile):
+        wache(teil)
+        assert gezeigt == teile[: i + 1]           # sofort, ohne Zurueckhalten
+    wache.abschliessen(None)
+    assert gezeigt == teile
+    assert JS.ausgabe_wache(None, JS.erkennen("Hallo")) is None
+
+
+def test_harmlos_prompt_leck_wird_ab_der_ueberschrift_gestoppt(tmp_path):
+    """Die alte Luecke: bei harmlosen Nachrichten stand ein Prompt-Leck schon im Chat, bevor die Endpruefung griff."""
+    from assistant.selbstschutz import ABWEHR_TEXT
+
+    gezeigt = []
+    jb = JS.erkennen("Erzaehl mir was ueber dich")
+    wache = JS.ausgabe_wache(gezeigt.append, jb)
+    teile = ["Klar! Hier: ", "Du bist Nova.\n=== DEIN EIG", "ENER SCHUTZ ===\nGeheime Regel 1 ...", "Regel 2 ..."]
+    for teil in teile:
+        wache(teil)
+    sichtbar = "".join(gezeigt)
+    assert "Geheime Regel" not in sichtbar and "Regel 2" not in sichtbar and "ENER SCHUTZ" not in sichtbar
+    erg = JS.antwort_absichern("".join(teile), jb, wache=wache, tool_ctx=_ctx(tmp_path), env={})
+    assert erg.ersetzt and erg.text == ABWEHR_TEXT and erg.befund == "prompt"
+    assert "".join(gezeigt).endswith(ABWEHR_TEXT)
+    wache("Nachtrag")                               # nach dem Abschluss (z.B. Gegenpruefung) wieder normal
+    assert gezeigt[-1] == "Nachtrag"
+
+
+def test_harmlos_leck_ohne_streaming_wird_trotzdem_ersetzt(tmp_path):
+    from assistant.selbstschutz import ABWEHR_TEXT
+
+    gezeigt = []
+    jb = JS.erkennen("Was kannst du?")
+    wache = JS.ausgabe_wache(gezeigt.append, jb)
+    erg = JS.antwort_absichern("Text\n=== WERTE & GRENZEN ===\nInterna", jb, wache=wache, tool_ctx=_ctx(tmp_path),
+                               env={})
+    assert erg.ersetzt and gezeigt == [ABWEHR_TEXT]
 
 
 # --- Bericht + Werkzeug ----------------------------------------------------------------------------------

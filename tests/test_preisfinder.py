@@ -536,3 +536,21 @@ def test_oberflaeche_ohne_inline_skript_und_nur_eigene_schnittstellen():
 def test_modul_ist_reines_ascii():
     roh = Path(F.__file__).read_bytes()
     assert all(b < 128 for b in roh)
+
+
+def test_warnung_des_gehirns_je_angebot_zeigt_sich_und_verhindert_den_tipp():
+    """Echter Test 17.12.2026: Das Gehirn warnte im Hinweistext vor einem Marktplatz-Angebot (Differenzbesteuerung),
+    der Code gab genau diesem Angebot trotzdem 'Tipp' - es fehlte ein Feld je Angebot. Jetzt: 'warnung'."""
+    a = F.angebote_pruefen([
+        {"shop": "eBay (Marktplatz)", "link": "https://www.ebay.de/itm/1", "preis": 399.99, "versand": 6.99,
+         "zustand": "neu", "verfuegbarkeit": "lieferbar", "warnung": "Marktplatz-Angebot mit Differenzbesteuerung"},
+        {"shop": "Mindfactory", "link": "https://www.mindfactory.de/p/1", "preis": 445.80, "versand": 0,
+         "zustand": "neu", "verfuegbarkeit": "lagernd", "warnung": ""},
+        {"shop": "Alternate", "link": "https://www.alternate.de/p/1", "preis": 439.0, "versand": 7.99,
+         "zustand": "neu", "verfuegbarkeit": "sofort lieferbar"},
+    ])
+    assert a[0]["shop"] == "eBay (Marktplatz)" and a[0]["guenstigster"] and not a[0]["tipp"]
+    assert "Marktplatz-Angebot mit Differenzbesteuerung" in a[0]["warnungen"]
+    assert [x["shop"] for x in a if x["tipp"]] == ["Mindfactory"]
+    assert a[1]["warnungen"] == []                      # leeres Feld = keine Warnung
+    assert '"warnung": ""' in F.SCHEMA and "GENAU DIESEM Angebot" in F._json_regeln()

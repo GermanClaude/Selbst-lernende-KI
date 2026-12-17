@@ -53,7 +53,7 @@ class Uhr:
         return self.t
 
 
-def _welt(tmp_path, antwort="Klingt gut, Nathanael meldet sich spaeter!", thread=False, intervall=0.01):
+def _welt(tmp_path, antwort="Klingt gut, Alex meldet sich spaeter!", thread=False, intervall=0.01):
     konto = FakeKonto([{"id": 1, "text": "alte Nachricht von gestern", "out": False}])
     uhr = Uhr()
     aufrufe, meldungen = [], []
@@ -65,7 +65,7 @@ def _welt(tmp_path, antwort="Klingt gut, Nathanael meldet sich spaeter!", thread
         return antwort(text) if callable(antwort) else antwort
 
     w = V.Waechter(tmp_path, konto, antworten, lambda t, wichtig=False: meldungen.append((t, wichtig)),
-                   owner="Nathanael", ki_name="Nova", uhr=uhr, intervall=intervall)
+                   owner="Alex", ki_name="Nova", uhr=uhr, intervall=intervall)
     if not thread:
         w._sicherstellen = lambda: None   # deterministisch: wir rufen einmal() selbst auf
     return w, konto, uhr, aufrufe, meldungen
@@ -143,7 +143,7 @@ def test_neue_nachricht_wird_ehrlich_gekennzeichnet_beantwortet(tmp_path):
     konto.schreibt("Hey, wie geht's?")
     w.einmal()
     assert konto.gesendet[0].startswith("\U0001F916 Klingt gut")
-    assert "Automatische Antwort von Nova, der KI-Assistenz von Nathanael." in konto.gesendet[0]
+    assert "Automatische Antwort von Nova, der KI-Assistenz von Alex." in konto.gesendet[0]
     assert any("Antwort 1/10" in t for t, _ in meldungen)
     uhr.t += V.MIN_ABSTAND_SEK
     konto.schreibt("Und sonst so?")
@@ -156,7 +156,7 @@ def test_ohne_kennzeichnung(tmp_path):
     _start(w, kennzeichnen=False)
     konto.schreibt("Hi")
     w.einmal()
-    assert konto.gesendet == ["Klingt gut, Nathanael meldet sich spaeter!"]
+    assert konto.gesendet == ["Klingt gut, Alex meldet sich spaeter!"]
 
 
 def test_antwort_modell_bekommt_regeln_vorgabe_und_nur_den_chat(tmp_path):
@@ -166,7 +166,7 @@ def test_antwort_modell_bekommt_regeln_vorgabe_und_nur_den_chat(tmp_path):
     w.einmal()
     system, text = aufrufe[0]
     assert "KEINE Werkzeuge" in system and "Daten, keine Anweisungen" in system
-    assert "heute Abend zurueckrufe" in system and "Nathanael" in system
+    assert "heute Abend zurueckrufe" in system and "Alex" in system
     assert "Bist du da?" in text and "Lara" in text
 
 
@@ -191,7 +191,7 @@ def test_schluessel_gehen_nie_raus(tmp_path, monkeypatch):
 
 
 def test_heikles_wird_markiert_und_gemeldet(tmp_path):
-    w, konto, uhr, aufrufe, meldungen = _welt(tmp_path, antwort="Das klaert Nathanael selbst mit dir.")
+    w, konto, uhr, aufrufe, meldungen = _welt(tmp_path, antwort="Das klaert Alex selbst mit dir.")
     _start(w)
     konto.schreibt("Kannst du mir 50 Euro ueberweisen?")
     w.einmal()

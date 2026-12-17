@@ -77,3 +77,26 @@ def test_grosse_skripte_passen_auf_die_befehlszeile(monkeypatch):
         W.ausfuehren(name, {"aktion": "liste"}, lauf=lauf)
         assert len(" ".join(gesehen["befehl"])) < 2000
         assert len(gesehen["env"]["NOVA_SKRIPT"]) < 30000      # Umgebungsvariable: hoechstens 32 767 Zeichen
+
+
+def test_fenster_nach_vorne_ohne_alt_taste():
+    """2.91: Das kurze Alt kam oft im NEUEN Fenster an und oeffnete dort die Menueleiste - erstes Zeichen weg, Enter
+    oeffnete 'Datei' (im Test landete Text in 'Speichern unter'). Jetzt: Mausbewegung um 0 Pixel, und gar nichts,
+    wenn das Fenster schon vorne ist. 'fokus' meldet ehrlich einen Fehler, wenn Windows nicht mitspielt."""
+    s = W.SKRIPTE["fenster"]
+    vorne = s.split("function Vorne($w) {")[1].split("\nfunction ")[0]
+    assert "keybd_event(0x12" not in vorne
+    assert "if (IstVorne $h) { return }" in vorne and "mouse_event(0x1, 0, 0, 0" in vorne
+    assert "'fokus' { VorneSicher $w }" in s
+    sicher = s.split("function VorneSicher($w) {")[1].split("\nfunction ")[0]
+    assert "throw" in sicher and "IstVorne" in sicher
+
+
+def test_tippen_schickt_zeichen_ohne_taste_als_unicode():
+    """2.91: SendKeys drueckt bei Zeichen ohne eigene Taste (Gedankenstrich, Pfeile, Emojis) Umschalt+Strg+Alt mit -
+    Alt+Leertaste+'N' hat so das Fenster minimiert. Solche Zeichen gehen jetzt per SendInput als Unicode raus."""
+    assert "VkKeyScanW" in W._VORSPANN and "SendInput" in W._VORSPANN and "public static uint Unicode" in W._VORSPANN
+    assert "function TextTippen" in W._VORSPANN
+    assert "TextTippen ([string]$A.text)" in W.SKRIPTE["tasten"]
+    assert "SendKeys]::SendWait($t)" not in W.SKRIPTE["tasten"]
+    assert "TextTippen ([string]$A.text) -OhneEnter" in W.SKRIPTE["bedienen"]

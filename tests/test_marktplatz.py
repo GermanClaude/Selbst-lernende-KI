@@ -564,3 +564,46 @@ def test_werkzeug_ohne_katalog_zeigt_nichts(tmp_path, monkeypatch, fremd_key):
     out = tool.run(_tool_ctx(tmp_path, _Rechte()), aktion="suchen")
     assert "nicht verfuegbar" in out and "Kurz und knapp" not in out
     assert "nichts" in tool.run(_tool_ctx(tmp_path, _Rechte()), aktion="installieren", id="skill-kurz-und-knapp-max")
+
+
+# ------------------------------------------------------------------ 2.91: Start-Katalog des Herausgebers
+def _herausgeber():
+    import importlib.util
+    from pathlib import Path
+
+    pfad = Path(__file__).resolve().parent.parent / "packaging" / "marktplatz_herausgeben.py"
+    spec = importlib.util.spec_from_file_location("marktplatz_herausgeben", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_start_katalog_besteht_die_pruefung_komplett():
+    """Alle Start-Pakete (packaging/marktplatz/pakete.json) muessen 'ok' sein - nicht nur 'braucht Pruefung'."""
+    from assistant import skill_pruefung as SP
+    from assistant.tools import pc_ablauf_tool as P
+
+    pakete = _herausgeber().pakete_aus_quelle(_herausgeber().QUELLE)
+    assert len(pakete) >= 20
+    assert len({p["id"] for p in pakete}) == len(pakete)
+    for p in pakete:
+        b = SP.pruefen(p)
+        assert b.ergebnis == SP.ERGEBNIS_OK, (p["name"], b.text())
+        assert p["autor"] == "Nova-Team" and p["beschreibung"]
+        if p["art"] == "ablauf":
+            for s in p["inhalt"]["schritte"]:
+                assert s["tun"] in P.ZUORDNUNG or s["tun"] in P.SONDER
+            for ph in M.platzhalter(p["inhalt"]["schritte"]):
+                assert "{" + ph + "}" in p["beschreibung"], (p["name"], ph)     # Platzhalter erklaert
+
+
+def test_start_katalog_signieren_und_wieder_einlesen(tmp_path, key, capsys):
+    """Der Herausgeber-Weg baut daraus einen Katalog, den Nova annimmt (hier mit Wegwerf-Schluessel)."""
+    pem = tmp_path / "privat.pem"
+    pem.write_text(_pem(key), encoding="utf-8")
+    h = _herausgeber()
+    ziel = tmp_path / "marktplatz.json"
+    assert h.main(["--schluessel", str(pem), "--ziel", str(ziel)]) == 0
+    assert "PRIVATE" not in capsys.readouterr().out          # vom Schluessel wird nichts ausgegeben
+    kat = MP.katalog_aus_huelle(json.loads(ziel.read_text(encoding="utf-8")), n=key["n"])
+    assert len(kat["pakete"]) == len(h.pakete_aus_quelle(h.QUELLE)) and not kat["verworfen"]

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from typing import Any
 
 from ..logging_setup import get_logger
@@ -30,11 +31,53 @@ _INSTALL_HINT = (
 SIGNATUR_PLATZHALTER = "skip_thought_signature_validator"
 # JSON-Schema-Angaben, die Gemini nicht in jeder Version annimmt - fuer Gemini weglassen.
 _SCHEMA_WEG = ("additionalProperties", "strict", "$schema")
+# Ueberlast bei Google (503 "This model is currently experiencing high demand"): statt ganz zu scheitern fuer eine
+# Weile auf ein anderes Gemini-Modell ausweichen - wer nur einen Gemini-Schluessel hat, bekommt so trotzdem Antworten.
+# (Dezember 2026 gemessen: gemini-3.8-flash 503, gemini-3.1-flash-lite antwortet in 0,9 s.)
+AUSWEICH_MODELLE = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+AUSWEICH_DAUER_S = 600
+
+
+def ist_ueberlast(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    text = str(exc).lower()
+    return (status in (503, 529) or "high demand" in text or "overloaded" in text
+            or type(exc).__name__ == "APITimeoutError")       # haengt (auch das gab es im Dez. 2026)
 
 
 class GeminiProvider(DeepSeekProvider):
     name = "gemini"
     label = "Gemini"
+    _ausweich: tuple[str, float] | None = None     # (Modell, gilt bis) nach Ueberlast
+    _gerade_ausgewichen = False
+
+    # -- Modell (mit Ausweichen bei Ueberlast) ---------------------------------
+    def _modell(self) -> str:
+        a = self._ausweich
+        if a and time.monotonic() < a[1]:
+            return a[0]
+        return self.config.gemini.model
+
+    def _runde_fehlgeschlagen(self, status: int | None, exc: Exception) -> None:
+        super()._runde_fehlgeschlagen(status, exc)
+        self._gerade_ausgewichen = False
+        if not ist_ueberlast(exc):
+            return
+        jetzt = self._modell()
+        kandidaten = [m for m in AUSWEICH_MODELLE if m != self.config.gemini.model]
+        naechstes = kandidaten[0] if jetzt not in kandidaten else (
+            kandidaten[kandidaten.index(jetzt) + 1] if kandidaten.index(jetzt) + 1 < len(kandidaten) else None)
+        if naechstes:
+            logger.warning("Gemini %s ist ueberlastet - weiche fuer %d min auf %s aus.", jetzt,
+                           AUSWEICH_DAUER_S // 60, naechstes)
+            self._ausweich = (naechstes, time.monotonic() + AUSWEICH_DAUER_S)
+            self._gerade_ausgewichen = True
+
+    def _retry_after_error(self, exc: Exception) -> bool:
+        """Nach Ueberlast einmal mit dem Ausweich-Modell neu versuchen (_one_turn)."""
+        neu, self._gerade_ausgewichen = self._gerade_ausgewichen, False
+        return neu
+
 
     def _make_client(self) -> Any:
         try:
@@ -118,7 +161,7 @@ class GeminiProvider(DeepSeekProvider):
 
     def _turn_kwargs(self, level: str, tool_choice: str) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
-            "model": self.config.gemini.model,
+            "model": self._modell(),
             "messages": self._request_messages(True),
             "tools": self._werkzeuge(),
             "tool_choice": tool_choice,
@@ -132,7 +175,7 @@ class GeminiProvider(DeepSeekProvider):
 
     def _simple_kwargs(self, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, Any]:
         """Kurzfrage/Zusammenfassung: wenig nachdenken, und Platz fuer den Denk-Text lassen."""
-        return {"model": self.config.gemini.model, "messages": messages,
+        return {"model": self._modell(), "messages": messages,
                 "max_tokens": max(max_tokens, 4096) + 4096, "stream": False, "reasoning_effort": "low"}
 
     def _error_text(self, exc: Exception, stream: bool = False) -> str:

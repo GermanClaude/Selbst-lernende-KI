@@ -151,7 +151,7 @@ class Fakes:
 
 
 def _dienst(tmp_path, fakes, stick, **einst):
-    e = T.TelefonEinstellungen(besitzer={"+491711234567"}, klingeln_s=0, besitzer_name="Nathan", **einst)
+    e = T.TelefonEinstellungen(besitzer={"+491711234567"}, klingeln_s=0, besitzer_name="Alex", **einst)
     ports = [{"port": "COM5", "name": "SimTech HS-USB AT Port 9001 (COM5)"},
              {"port": "COM6", "name": "SimTech HS-USB Audio 9001 (COM6)"}]
     d = T.TelefonDienst(tmp_path, lambda: e, erkennen=fakes.erkennen, stimme=fakes.stimme, bei_text=fakes.bei_text,
@@ -228,7 +228,7 @@ def test_ausgehend_anliegen_und_eine_antwort(tmp_path):
     t.start()
     assert _warten(lambda: fakes.gesprochen)
     assert "ATD+49301234567;" in stick.befehle
-    assert "KI-Assistentin von Nathan" in fakes.gesprochen[0]                # klar, dass hier eine KI spricht
+    assert "KI-Assistentin von Alex" in fakes.gesprochen[0]                # klar, dass hier eine KI spricht
     stick.ton.sprechen(T.ton_erzeugen(0.6))
     t.join(10)
     assert ergebnis["ok"] and ergebnis["antwort"] == "ja das passt mir"

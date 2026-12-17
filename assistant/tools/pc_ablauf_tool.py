@@ -62,6 +62,7 @@ _FEHLER_ANFAENGE = ("Ging nicht", "Das ist mein eigenes Fenster", "Vorne ist ger
                     "Hintergrund-Modus ist an", "Kein Fenster", "Was soll ich", "Unbekanntes Werkzeug",
                     "Fehler bei", "Falsche Argumente")
 _LESE_SCHRITTE = ("elemente", "lesen", "bildschirm_lesen")
+_TASTATUR_SCHRITTE = ("tippen", "taste")        # gehen an das Fenster, das gerade vorne ist
 _KEIN_FENSTER = re.compile(r"Kein Fenster gefunden|kein Fenster|nicht gefunden|nicht rechtzeitig", re.I)
 
 
@@ -150,7 +151,8 @@ class PcAblaufTool(Tool):
         return sp
 
     # -- Ausfuehren --------------------------------------------------------------------------------
-    def _schritt(self, ctx: ToolContext, s: dict, geduld: float, frisch=None) -> tuple[str, bool]:
+    def _schritt(self, ctx: ToolContext, s: dict, geduld: float, frisch=None,
+                nach_vorne: bool = False) -> tuple[str, bool]:
         reg = self._registry
         tun = str(s.get("tun") or s.get("aktion") or "").strip().lower()
         if tun == "warten":
@@ -161,7 +163,8 @@ class PcAblaufTool(Tool):
             time.sleep(sek)
             return f"{sek:g} s gewartet", False
         if tun == "warten_fenster":
-            return self._warten_fenster(ctx, str(s.get("fenster") or ""), float(s.get("sekunden") or geduld))
+            return self._warten_fenster(ctx, str(s.get("fenster") or ""), float(s.get("sekunden") or geduld),
+                                        nach_vorne=nach_vorne)
         if reg is None:
             return "Kein Werkzeug-Register (interner Fehler).", True
         if tun == "werkzeug":
@@ -193,8 +196,12 @@ class PcAblaufTool(Tool):
                 return text, fehler
             time.sleep(0.25)
 
-    def _warten_fenster(self, ctx: ToolContext, titel: str, sekunden: float) -> tuple[str, bool]:
-        from .apps import _lauf
+    def _warten_fenster(self, ctx: ToolContext, titel: str, sekunden: float,
+                        nach_vorne: bool = False) -> tuple[str, bool]:
+        """Wartet, bis ein Fenster da ist. nach_vorne: danach in den Vordergrund holen - weil als Naechstes Tasten
+        kommen. Sonst landen die Tasten in dem Fenster, das gerade vorne ist (Windows gibt einem neu gestarteten
+        Programm nicht immer den Fokus, z.B. wenn der Mensch gerade in einem anderen Fenster ist)."""
+        from .apps import _hintergrund, _lauf
 
         if not titel.strip():
             return "Auf welches Fenster warten? (fenster fehlt)", True
@@ -207,6 +214,12 @@ class PcAblaufTool(Tool):
                 return f"Ging nicht: {exc}", True
             for f in liste:
                 if such in str(f.get("fenster") or "").lower() or such in str(f.get("programm") or "").lower():
+                    if nach_vorne and f.get("handle") and not _hintergrund(ctx):
+                        try:
+                            _lauf(ctx, "fenster", {"aktion": "fokus", "fenster": str(f.get("handle"))})
+                        except Exception as exc:  # noqa: BLE001 - lieber anhalten als blind ins falsche Fenster tippen
+                            return (f"Ging nicht: Fenster '{f.get('fenster')}' ist da, aber nicht vorne: {exc}"), True
+                        return f"Fenster '{f.get('fenster')}' ist da (nach vorne geholt)", False
                     return f"Fenster '{f.get('fenster')}' ist da", False
             if time.monotonic() >= frist:
                 return f"Kein Fenster '{titel}' erschienen (nach {sekunden:g} s).", True
@@ -265,8 +278,12 @@ class PcAblaufTool(Tool):
                     extra.pop("schild_quellen", None)
 
             frisch()
+            # Folgen (nach Wartepausen) Tasten, holt warten_fenster das Fenster nach vorne
+            naechster = next((n for n in schritte[i:] if isinstance(n, dict)
+                              and str(n.get("tun") or "").strip().lower() != "warten"), {})
+            nach_vorne = str(naechster.get("tun") or "").strip().lower() in _TASTATUR_SCHRITTE
             try:
-                text, fehler = self._schritt(ctx, s, geduld, frisch)
+                text, fehler = self._schritt(ctx, s, geduld, frisch, nach_vorne=nach_vorne)
             except Exception as exc:  # noqa: BLE001 - ein Schritt darf den Ablauf nicht sprengen
                 text, fehler = f"Fehler bei Schritt: {exc}", True
             frisch()

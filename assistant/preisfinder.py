@@ -692,6 +692,10 @@ def angebote_pruefen(liste: Any) -> list[dict]:
             "gruende": list(vertrauen.get("gruende") or [])[:4],
             "warnungen": [],
         }
+        warnung = _text(a.get("warnung"), 160)        # Vorsicht, die das Gehirn bei genau diesem Angebot sah
+        if warnung:
+            e["warnungen"].append(warnung)
+            e["gehirn_warnung"] = True
         schl = (e["domain"] or _kompakt(e["shop"]), e["gesamt"], e["zustand"])
         if schl in gesehen:
             continue
@@ -723,6 +727,7 @@ def angebote_pruefen(liste: Any) -> list[dict]:
         e["tipp"] = False
     # Tipp = guenstigstes Angebot ohne Warnsignal - bevorzugt Neuware (gebraucht nur, wenn es nichts Neues gibt)
     ohne_warnung = [e for e in raus if e["vertrauen"] != "vorsicht" and not e.get("auffaellig")
+                    and not e.get("gehirn_warnung")
                     and e["waehrung"] == haupt and e["lieferbar"] is not False]
     neu = [e for e in ohne_warnung if e["zustand"] in ("neu", "unbekannt")]
     if neu or ohne_warnung:
@@ -1021,7 +1026,7 @@ SCHEMA = (
     '"wichtigste_daten": {"Kapazitaet": "2 TB"}, "bild_urls": ["https://..."]}, '
     '"angebote": [{"shop": "", "link": "https://...", "preis": 0.0, "versand": 0.0, "gesamt": 0.0, '
     '"waehrung": "EUR", "verfuegbarkeit": "sofort lieferbar", "lieferzeit_tage": 2, "zustand": "neu", '
-    '"shop_bewertung": 4.6, "merkmale": {"farbe": "schwarz"}}], '
+    '"shop_bewertung": 4.6, "merkmale": {"farbe": "schwarz"}, "warnung": ""}], '
     '"filter": [{"name": "Kapazitaet", "werte": ["1 TB", "2 TB"]}], "hinweise": [""]}'
 )
 
@@ -1047,7 +1052,9 @@ def _json_regeln() -> str:
         "Regeln fuer das JSON: Zahlen mit Punkt (129.99); \"gesamt\" = Preis + Versand; \"link\" = direkte "
         "Produktseite im Shop (nur https:// oder http://); \"bild_urls\" = direkte https-Bilddateien (jpg/png/webp) "
         "des Produkts; \"merkmale\" = Angaben, die nur fuer dieses Angebot gelten (Farbe, Groesse, Variante, "
-        "grundpreis ...); hoechstens 15 Angebote; \"filter\" = sinnvolle Filter fuer diese Warenart mit den "
+        "grundpreis ...); \"warnung\" = kurzer Grund, wenn bei GENAU DIESEM Angebot Vorsicht angebracht ist "
+        "(Marktplatz-/Privatverkaeufer, Differenzbesteuerung, unbekannter Shop, Versand aus Uebersee ...), sonst leer; "
+        "hoechstens 15 Angebote; \"filter\" = sinnvolle Filter fuer diese Warenart mit den "
         "gefundenen Werten; \"kategorie\" = einer von: " + ", ".join(REIHENFOLGE) + "."
     )
 

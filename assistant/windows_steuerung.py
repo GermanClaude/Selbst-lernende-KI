@@ -50,11 +50,28 @@ public static class NovaU32 {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char c);
+  [StructLayout(LayoutKind.Sequential)] public struct MAUS { public int dx; public int dy; public uint d; public uint f; public uint t; public IntPtr e; }
+  [StructLayout(LayoutKind.Sequential)] public struct TASTE { public ushort vk; public ushort scan; public uint f; public uint t; public IntPtr e; }
+  [StructLayout(LayoutKind.Explicit)] public struct EINS { [FieldOffset(0)] public MAUS m; [FieldOffset(0)] public TASTE k; }
+  [StructLayout(LayoutKind.Sequential)] public struct EINGABE { public uint typ; public EINS u; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, EINGABE[] p, int groesse);
+  // Zeichen ohne eigene Taste im Tastaturlayout (z.B. Gedankenstrich, Pfeile, Emojis) direkt als Unicode senden.
+  public static uint Unicode(string s) {
+    var e = new EINGABE[s.Length * 2]; int i = 0;
+    foreach (char c in s) {
+      e[i].typ = 1; e[i].u.k.scan = c; e[i].u.k.f = 4; i++;
+      e[i].typ = 1; e[i].u.k.scan = c; e[i].u.k.f = 6; i++;
+    }
+    return SendInput((uint)e.Length, e, Marshal.SizeOf(typeof(EINGABE)));
+  }
 }
 '@
 [void][NovaU32]::SetProcessDPIAware()
@@ -73,6 +90,25 @@ function EigeneRechtecke {
   foreach ($w in $alle) { if (IstEigen $w) { $w.Current.BoundingRectangle } }
 }
 function Aus($o) { $o | ConvertTo-Json -Depth 6 -Compress }
+# SendKeys kann Zeichen ohne eigene Taste nicht (VkKeyScan = -1): es drueckt dann Umschalt+Strg+Alt mit -
+# Alt+Leertaste oeffnet das Fenstermenue, ein 'N' danach minimiert das Fenster. Solche Zeichen gehen als Unicode raus.
+function TextTippen([string]$text, [switch]$OhneEnter) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $text = $text -replace "`r`n", "`n"
+  $lauf = New-Object System.Text.StringBuilder; $uni = $false
+  foreach ($c in $text.ToCharArray()) {
+    $u = ($c -ne "`n") -and ([NovaU32]::VkKeyScanW($c) -eq -1)
+    if ($lauf.Length -gt 0 -and $u -ne $uni) { TeilSenden $lauf.ToString() $uni $OhneEnter.IsPresent; [void]$lauf.Clear() }
+    $uni = $u; [void]$lauf.Append($c)
+  }
+  if ($lauf.Length -gt 0) { TeilSenden $lauf.ToString() $uni $OhneEnter.IsPresent }
+}
+function TeilSenden([string]$s, [bool]$uni, [bool]$ohneEnter) {
+  if ($uni) { [void][NovaU32]::Unicode($s); Start-Sleep -Milliseconds 20; return }
+  $t = $s -replace '([+^%~(){}\[\]])', '{$1}'
+  if (-not $ohneEnter) { $t = $t -replace "`n", '{ENTER}' }
+  [System.Windows.Forms.SendKeys]::SendWait($t)
+}
 function Klick([int]$x, [int]$y, [string]$knopf = 'links', [int]$mal = 1) {
   foreach ($r in @(EigeneRechtecke)) {
     if (-not $r.IsEmpty -and $x -ge $r.Left -and $x -le $r.Right -and $y -ge $r.Top -and $y -le $r.Bottom) {
@@ -222,10 +258,30 @@ function Vorne($w) {
   if ($A.hintergrund) { throw 'Hintergrund-Modus: ich hole kein Fenster nach vorne.' }
   $h = [IntPtr]$w.Current.NativeWindowHandle
   if ([NovaU32]::IsIconic($h)) { [void][NovaU32]::ShowWindow($h, 9) }
-  [NovaU32]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [NovaU32]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+  if (IstVorne $h) { return }       # schon vorne: nichts druecken (sonst landen die naechsten Tasten im Menue)
+  # Windows erlaubt SetForegroundWindow nur dem, der die letzte Eingabe gemacht hat. Frueher kurz Alt gedrueckt -
+  # das Alt kam aber oft erst im NEUEN Fenster an und oeffnete dort die Menueleiste (erstes Zeichen weg, Enter
+  # oeffnete 'Datei'). Jetzt: Mausbewegung um 0 Pixel - zaehlt als Eingabe, der Zeiger bleibt, kein Menue.
+  [NovaU32]::mouse_event(0x1, 0, 0, 0, [UIntPtr]::Zero)
   [void][NovaU32]::SetForegroundWindow($h)
-  try { $w.SetFocus() } catch {}
-  Start-Sleep -Milliseconds 150
+  Start-Sleep -Milliseconds 120
+  if (-not (IstVorne $h)) { try { $w.SetFocus() } catch {}; Start-Sleep -Milliseconds 100 }
+}
+function IstVorne([IntPtr]$h) {
+  $fg = [NovaU32]::GetForegroundWindow()
+  if ($fg -eq [IntPtr]::Zero) { return $false }
+  return ($fg -eq $h) -or ([NovaU32]::GetAncestor($fg, 2) -eq $h) -or ([NovaU32]::GetAncestor($fg, 3) -eq $h)
+}
+# Wie Vorne, aber ehrlich: klappt es nicht, gibt es einen Fehler - sonst landen folgende Tasten im falschen Fenster.
+function VorneSicher($w) {
+  Vorne $w
+  $h = [IntPtr]$w.Current.NativeWindowHandle
+  for ($i = 0; $i -lt 3; $i++) {
+    if (IstVorne $h) { return }
+    [NovaU32]::SwitchToThisWindow($h, $true); Start-Sleep -Milliseconds 200
+  }
+  if (IstVorne $h) { return }
+  throw 'Windows laesst das Fenster gerade nicht nach vorne holen (z.B. weil gar kein Fenster aktiv ist) - Tasten wuerden im falschen Fenster landen. app_bedienen (klicken/text_eingeben) geht trotzdem.'
 }
 """
 
@@ -244,7 +300,7 @@ switch ($A.aktion) {
     $w = FindeFenster
     $wp = $null; [void]$w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$wp)
     switch ($A.aktion) {
-      'fokus' { Vorne $w }
+      'fokus' { VorneSicher $w }
       'minimieren' { $wp.SetWindowVisualState('Minimized') }
       'maximieren' { $wp.SetWindowVisualState('Maximized') }
       'wiederherstellen' { $wp.SetWindowVisualState('Normal') }
@@ -313,9 +369,7 @@ switch ($A.aktion) {
           StillText $e ([string]$A.text); $wie = 'nachricht'
         } else {
           Vorne $w; try { $e.SetFocus() } catch { $m = Mitte $e; Klick $m[0] $m[1] }
-          Add-Type -AssemblyName System.Windows.Forms
-          $t = ([string]$A.text) -replace '([+^%~(){}\[\]])', '{$1}'
-          [System.Windows.Forms.SendKeys]::SendWait($t); $wie = 'tippen'
+          TextTippen ([string]$A.text) -OhneEnter; $wie = 'tippen'
         }
         if ($A.enter -and $A.hintergrund) { StillEnter $e $w }
         elseif ($A.enter) { Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
@@ -450,10 +504,7 @@ $VK = @{ ctrl=0x11; strg=0x11; control=0x11; alt=0x12; shift=0x10; umschalt=0x10
   nexttrack=0xB0; prevtrack=0xB1; capslock=0x14; menu=0x5D; apps=0x5D }
 for ($i = 1; $i -le 12; $i++) { $VK["f$i"] = 0x6F + $i }
 if ($A.aktion -eq 'tippen') {
-  Add-Type -AssemblyName System.Windows.Forms
-  $t = ([string]$A.text) -replace '([+^%~(){}\[\]])', '{$1}'
-  $t = $t -replace "`r?`n", '{ENTER}'
-  [System.Windows.Forms.SendKeys]::SendWait($t); Aus @{ ok = $true }; return
+  TextTippen ([string]$A.text); Aus @{ ok = $true }; return
 }
 $codes = foreach ($k in @($A.tasten)) {
   $n = ([string]$k).ToLower()

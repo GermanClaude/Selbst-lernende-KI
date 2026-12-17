@@ -109,7 +109,7 @@ class FakeProv:
 def test_mail_in_einem_aufruf():
     gezeigt = []
     a = S.erkennen("Schreib eine Mail an tom@example.org, dass ich morgen spaeter komme")
-    e = S.mail_schreiben(FakeProv(), type("C", (), {"about": {"name": "Nathan"}})(), a, on_text=gezeigt.append)
+    e = S.mail_schreiben(FakeProv(), type("C", (), {"about": {"name": "Alex"}})(), a, on_text=gezeigt.append)
     assert e == {"betreff": "Spaeter", "text": "Hallo Tom,\nich komme morgen spaeter.\nViele Gruesse",
                  "an": "tom@example.org", "an_name": ""}
     assert len(gezeigt) > 3                              # live gestreamt

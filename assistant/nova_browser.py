@@ -813,7 +813,7 @@ def absenden_gesperrt(b, url: str) -> bool:
 
 
 _LOGIN_ADRESSE = re.compile(r"login|log-in|signin|sign-in|sign_in|anmeld|einlogg|logon|/auth|accounts?\.|/account|"
-                            r"identifier|/konto|/session", re.I)
+                            r"identifier|/konto|/session|/ax/claim|/oauth|/sso\b", re.I)    # /ax/claim: Amazon seit 2026
 
 
 def sieht_nach_login_aus(url: str) -> bool:

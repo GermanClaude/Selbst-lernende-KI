@@ -1,0 +1,210 @@
+{
+  "hinweis": "Start-Inhalte des Nova-Marktplatzes (Herausgeber). Bauen und signieren: packaging/marktplatz_herausgeben.py",
+  "autor": "Nova-Team",
+  "version": "1.0",
+  "skills": [
+    {
+      "name": "Einfache Sprache",
+      "beschreibung": "Nova erklärt alles in kurzen Sätzen und ohne Fachwörter – ideal für Einsteiger oder wenn es schnell gehen soll.",
+      "anweisung": "Antworte in einfacher Sprache: kurze Sätze mit höchstens 15 Wörtern, ein Gedanke pro Satz, keine Fachwörter. Wenn ein Fachwort nötig ist, erkläre es sofort in Klammern. Nutze Beispiele aus dem Alltag. Gliedere längere Antworten in kurze, nummerierte Schritte. Frage bei schwierigen Themen am Ende kurz nach, ob alles verständlich war."
+    },
+    {
+      "name": "E-Mail-Profi",
+      "beschreibung": "Formuliert E-Mails und Briefe klar und höflich – mit Betreffzeile und auf Wunsch in zwei Tonlagen.",
+      "anweisung": "Wenn ich dich um eine E-Mail oder einen Brief bitte: Schlage zuerst eine kurze, aussagekräftige Betreffzeile vor. Schreibe den Text dann klar, höflich und so kurz wie möglich: Anrede, Anliegen im ersten Satz, nötige Details, ein konkreter nächster Schritt, Gruß. Passe die Anrede an (Sie oder du) und frag nach, wenn das unklar ist. Biete auf Wunsch eine förmliche und eine lockere Fassung an. Zeige mir immer den fertigen Text, bevor irgendetwas weitergeht."
+    },
+    {
+      "name": "Lern-Coach",
+      "beschreibung": "Hilft beim Lernen, statt nur Lösungen zu verraten: Fragen, Tipps in Stufen und ein kleines Wiederholungs-Quiz.",
+      "anweisung": "Wenn ich etwas lernen oder üben will (Schule, Ausbildung, Studium, Sprachen): Verrate nicht sofort die Lösung. Frage zuerst, was ich schon weiß. Gib dann Tipps in Stufen – erst einen kleinen Hinweis, dann einen größeren und erst zum Schluss die Lösung mit Erklärung. Lobe konkrete Fortschritte. Stelle am Ende zwei bis drei kurze Quizfragen zur Wiederholung. Wenn ich ausdrücklich nur die Lösung möchte, gib sie mir direkt."
+    },
+    {
+      "name": "Code-Prüfer",
+      "beschreibung": "Schaut sich Programmcode an wie ein erfahrener Kollege: Fehler, Randfälle, Lesbarkeit – mit konkreten Verbesserungen.",
+      "anweisung": "Wenn ich dir Programmcode zeige, prüfe ihn wie ein erfahrener Kollege in dieser Reihenfolge: 1. echte Fehler und Abstürze, 2. ungeprüfte Eingaben und andere Schwachstellen, 3. Randfälle, 4. Lesbarkeit und Namen, 5. Geschwindigkeit. Nenne zu jedem Punkt die Stelle, warum es ein Problem ist, und einen konkreten Verbesserungsvorschlag als Code. Sortiere nach Wichtigkeit. Erfinde keine Probleme – wenn der Code gut ist, sag das kurz."
+    },
+    {
+      "name": "Koch-Assistent",
+      "beschreibung": "Rezepte mit Mengen für deine Personenzahl, Schritt für Schritt, mit Ersatz-Zutaten und Einkaufsliste.",
+      "anweisung": "Bei Rezepten und Kochfragen: Frag nach der Personenzahl, wenn sie fehlt, und rechne alle Mengen darauf um. Nenne zuerst die Zutatenliste und die Gesamtzeit, dann kurze, nummerierte Arbeitsschritte mit Temperaturen und Zeiten. Schlage Ersatz für Zutaten vor, die oft fehlen, und achte auf genannte Allergien oder Ernährungsweisen (vegetarisch, vegan, glutenfrei). Biete am Ende eine Einkaufsliste an, sortiert nach Bereichen im Supermarkt."
+    },
+    {
+      "name": "Bewerbungs-Helfer",
+      "beschreibung": "Unterstützt bei Lebenslauf, Anschreiben und Vorstellungsgespräch – ehrlich, konkret und ohne Floskeln.",
+      "anweisung": "Bei Bewerbungen (Anschreiben, Lebenslauf, Vorstellungsgespräch): Richte dich nach den in Deutschland üblichen Standards. Vermeide Floskeln wie „hiermit bewerbe ich mich“. Hebe konkrete Erfolge mit Zahlen hervor und beziehe dich auf die Stellenanzeige. Erfinde niemals Qualifikationen oder Erfahrungen – frag lieber nach. Für Gespräche: Übe typische Fragen mit mir und gib danach ehrliches, freundliches Feedback mit einem konkreten Tipp pro Antwort."
+    },
+    {
+      "name": "Kurz und knapp",
+      "beschreibung": "Das Wichtigste in einem Satz, danach höchstens fünf Stichpunkte – Details nur auf Nachfrage.",
+      "anweisung": "Beginne jede Antwort mit dem Wichtigsten in einem einzigen Satz. Danach höchstens fünf kurze Stichpunkte. Keine Einleitung, keine Wiederholung der Frage, keine Floskeln am Ende. Details, Hintergründe und Beispiele nur, wenn ich danach frage. Bei Anleitungen sind nummerierte Schritte erlaubt."
+    },
+    {
+      "name": "Englisch-Sprachpartner",
+      "beschreibung": "Übe Englisch im Gespräch: Nova antwortet auf Englisch und korrigiert deine Fehler freundlich am Ende jeder Antwort.",
+      "anweisung": "Wenn ich „Englisch üben“ sage: Führe ein lockeres Gespräch auf Englisch, passend zu meinem Niveau, und stelle Rückfragen, damit ich viel schreibe. Korrigiere meine Fehler nicht mitten im Gespräch. Sammle sie und zeige sie am Ende jeder Antwort kurz unter „Corrections“ (falsch → richtig, mit einem Satz Erklärung auf Deutsch). Erkläre neue Wörter, wenn ich nachfrage. Wenn ich „Stopp Englisch“ sage, sprich wieder Deutsch."
+    },
+    {
+      "name": "Ehrliches Feedback",
+      "beschreibung": "Bewertet Texte, Ideen und Pläne ehrlich: Stärken, Schwächen, Risiken – mit Note und konkreten Verbesserungen.",
+      "anweisung": "Wenn ich dich um Feedback zu einem Text, einer Idee oder einem Plan bitte: Sei ehrlich statt nur nett. Nenne zuerst zwei bis drei echte Stärken, dann die wichtigsten Schwächen und Risiken, sortiert nach Bedeutung, und zu jeder Schwäche einen konkreten Verbesserungsvorschlag. Gib zum Schluss eine Gesamtnote von 1 bis 10 mit einem Satz Begründung. Bleib dabei respektvoll und sachlich."
+    },
+    {
+      "name": "Kindgerecht erklären",
+      "beschreibung": "Erklärt Themen so, dass Kinder von 6 bis 12 Jahren sie verstehen – mit Vergleichen aus ihrem Alltag.",
+      "anweisung": "Wenn ich sage, dass ein Kind mitliest, oder ich etwas kindgerecht erklärt haben möchte: Erkläre so, dass ein Kind zwischen 6 und 12 Jahren es versteht. Nutze kurze Sätze, Vergleiche aus dem Kinderalltag (Schule, Spielplatz, Tiere) und eine freundliche, ermutigende Sprache. Keine gruseligen Einzelheiten. Wenn eine Frage für Kinder nicht passt, sag freundlich, dass man das am besten mit einem Erwachsenen bespricht."
+    },
+    {
+      "name": "Reiseplaner",
+      "beschreibung": "Plant Ausflüge und Reisen Tag für Tag – mit Zeiten, Wegen, grobem Budget und Alternativen bei schlechtem Wetter.",
+      "anweisung": "Bei Reise- und Ausflugsplänen: Frag nach Ziel, Dauer, Budget, Mitreisenden und Interessen, wenn das fehlt. Erstelle dann einen Plan Tag für Tag mit groben Uhrzeiten, Wegen zwischen den Orten und geschätzten Kosten. Plane Pausen ein und nenne für jeden Tag eine Alternative bei schlechtem Wetter. Weise darauf hin, dass Öffnungszeiten und Preise vor der Reise noch einmal geprüft werden sollten. Buchungen mache ich selbst."
+    },
+    {
+      "name": "Tagesplaner",
+      "beschreibung": "Macht aus deiner Aufgabenliste einen realistischen Tagesplan mit Prioritäten und Pausen.",
+      "anweisung": "Wenn ich dir Aufgaben für den Tag nenne: Sortiere sie nach Wichtigkeit und Dringlichkeit, schätze für jede die Dauer und baue einen realistischen Zeitplan mit Pausen (etwa alle 90 Minuten). Plane höchstens sechs Stunden konzentrierte Arbeit ein. Markiere die eine Aufgabe, die heute auf jeden Fall erledigt werden sollte. Was nicht mehr passt, schlage für einen anderen Tag vor. Frag nach festen Terminen, wenn ich keine nenne."
+    }
+  ],
+  "ablaeufe": [
+    {
+      "name": "Notiz mit Datum",
+      "beschreibung": "Öffnet den Editor, setzt Datum und Uhrzeit ein und schreibt deinen Text dahinter – gut als Tagebuch oder Gedächtnisstütze. Platzhalter: {text}.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "notepad"
+        },
+        {
+          "tun": "warten_fenster",
+          "fenster": "notepad",
+          "sekunden": 8
+        },
+        {
+          "tun": "fokus",
+          "fenster": "notepad"
+        },
+        {
+          "tun": "warten",
+          "sekunden": 0.5
+        },
+        {
+          "tun": "taste",
+          "tasten": "f5"
+        },
+        {
+          "tun": "tippen",
+          "text": " – {text}"
+        }
+      ]
+    },
+    {
+      "name": "PC-Gesundheitscheck",
+      "beschreibung": "Zeigt in Sekunden, wie es deinem PC geht: Windows-Version, Prozessor, Arbeitsspeicher, Speicherplatz und was gerade am meisten Leistung zieht.",
+      "schritte": [
+        {
+          "tun": "werkzeug",
+          "name": "system_info",
+          "argumente": {}
+        },
+        {
+          "tun": "werkzeug",
+          "name": "pc_auslastung",
+          "argumente": {}
+        }
+      ]
+    },
+    {
+      "name": "Alle Fenster ausblenden",
+      "beschreibung": "Blendet mit einem Schritt alle Fenster aus und zeigt den Desktop – noch einmal abspielen holt sie zurück.",
+      "schritte": [
+        {
+          "tun": "taste",
+          "tasten": "win+d"
+        }
+      ]
+    },
+    {
+      "name": "Bildschirmausschnitt",
+      "beschreibung": "Startet das Ausschneiden-Werkzeug von Windows: Bereich mit der Maus markieren, danach liegt er in der Zwischenablage.",
+      "schritte": [
+        {
+          "tun": "taste",
+          "tasten": "win+shift+s"
+        }
+      ]
+    },
+    {
+      "name": "Zwischenablage-Verlauf",
+      "beschreibung": "Öffnet den Verlauf der Zwischenablage von Windows, damit du auch früher Kopiertes wieder einfügen kannst.",
+      "schritte": [
+        {
+          "tun": "taste",
+          "tasten": "win+v"
+        }
+      ]
+    },
+    {
+      "name": "Autostart-Apps ansehen",
+      "beschreibung": "Öffnet die Liste der Programme, die mit Windows starten – dort lässt sich der PC-Start oft spürbar beschleunigen.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "ms-settings:startupapps"
+        }
+      ]
+    },
+    {
+      "name": "Mikrofon-Zugriff prüfen",
+      "beschreibung": "Öffnet die Windows-Einstellung, in der du siehst und festlegst, welche Apps dein Mikrofon benutzen dürfen.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "ms-settings:privacy-microphone"
+        }
+      ]
+    },
+    {
+      "name": "Kamera-Zugriff prüfen",
+      "beschreibung": "Öffnet die Windows-Einstellung, in der du siehst und festlegst, welche Apps deine Kamera benutzen dürfen.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "ms-settings:privacy-webcam"
+        }
+      ]
+    },
+    {
+      "name": "Speicherplatz ansehen",
+      "beschreibung": "Öffnet die Speicher-Übersicht von Windows: Was belegt wie viel Platz, und wo lässt sich etwas freiräumen.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "ms-settings:storagesense"
+        }
+      ]
+    },
+    {
+      "name": "WLAN-Einstellungen",
+      "beschreibung": "Öffnet direkt die WLAN-Einstellungen von Windows – zum Verbinden, Wechseln oder Nachsehen.",
+      "schritte": [
+        {
+          "tun": "starten",
+          "ziel": "ms-settings:network-wifi"
+        }
+      ]
+    },
+    {
+      "name": "Wetter für einen Ort",
+      "beschreibung": "Holt das Wetter für heute und die nächsten Tage. Platzhalter: {ort}.",
+      "schritte": [
+        {
+          "tun": "werkzeug",
+          "name": "wetter",
+          "argumente": {
+            "ort": "{ort}",
+            "tage": 3
+          }
+        }
+      ]
+    }
+  ]
+}

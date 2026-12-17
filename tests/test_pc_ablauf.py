@@ -225,3 +225,53 @@ def test_fremdinhalt_vor_dem_ablauf_bremst_weiter(tmp_path):
     ctx.extra["schild_quellen"] = ["web_abrufen"]
     out, fehler = reg.execute(ctx, "pc_ablauf", {"schritte": [{"tun": "tippen", "text": "x"}]})
     assert "Schutzschild" in out and log == []
+
+
+# ------------------------------------------------------------------ 2.91: Fenster vor Tasten nach vorne holen
+def _warten_aufbau(tmp_path, monkeypatch, fokus_fehler=None):
+    """warten_fenster mit gefakter Fensterliste; zeichnet die Helfer-Aufrufe auf (nie der echte PC)."""
+    from assistant.tools import apps
+
+    reg, tool, ctx, log = _aufbau(tmp_path)
+    helfer = []
+
+    def lauf(c, skript, args, timeout=None):
+        helfer.append((skript, dict(args)))
+        if args.get("aktion") == "liste":
+            return [{"fenster": "Unbenannt - Editor", "programm": "notepad", "handle": 4242}]
+        if args.get("aktion") == "fokus" and fokus_fehler:
+            raise RuntimeError(fokus_fehler)
+        return {"ok": True}
+
+    monkeypatch.setattr(apps, "_lauf", lauf)
+    return reg, ctx, log, helfer
+
+
+def test_warten_fenster_holt_fenster_vor_tasten_nach_vorne(tmp_path, monkeypatch):
+    reg, ctx, log, helfer = _warten_aufbau(tmp_path, monkeypatch)
+    out, fehler = reg.execute(ctx, "pc_ablauf", {"schritte": [
+        {"tun": "warten_fenster", "fenster": "notepad"},
+        {"tun": "warten", "sekunden": 0},           # Wartepausen dazwischen zaehlen nicht
+        {"tun": "tippen", "text": "Hallo"}]})
+    assert ("fenster", {"aktion": "fokus", "fenster": "4242"}) in helfer
+    assert "nach vorne geholt" in out and "Ablauf fertig" in out
+    assert ("tasten", {"aktion": "tippen", "text": "Hallo"}) in log
+
+
+def test_warten_fenster_ohne_tasten_danach_holt_nichts_nach_vorne(tmp_path, monkeypatch):
+    reg, ctx, log, helfer = _warten_aufbau(tmp_path, monkeypatch)
+    reg.execute(ctx, "pc_ablauf", {"schritte": [
+        {"tun": "warten_fenster", "fenster": "notepad"},
+        {"tun": "klicken", "fenster": "notepad", "element": "Datei"}]})
+    assert not any(a.get("aktion") == "fokus" for _, a in helfer)
+
+
+def test_warten_fenster_haelt_an_wenn_fenster_nicht_nach_vorne_kommt(tmp_path, monkeypatch):
+    """Lieber anhalten als blind in das Fenster tippen, das gerade vorne ist."""
+    reg, ctx, log, helfer = _warten_aufbau(tmp_path, monkeypatch, fokus_fehler="Windows laesst das nicht zu")
+    out, fehler = reg.execute(ctx, "pc_ablauf", {"schritte": [
+        {"tun": "warten_fenster", "fenster": "notepad"},
+        {"tun": "taste", "tasten": "f5"},
+        {"tun": "tippen", "text": "Hallo"}]})
+    assert "FEHLER" in out and "nicht vorne" in out
+    assert not any(n == "tasten" for n, _ in log)          # keine einzige Taste gesendet

@@ -716,6 +716,8 @@ def test_login_knopf_erkennung():
     assert NB.ist_login_knopf("Einloggen") and NB.ist_login_knopf("Log in")
     assert not NB.ist_login_knopf("Passwort vergessen?") and not NB.ist_login_knopf("Hilfe")
     assert NB.sieht_nach_login_aus("https://www.paypal.com/signin") and not NB.sieht_nach_login_aus("https://x.de/preise")
+    # Echte Seiten 17.12.2026: Amazon meldet sich inzwischen unter /ax/claim an
+    assert NB.sieht_nach_login_aus("https://www.amazon.de/ax/claim?arb=1")
 
 
 def test_lauscher_fasst_fremde_seiten_gar_nicht_an(root):

@@ -20,14 +20,27 @@ def test_block_ist_immer_da(tmp_path):
         mem.close()
 
 
+# Private Woerter (Namen), die nie im oeffentlichen Prompt stehen duerfen - nur als Pruefsumme, damit sie hier
+# nicht selbst im Klartext stehen.
+_PRIVAT_SHA256 = {"16005a9acdf5cdc1f778c430c3e095442a27124caa7e8cdaa09fa82a1f449609",
+                  "715ee009578a927f97fe44f9bba5e20b2f1e2f9dc19a7801f917d1b2c11b8813"}
+
+
+def _private_woerter(text: str) -> set[str]:
+    import hashlib
+    import re
+
+    return {w for w in re.findall(r"[a-z\u00e4\u00f6\u00fc\u00df]+", text.lower())
+            if hashlib.sha256(w.encode("utf-8")).hexdigest() in _PRIVAT_SHA256}
+
+
 def test_kein_personenbezug(tmp_path):
     # Der oeffentliche Block enthaelt nichts Persoenliches (bleibt unpersoenlich/allgemein).
     cfg = load_config(tmp_path)
     mem = Memory(tmp_path / "m.sqlite3")
     try:
         p = build_system_prompt(cfg, mem).lower()
-        for wort in ("nathanael", "vipa"):
-            assert wort not in p
+        assert not _private_woerter(p)
     finally:
         mem.close()
 
@@ -52,6 +65,6 @@ def test_emotions_verstaendnis_ist_da(tmp_path):
         p = build_system_prompt(cfg, mem)
         assert "GEFUEHLE VERSTEHEN" in p
         assert "Interesse" in p and "Langeweile" in p and "Sehnsucht" in p
-        assert "vipa" not in p.lower() and "nathanael" not in p.lower()
+        assert not _private_woerter(p)
     finally:
         mem.close()
