@@ -101,7 +101,8 @@ def _config(*gehirne):
 
 
 def zentrale(tmp_path, skript, verzoegerungen, *, woerter=None, fehler_ab=None, log=None, erkenner=True,
-             whisper=None, nutzung=None, quellen_log=None):
+             whisper=None, nutzung=None, quellen_log=None, waechter=None, nachhoeren=None):
+    # waechter=None: die Test-Bloecke sind Gleichton, kein Sprechen - darum hier wie frueher nach dem Pegel
     log = [] if log is None else log
     gehirne = list(verzoegerungen)
     cfg = _config(*gehirne)
@@ -114,7 +115,8 @@ def zentrale(tmp_path, skript, verzoegerungen, *, woerter=None, fehler_ab=None, 
     erk = (lambda sprache: (lambda: FakeErkenner(woerter))) if erkenner else (lambda sprache: None)
     return L.UebersetzerZentrale(lambda: cfg, root=tmp_path, fabrik=fabrik, quelle_fabrik=fake_quelle(skript,
                                  quellen_log), erkenner_fabrik=erk, whisper_fabrik=whisper or (lambda s: None),
-                                 gesund_fn=lambda g: True, on_nutzung=nutzung)
+                                 gesund_fn=lambda g: True, on_nutzung=nutzung, waechter_fabrik=waechter,
+                                 nachhoer_fabrik=nachhoeren)
 
 
 def warte_auf(z, bedingung, frist=8.0):
@@ -370,7 +372,8 @@ def test_letztes_wort_erst_in_der_pause_wird_trotzdem_sofort_vorab_uebersetzt(tm
     z = L.UebersetzerZentrale(lambda: cfg, root=tmp_path, quelle_fabrik=fake_quelle(skript),
                               fabrik=lambda c, s, r, x, client=None, provider_name=None: FakeGehirn(provider_name, 0.5,
                                                                                                     log),
-                              erkenner_fabrik=lambda s: (lambda: Nachzuegler(plan)), gesund_fn=lambda g: True)
+                              erkenner_fabrik=lambda s: (lambda: Nachzuegler(plan)), gesund_fn=lambda g: True,
+                              waechter_fabrik=None)
     assert z.starten("mikrofon", "de", "en")["ok"]
     st = warte_auf(z, lambda s: any(x["fertig"] for x in s["zeilen"]))
     z.stoppen()

@@ -64,6 +64,7 @@ MAX_WARTEN_S = 2.0            # langes Abfragen (Fenster): hoechstens so lange a
 OHNE_TON_S = 10.0
 SCHWELLE_MIKRO = 350.0        # Mindest-Pegel "laut" (wie live.Ear)
 SCHWELLE_SYSTEM = 60.0        # System-Ton: digitale Stille ist 0 - schon leises Sprechen zaehlt
+NACHHOER_MAX_S = 1.5          # Whisper braucht im Mittel laenger je Satz -> Nachhoeren fuer diese Sitzung aus
 
 QUELLEN = ("system", "mikrofon")
 
@@ -661,12 +662,46 @@ def _vosk_text(roh, feld: str) -> str:
     return " ".join(w for w in str(t or "").split() if w != "[unk]")
 
 
+# Reine Laute ohne Inhalt (Lachen, Zoegern, Raeuspern): allein sind sie kein Satz, den man uebersetzen muss.
+_LAUT_WORT = re.compile(r"^(?:h*m+h*m*|m+h+m+|e+h*m*|[a\u00e4]+h+m*|a+e+h+m*|o+e+h+|h+[\u00e4\u00f6]+m+e?|\u00e4+|"
+                        r"\u00f6+h*|o+h+|u+h+m*|u+m+|h+u+h+|(?:h+[aei]+)+h*|a+h+a+|pf+|ps+t+|ts+k*|sch+|hups|ups|"
+                        r"aha|oha|ohh+|ahh+|uff)$")
+VOSK_MIN_MITTEL = 0.7         # Vosk: mittlere Sicherheit eines Satzes darunter = Geraeusch/Kauderwelsch
+VOSK_MIN_EINZELN = 0.9        # ein einzelnes Wort braucht mehr Sicherheit (Geraeusche werden gern zu "the"/"ja")
+
+
+def nur_laute(text: str) -> bool:
+    """'Hm. Ha ha ha. Oh?' -> True (nichts zu uebersetzen); 'Oh nein' -> False."""
+    woerter = normal(text).split()
+    return bool(woerter) and all(_LAUT_WORT.match(w) for w in woerter)
+
+
+def vosk_glaubwuerdig(woerter: list[dict]) -> bool:
+    """Vosk-Ergebnis mit Sicherheit je Wort (SetWords) -> echte Sprache? Gemessen am 17.12.2026 je Satz: klare
+    Sprache 0,93-1,0, Sprache leise unter lauter Musik 0,52-1,0, rueckwaerts abgespielte Sprache 0,42-0,95. Die
+    Bereiche ueberlappen - Vosk allein kann Kauderwelsch nicht sicher erkennen. Darum verwirft es nur klaren Muell
+    (lieber ein falsches Wort als ein verschluckter Satz); genau trennt erst das Nachhoeren mit Whisper."""
+    sicher = [float(w.get("conf", 1.0) or 0.0) for w in woerter if w.get("word") and w.get("word") != "[unk]"]
+    if not sicher:
+        return False
+    text = " ".join(str(w.get("word")) for w in woerter if w.get("word") and w.get("word") != "[unk]")
+    if nur_laute(text):
+        return False
+    if len(sicher) == 1:
+        return sicher[0] >= VOSK_MIN_EINZELN
+    return sum(sicher) / len(sicher) >= VOSK_MIN_MITTEL
+
+
 class VoskStrom:
     """Vosk im Strom: feed(pcm) -> (Teilsatz, Satz oder None). Satz kommt, wenn Vosk selbst ein Satzende erkennt;
     fertig() schliesst den laufenden Satz sofort ab (danach geht es nahtlos weiter). Teilt sich das geladene
-    Modell mit dem Live-Sprachmodus (live._MODEL_CACHE)."""
+    Modell mit dem Live-Sprachmodus (live._MODEL_CACHE).
 
-    def __init__(self, pfad, vosk_module=None):
+    pruefen=True: fertige Saetze, bei denen Vosk sich zu unsicher ist (Geraeusch, Gemurmel, nur 'hm'), kommen als ""
+    zurueck und verworfen=True - dann zeigt der Schneider auch den Teilsatz nicht als Satz an. Hoert Whisper nach,
+    entscheidet Whisper (pruefen=False)."""
+
+    def __init__(self, pfad, vosk_module=None, pruefen: bool = True):
         vosk = vosk_module
         if vosk is None:
             import vosk  # type: ignore
@@ -683,14 +718,37 @@ class VoskStrom:
                 modell = vosk.Model(key)
                 _MODEL_CACHE[key] = modell
         self._rec = vosk.KaldiRecognizer(modell, RATE)
+        self._woerter = False
+        try:
+            self._rec.SetWords(True)
+            self._woerter = True
+        except Exception:  # noqa: BLE001 - alte vosk-Fassung: ohne Sicherheit je Wort
+            pass
+        self.pruefen = bool(pruefen)
+        self.verworfen = False
+
+    def _satz(self, roh) -> str:
+        text = _vosk_text(roh, "text")
+        self.verworfen = False
+        if not (self.pruefen and self._woerter and text):
+            return text
+        try:
+            woerter = json.loads(roh or "{}").get("result") or []
+        except (ValueError, AttributeError):
+            woerter = []
+        if woerter and not vosk_glaubwuerdig(woerter):
+            self.verworfen = True
+            return ""
+        return text
 
     def feed(self, pcm: bytes) -> tuple[str, str | None]:
         if self._rec.AcceptWaveform(pcm):
-            return "", _vosk_text(self._rec.Result(), "text")
+            return "", self._satz(self._rec.Result())
+        self.verworfen = False
         return _vosk_text(self._rec.PartialResult(), "partial"), None
 
     def fertig(self) -> str:
-        return _vosk_text(self._rec.FinalResult(), "text")
+        return self._satz(self._rec.FinalResult())
 
 
 def vosk_erkenner_fabrik(root):
@@ -714,14 +772,48 @@ class _MitSprache:
         return getattr(self._basis, name)
 
 
-_HALLUZINATIONEN = ("untertitel im auftrag des zdf", "untertitel der amara", "vielen dank f\u00fcrs zuschauen",
-                    "thank you for watching", "thanks for watching", "sous-titres r\u00e9alis\u00e9s",
-                    "subt\u00edtulos realizados por", "amara.org")
+_HALLUZINATIONEN = ("untertitel im auftrag des zdf", "untertitelung des zdf", "untertitelung im auftrag",
+                    "untertitel der amara", "untertitel von stephanie geiges", "vielen dank f\u00fcrs zuschauen",
+                    "thank you for watching", "thanks for watching", "like and subscribe",
+                    "sous-titres r\u00e9alis\u00e9s", "sous-titrage", "subt\u00edtulos realizados por",
+                    "sottotitoli creati", "napisy stworzone", "ondertiteld door", "amara.org", "copyright wdr",
+                    "swr 2020", "swr 2021", "\u0441\u0443\u0431\u0442\u0438\u0442\u0440\u044b")
+# Whisper schreibt Geraeusche gern als Anmerkung: [Musik], (lacht), *Applaus*, Notenzeichen
+_ANMERKUNG = re.compile(r"\[[^\]]{0,40}\]|\([^)]{0,40}\)|\*[^*]{0,40}\*|[\u266a\u266b\u266c\u266d\u266f\u2669]+")
+WHISPER_KEINE_SPRACHE = 0.6   # no_speech_prob darueber: kein Sprechen
+WHISPER_MIN_LOGPROB = -0.8    # darunter raet Whisper nur noch. Gemessen je Satz (17.12.2026, large-v3-turbo):
+                              # echte Saetze -0,0 bis -0,41 (auch leise unter Musik, Discord-Qualitaet, kurze
+                              # Zurufe), rueckwaerts abgespielte Sprache -0,85 bis -1,64
+WHISPER_MAX_WIEDERHOLUNG = 2.4  # compression_ratio darueber: dieselben Worte immer wieder (typische Erfindung)
+
+
+def whisper_text(segmente) -> str:
+    """Segmente von faster-whisper -> nur der Text, bei dem Whisper wirklich Sprache gehoert hat. '' = keine Sprache
+    (Geraeusch, Kauderwelsch, nur 'hm', erfundene Abspann-Zeilen)."""
+    teile = []
+    for s in segmente:
+        if float(getattr(s, "no_speech_prob", 0.0) or 0.0) > WHISPER_KEINE_SPRACHE:
+            continue
+        if float(getattr(s, "avg_logprob", 0.0) or 0.0) < WHISPER_MIN_LOGPROB:
+            continue
+        if float(getattr(s, "compression_ratio", 0.0) or 0.0) > WHISPER_MAX_WIEDERHOLUNG:
+            continue
+        t = re.sub(r"\s+", " ", _ANMERKUNG.sub(" ", getattr(s, "text", "") or "")).strip()
+        if t and not any(h in t.lower() for h in _HALLUZINATIONEN):
+            teile.append(t)
+    text = " ".join(teile).strip()
+    if not re.search(r"\w", text) or nur_laute(text):
+        return ""
+    return text
 
 
 def whisper_stueck(pcm: bytes, sprache: str, einstellungen=None, vorher: str = "") -> str:
-    """Rueckfall: ein kurzes Stueck (<= 3 s) mit Whisper (lokal). beam_size 1 = schnell; vad_filter wirft Stille/Musik
-    weg (sonst erfindet Whisper gern 'Untertitel im Auftrag des ZDF')."""
+    """Ein kurzes Stueck mit Whisper (lokal) - als Rueckfall ohne Vosk und zum Nachhoeren fertiger Saetze.
+    beam_size 1 und temperature 0 = schnell (ohne die Wiederholungen mit hoeherer Temperatur, die bei Geraeusch
+    gemessen 2-3 s statt 0,2 s kosteten); vad_filter wirft Stille/Musik weg; whisper_text() verwirft, was Whisper
+    nur raet ('Untertitel im Auftrag des ZDF', Kauderwelsch, 'hm'). Der vorige Satz geht bewusst NICHT als
+    initial_prompt mit: gemessen schrieb Whisper ihn bei unverstaendlichem Ton sonst einfach noch einmal hin
+    (vorher bleibt nur fuer die Schnittstelle)."""
     from . import whisper_motor
     from .voice import pcm_als_float
 
@@ -730,17 +822,9 @@ def whisper_stueck(pcm: bytes, sprache: str, einstellungen=None, vorher: str = "
 
     def einmal() -> str:
         modell, _geraet = whisper_motor.modell_holen(einst)
-        segs, _info = modell.transcribe(audio, language=sprache, beam_size=1, vad_filter=True,
-                                        condition_on_previous_text=False, without_timestamps=True,
-                                        initial_prompt=(vorher or None))
-        teile = []
-        for s in segs:
-            if float(getattr(s, "no_speech_prob", 0.0) or 0.0) > 0.6:
-                continue
-            t = (getattr(s, "text", "") or "").strip()
-            if t and not any(h in t.lower() for h in _HALLUZINATIONEN):
-                teile.append(t)
-        return " ".join(teile).strip()
+        segs, _info = modell.transcribe(audio, language=sprache, beam_size=1, temperature=0.0, vad_filter=True,
+                                        condition_on_previous_text=False, without_timestamps=True)
+        return whisper_text(segs)
 
     try:
         return einmal()
@@ -767,7 +851,142 @@ def whisper_erkenner_fabrik(config_fn: Callable):
     return fuer
 
 
-# ================================================================================================ Schneiden
+def whisper_nachhoer_fabrik(config_fn: Callable):
+    """sprache -> nachhoeren(pcm, vorher) -> Text ('' = keine Sprache), oder None. Nur, wenn Whisper auf der
+    Grafikkarte laeuft: gemessen ~0,2 s je Satz mit large-v3-turbo - auf der CPU waere es fuer live zu langsam."""
+    def fuer(sprache: str):
+        if not (_importierbar("faster_whisper") and _importierbar("numpy")):
+            return None
+        try:
+            from . import whisper_motor
+            from .feedback import testlauf_ohne_netz
+
+            if testlauf_ohne_netz():
+                return None
+            if not whisper_motor.gpu_bereit(getattr(config_fn(), "voice", None)):
+                return None
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Live-Uebersetzer: Nachhoeren nicht moeglich: %s", exc)
+            return None
+
+        def nachhoeren(pcm: bytes, vorher: str = "") -> str:
+            try:
+                einst = getattr(config_fn(), "voice", None)
+            except Exception:  # noqa: BLE001
+                einst = None
+            return whisper_stueck(pcm, sprache, einst, vorher)
+        return nachhoeren
+    return fuer
+
+
+# ================================================================================================ Sprach-Waechter
+VAD_AN = 0.5                  # ab dieser Wahrscheinlichkeit beginnt Sprache
+VAD_HALTEN = 0.35             # waehrend gesprochen wird: erst darunter ist es eine Pause (Hysterese)
+VAD_NACHLAUF_S = 0.25         # so lange nach dem letzten Sprach-Block hoert der Erkenner noch mit (Wortenden)
+VAD_VORLAUF_S = 0.3           # so viel Ton vor dem Sprachbeginn bekommt der Erkenner nachgereicht (Wortanfaenge)
+_SILERO: dict = {}
+_SILERO_LOCK = threading.Lock()
+
+
+def silero_pfad() -> Path | None:
+    """Das Silero-Sprachmodell (~2 MB), das faster-whisper mitbringt - ohne faster-whisper zu importieren."""
+    import importlib.util
+
+    ordner = []
+    try:
+        spec = importlib.util.find_spec("faster_whisper")
+        if spec is not None and spec.origin:
+            ordner.append(Path(spec.origin).parent / "assets")
+    except (ImportError, ValueError):
+        return None
+    for o in ordner:
+        for name in ("silero_vad_v6.onnx", "silero_vad_v5.onnx", "silero_vad.onnx"):
+            if (o / name).is_file():
+                return o / name
+    return None
+
+
+def _silero_sitzung():
+    with _SILERO_LOCK:
+        if "sitzung" in _SILERO:
+            return _SILERO["sitzung"]
+        sitzung = None
+        try:
+            pfad = silero_pfad()
+            if pfad is not None:
+                import onnxruntime  # type: ignore
+
+                opt = onnxruntime.SessionOptions()
+                opt.inter_op_num_threads = 1
+                opt.intra_op_num_threads = 1
+                opt.log_severity_level = 4
+                sitzung = onnxruntime.InferenceSession(str(pfad), providers=["CPUExecutionProvider"],
+                                                       sess_options=opt)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Live-Uebersetzer: Sprach-Waechter nicht ladbar: %s", exc)
+            sitzung = None
+        _SILERO["sitzung"] = sitzung
+        return sitzung
+
+
+class SprachWaechter:
+    """Silero-VAD im Strom: waechter(pcm) -> Wahrscheinlichkeit 0..1, dass in diesem Block jemand spricht.
+
+    Unterscheidet Sprache von Geraeuschen. Vorher entschied nur der Pegel: alles Laute (Tastatur, Schuesse, Musik,
+    Atmen) ging an die Erkennung - und Vosk macht aus allem Woerter. Gemessen am 17.12.2026: Geraeusche hoechstens
+    0,02-0,40, Sprache ~1,0; ~0,1 ms je 32-ms-Fenster auf der CPU."""
+
+    FENSTER = 512                 # 32 ms bei 16 kHz
+    KONTEXT = 64
+
+    def __init__(self, sitzung):
+        import numpy as np
+
+        self._np = np
+        self._s = sitzung
+        namen = {i.name for i in sitzung.get_inputs()}
+        self._hc = {"h", "c"} <= namen          # faster-whisper-Fassung (v6) - sonst die Original-Fassung (state/sr)
+        self.p = 0.0
+        self._h = np.zeros((1, 1, 128), np.float32)
+        self._c = np.zeros((1, 1, 128), np.float32)
+        self._state = np.zeros((2, 1, 128), np.float32)
+        self._sr = np.array(RATE, dtype=np.int64)
+        self._ctx = np.zeros(self.KONTEXT, np.float32)
+        self._rest = np.zeros(0, np.float32)
+
+    def __call__(self, pcm: bytes) -> float:
+        np = self._np
+        x = np.frombuffer(pcm[: len(pcm) - len(pcm) % 2], dtype=np.int16).astype(np.float32) / 32768.0
+        puffer = np.concatenate([self._rest, x]) if self._rest.size else x
+        wahr = []
+        i = 0
+        while puffer.size - i >= self.FENSTER:
+            f = puffer[i:i + self.FENSTER]
+            i += self.FENSTER
+            eingabe = np.concatenate([self._ctx, f])[None, :].astype(np.float32)
+            if self._hc:
+                aus, self._h, self._c = self._s.run(None, {"input": eingabe, "h": self._h, "c": self._c})
+            else:
+                aus, self._state = self._s.run(None, {"input": eingabe, "state": self._state, "sr": self._sr})
+            wahr.append(float(np.ravel(aus)[0]))
+            self._ctx = f[-self.KONTEXT:].copy()
+        self._rest = puffer[i:].copy()
+        if wahr:
+            self.p = max(wahr)
+        return self.p
+
+
+def sprach_waechter_fabrik() -> Callable | None:
+    """-> Fabrik fuer einen SprachWaechter je Strom, oder None (dann entscheidet wie bisher der Pegel)."""
+    if not (_importierbar("numpy") and _importierbar("onnxruntime")) or silero_pfad() is None:
+        return None
+
+    def neu():
+        sitzung = _silero_sitzung()
+        return SprachWaechter(sitzung) if sitzung is not None else None
+    return neu
+
+
 class _Pegel:
     """Schwelle fuer 'laut': 2,5x Grundrauschen (unteres Zehntel der letzten ~8 s), aber hoechstens 35 % der
     lauten Stellen der letzten ~2 s. Die Obergrenze verhindert, dass bei Dauer-Ton (Musik, Start mitten im Satz)
@@ -792,6 +1011,50 @@ class _Pegel:
         self._kurz.append(lvl)
 
 
+class _SprachTor:
+    """Je Block: spricht da jemand? Mit Waechter nach Wahrscheinlichkeit (mit Hysterese, und erst ab einem
+    Mindest-Pegel - fernes Gemurmel im Raum zaehlt nicht), ohne Waechter nach dem Pegel."""
+
+    def __init__(self, waechter, min_schwelle: float):
+        self.waechter = waechter
+        self.pegel = _Pegel(min_schwelle)
+        self.p = 0.0
+        self.lvl = 0.0
+        self._sprache = False
+
+    def laut(self, pcm: bytes) -> bool:
+        self.lvl = lvl = pegel(pcm)
+        schwelle = self.pegel.schwelle()
+        self.pegel.merken(lvl)
+        if self.waechter is not None:
+            try:
+                self.p = float(self.waechter(pcm))
+            except Exception as exc:  # noqa: BLE001
+                logger.info("Live-Uebersetzer: Sprach-Waechter aus (%s) - entscheide nach dem Pegel", exc)
+                self.waechter = None
+            else:
+                if self._sprache:
+                    self._sprache = self.p >= VAD_HALTEN
+                else:
+                    self._sprache = self.p >= VAD_AN and lvl >= self.pegel.min * 0.5
+                return self._sprache
+        return lvl > schwelle
+
+
+# ================================================================================================ Schneiden
+class _Satz(tuple):
+    """("satz", text, t_ende, grund) - dazu .ton: der Ton dieses Satzes (ab kurz vor dem Sprachbeginn), damit
+    Whisper ihn nachhoeren kann. Bleibt ein ganz normales Tupel (Vergleiche, Entpacken)."""
+
+    ton: bytes = b""
+
+
+def _satz(text: str, zeit: float, grund: str, ton: bytes = b"") -> tuple:
+    e = _Satz(("satz", text, zeit, grund))
+    e.ton = ton
+    return e
+
+
 class StromSchneider:
     """Fuer Erkenner mit Teilsaetzen (Vosk). Bekommt 50-ms-Bloecke, gibt Ereignisse zurueck:
       ("teil", text)                    - Teilsatz bis jetzt (ohne schon abgegebene Woerter)
@@ -799,22 +1062,38 @@ class StromSchneider:
                                           sicher=True: der Sprecher ist schon still -> fast sicher der fertige Satz)
       ("satz", text, t_ende, grund)     - Satzstueck fertig; t_ende = Audio-Zeit, zu der das Sprechen endete;
                                           grund: pause | erkenner | satzzeichen | lang. text "" = war nur Geraeusch.
-    Zeiten sind Audio-Zeit (Summe der Blockdauern) - genau und testbar."""
+                                          .ton = Ton des Satzes (fuers Nachhoeren mit Whisper)
+    Zeiten sind Audio-Zeit (Summe der Blockdauern) - genau und testbar.
+
+    Mit waechter (Sprach-Waechter, Silero): der Erkenner bekommt nur Ton, in dem wirklich jemand spricht (plus
+    0,3 s davor und 0,25 s danach) - sonst Stille. So macht Vosk aus Tastatur, Schuessen oder Musik keine Woerter
+    mehr. Und die Pause richtet sich nach dem Sprechen statt nach dem Pegel: Musik unter dem Sprecher haelt den
+    Schnitt nicht mehr auf."""
 
     def __init__(self, erkenner, pause: float = PAUSE_S, max_satz_s: float = MAX_SATZ_S,
                  max_woerter: int = MAX_WOERTER, stabil_s: float = STABIL_S, vorab_woerter: int = VORAB_WOERTER,
-                 min_schwelle: float = SCHWELLE_MIKRO):
+                 min_schwelle: float = SCHWELLE_MIKRO, waechter=None):
         self.erkenner = erkenner
         self.pause = max(0.1, float(pause))
         self.max_satz_s = max_satz_s
         self.max_woerter = max_woerter
         self.stabil_s = stabil_s
         self.vorab_woerter = max(1, int(vorab_woerter))
-        self._pegel = _Pegel(min_schwelle)
+        self._tor = _SprachTor(waechter, min_schwelle)
         self.uhr = 0.0
         self._still = 0.0
         self._laut_zuletzt = 0.0
+        self._vorlauf: deque = deque(maxlen=max(1, int(round(VAD_VORLAUF_S / 0.05))))
+        self._offen_bis = -1.0
+        self._tor_offen = False
+        self._ton: deque = deque()            # (Audio-Zeit am Blockende, pcm) der letzten Sekunden
+        self._satz_ab: float | None = None    # ab hier gehoert der Ton zum laufenden Satz
+        self._satz_ende = 0.0                 # bis hier gehoerte der Ton zum vorigen Satz
         self._neu()
+
+    @property
+    def mit_waechter(self) -> bool:
+        return self._tor.waechter is not None
 
     def _neu(self) -> None:
         self._teil = ""
@@ -835,25 +1114,58 @@ class StromSchneider:
             return self._laut_zuletzt
         return self._teil_seit
 
+    def _ton_merken(self, pcm: bytes) -> None:
+        self._ton.append((self.uhr, pcm))
+        grenze = self.uhr - (self.max_satz_s + VAD_VORLAUF_S + 2.0)
+        while self._ton and self._ton[0][0] < grenze:
+            self._ton.popleft()
+
+    def _satz_ton(self, neu_ab: float | None = None) -> bytes:
+        """Ton des laufenden Satzes; danach beginnt der naechste bei neu_ab (None = beim naechsten Sprechen)."""
+        ab, self._satz_ab = self._satz_ab, neu_ab
+        self._satz_ende = self.uhr
+        if ab is None:
+            return b""
+        return b"".join(p for t, p in self._ton if t > ab + 1e-9)
+
+    def _fuer_erkenner(self, pcm: bytes, laut: bool) -> bytes:
+        if self._tor.waechter is None:
+            return pcm
+        if laut:
+            self._offen_bis = self.uhr + VAD_NACHLAUF_S
+        if self.uhr <= self._offen_bis + 1e-9:
+            if not self._tor_offen:
+                self._tor_offen = True
+                vor = b"".join(self._vorlauf)
+                self._vorlauf.clear()
+                return vor + pcm
+            return pcm
+        self._tor_offen = False
+        self._vorlauf.append(pcm)
+        return bytes(len(pcm))                # Stille: Geraeusch kommt beim Erkenner gar nicht erst an
+
     def block(self, pcm: bytes) -> list[tuple]:
         dauer = len(pcm) / (2 * RATE)
         self.uhr += dauer
-        lvl = pegel(pcm)
-        if lvl > self._pegel.schwelle():
+        laut = self._tor.laut(pcm)
+        if laut:
             self._still = 0.0
             self._laut_zuletzt = self.uhr
+            if self._satz_ab is None:                 # Vorlauf - aber nie zurueck in den vorigen Satz
+                self._satz_ab = max(self.uhr - dauer - VAD_VORLAUF_S, self._satz_ende)
         else:
             self._still += dauer
-        self._pegel.merken(lvl)
-        teil, ende = self.erkenner.feed(pcm)
+        self._ton_merken(pcm)
+        teil, ende = self.erkenner.feed(self._fuer_erkenner(pcm, laut))
         aus: list[tuple] = []
         if ende is not None:                          # der Erkenner hat selbst ein Satzende erkannt
             text = self._ohne_abgegeben(ende)
             zeit = self._ende_zeit()
             hatte = bool(self._teil)
             self._neu()
+            ton = self._satz_ton(self.uhr if laut else None)
             if text or hatte:
-                aus.append(("satz", text, zeit, "erkenner"))
+                aus.append(_satz(text, zeit, "erkenner", ton))
             return aus
         teil = self._ohne_abgegeben(teil)
         if teil != self._teil:
@@ -865,8 +1177,9 @@ class StromSchneider:
                 aus.append(("teil", teil))
             fertig, rest = saetze_trennen(teil)
             if fertig:                                # Erkenner mit Satzzeichen: fertige Saetze sofort abgeben
+                ton = self._satz_ton(self.uhr)
                 for s in fertig:
-                    aus.append(("satz", s, self.uhr, "satzzeichen"))
+                    aus.append(_satz(s, self.uhr, "satzzeichen", ton))
                 abgegeben = self._abgegeben + len(" ".join(fertig).split())
                 self._neu()
                 self._abgegeben = abgegeben
@@ -875,6 +1188,8 @@ class StromSchneider:
                 if rest:
                     aus.append(("teil", rest))
         if not self._teil:
+            if self._still >= self.pause:
+                self._satz_ab = None                  # kurzes Geraeusch ohne Worte: gehoert zu keinem Satz
             return aus
         n = len(self._teil.split())
         if self._still >= self.pause:
@@ -891,15 +1206,21 @@ class StromSchneider:
         return aus
 
     def _abschliessen(self, grund: str) -> list[tuple]:
+        verworfen = False
         try:
             text = self._ohne_abgegeben(self.erkenner.fertig())
+            verworfen = bool(getattr(self.erkenner, "verworfen", False))
         except Exception as exc:  # noqa: BLE001
             logger.info("Live-Uebersetzer: Erkenner-Abschluss ging nicht: %s", exc)
             text = ""
-        text = text or self._teil
+        if not verworfen:
+            text = text or self._teil
         zeit = self.uhr if grund == "lang" else self._ende_zeit()
         self._neu()
-        return [("satz", text, zeit, grund)] if text else []
+        ton = self._satz_ton(self.uhr if grund == "lang" else None)
+        if verworfen:                                 # Erkenner war sich zu unsicher: angefangene Zeile wieder weg
+            return [_satz("", zeit, grund)]
+        return [_satz(text, zeit, grund, ton)] if text else []
 
 
 class StueckSchneider:
@@ -907,15 +1228,16 @@ class StueckSchneider:
       ("spricht",)                  - Sprechbeginn
       ("stueck", pcm, t_ende)       - an einer Pause >= pause oder nach max_s (dann an der leisesten Stelle der
                                       letzten Sekunde geschnitten; der Rest beginnt das naechste Stueck).
-    immer=True (System-Ton): jedes nicht-stille Geraeusch zaehlt als Beginn - unter Musik gibt es keine sichere
-    Sprech-Erkennung, Whisper filtert selbst (vad_filter)."""
+    Mit waechter beginnt ein Stueck nur, wo wirklich jemand spricht. Ohne: immer=True (System-Ton) - jedes
+    nicht-stille Geraeusch zaehlt als Beginn, Whisper filtert selbst (vad_filter)."""
 
     def __init__(self, pause: float = PAUSE_S, max_s: float = WHISPER_MAX_S, min_schwelle: float = SCHWELLE_MIKRO,
-                 immer: bool = False):
+                 immer: bool = False, waechter=None):
         self.pause = max(0.1, float(pause))
         self.max_s = max(1.0, float(max_s))
         self.immer = immer
-        self._pegel = _Pegel(min_schwelle)
+        self._tor = _SprachTor(waechter, min_schwelle)
+        self._pegel = self._tor.pegel
         self.uhr = 0.0
         self._vorlauf: deque = deque()
         self._bloecke: list[tuple[bytes, float]] = []
@@ -927,15 +1249,13 @@ class StueckSchneider:
     def block(self, pcm: bytes) -> list[tuple]:
         dauer = len(pcm) / (2 * RATE)
         self.uhr += dauer
-        lvl = pegel(pcm)
-        schwelle = self._pegel.schwelle()
-        laut = lvl > schwelle
-        self._pegel.merken(lvl)
+        laut = self._tor.laut(pcm)
+        lvl = self._tor.lvl
         if not self._spricht:
             self._vorlauf.append((pcm, lvl))
             while len(self._vorlauf) * 0.05 > VORLAUF_S + 0.05:
                 self._vorlauf.popleft()
-            beginnt = (lvl > self._pegel.min) if self.immer else laut
+            beginnt = (lvl > self._pegel.min) if (self.immer and self._tor.waechter is None) else laut
             self._laut = self._laut + dauer if beginnt else 0.0
             if self._laut < 0.1:
                 return []
@@ -987,13 +1307,15 @@ class Zeile:
     version: int = 0
     t_ende: float = 0.0
     ende_laeuft: bool = False         # die End-Uebersetzung schreibt gerade (Vorab darf nicht mehr hinein)
+    pruefung: bool = False            # Whisper hoert den Satz gerade nach
+    nachgehoert: bool = False         # das Original kommt von Whisper (genauer als die Live-Mitschrift)
 
     def anzeige(self) -> dict:
         return {"nr": self.nr, "original": self.original, "uebersetzung": self.uebersetzung,
                 "endgueltig": self.endgueltig, "fertig": self.fertig, "vorlaeufig": self.vorlaeufig,
                 "verzoegerung": self.verzoegerung, "dauer": self.dauer, "erkannt_nach": self.erkannt_nach,
                 "vorab_genutzt": self.vorab_genutzt, "gehirn": self.gehirn, "fehler": self.fehler,
-                "zeit": self.zeit}
+                "zeit": self.zeit, "pruefung": self.pruefung, "nachgehoert": self.nachgehoert}
 
 
 @dataclass
@@ -1036,7 +1358,8 @@ class LiveUebersetzer:
                  quelle_fabrik: Callable | None = None, erkenner: Callable | None = None,
                  whisper: Callable | None = None, uhr: Callable[[], float] = time.monotonic,
                  on_nutzung: Callable | None = None, hinweis: str = "", modell_moeglich: bool = False,
-                 mitschrift_ordner: Path | None = None, version_basis: int = 0):
+                 mitschrift_ordner: Path | None = None, version_basis: int = 0, waechter: Callable | None = None,
+                 nachhoeren: Callable | None = None):
         self.id = uuid.uuid4().hex[:10]
         self.config = config
         self.quelle = quelle if quelle in QUELLEN else "system"
@@ -1050,6 +1373,17 @@ class LiveUebersetzer:
         self._erkenner_fabrik = erkenner
         self._whisper = whisper
         self.erkennung = "vosk" if erkenner is not None else ("whisper" if whisper is not None else "")
+        self._waechter_fabrik = waechter
+        self.geraeuschfilter = waechter is not None
+        # Nachhoeren: Vosk schreibt live mit (schnell, aber ungenau), Whisper hoert den fertigen Satz nach
+        self._nachhoeren = nachhoeren if self.erkennung == "vosk" else None
+        self.nachhoeren_an = self._nachhoeren is not None
+        self._nachhoer_q: queue.Queue = queue.Queue()
+        self._nachhoer_zeiten: deque = deque(maxlen=5)
+        self._nachhoer_fehler = 0
+        self.verworfen = 0                # Saetze, die als Geraeusch/Kauderwelsch weggefallen sind
+        self._weg: deque = deque(maxlen=MAX_ZEILEN)   # (Version, Nr) weggefallener Zeilen - das Fenster raeumt sie
+        self._erkenner_obj = None
         self._uhr = uhr
         self._on_nutzung = on_nutzung
         self.hinweis = hinweis
@@ -1115,7 +1449,10 @@ class LiveUebersetzer:
         self._faden(self._vorab_arbeit, "vorab")
         if self.erkennung == "whisper":
             self._faden(self._whisper_arbeit, "whisper")
-        return {"ok": True, "id": self.id, "erkennung": self.erkennung, "hinweis": self.hinweis}
+        if self._nachhoeren is not None:
+            self._faden(self._nachhoer_arbeit, "nachhoeren")
+        return {"ok": True, "id": self.id, "erkennung": self.erkennung, "hinweis": self.hinweis,
+                "nachhoeren": self.nachhoeren_an}
 
     def _faden(self, ziel, name: str) -> None:
         t = threading.Thread(target=ziel, name=f"uebersetzer-{name}", daemon=True)
@@ -1198,6 +1535,7 @@ class LiveUebersetzer:
     def zustand(self, seit: int = 0) -> dict:
         with self._cond:
             zeilen = [z.anzeige() for z in self.zeilen if z.version > seit]
+            weg = [nr for v, nr in self._weg if v > seit]
             rueckstand = max(0, self._eingang - self._verarbeitet) / (2 * RATE)
             mitschrift = str(self._mitschrift or "") if self._mitschrift_an else ""
             return {
@@ -1211,6 +1549,10 @@ class LiveUebersetzer:
                 "modell_moeglich": self.modell_moeglich, "fehler": self.fehler, "tempo": self.tempo(),
                 "rueckstand": round(rueckstand, 2), "mitschrift": mitschrift, "uebersetzt": self.uebersetzt,
                 "aufrufe": self.aufrufe, "datenschutz": DATENSCHUTZ, "zeilen": zeilen,
+                "geraeuschfilter": self.geraeuschfilter, "nachhoeren": self.nachhoeren_an,
+                "nachhoeren_ms": (round(1000 * sum(self._nachhoer_zeiten) / len(self._nachhoer_zeiten))
+                                  if self._nachhoer_zeiten else None),
+                "verworfen": self.verworfen, "weg": weg,
             }
 
     def spricht(self, an: bool) -> None:
@@ -1306,11 +1648,24 @@ class LiveUebersetzer:
     def _verarbeiten(self) -> None:
         try:
             min_schwelle = SCHWELLE_SYSTEM if self.quelle == "system" else SCHWELLE_MIKRO
+            waechter = None
+            if self._waechter_fabrik is not None:
+                try:
+                    waechter = self._waechter_fabrik()
+                except Exception as exc:  # noqa: BLE001
+                    logger.info("Live-Uebersetzer: Sprach-Waechter ging nicht: %s", exc)
+            with self._cond:
+                self.geraeuschfilter = waechter is not None
             if self.erkennung == "vosk":
                 self._setze_zustand("l\u00e4dt Spracherkennung \u2026")
-                schneider = StromSchneider(self._erkenner_fabrik(), min_schwelle=min_schwelle)
+                erk = self._erkenner_fabrik()
+                if self._nachhoeren is not None and hasattr(erk, "pruefen"):
+                    erk.pruefen = False           # Whisper entscheidet, ob es Sprache war
+                self._erkenner_obj = erk
+                schneider = StromSchneider(erk, min_schwelle=min_schwelle, waechter=waechter)
             else:
-                schneider = StueckSchneider(min_schwelle=min_schwelle, immer=self.quelle == "system")
+                schneider = StueckSchneider(min_schwelle=min_schwelle, immer=self.quelle == "system",
+                                            waechter=waechter)
             self._setze_zustand("h\u00f6rt zu")
             puffer = bytearray()
             letzte = self._uhr()
@@ -1350,7 +1705,11 @@ class LiveUebersetzer:
         elif art == "vorab":
             self._vorab_anstossen(e[1], sicher=bool(e[2]) if len(e) > 2 else False)
         elif art == "satz":
-            self._satz(e[1], self._wanduhr(schneider, e[2]))
+            ton = getattr(e, "ton", b"")
+            if self._nachhoeren is not None and ton and e[1]:
+                self._satz_nachhoeren(e[1], self._wanduhr(schneider, e[2]), ton)
+            else:
+                self._satz(e[1], self._wanduhr(schneider, e[2]))
         elif art == "stueck":
             self._whisper_q.put((e[1], self._wanduhr(schneider, e[2])))
         elif art == "spricht":
@@ -1383,14 +1742,31 @@ class LiveUebersetzer:
             if offen_nutzen:
                 self._offen = None
             if not text:                              # war nur ein Geraeusch: angefangene Zeile weg
-                if z is not None and not z.endgueltig:
-                    self.zeilen = [x for x in self.zeilen if x is not z]
-                    self._geaendert()
+                self._zeile_weg(z)
                 return
             if z is None:
                 z = self._neue_zeile()
+        self._satz_fertig(z, text, t_ende)
+
+    def _zeile_weg(self, z: Zeile | None) -> None:
+        """Geraeusch/Kauderwelsch: die angefangene Zeile verschwindet wieder (samt laufender Vorab-Uebersetzung)."""
+        if z is None or z.endgueltig:
+            return
+        with self._cond:
+            self.zeilen = [x for x in self.zeilen if x is not z]
+            if z.original:
+                self.verworfen += 1
+            v = self._vorab_laeuft
+            self._geaendert()
+            self._weg.append((self.version, z.nr))
+        if v is not None and v.zeile == z.nr:
+            self._vorab_abbrechen(v)
+
+    def _satz_fertig(self, z: Zeile, text: str, t_ende: float) -> None:
+        with self._cond:
             z.original = text
             z.endgueltig = True
+            z.pruefung = False
             z.t_ende = t_ende
             z.erkannt_nach = round(max(0.0, self._uhr() - t_ende), 3)
             self._geaendert(z)
@@ -1399,6 +1775,74 @@ class LiveUebersetzer:
         if veraltet:
             self._vorab_abbrechen(v)
         self._ende_q.put(_Auftrag(z, text, t_ende))
+
+    # -- Nachhoeren mit Whisper ---------------------------------------------------------------------------
+    def _satz_nachhoeren(self, text: str, t_ende: float, ton: bytes) -> None:
+        """Vosk ist fertig: die Zeile zeigt schon die Live-Mitschrift, Whisper hoert den Satz genau nach."""
+        text = _maskieren(sauber(text))
+        with self._cond:
+            z = self._offen
+            self._offen = None
+            if not text:
+                self._zeile_weg(z)
+                return
+            if z is None:
+                z = self._neue_zeile()
+            z.original = text
+            z.pruefung = True
+            self._geaendert(z)
+        self._nachhoer_q.put((z, text, ton, t_ende))
+
+    def _nachhoeren_aus(self, grund: str) -> None:
+        with self._cond:
+            if self._nachhoeren is None:
+                return
+            self._nachhoeren = None
+            self.nachhoeren_an = False
+            erk = self._erkenner_obj
+            if erk is not None and hasattr(erk, "pruefen"):
+                erk.pruefen = True                # ab jetzt sortiert Vosk selbst unsichere Saetze aus
+            self.hinweis = grund
+            self._geaendert()
+        logger.info("Live-Uebersetzer: Nachhoeren aus: %s", grund)
+
+    def _nachhoer_arbeit(self) -> None:
+        vorher = ""
+        while not self._stop.is_set():
+            try:
+                z, text, ton, t_ende = self._nachhoer_q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            fn = self._nachhoeren
+            neu = None
+            if fn is not None:
+                start = time.monotonic()
+                try:
+                    neu = _maskieren(sauber(fn(ton, vorher) or ""))
+                except Exception as exc:  # noqa: BLE001
+                    logger.info("Live-Uebersetzer: Nachhoeren ging nicht: %s", exc)
+                    self._nachhoer_fehler += 1
+                    if self._nachhoer_fehler >= 2:
+                        self._nachhoeren_aus("Genaues Nachh\u00f6ren (Whisper) ging nicht \u2013 ich nutze nur "
+                                             "die schnelle Live-Mitschrift.")
+                    neu = None
+                else:
+                    self._nachhoer_zeiten.append(time.monotonic() - start)
+                    zeiten = sorted(self._nachhoer_zeiten)
+                    if len(zeiten) >= 3 and zeiten[len(zeiten) // 2] > NACHHOER_MAX_S:
+                        self._nachhoeren_aus("Genaues Nachh\u00f6ren ist auf diesem PC gerade zu langsam (%.1f s je "
+                                             "Satz) \u2013 ich nutze nur die schnelle Live-Mitschrift."
+                                             % zeiten[len(zeiten) // 2])
+            if self._stop.is_set():
+                return
+            if neu == "":
+                self._zeile_weg(z)                # Whisper hoert keine Sprache: Geraeusch/Kauderwelsch
+                continue
+            if neu:
+                vorher = neu[-200:]
+                with self._cond:
+                    z.nachgehoert = True
+            self._satz_fertig(z, neu or text, t_ende)
 
     def _vorab_anstossen(self, text: str, sicher: bool = False) -> None:
         if not self.vorab:
@@ -1769,18 +2213,22 @@ class LiveUebersetzer:
 
 
 # ================================================================================================ Zentrale
+_STANDARD = object()          # "nimm das Eingebaute" (None heisst bei den Fabriken: aus)
+
+
 class UebersetzerZentrale:
     """Haelt den (einen) laufenden Live-Uebersetzer - fuer Server-Routen, Werkzeug und Fenster.
 
     Einspeisbar (Tests ohne Netz/Ton): fabrik (Gehirne), quelle_fabrik(art, rueckruf), erkenner_fabrik(sprache) ->
     Fabrik eines Strom-Erkenners oder None, whisper_fabrik(sprache) -> erkennen(pcm, vorher) oder None,
-    gesund_fn(gehirn) -> bool, modell_laden_fn(root, settings, progress=...)."""
+    gesund_fn(gehirn) -> bool, modell_laden_fn(root, settings, progress=...), waechter_fabrik() -> Sprach-Waechter
+    je Strom (None = nach Pegel), nachhoer_fabrik(sprache) -> nachhoeren(pcm, vorher) oder None."""
 
     def __init__(self, config_fn: Callable, root: Path | None = None, fabrik: Callable | None = None,
                  on_nutzung: Callable | None = None, quelle_fabrik: Callable | None = None,
                  erkenner_fabrik: Callable | None = None, whisper_fabrik: Callable | None = None,
                  uhr: Callable[[], float] = time.monotonic, gesund_fn: Callable | None = None,
-                 modell_laden_fn: Callable | None = None):
+                 modell_laden_fn: Callable | None = None, waechter_fabrik=_STANDARD, nachhoer_fabrik=_STANDARD):
         self._config_fn = config_fn
         self._root = Path(root) if root else None
         self._fabrik = fabrik
@@ -1790,6 +2238,9 @@ class UebersetzerZentrale:
                                  else vosk_erkenner_fabrik(self._root))
         self._whisper_fabrik = (whisper_fabrik if whisper_fabrik is not None
                                 else whisper_erkenner_fabrik(config_fn))
+        self._waechter_fabrik = sprach_waechter_fabrik() if waechter_fabrik is _STANDARD else waechter_fabrik
+        self._nachhoer_fabrik = (whisper_nachhoer_fabrik(config_fn) if nachhoer_fabrik is _STANDARD
+                                 else nachhoer_fabrik)
         self._uhr = uhr
         self._gesund_fn = gesund_fn
         self._modell_laden_fn = modell_laden_fn
@@ -1898,7 +2349,7 @@ class UebersetzerZentrale:
         return None, whisper, hinweis, moeglich
 
     def starten(self, quelle: str = "system", von: str = "", nach: str = "", gehirn: str = "auto",
-                vorab: bool = True, vorlesen: bool = False, mitschrift: bool = False) -> dict:
+                vorab: bool = True, vorlesen: bool = False, mitschrift: bool = False, genau: bool = True) -> dict:
         quelle = quelle if quelle in QUELLEN else "system"
         eigene = self._nova_sprache()
         fremd = "en" if eigene != "en" else "de"
@@ -1919,21 +2370,28 @@ class UebersetzerZentrale:
                     fehler = (f"F\u00fcr {sprach_name(von)} fehlt das Mitschreib-Modell \u2013 klick auf "
                               "\u201eModell laden\u201c (einmalig ~50 MB).")
                 return {"ok": False, "error": fehler, "modell_moeglich": moeglich}
+            nachhoeren = None
+            if genau and strom is not None and self._nachhoer_fabrik is not None:
+                try:
+                    nachhoeren = self._nachhoer_fabrik(von)
+                except Exception as exc:  # noqa: BLE001
+                    logger.info("Live-Uebersetzer: Nachhoeren nicht bereit: %s", exc)
             s = LiveUebersetzer(self._config_fn(), kandidaten, quelle=quelle, von=von, nach=nach, gehirn=gehirn,
                                 vorab=vorab, vorlesen=vorlesen, fabrik=self._fabrik,
                                 quelle_fabrik=self._quelle_fabrik, erkenner=strom, whisper=whisper, uhr=self._uhr,
                                 on_nutzung=self._on_nutzung, hinweis=hinweis, modell_moeglich=moeglich,
-                                mitschrift_ordner=self.ablage(), version_basis=basis + 1)
+                                mitschrift_ordner=self.ablage(), version_basis=basis + 1,
+                                waechter=self._waechter_fabrik, nachhoeren=nachhoeren)
             r = s.starten()
             if not r.get("ok"):
                 return r
             self.aktuell = s
             self._version = s.version
             self._letzte = {"quelle": quelle, "von": von, "nach": nach, "gehirn": gehirn, "vorab": bool(vorab),
-                            "vorlesen": bool(vorlesen)}
+                            "vorlesen": bool(vorlesen), "genau": bool(genau)}
         if mitschrift:
             s.mitschrift_setzen(True)
-        if whisper is not None:
+        if whisper is not None or nachhoeren is not None:
             self._whisper_vorladen()
         return r
 
@@ -2022,7 +2480,7 @@ class UebersetzerZentrale:
             return self.starten(str(body.get("quelle") or "system"), str(body.get("von") or ""),
                                 str(body.get("nach") or ""), str(body.get("gehirn") or "auto"),
                                 bool(body.get("vorab", True)), bool(body.get("vorlesen", False)),
-                                bool(body.get("mitschrift", False)))
+                                bool(body.get("mitschrift", False)), bool(body.get("genau", True)))
         if was == "stoppen":
             return self.stoppen()
         if was == "vorbereiten":
@@ -2036,13 +2494,14 @@ class UebersetzerZentrale:
             return {"ok": False, "error": f"Unbekannte Aktion: {was}"}
         if was == "einstellen":
             neu_starten = (("quelle" in body and str(body.get("quelle")) != s.quelle)
-                           or ("von" in body and sprache_pruefen(body.get("von"), s.von) != s.von))
+                           or ("von" in body and sprache_pruefen(body.get("von"), s.von) != s.von)
+                           or ("genau" in body and bool(body.get("genau")) != bool(self._letzte.get("genau", True))))
             if neu_starten:
                 w = dict(self._letzte)
                 for k in ("quelle", "von", "nach", "gehirn"):
                     if k in body:
                         w[k] = str(body.get(k) or "")
-                for k in ("vorab", "vorlesen"):
+                for k in ("vorab", "vorlesen", "genau"):
                     if k in body:
                         w[k] = bool(body.get(k))
                 return self.starten(**w, mitschrift=bool(s._mitschrift_an))
@@ -2071,6 +2530,10 @@ def status_text(z: dict) -> str:
     t = z.get("tempo") or {}
     quelle = "System-Ton" if z.get("quelle") == "system" else "Mikrofon"
     erkennung = "Vosk (live)" if z.get("erkennung") == "vosk" else "Whisper (kurze St\u00fccke)"
+    if z.get("nachhoeren"):
+        erkennung += " + Whisper h\u00f6rt jeden Satz genau nach"
+    if z.get("geraeuschfilter"):
+        erkennung += ", Ger\u00e4usch-Filter an"
     richtung = f"{sprach_name(z.get('von', ''))} \u2192 {sprach_name(z.get('nach', ''))}"
     teile = [f"Live-\u00dcbersetzer l\u00e4uft ({quelle}, {richtung})",
              f"Gehirn: {z.get('gehirn_name') or 'wird gesucht'}",

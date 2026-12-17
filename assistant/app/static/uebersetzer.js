@@ -92,6 +92,7 @@
     $('gehirn').value = E.gehirn || 'auto';
     if ($('gehirn').value !== (E.gehirn || 'auto')) $('gehirn').value = 'auto';
     $('vorab').checked = E.vorab !== false;
+    $('genau').checked = E.genau !== false;
     $('vorlesen').checked = !!E.vorlesen;
     $('sprechtempo').value = String(E.tempo || 1.1);
     $('mitschrift').checked = !!E.mitschrift;
@@ -101,7 +102,7 @@
   function werte() {
     return { quelle: $('quelle').value, von: $('von').value, nach: $('nach').value, gehirn: $('gehirn').value,
              vorab: $('vorab').checked, vorlesen: $('vorlesen').checked && $('quelle').value !== 'system',
-             mitschrift: $('mitschrift').checked };
+             mitschrift: $('mitschrift').checked, genau: $('genau').checked };
   }
 
   function vorlesenErlaubt() {
@@ -114,7 +115,15 @@
   }
 
   // -- Anzeige -----------------------------------------------------------------------------------------
-  function zeilenEinarbeiten(liste) {
+  function zeilenEinarbeiten(liste, weg) {
+    // weggefallen (Geräusch/Kauderwelsch): angefangene Zeile wieder entfernen
+    (weg || []).forEach(function (nr) {
+      if (!S.zeilen[nr]) return;
+      delete S.zeilen[nr];
+      S.reihe = S.reihe.filter(function (x) { return x !== nr; });
+      var d = document.querySelector('.zeile[data-nr="' + nr + '"]');
+      if (d) d.remove();
+    });
     (liste || []).forEach(function (z) {
       if (!S.zeilen[z.nr]) S.reihe.push(z.nr);
       S.zeilen[z.nr] = z;
@@ -148,13 +157,14 @@
       box.appendChild(d);
     }
     d.classList.toggle('fehler', !!z.fehler);
+    d.classList.toggle('pruefung', !!z.pruefung);
     d.querySelector('.ue').textContent = z.fehler ? (z.uebersetzung || '(' + z.fehler + ')') : (z.uebersetzung || '…');
     d.querySelector('.or .t').textContent = z.original || '';
     var m = d.querySelector('.mass');
     m.textContent = messText(z);
     m.title = z.verzoegerung == null ? '' : 'Ende des Sprechens → erstes Wort: ' + sek(z.verzoegerung)
       + (z.dauer != null ? ' · komplett: ' + sek(z.dauer) : '') + (z.gehirn ? ' · ' + z.gehirn : '')
-      + (z.vorab_genutzt ? ' · stand schon vorab da' : '');
+      + (z.vorab_genutzt ? ' · stand schon vorab da' : '') + (z.nachgehoert ? ' · von Whisper genau nachgehört' : '');
   }
 
   function zeichnen() {
@@ -178,6 +188,7 @@
       ue.textContent = letzte.uebersetzung || (letzte.original ? '…' : '');
       ue.classList.toggle('vorl', vorl);
       or.textContent = letzte.original || '';
+      or.classList.toggle('pruefung', !!letzte.pruefung);
     } else {
       ue.textContent = '';
       or.textContent = '';
@@ -190,6 +201,14 @@
     var p = $('zustand');
     p.textContent = z.laeuft ? (z.zustand || 'läuft') : 'aus';
     p.classList.toggle('an', !!z.laeuft);
+    var erk = [];
+    if (z.laeuft) {
+      erk.push(z.erkennung === 'vosk' ? 'Erkennung: live mitschreiben (Vosk)' : 'Erkennung: Whisper in kurzen Stücken');
+      if (z.nachhoeren) erk.push('Whisper hört jeden Satz genau nach' + (z.nachhoeren_ms != null ? ' (Ø ' + sek(z.nachhoeren_ms / 1000) + ')' : ''));
+      erk.push(z.geraeuschfilter ? 'Geräusch-Filter an' : 'Geräusch-Filter nicht verfügbar');
+      if (z.verworfen) erk.push(z.verworfen + ' × Geräusch/Kauderwelsch weggelassen');
+    }
+    p.title = erk.join(' · ');
     var t = z.tempo || {};
     var tp = $('tempo');
     tp.classList.remove('gut', 'mittel', 'lahm');
@@ -280,7 +299,7 @@
     S.laeuft = !!z.laeuft;
     if (S.laeuft && !warLaeuft) steuerungVomServer(z);
     if (typeof z.version === 'number') S.seit = Math.max(S.seit, z.version);
-    zeilenEinarbeiten(z.zeilen);
+    zeilenEinarbeiten(z.zeilen, z.weg);
     zeichnen();
     pillen(z);
     hinweise(z);
@@ -426,6 +445,7 @@
   });
   $('gehirn').addEventListener('change', function () { einstellen({ gehirn: $('gehirn').value }); });
   $('vorab').addEventListener('change', function () { einstellen({ vorab: $('vorab').checked }); });
+  $('genau').addEventListener('change', function () { einstellen({ genau: $('genau').checked }); });
   $('vorlesen').addEventListener('change', function () {
     S.vorlesenAb = S.reihe.length ? S.reihe[S.reihe.length - 1] : 0;   // nur Neues vorlesen, nicht den Verlauf
     if (!$('vorlesen').checked) vorlesenStopp();

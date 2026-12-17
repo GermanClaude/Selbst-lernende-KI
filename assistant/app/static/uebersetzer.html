@@ -55,6 +55,7 @@
     .zeile .or { font-size: 13.5px; color: var(--text-3); margin-top: 2px; }
     .zeile .mass { font-size: 11.5px; color: var(--text-3); margin-left: 6px; white-space: nowrap; }
     .zeile.fehler .ue { color: var(--fehler); font-weight: 500; }
+    .zeile.pruefung .or .t, .jetzt .or.pruefung { font-style: italic; opacity: .7; }
     .jetzt { border-top: 1px solid var(--border); padding: 14px 16px 16px; background: var(--surface-2); min-height: 120px; }
     .jetzt .ue { font-size: var(--gross); line-height: 1.25; font-weight: 700; min-height: 1.25em; overflow-wrap: anywhere; }
     .jetzt .ue.vorl { color: var(--text-2); font-style: italic; }
@@ -96,6 +97,7 @@
       <select id="gehirn"><option value="auto">Automatisch (schnellstes)</option></select>
     </label>
     <label class="haken" title="Übersetzt schon, während gesprochen wird – die Untertitel laufen mit und der fertige Satz steht oft sofort da (ein paar Aufrufe mehr)."><input type="checkbox" id="vorab" checked> Teilsätze vorab</label>
+    <label class="haken" id="genau-box" title="Whisper hört jeden fertigen Satz noch einmal genau nach (mit Grafikkarte): viel weniger Hörfehler, Geräusche und Kauderwelsch fallen weg. Kostet je Satz etwa 0,2–0,5 s."><input type="checkbox" id="genau" checked> Genau nachhören</label>
     <label class="haken" id="vorlesen-box" title="Liest die Übersetzung vor"><input type="checkbox" id="vorlesen"> Vorlesen</label>
     <label title="Sprechtempo beim Vorlesen">Tempo <input type="range" id="sprechtempo" min="0.7" max="2" step="0.1" value="1.1"></label>
     <label class="haken" title="Speichert Original und Übersetzung als Textdatei (sonst wird nichts gespeichert)"><input type="checkbox" id="mitschrift"> Mitschrift speichern</label>

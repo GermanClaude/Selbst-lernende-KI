@@ -10,6 +10,12 @@ deine KI erklärt sie dir in eigenen Worten.
   - Ist die Suche ungenau (z. B. „Minigun Blaster“), erkennt Nova das gemeinte Modell und sucht sofort gezielt danach.
   - Im Preisfinder-Fenster siehst du live, was gerade passiert: suchen, Seiten lesen, prüfen.
   - Nova zeigt nur Angebote von Seiten, die sie wirklich gelesen hat – nichts Erfundenes. Findet die schnelle Suche nichts Passendes, sucht Nova wie bisher gründlich weiter.
+- **Live-Übersetzer versteht viel genauer und macht aus Geräuschen keine Wörter mehr:** Bisher ging alles, was laut war, an die Spracherkennung – Tastatur, Schüsse, Musik, Lachen oder Gemurmel wurden dann zu erfundenen Sätzen, und leise Sprache unter Musik wurde oft falsch verstanden.
+  - Neu ist ein Sprach-Wächter: Er hört, ob da wirklich jemand spricht, und lässt Geräusche gar nicht erst zur Erkennung durch.
+  - Mit NVIDIA-Grafikkarte hört Nova jeden fertigen Satz zusätzlich mit Whisper genau nach. Im Test mit Spiel-Lärm, leiser Sprache unter Musik und Discord-Qualität sank der Anteil falscher Wörter von 9 % auf unter 1 %. Kauderwelsch, „hm“ und „haha“ fallen ganz weg, statt übersetzt zu werden.
+  - Die vorläufige Übersetzung läuft wie bisher sofort mit. Die geprüfte Fassung kommt etwa eine halbe Sekunde später, während eines Spiels bis etwa eine Sekunde.
+  - Ein- und ausschalten kannst du das im Übersetzer-Fenster mit dem Haken „Genau nachhören“. Ist das Nachhören auf deinem PC zu langsam, schaltet Nova es von selbst ab und sagt dir Bescheid.
+  - Zeilen, die sich als Geräusch herausstellen, verschwinden jetzt auch im Fenster wieder.
 
 ## 1.192.0 – 2026-12-17
 
