@@ -390,3 +390,37 @@ def test_whisper_rueckfall_schneidet_mit_waechter_nur_sprache():
     assert [e for e in laufen(s, [STILL] * 2 + [GERAEUSCH] * 30 + [STILL] * 8)] == []   # Geraeusch: kein Stueck
     ev = laufen(s, [LAUT] * 10 + [STILL] * 8)
     assert [e[1] for e in ev] == ["spricht", "stueck"]
+
+
+def test_fenster_auf_laedt_whisper_fuers_nachhoeren_gleich_mit(tmp_path, monkeypatch):
+    """Gemessen 17.12.2026: Whisper wurde erst bei "Start" geladen - die ersten Saetze warteten 2-4 s aufs Laden.
+    Jetzt laedt das Oeffnen des Fensters (vorbereiten) es mit - aber nur, wenn Nachhoeren moeglich ist (Grafikkarte)
+    und "Genau nachhoeren" an ist."""
+    import time
+
+    geladen = []
+
+    def bauen(nachhoeren):
+        cfg = _config("gemini")
+        z = L.UebersetzerZentrale(lambda: cfg, root=tmp_path, quelle_fabrik=fake_quelle([STILL]),
+                                  erkenner_fabrik=lambda s: (lambda: object()), whisper_fabrik=lambda s: None,
+                                  waechter_fabrik=None, nachhoer_fabrik=nachhoeren)
+        monkeypatch.setattr(z, "_whisper_vorladen", lambda: geladen.append(z))
+        return z
+
+    def warten(z, n):
+        ende = time.monotonic() + 3
+        while time.monotonic() < ende and len([x for x in geladen if x is z]) < n:
+            time.sleep(0.01)
+        time.sleep(0.05)
+        return len([x for x in geladen if x is z])
+
+    mit_gpu = bauen(lambda sprache: (lambda pcm, vorher="": "text"))
+    assert mit_gpu.vorbereiten("en")["vosk"] is True and warten(mit_gpu, 1) == 1
+    ohne_gpu = bauen(lambda sprache: None)                  # Fabrik sagt None = keine Grafikkarte
+    ohne_gpu.vorbereiten("en")
+    assert warten(ohne_gpu, 1) == 0
+    aus = bauen(lambda sprache: (lambda pcm, vorher="": "text"))
+    aus._letzte = {"genau": False}                          # "Genau nachhoeren" abgeschaltet
+    aus.vorbereiten("en")
+    assert warten(aus, 1) == 0

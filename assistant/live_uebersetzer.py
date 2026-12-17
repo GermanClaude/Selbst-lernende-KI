@@ -2433,6 +2433,15 @@ class UebersetzerZentrale:
                 strom()
             except Exception as exc:  # noqa: BLE001
                 logger.info("Live-Uebersetzer: Vorladen ging nicht: %s", exc)
+            # Mit Grafikkarte hoert Whisper jeden fertigen Satz nach: das Modell gleich mitladen. Sonst warteten
+            # die ersten Saetze nach "Start" auf das Laden (gemessen 17.12.2026: erster Satz 4,1 s, zweiter 2,3 s
+            # statt ~0,5 s). Nicht bei "Genau nachhoeren" aus und nicht ohne Grafikkarte (die Fabrik sagt dann None).
+            try:
+                if (self._letzte.get("genau", True) and self._nachhoer_fabrik is not None
+                        and self._nachhoer_fabrik(von) is not None):
+                    self._whisper_vorladen()
+            except Exception as exc:  # noqa: BLE001 - nur Tempo
+                logger.info("Live-Uebersetzer: Whisper-Vorladen ging nicht: %s", exc)
         threading.Thread(target=laden, name="uebersetzer-vorladen", daemon=True).start()
         return {"ok": True, "vosk": True}
 

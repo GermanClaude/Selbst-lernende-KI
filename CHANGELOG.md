@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.194.0 – 2026-12-17
+
+- **Übersetzer ist schon beim ersten Satz schnell:** Mit Grafikkarte lädt Nova das genaue Nachhören jetzt schon beim Öffnen des Übersetzer-Fensters. Bisher wurde es erst beim Klick auf „Start“ geladen, und die ersten ein, zwei Sätze brauchten deshalb 2–4 Sekunden statt einer halben.
+
 ## 1.193.0 – 2026-12-17
 
 - **Preisfinder viel schneller:** Bisher las Nova für jede Suche eine Seite nach der anderen und überlegte nach jeder Seite neu – das dauerte 40 Sekunden und mehr. Jetzt holt der Preisfinder die Suchtreffer und bis zu zehn Shopseiten gleichzeitig, liest die Preise direkt aus den Daten der Shops und lässt Nova alles in einem Rutsch prüfen. Das Ergebnis steht meist nach 5–10 Sekunden da.
