@@ -11874,8 +11874,8 @@
   const skProv = byId('skill-prov');
   const skAddBtn = byId('skill-add-btn');
   const pconfirm = byId('pn-confirm');
-  const TABS = ['charakter', 'stil', 'ueber', 'werte', 'gedaechtnis', 'skills', 'sicherheit', 'gehirn'];
-  const NO_PROFILE_TABS = new Set(['gedaechtnis', 'skills', 'sicherheit', 'gehirn']); // brauchen das geladene Profil nicht
+  const TABS = ['charakter', 'stil', 'ueber', 'werte', 'gedaechtnis', 'auftraege', 'skills', 'sicherheit', 'gehirn'];
+  const NO_PROFILE_TABS = new Set(['gedaechtnis', 'auftraege', 'skills', 'sicherheit', 'gehirn']); // brauchen das geladene Profil nicht
   const LONG_ABOUT = new Set(['interessen', 'projekte', 'wichtig', 'nicht', 'sonstiges']);
   const CHAR_ICONS = {
     freundlich: 'smile', sachlich: 'briefcase', butler: 'bowtie', mentor: 'cap',
@@ -12057,6 +12057,7 @@
     tabBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     updateTabFade();
     if (t === 'gedaechtnis' && !mem.loaded && !mem.loading) loadMemory();
+    if (t === 'auftraege') loadAuftraege(); // jedes Mal frisch: Nova hakt auch selbst ab
     if (t === 'skills' && !sk.loading) loadSkills(); // jedes Mal frisch: Nova legt Skills auch selbst an
     if (t === 'gehirn') { mountSetup('pane'); loadSetup(); }
     else if (su.where === 'pane') { su.where = ''; clearKey(); }
@@ -12979,6 +12980,153 @@
     skName.focus();
   });
   byId('sb-skills').addEventListener('click', () => openProfile('skills'));
+
+  // ---------- Reiter "Aufträge" (Auftragsliste mit Strichliste, 17.12.2026) ----------
+  const auf = { daten: null, loading: false, gen: 0, offen: '' };
+  const AUF_SYMBOL = { offen: '⬜', in_arbeit: '🔄', erledigt: '✅', geplant: '🗓️', gestrichen: '❌' };
+  const AUF_STATUS = { offen: 'offen', in_arbeit: 'in Arbeit', erledigt: 'erledigt', gestrichen: 'gestrichen' };
+  async function loadAuftraege() {
+    const gen = ++auf.gen;
+    auf.loading = true;
+    if (!auf.daten) renderAuftraege();
+    const d = await getJson('/api/auftraege');
+    if (gen !== auf.gen) return;
+    auf.loading = false;
+    if (d && d.ok) auf.daten = d;
+    renderAuftraege();
+  }
+  async function aufTun(body) {
+    let r = null;
+    try { r = await post('/api/auftraege', body); } catch (e) { r = null; }
+    if (r && r.ok) { auf.daten = r; renderAuftraege(); return true; }
+    toast((r && r.error) || 'Das ging nicht.', 'error');
+    return false;
+  }
+  function aufZaehlerZeigen(z) {
+    const n = z && z.auftraege ? String(z.auftraege) : '';
+    byId('tab-auf-count').textContent = n;
+    const sb = byId('sb-auf-count');
+    if (sb) sb.textContent = n;
+  }
+  function aufPunkt(a, p) {
+    const li = h('li', 'auf-punkt ap-' + p.status);
+    const haken = h('button', 'auf-haken', AUF_SYMBOL[p.status] || '⬜');
+    haken.type = 'button';
+    haken.disabled = p.status === 'gestrichen';
+    haken.title = p.status === 'erledigt' ? 'Wieder öffnen' : 'Abhaken';
+    haken.setAttribute('aria-label', haken.title + ': ' + p.text);
+    haken.addEventListener('click', () => aufTun({ aktion: p.status === 'erledigt' ? 'punkt_oeffnen' : 'abhaken', auftrag: a.id, punkt: p.id }));
+    li.append(haken, h('span', 'auf-ptext', p.text));
+    if (p.status === 'gestrichen') {
+      li.append(h('span', 'auf-grund', (p.gestrichen_von === 'mensch' ? 'von dir gestrichen' : 'von ' + kiName() + ' gestrichen') + (p.grund ? ': ' + p.grund : '')));
+    } else {
+      const x = h('button', 'auf-x', '✕');
+      x.type = 'button';
+      x.title = 'Streichen – ' + kiName() + ' merkt sich das';
+      x.setAttribute('aria-label', 'Streichen: ' + p.text);
+      x.addEventListener('click', () => { auf.offen = auf.offen === p.id ? '' : p.id; renderAuftraege(); });
+      li.append(x);
+    }
+    if (auf.offen === p.id) {
+      const zeile = h('div', 'auf-streich');
+      const grund = h('input', 'input');
+      grund.placeholder = 'Grund (optional), z. B. „unnötig“';
+      grund.maxLength = 200;
+      const ok = h('button', 'btn small danger', 'Streichen');
+      ok.type = 'button';
+      ok.addEventListener('click', async () => { if (await aufTun({ aktion: 'punkt_streichen', auftrag: a.id, punkt: p.id, grund: grund.value })) auf.offen = ''; renderAuftraege(); });
+      zeile.append(grund, ok);
+      li.append(zeile);
+      setTimeout(() => grund.focus(), 0);
+    }
+    return li;
+  }
+  function renderAuftraege() {
+    const list = byId('auf-list');
+    list.replaceChildren();
+    const d = auf.daten;
+    if (!d) {
+      list.append(memStateBox(auf.loading ? 'loading' : 'error', auf.loading ? 'Lade die Aufträge …' : 'Die Aufträge konnten nicht geladen werden.'));
+      return;
+    }
+    aufZaehlerZeigen(d.zaehler);
+    byId('auf-aus').hidden = d.an !== false;
+    byId('auf-an').checked = d.an !== false;
+    byId('auf-zw').value = d.zwischenstaende || 'aus';
+    const z = d.zaehler || {};
+    byId('auf-info').textContent = (z.auftraege ? z.auftraege + ' offen · ' + (z.punkte || 0) + ' Punkte zu tun' : 'nichts offen')
+      + (Number(d.erinnern_alle) ? ' · ruft sich alle ' + d.erinnern_alle + ' Nachrichten in Erinnerung' : '');
+    if (!d.auftraege.length) {
+      list.append(memStateBox('empty', 'Keine Aufträge', 'Gib ' + kiName() + ' einen größeren Auftrag – sie legt die Strichliste selbst an. Oder lege oben eine eigene Liste an.'));
+      return;
+    }
+    for (const a of d.auftraege) {
+      const karte = h('div', 'auf-card auf-' + a.status);
+      const kopf = h('div', 'auf-kopf');
+      const fertig = a.punkte.filter((p) => p.status === 'erledigt').length;
+      const zaehlbar = a.punkte.filter((p) => p.status !== 'gestrichen').length;
+      kopf.append(h('span', 'auf-titel', a.titel), h('span', 'auf-chip', (AUF_STATUS[a.status] || a.status) + (zaehlbar ? ' · ' + fertig + '/' + zaehlbar : '')));
+      karte.append(kopf);
+      if (zaehlbar) {
+        const balken = h('div', 'auf-balken');
+        const fuell = h('span');
+        fuell.style.width = Math.round(100 * fertig / zaehlbar) + '%';
+        balken.append(fuell);
+        karte.append(balken);
+      }
+      if (a.punkte.length) {
+        const ul = h('ul', 'auf-punkte');
+        for (const p of a.punkte) ul.append(aufPunkt(a, p));
+        karte.append(ul);
+      }
+      if (a.staende && a.staende.length) karte.append(h('div', 'auf-stand', '📝 ' + a.staende[a.staende.length - 1].text));
+      if (a.status === 'gestrichen' && a.grund) karte.append(h('div', 'auf-grund', 'gestrichen: ' + a.grund));
+      const fuss = h('div', 'auf-aktionen');
+      if (a.status === 'offen' || a.status === 'in_arbeit') {
+        const neu = h('input', 'input auf-dazu');
+        neu.placeholder = 'Punkt dazu …';
+        neu.maxLength = 500;
+        neu.addEventListener('keydown', async (e) => { if (e.key === 'Enter' && neu.value.trim()) { e.preventDefault(); await aufTun({ aktion: 'punkt_dazu', auftrag: a.id, text: neu.value.trim() }); } });
+        const ok = h('button', 'btn small secondary', 'Erledigt');
+        ok.type = 'button';
+        ok.addEventListener('click', () => aufTun({ aktion: 'erledigt', auftrag: a.id }));
+        const weg = h('button', 'btn small secondary', 'Streichen');
+        weg.type = 'button';
+        weg.addEventListener('click', () => aufTun({ aktion: 'streichen', auftrag: a.id }));
+        fuss.append(neu, ok, weg);
+      } else {
+        const auf2 = h('button', 'btn small secondary', 'Wieder öffnen');
+        auf2.type = 'button';
+        auf2.addEventListener('click', () => aufTun({ aktion: 'oeffnen', auftrag: a.id }));
+        const del = h('button', 'btn small secondary', 'Löschen');
+        del.type = 'button';
+        del.addEventListener('click', () => aufTun({ aktion: 'loeschen', auftrag: a.id }));
+        fuss.append(auf2, del);
+      }
+      karte.append(fuss);
+      list.append(karte);
+    }
+  }
+  byId('auf-neu').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const titel = byId('auf-neu-titel').value.trim();
+    if (!titel) { byId('auf-neu-titel').focus(); return; }
+    const punkte = byId('auf-neu-punkte').value.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (await aufTun({ aktion: 'anlegen', titel, punkte })) { byId('auf-neu-titel').value = ''; byId('auf-neu-punkte').value = ''; }
+  });
+  byId('auf-aufraeumen').addEventListener('click', () => aufTun({ aktion: 'aufraeumen' }));
+  byId('auf-an').addEventListener('change', async (e) => {
+    await post('/api/einstellungen', { section: 'conversation', key: 'auftragsliste', wert: e.target.checked });
+    loadAuftraege();
+  });
+  byId('auf-zw').addEventListener('change', async (e) => {
+    const r = await post('/api/einstellungen', { section: 'conversation', key: 'zwischenstaende', wert: e.target.value });
+    if (r && r.ok) toast(e.target.value === 'aus' ? 'Zwischenstände aus.' : 'Zwischenstände an.', 'ok');
+    loadAuftraege();
+  });
+  byId('sb-auftraege').addEventListener('click', () => openProfile('auftraege'));
+  window.NovaAuftraege = { live() { loadAuftraege(); } };
+  setTimeout(loadAuftraege, 1500); // Zähler in der Seitenleiste
 
   // =====================================================================
   // Aussehen, das Nova anpasst (/api/appearance, /custom.css)
@@ -17705,6 +17853,9 @@
         Werkzeug.adblockerLive(ev);
         break;
       case 'umfrage': umfrageZeigen(); break;   // freiwillige Frage des Nova-Teams (abfrageplan.py)
+      case 'auftraege': // Nova hat abgehakt/angelegt/gestrichen -> Reiter + Zähler neu
+        if (window.NovaAuftraege) window.NovaAuftraege.live();
+        break;
       case 'adblocker': // Adblocker an/aus/Liste geändert (Reiter oder Nova im Chat) -> offenen Reiter neu laden
         Werkzeug.adblockerLive();
         break;

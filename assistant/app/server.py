@@ -785,6 +785,8 @@ class AppServer:
                     return self._json(ctl.profile())
                 if url.path == "/api/memory":
                     return self._json(ctl.memory_facts())
+                if url.path == "/api/auftraege":       # Auftragsliste (Strichliste) fuer den Reiter
+                    return self._json(ctl.auftraege_zustand())
                 if url.path == "/api/skills":
                     return self._json(ctl.skills_info())
                 if url.path == "/api/tutorial":
@@ -1297,6 +1299,8 @@ class AppServer:
                         return self._json({"ok": False, "error": str(exc)})
                 if url.path == "/api/memory":
                     return self._json(ctl.memory_action(body))
+                if url.path == "/api/auftraege":       # abhaken/streichen/Punkt dazu/... durch den Menschen
+                    return self._json(ctl.auftraege_aktion(body))
                 if url.path == "/api/skills":
                     return self._json(ctl.skills_action(body))
                 if url.path == "/api/fehler":

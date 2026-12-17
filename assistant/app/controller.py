@@ -37,6 +37,7 @@ from ..ui.cli import BILD_HINWEIS, CLI, JARVIS_HINT, _is_exit_phrase, upload_kan
 from ..sehen.dienst import ist_still
 from ..voice import VoiceOutput
 from .controller_auftrag8 import Auftrag8Mixin
+from .controller_auftraege import AuftraegeMixin
 from .controller_dienste import DiensteMixin
 from .controller_zusammenarbeit import ZusammenarbeitMixin
 from .controller_oberflaeche import OberflaecheMixin
@@ -299,7 +300,7 @@ def _afk_noise(text: str) -> bool:
     return all(w in _AFK_FUELLWOERTER for w in woerter)  # nur Fuelllaute, nichts Inhaltliches
 
 
-class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
+class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
                     DiscordSicherungMixin, TelefonMixin, AppAnrufMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
@@ -368,6 +369,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._afk_return: tuple[float, str] | None = None  # (Beginn der Abwesenheit, Bericht)
         self.tool_ctx.extra["afk_start"] = self._afk_request
         self.tool_ctx.extra["afk_update"] = self._state_changed
+        self._auftraege_einrichten()     # Auftragsliste: Strichliste, Erinnern, Zwischenstaende (17.12.2026)
         self.tool_ctx.extra["autostart_schalten"] = self.autostart_setzen   # Werkzeug 'autostart'
         self.tool_ctx.extra["autostart_status"] = self._autostart_an
         self.tool_ctx.extra["agenten_api"] = self._agenten_api()   # dirigierte Agent-Fenster (Premium Max)
@@ -1239,6 +1241,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                     self._wz_benutzt = getattr(self, "_wz_benutzt", 0) + 1
                     self._event({"type": "budget", "benutzt": self._wz_benutzt,
                                  "budget": getattr(self, "_wz_budget_anzeige", 0)})
+                    self._auftraege_takt()     # lange Antwort: gedrosselter Zwischenstand (wenn eingeschaltet)
                 elif m := _AGENT_START.match(line):
                     self._event({"type": "agent", "phase": "start", "role": m.group(1), "task": m.group(2)})
                     self._live_hook("tool")
@@ -2427,6 +2430,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         relay = getattr(self, "_handy_relay", None)
         if relay is None:
             return None
+        liste = self._auftraege_handy_befehl(text)     # /liste: offene Auftraege mit Strichliste, ohne Gehirn
+        if liste is not None:
+            return liste
         ergebnis = H.schnellbild_senden(relay, text, self.config.project_root)
         if ergebnis is None:
             return None
@@ -2940,6 +2946,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             entry = self._user_message(text, images, client_id)
             model_text = self._with_afk_hints(text, model_text)
             model_text = self._mit_fehler_hinweis(text, model_text)
+            model_text = self._mit_auftraege_hinweis(text, model_text)   # hoechstens alle N Nachrichten
         self._event({"type": "start"})
         self._answer_parts: list[str] = []
         self._parts_start = 0
@@ -2949,6 +2956,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         # sind unbegrenzt). budget = 0 heisst "kein Limit" -> die Oberflaeche zeigt nur "Werkzeuge N".
         self._wz_benutzt = 0
         self._wz_budget_anzeige = 0
+        self._antwort_start = time.monotonic()     # fuer den Zwischenstand bei langen Antworten
         self._event({"type": "budget", "benutzt": 0, "budget": 0})
         # Rechnungszettel (P1.2): Start-Werte fuer die ehrliche Schlusszeile messen (nie geschaetzt).
         self._agenten_namen = set()
@@ -3257,7 +3265,8 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                                  "weg, es ist KEINE Rueckkehr. Beziehe das ab jetzt in deine Arbeit ein:]\n"
                                  + "\n".join(f"- {e}" for e in neue) + "\n\n")
                 self.tool_ctx.extra["runde_zaehler"] = {}
-                self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=gesehen + auftraege + prompt,
+                schritt_text = self._mit_auftraege_hinweis("", gesehen + auftraege + prompt, afk=True)
+                self._answer(f"AFK \u2013 Schritt {session.rounds}", model_text=schritt_text,
                              as_notice=True, max_tool_rounds=session.max_tool_rounds)
                 session.schritt_auswerten(self.tool_ctx.extra.get("runde_zaehler"))  # steckt Nova fest?
 
@@ -3280,6 +3289,9 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                 if not session.ended:
                     session.ended = "fehler"
                 report = session.report()
+                offen = self._auftraege_nach_afk()     # Unfertiges nicht vergessen (und aufs Handy, wenn an)
+                if offen:
+                    report += "\n\n" + offen
                 with self._lock:
                     self._afk = None
                     self._afk_return = (session.started, report)
@@ -5998,6 +6010,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._telefon_starten()         # Nova-Telefon: eigener SIM-Stick (nur wenn einer steckt)
         self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
+        self._auftraege_beim_start()   # offene Auftraege von vorher: erinnern
         self._browser_blocker_auffrischen()   # Browser-Werbeblocker: neue Fassung/Listen (nur wenn eingerichtet)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["sim_anrufen"] = self._sim_anrufen           # Nova-Telefon (eigener SIM-Stick)

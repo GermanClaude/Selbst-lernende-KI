@@ -50,7 +50,7 @@ class OberflaecheMixin:
 
     def appearance_setzen(self, body: dict) -> dict:
         """Direkte UI-Auswahl der Nachrichten-Farben (eigene Blase / Nova-Blase / Chat-Hintergrund).
-        Leerer Wert = diese Farbe zuruecksetzen. Danach lädt die App ihr Aussehen frisch."""
+        Leerer Wert = diese Farbe zuruecksetzen. Danach l\u00e4dt die App ihr Aussehen frisch."""
         from .. import aussehen
 
         if not isinstance(body, dict):
@@ -63,7 +63,7 @@ class OberflaecheMixin:
             aussehen.save(self.config.project_root, aenderungen)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
-        self._event({"type": "appearance"})   # die App lädt /custom.css + Aussehen neu
+        self._event({"type": "appearance"})   # die App l\u00e4dt /custom.css + Aussehen neu
         return {"ok": True, "settings": aussehen.load(self.config.project_root)}
 
     def hintergrundbild_setzen(self, data_url, deckkraft=0.35, bereich=None) -> dict:
@@ -378,7 +378,7 @@ class OberflaecheMixin:
         }
 
     def _eleven_stimmen_liste(self) -> list:
-        """Die Stimmen des ElevenLabs-Kontos holen: [{'id','name'}, …] (leer ohne Schluessel)."""
+        """Die Stimmen des ElevenLabs-Kontos holen: [{'id','name'}, \u2026] (leer ohne Schluessel)."""
         import json
         import urllib.request
 
@@ -489,9 +489,9 @@ class OberflaecheMixin:
                                     str((body or {}).get("section") or ""),
                                     str((body or {}).get("key") or ""), (body or {}).get("wert"))
         if r.get("ok"):
-            if str((body or {}).get("section") or "") == "conversation":
+            if str((body or {}).get("section") or "") in ("conversation", "memory"):
                 try:
-                    self.brain.prompt_auffrischen()   # Kraftstufe & Co. gelten ab der naechsten Antwort
+                    self.brain.prompt_auffrischen()   # Kraftstufe, Gedaechtnis an/aus & Co. ab der naechsten Antwort
                 except Exception:  # noqa: BLE001
                     pass
             if str((body or {}).get("section") or "") == "bildschirm_gedaechtnis":

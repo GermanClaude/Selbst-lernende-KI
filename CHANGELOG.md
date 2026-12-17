@@ -6,6 +6,15 @@ deine KI erklärt sie dir in eigenen Worten.
 
 ## 1.194.0 – 2026-12-17
 
+- **Nova vergisst keine Aufträge mehr – mit Strichliste:** Gibst du Nova mehrere oder größere Aufträge, besonders über Nacht, legt sie sich jetzt eine dauerhafte Auftragsliste an. Die übersteht Neustarts und lange AFK-Nächte.
+  - Jeder Teilschritt ist ein Punkt: offen, in Arbeit, erledigt, geplant oder gestrichen. Nova hakt selbst ab.
+  - Höchstens alle 10 Nachrichten ruft sie sich in Erinnerung, was noch offen ist. Im AFK-Modus macht sie das bei jedem Schritt, damit sie nachts keinen Auftrag aus den Augen verliert. Die Zahl kannst du einstellen, 0 schaltet es ab.
+  - Was du streichst, merkt sie sich und nimmt es nicht wieder auf, auch nicht nach einem Neustart.
+  - Unfertiges vergisst sie nicht: Beim nächsten Start und am Ende einer AFK-Nacht erinnert sie dich daran, mit der Liste.
+  - Neuer Reiter „Aufträge“ (Seitenleiste): Hier siehst du alles als Strichliste mit Fortschrittsbalken. Du kannst abhaken, streichen (mit Grund), Punkte ergänzen und eigene Listen anlegen.
+  - Vom Handy: Schreib deinem Bot `/liste`, und du bekommst sofort alle offenen Aufträge, auch wenn Nova gerade arbeitet.
+- **Zwischenstände bei größeren Projekten:** Auf Wunsch schickt Nova kurze Zwischenstände, im Chat, per Telegram oder beides. Darin steht, was erledigt ist, was gerade läuft, was noch offen ist und was geplant ist. An- und ausschalten geht im Reiter „Aufträge“ oder in den Einstellungen. Nova schickt höchstens alle 5 Minuten einen, ein fertiger Auftrag wird immer gemeldet.
+- **Gedächtnis abschaltbar:** In den Einstellungen kannst du das Langzeit-Gedächtnis ausschalten. Dann merkt sich Nova nichts Neues und nutzt nichts Gemerktes. Was schon gespeichert ist, bleibt erhalten.
 - **Werkzeug-Grenze selbst einstellen:** In den Einstellungen gibt es jetzt „Werkzeug-Schritte pro Nachricht“. 0 heißt unbegrenzt (Standard), sonst hält Nova nach so vielen Schritten an und fragt – im Chat und im AFK-Modus. Bisher stand bei manchen aus einer alten Vorlage still „25“ für den AFK-Modus drin; dieser alte Wert zählt nicht mehr.
 - **Übersetzer ist schon beim ersten Satz schnell:** Mit Grafikkarte lädt Nova das genaue Nachhören jetzt schon beim Öffnen des Übersetzer-Fensters. Bisher wurde es erst beim Klick auf „Start“ geladen, und die ersten ein, zwei Sätze brauchten deshalb 2–4 Sekunden statt einer halben.
 - **Handy-App: aufgeräumtere, schönere Startseite.** Die Hilfe- und Steuerseite der Handy-App ist übersichtlicher: Novas Handy-Funktionen (Handy-Steuerung, Anruf, Sprachaktivierung, Mitschau-Fenster) sind jetzt gruppiert und zeigen auf einen Blick ihren Status (An/Aus). Die Einrichtungs-Erklärungen sind einklappbar, sodass es nicht mehr so lang scrollt, die Knöpfe sind größer und fingerfreundlicher, und die Seite passt sich sauber an randlose Displays an.

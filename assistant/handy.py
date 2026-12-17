@@ -548,6 +548,7 @@ BEGRUESSUNG = (
 
 # Sofort-Befehle vom Handy: laufen OHNE Gehirn und auch, waehrend Nova gerade an etwas anderem arbeitet.
 SCHNELLBEFEHLE = ("/bild", "/screenshot", "/bildschirm", "/fenster")
+LISTEN_BEFEHLE = ("/liste", "/auftraege", "/auftr\u00e4ge", "/todo", "/stand")   # offene Auftraege (Strichliste)
 
 
 @dataclass
@@ -560,7 +561,7 @@ def schnellbild_senden(relay: "HandyRelay", text: str, root=None, aufnahme=None)
     """/bild [Monitor] bzw. /fenster <Titel>: Bildschirmfoto machen und sofort ans Handy schicken - ohne Gehirn.
     None = kein Sofort-Befehl. Das Codewort (Sperre) gilt auch hier."""
     befehl = schnellbefehl(text)
-    if befehl is None:
+    if befehl is None or befehl[0] == "liste":
         return None
     from . import bildschirm_foto as BF
     from . import codewort
@@ -594,6 +595,8 @@ def schnellbefehl(text: str) -> tuple[str, str] | None:
     if not teile:
         return None
     kopf = teile[0].lower().split("@", 1)[0]     # Telegram haengt in Gruppen "@botname" an
+    if kopf in LISTEN_BEFEHLE:
+        return "liste", ""
     if kopf not in SCHNELLBEFEHLE:
         return None
     rest = teile[1].strip() if len(teile) > 1 else ""
@@ -608,6 +611,7 @@ HILFE = (
     "  3) Danach nochmal /handy: schreib deinem Bot vom Handy aus - die erste Nachricht legt\n"
     "     fest, dass NUR du Nova fernsteuern darfst. Alle anderen Absender werden ignoriert.\n"
     "Bildschirmfoto aufs Handy: schreib dem Bot /bild (Monitor 2: /bild 2, ein Fenster: /fenster discord).\n"
+    "Offene Auftraege mit Strichliste: /liste\n"
     "Beenden: /handy aus (oder im Terminal Strg+C). Der Token bleibt lokal in der .env."
 )
 
@@ -647,7 +651,7 @@ def medien_beantworten(relay: HandyRelay, msg: Nachricht, beantworte: Callable[[
     else:
         antwort = beantworte(text)
     if gehoert and antwort != STILL:   # zur Kontrolle: was Nova verstanden hat (Hoerfehler fallen so sofort auf)
-        kurz = gehoert if len(gehoert) <= 300 else gehoert[:300] + " …"
+        kurz = gehoert if len(gehoert) <= 300 else gehoert[:300] + " \u2026"
         antwort = f"\U0001F3A4 Verstanden: \u201e{kurz}\u201c\n\n{(antwort or '').strip()}"
     return antwort
 

@@ -237,6 +237,7 @@
       <button class="sb-btn" type="button" data-werkzeug="tagesbrief" title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos" data-i18n-title="Tagesbrief: Uhrzeit, Wochentag, Datum, Wetter und deine eigenen Tagesregeln – kostenlos"><span data-icon="sun"></span><span data-i18n="Tagesbrief">Tagesbrief</span></button>
       <button class="sb-btn" type="button" data-werkzeug="lernen" title="Lernen: deine Lernstapel als Spiele üben – Karteikarte, Multiple Choice, Eintippen, Paare, Blitzrunde" data-i18n-title="Lernen: deine Lernstapel als Spiele üben – Karteikarte, Multiple Choice, Eintippen, Paare, Blitzrunde"><span data-icon="cap"></span><span data-i18n="Lernen">Lernen</span></button>
       <button class="sb-btn" type="button" data-cmd="/zeitkapsel" title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag" data-i18n-title="Nachricht an dein späteres Ich – Nova erinnert dich am fälligen Tag"><span data-icon="history"></span><span data-i18n="Zeitkapsel">Zeitkapsel</span></button>
+      <button class="sb-btn" type="button" id="sb-auftraege" aria-haspopup="dialog"><span data-icon="check"></span><span data-i18n="Aufträge">Aufträge</span><span class="sb-badge" id="sb-auf-count"></span></button>
       <button class="sb-btn" type="button" id="sb-skills" aria-haspopup="dialog"><span data-icon="zap"></span><span data-i18n="Skills">Skills</span></button>
       <button class="sb-btn" type="button" id="sb-konnektoren" aria-haspopup="dialog"><span data-icon="zap"></span><span data-i18n="Konnektoren">Konnektoren</span></button>
     </details>
@@ -640,6 +641,7 @@
       <button class="pn-tab" type="button" role="tab" id="tab-ueber" data-tab="ueber" aria-controls="pane-ueber" aria-selected="false" tabindex="-1"><span data-icon="idCard"></span><span>Über mich</span><i class="tab-dot" aria-hidden="true"></i></button>
       <button class="pn-tab" type="button" role="tab" id="tab-werte" data-tab="werte" aria-controls="pane-werte" aria-selected="false" tabindex="-1"><span data-icon="scale"></span><span>Werte</span><i class="tab-dot" aria-hidden="true"></i></button>
       <button class="pn-tab" type="button" role="tab" id="tab-gedaechtnis" data-tab="gedaechtnis" aria-controls="pane-gedaechtnis" aria-selected="false" tabindex="-1"><span data-icon="brain"></span><span>Gedächtnis</span><span class="tab-count" id="tab-mem-count"></span></button>
+      <button class="pn-tab" type="button" role="tab" id="tab-auftraege" data-tab="auftraege" aria-controls="pane-auftraege" aria-selected="false" tabindex="-1"><span data-icon="check"></span><span>Aufträge</span><span class="tab-count" id="tab-auf-count"></span></button>
       <button class="pn-tab" type="button" role="tab" id="tab-skills" data-tab="skills" aria-controls="pane-skills" aria-selected="false" tabindex="-1"><span data-icon="zap"></span><span>Skills</span><span class="tab-count" id="tab-skill-count"></span></button>
       <button class="pn-tab" type="button" role="tab" id="tab-sicherheit" data-tab="sicherheit" aria-controls="pane-sicherheit" aria-selected="false" tabindex="-1"><span data-icon="shield"></span><span>Sicherheit</span></button>
       <button class="pn-tab" type="button" role="tab" id="tab-gehirn" data-tab="gehirn" aria-controls="pane-gehirn" aria-selected="false" tabindex="-1"><span data-icon="sparkles"></span><span>Gehirn</span><i class="tab-dot warn" aria-hidden="true"></i></button>
@@ -777,6 +779,34 @@
             <span class="mem-count" id="mem-count"></span>
           </div>
           <div class="mem-list" id="mem-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 5a. Auftraege (Auftragsliste mit Strichliste) -->
+      <section class="pane" id="pane-auftraege" role="tabpanel" aria-labelledby="tab-auftraege" hidden>
+        <div class="pn-section">
+          <div class="pn-sec-head">
+            <h3 class="pn-h">Aufträge – was sie noch vorhat</h3>
+            <p class="pn-desc">Ihre Strichliste über Neustarts und AFK-Nächte hinweg. Hake ab oder streiche – was du streichst, merkt sie sich und nimmt es nicht wieder auf.</p>
+          </div>
+          <div class="auf-aus" id="auf-aus" hidden>Die Auftragsliste ist ausgeschaltet – Nova merkt sich Aufträge gerade nicht dauerhaft.</div>
+          <div class="auf-schalter">
+            <label class="auf-sch"><input type="checkbox" id="auf-an"> Auftragsliste an</label>
+            <label class="auf-sch">Zwischenstände
+              <select class="input select" id="auf-zw">
+                <option value="aus">aus</option><option value="chat">im Chat</option>
+                <option value="telegram">per Telegram</option><option value="beides">Chat + Telegram</option>
+              </select>
+            </label>
+            <span class="auf-info" id="auf-info"></span>
+          </div>
+          <form class="auf-neu" id="auf-neu" autocomplete="off">
+            <input class="input" id="auf-neu-titel" type="text" maxlength="160" placeholder="Neue Liste, z.B. „Umzug vorbereiten“">
+            <textarea class="input" id="auf-neu-punkte" rows="2" maxlength="4000" placeholder="Punkte – einer pro Zeile (optional)"></textarea>
+            <button class="btn primary" type="submit"><span data-icon="plus"></span>Anlegen</button>
+          </form>
+          <div class="auf-list" id="auf-list" aria-live="polite"></div>
+          <div class="auf-fuss"><button class="btn small secondary" type="button" id="auf-aufraeumen">Erledigtes ausblenden</button></div>
         </div>
       </section>
 

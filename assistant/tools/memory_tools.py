@@ -9,6 +9,18 @@ from ..permissions import Risk
 from .base import Tool, ToolContext
 
 
+_AUS_TEXT = ("Dein Mensch hat das Langzeit-Gedaechtnis ausgeschaltet (Einstellungen). Merke dir nichts dauerhaft und "
+             "sag es ihm, falls etwas wichtig waere.")
+
+
+def _gedaechtnis_aus(ctx: ToolContext) -> bool:
+    fn = ctx.extra.get("gedaechtnis_aus")
+    try:
+        return bool(fn()) if callable(fn) else False
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class RememberTool(Tool):
     name = "merken"
     description = (
@@ -36,6 +48,8 @@ class RememberTool(Tool):
     }
 
     def run(self, ctx: ToolContext, inhalt: str, kategorie: str = "allgemein", wichtigkeit: int = 3) -> str:
+        if _gedaechtnis_aus(ctx):
+            return _AUS_TEXT
         from ..memory import _ist_regel
 
         if ctx.memory is None:
@@ -81,6 +95,8 @@ class RecallTool(Tool):
     }
 
     def run(self, ctx: ToolContext, stichwort: str) -> str:
+        if _gedaechtnis_aus(ctx):
+            return _AUS_TEXT
         ctx.permissions.require(Risk.SAFE, "Im Gedaechtnis suchen")
         if ctx.memory is None:
             return "Kein Gedaechtnis verfuegbar."

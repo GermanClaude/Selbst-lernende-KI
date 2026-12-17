@@ -643,6 +643,9 @@ class SpielSettings:
 class MemorySettings:
     db_path: str = "data/memory.sqlite3"
     max_facts_in_context: int = 60
+    # Langzeit-Gedaechtnis an/aus (Owner 17.12.2026: "das Gedaechtnis auch deaktivieren koennen"). Aus: nichts
+    # Gemerktes geht ins Gespraech, merken/erinnern sagen freundlich, dass es aus ist. Gespeichertes bleibt erhalten.
+    aktiv: bool = True
 
 
 @dataclass
@@ -669,6 +672,14 @@ class ConversationSettings:
     # die alten Felder max_werkzeug_runden ([conversation]) und max_werkzeug_schritte ([afk]) aus frueheren
     # Vorlagen (60 bzw. 25) zaehlen nicht mehr - sie wurden nie bewusst gewaehlt.
     werkzeug_grenze: int = 0
+    # Auftragsliste (17.12.2026): Nova fuehrt Auftraege dauerhaft mit Strichliste (data/auftragsliste.json) und ruft
+    # sich hoechstens alle N Nachrichten in Erinnerung, was offen ist (0 = nie; in jeder AFK-Runde immer).
+    auftragsliste: bool = True
+    auftraege_erinnern_alle: int = 10
+    # Zwischenstaende bei groesseren Auftraegen: aus | chat | telegram | beides; hoechstens alle N Minuten eine
+    # (Abschluss eines Auftrags kommt immer).
+    zwischenstaende: str = "aus"
+    zwischenstand_minuten: int = 5
     # Hintergrund-Modus: wenn an, uebernimmt Nova NICHT die echte Maus/Tastatur im Vordergrund
     # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
     # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)

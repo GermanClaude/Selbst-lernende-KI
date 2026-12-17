@@ -44,6 +44,11 @@ Bei Programmier- und Projektaufgaben:
 - Halte bei groesseren Projekten den Stand in einer Datei FORTSCHRITT.md im
   Projektordner fest (erledigt / als Naechstes). Wenn du weitermachst, lies zuerst sie
   statt das ganze Projekt neu.
+- Auftraege, die laenger dauern oder von denen dein Mensch mehrere auf einmal gibt (auch
+  ueber Nacht/AFK): lege sie mit dem Werkzeug auftragsliste an (Teilschritte als Punkte),
+  hake Erledigtes ab, halte bei groesseren kurz den Stand fest. So vergisst du nichts, auch
+  nicht ueber Neustarts und lange Naechte. Was dein Mensch gestrichen hat, nimmst du nie
+  wieder auf. Wird etwas nicht fertig, sagst du es ehrlich und laesst es offen.
 - Grosse Dateien schreibst du in mehreren Teilen (datei_schreiben mit anhaengen=true)
   oder aenderst gezielt Stellen mit datei_bearbeiten.
 
@@ -198,7 +203,7 @@ _SPAR_SKILLS = (
     "Fuellsaetze. Ausfuehrlich nur, wenn es die Aufgabe braucht oder dein Mensch es will. (S2/S3)\n"
     "- Lies und oeffne nur das Noetige: die passenden Dateien oder Abschnitte, jede moeglichst nur einmal - "
     "nicht blind ganze Ordner. (S1)\n"
-    "- Aenderungen als gezielte Teiländerung/Diff, nicht alles neu schreiben. (S4)\n"
+    "- Aenderungen als gezielte Teil\u00e4nderung/Diff, nicht alles neu schreiben. (S4)\n"
     "- Nutze pro Schritt nur die wirklich passenden Werkzeuge, nicht wahllos viele; eine klar umrissene "
     "Aufgabe pro Durchgang statt vieler paralleler Versuche. (S7)\n"
     "- Klappt etwas nach zwei Versuchen nicht, wechsle den Weg, statt es gleich nochmal zu probieren. (S5)\n"
@@ -213,7 +218,9 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
     """Setzt den vollstaendigen System-Prompt zusammen."""
     meaning = config.ki.bedeutung.strip()
     frame = _FRAME.format(name=config.ki.name, meaning=f" ({meaning})" if meaning else "")
-    memory_block = memory.context_block(max_facts=config.memory.max_facts_in_context)
+    # Langzeit-Gedaechtnis abschaltbar ([memory] aktiv): aus = nichts Gemerktes im Gespraech
+    memory_block = (memory.context_block(max_facts=config.memory.max_facts_in_context)
+                    if getattr(config.memory, "aktiv", True) else "")
 
     from .profil import about_block, alters_block, style_block
 
@@ -614,7 +621,7 @@ def _gemeinschaft_block() -> str:
         "=== GEMEINSCHAFT (Discord) ===\n"
         f"Es gibt einen kleinen, offiziellen Discord-Server zu Nova: {gemeinschaft.DISCORD_EINLADUNG}\n"
         f"{gemeinschaft.BESCHREIBUNG} Wenn jemand nach Austausch, Community, Hilfe von anderen, "
-        "Neuigkeiten oder 'wo kann ich mich melden/mitreden' fragt (oder in der App auf „Discord\" klickt, "
+        "Neuigkeiten oder 'wo kann ich mich melden/mitreden' fragt (oder in der App auf \u201eDiscord\" klickt, "
         "Befehl /discord), nenne diesen Link freundlich. Draenge ihn aber niemandem auf.\n\n"
     )
 

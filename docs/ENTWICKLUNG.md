@@ -16,6 +16,28 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.94 (1.194.0, 17.12.2026) – Auftragsliste, Zwischenstände, Gedächtnis-Schalter, Werkzeug-Grenze (Claude):**
+  - **Anlass (Owner):** Über Nacht verlor Nova bei mehreren Aufträgen den Faden. Bestandsaufnahme: Es gab nichts Dauerhaftes. AFK-Notizen lebten nur im Speicher (`AfkSession`), die Auftrags-Mappe war nur ein Hinweis zum Dateien-Schreiben, Gedächtnis-Fakten kamen nur beim Prompt-Bau, und das Gedächtnis ließ sich nicht abschalten.
+  - **`assistant/auftragsliste.py`:**
+    - Speicherort `data/auftragsliste.json` (atomar; eine kaputte Datei wird als `.kaputt.json` aufgehoben).
+    - Aufträge haben Punkte mit den Zuständen offen/in_arbeit/erledigt/geplant/gestrichen, dazu Zwischenstände.
+    - Vom MENSCHEN Gestrichenes kommt in `gestrichen`: anlegen und punkt_dazu verweigern es (normalisierter Ähnlichkeitsvergleich). Von Nova Gestrichenes darf sie wieder aufnehmen.
+    - Texte: `hinweis_text` (für das Gehirn), `zwischenstand_text`, `uebersicht_text` (Handy/Start).
+    - `erinnern_faellig(N)` zählt die Nachrichten des Menschen; `neu_erinnern` setzt es nach Änderungen durch den Menschen zurück.
+    - `mehrere_auftraege(text)` erkennt Aufzählungen und „über Nacht“.
+  - **Werkzeug `auftragsliste`** (`tools/auftragsliste_tool.py`, in `KERN_WERKZEUGE`): Aktionen anlegen, punkt_dazu, punkt_status, stand, streichen, fertig, liste, wieder_oeffnen. Die Regel steht in `personality._FRAME`.
+  - **`app/controller_auftraege.py` (AuftraegeMixin):**
+    - `_mit_auftraege_hinweis` steht neben `_mit_fehler_hinweis` als angehängter App-Hinweis, nicht im System-Prompt. Der Hinweis kommt alle N Nachrichten, in jedem AFK-Schritt und sofort bei mehreren Aufträgen („ZUERST anlegen“).
+    - Zwischenstände gehen nach `conversation.zwischenstaende` (aus/chat/telegram/beides, gedrosselt durch `zwischenstand_minuten`; Abschluss immer) über `_notice` bzw. `_dauer_handy`.
+    - `_auftraege_takt` meldet bei langen Antworten über `_emit`.
+    - Erinnert beim Start (`_auftraege_beim_start`) und nach AFK (`_auftraege_nach_afk` im Bericht, aufs Handy).
+    - Telegram `/liste` (`handy.LISTEN_BEFEHLE`) läuft ohne Gehirn.
+    - API `GET/POST /api/auftraege`.
+  - **Oberfläche:** Reiter „Aufträge“ im Profil-Panel, Seitenleisten-Knopf mit Zähler, Schalter für die Auftragsliste und Zwischenstände, abhaken/streichen mit Grund/Punkt dazu/neue Liste, Ereignis `auftraege`.
+  - **Gedächtnis abschaltbar:** `[memory] aktiv`. Ist es aus, kommt kein `context_block` in den Prompt (`personality`), und `merken`/`erinnern` antworten freundlich mit „ausgeschaltet“. Gespeichertes bleibt; der Prompt wird bei Änderungen in `[memory]` aufgefrischt.
+  - **Werkzeug-Grenze:** `[conversation] werkzeug_grenze` (0 = unbegrenzt) gilt für Chat und AFK. Die alten Vorlagen-Werte (`max_werkzeug_runden = 60`, `[afk] max_werkzeug_schritte = 25` beim Owner) zählen nicht mehr. Der AFK-Deckel steigt von 200 auf 100000.
+  - **Echt mit DeepSeek getestet:** Bei „Ich gehe schlafen, drei Dinge: 1) … 2) … 3) …“ legt Nova die Strichliste an und hakt alle 4 Punkte ab. Ohne den Sofort-Hinweis hatte DeepSeek die Liste ignoriert.
+  - **Noch nicht eingebunden (Teil 1+2 committet):** Dechiffrier-Labor (`dechiffrieren.py`, `dechiffrieren_mathe.py`, `dechiffrieren_bild.py`). Oberfläche, KI-Lesung (Bild an ein sehendes Gehirn) und Werkzeug folgen.
 - **2.93 (1.193.0, 17.12.2026) – Preisfinder-Schnellweg (Claude):**
   - **Ursache „39 Sekunden, Tendenz steigend“:** Die Preisfinder-Spur liess das Gehirn alles selbst machen (web_suche -> web_abrufen Seite fuer Seite -> preisvergleich -> grosses JSON), jede Runde 1-4 s Gehirn + Abruf, NACHEINANDER; im Live-Log 17.12. 19:22:56-19:24:03 rund 17 DeepSeek-Runden fuer eine Suche.
   - **Schnellweg** (`assistant/preis_schnell.py`): 3 DuckDuckGo-Lite-Suchen parallel (Novas eigener User-Agent – mit Browser-UA kommt 202/Bot-Seite; `kl=de-de`), bis zu 10 Seiten parallel ueber `web._get_checked`/`_netz_problem` (Frist 6 s, langsame Seiten fallen weg; gestreamt, hoechstens 3 MB je Seite, Zeichensatz aus Kopf bzw. `<meta charset>` – `requests` riete sonst latin-1), Preise aus den Shop-Daten (`strukturiert`: JSON-LD Product/Offer/AggregateOffer/@graph/Varianten, Versand, Verkaeufer; sonst OpenGraph-/Mikrodaten-Preis; Text wird nie geraten), `preis_auszug` (nur Preis-Stellen), `material_text` (max. 26.000 Zeichen). `Preisfinder._schnellweg`: Material -> EIN Aufruf `provider.schnell_schreiben` mit dem Gehirn der Spur (ohne Werkzeuge, Material = Daten, Spur wird waehrend der Suche vorgewaermt), Angebote nur mit `link_im_material`; ungenaue Anfrage -> `genauer_suchen` -> zweite Welle; sonst Rueckfall auf die gruendliche Spur mit Notiz der schon gelesenen Seiten. Schritte ueber `auftrag.schritte`/`schreibt` im Zustand (UI `S.vorschritte`). Stopp bricht den laufenden Aufruf ab (`_einmal_prov.cancel()` -> `Abgebrochen`). Schnellweg kaputt -> gruendlich wie bisher. Nur `fuer_server` schaltet ihn ein (Tests ohne Netz).
