@@ -4298,7 +4298,10 @@
       const brSek = sektion(body, 'Auch im Browser blocken (Edge/Chrome)');
       absatz(brSek, 'Der PC-weite Blocker kann keine Unteradressen sperren, kennt viele deutsche Werbedienste nicht und lässt '
         + 'leere Werbeflächen stehen. Dafür baut ' + kiName() + ' dir einen eigenen kleinen Werbeblocker für den Browser – ohne '
-        + 'fremde Programme; er liest nichts mit und schickt nichts weg. Im Test: 122 statt 91 von 130 Werbe-Adressen geblockt.');
+        + 'fremde Programme; er liest nichts mit und schickt nichts weg. Im Test: 122 statt 91 von 130 Werbe-Adressen geblockt. '
+        + 'Dazu kommen die Listen hinter uBlock (EasyList, auch die deutsche) und ein Pop-up-Schutz, der Werbe-Fenster '
+        + 'am Verhalten erkennt – auch wenn die Werbenetze täglich neue Adressen nehmen. Echte Fenster (Links, Anmelden, '
+        + 'Bezahlen) gehen weiter auf; blockiert er doch einmal zu viel, zeigt er „Trotzdem öffnen“.');
       const brStand = h('div', 'ab-klein'); brSek.appendChild(brStand);
       const brZeile = h('div', 'ab-knoepfe'); brSek.appendChild(brZeile);
       const brKnopf = knopf(brZeile, 'Browser-Blocker erstellen', 'primary', 'shield', () => tu(brKnopf, { aktion: 'browser_blocker' }, 'Erstelle den Browser-Blocker …'));
@@ -4308,8 +4311,11 @@
         const da = !!(bb && bb.vorhanden);
         brOrdner.hidden = !da;
         brKnopf.lastChild.textContent = da ? 'Browser-Blocker neu erstellen' : 'Browser-Blocker erstellen';
-        brStand.textContent = da ? 'Erstellt: ' + (Number(bb.anzahl) || 0).toLocaleString('de-DE') + ' Werbe-Domains samt Unteradressen. '
-          + kiName() + ' hält die Liste aktuell – der Browser übernimmt sie beim nächsten Start.' : '';
+        brStand.textContent = da ? 'Erstellt: ' + (Number(bb.anzahl) || 0).toLocaleString('de-DE') + ' Werbe-Domains samt Unteradressen'
+          + (Number(bb.listen_regeln) ? ' + ' + Number(bb.listen_regeln).toLocaleString('de-DE') + ' Regeln aus EasyList' : '')
+          + (bb.popup_schutz ? ' + Pop-up-Schutz' : '') + '. '
+          + kiName() + ' hält die Listen aktuell – der Browser übernimmt sie beim nächsten Start (oder in edge://extensions '
+          + 'bei „Nova-Werbeblocker“ auf „Neu laden“).' : '';
         brSchritte.replaceChildren();
         if (!da) return;
         brSchritte.appendChild(h('div', 'ab-klein', 'Einmal im Browser einrichten (machst du selbst):'));

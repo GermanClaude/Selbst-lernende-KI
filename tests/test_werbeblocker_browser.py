@@ -3,6 +3,7 @@ Kein echter Browser, keine echte hosts-Datei - alles im tmp-Ordner."""
 from __future__ import annotations
 
 import json
+import time
 
 from assistant import adblocker as A
 from assistant import werbeblocker_browser as W
@@ -139,3 +140,157 @@ def test_regeln_ausnahmen_nur_wo_noetig():
                      "condition": {"requestDomains": ["example.com"], "excludedRequestDomains": ["ads.example.com"]}}
     assert [r["action"]["type"] for r in rs[2:]] == ["block"] and rs[2]["id"] == 3
     assert W.ausnahmen(["a.example"], ["a.example", "b.example"]) == {}       # nur echte Unteradressen
+
+
+# ---------------------------------------------------------------------------------- 1.1: EasyList + Pop-up-Schutz
+EASY = """[Adblock Plus 2.0]
+! Title: EasyList (Test)
+! Version: 1
+! Kommentar
+||12ezo5v60.com^
+||fvcwqkkqmuv.com^
+||werbung.example^$third-party
+/bultykh/ipp24/7/*$third-party
+/lv/esnk/*$script,third-party
+||cdn.example^$script,domain=seite.example|~gut.seite.example
+@@||ok.example/ads.js$script,domain=news.example
+||pop.example^$popup
+/^https?:\\/\\/regex\\./$script
+##.werbung
+news.example##.banner
+||google.*/ads^$domain=google.*
+-ad-banner.
+"""
+
+
+def test_easylist_regel_lesen():
+    r = W.listen_regel("||werbung.example^$third-party")
+    assert r["domain"] == "werbung.example" and r["dritt"] == "thirdParty" and not r["erlauben"]
+    r = W.listen_regel("/lv/esnk/*$script,third-party")
+    assert r["filter"] == "/lv/esnk/*" and r["typen"] == ["script"]
+    r = W.listen_regel("@@||ok.example/ads.js$script,domain=news.example")
+    assert r["erlauben"] and r["filter"] == "||ok.example/ads.js" and r["auf"] == ["news.example"]
+    r = W.listen_regel("||cdn.example^$script,domain=seite.example|~gut.seite.example")
+    assert r["auf"] == ["seite.example"] and r["nicht_auf"] == ["gut.seite.example"]
+    for nicht in ("||pop.example^$popup", "/^https?:\\/\\/regex\\./$script", "##.werbung", "news.example##.banner",
+                  "||google.*/ads^$domain=google.*", "! Kommentar", "[Adblock Plus 2.0]", "",
+                  "||x.example^$csp=script-src 'self'", "||y.example^$redirect=noopjs", "ab$script"):
+        assert W.listen_regel(nicht) is None, nicht
+    # '$' in der Adresse ist keine Option
+    assert W.listen_regel("/werbung/$preis/x")["filter"] == "/werbung/$preis/x"
+
+
+def test_easylist_wird_zu_gueltigen_regeln_ausnahmen_vor_sperren():
+    rs = W.listen_regeln([EASY, EASY])                      # doppelt geladen: keine doppelten Regeln
+    assert len({r["id"] for r in rs}) == len(rs) and [r["id"] for r in rs] == list(range(1, len(rs) + 1))
+    erlauben = [r for r in rs if r["action"]["type"] == "allow"]
+    sperren = [r for r in rs if r["action"]["type"] == "block"]
+    assert erlauben and all(r["priority"] == 2 for r in erlauben) and all(r["priority"] == 1 for r in sperren)
+    assert rs.index(erlauben[0]) < rs.index(sperren[0])     # Ausnahmen zuerst (bleiben beim Kappen)
+    gebuendelt = [r for r in sperren if set(r["condition"].get("requestDomains", [])) >= {"12ezo5v60.com",
+                                                                                          "fvcwqkkqmuv.com"}]
+    assert len(gebuendelt) == 1 and "domainType" not in gebuendelt[0]["condition"]
+    dritt = [r for r in sperren if r["condition"].get("requestDomains") == ["werbung.example"]]
+    assert dritt and dritt[0]["condition"]["domainType"] == "thirdParty"
+    muster = {r["condition"].get("urlFilter"): r["condition"] for r in rs if "urlFilter" in r["condition"]}
+    assert muster["/bultykh/ipp24/7/*"]["domainType"] == "thirdParty"
+    assert muster["/lv/esnk/*"]["resourceTypes"] == ["script"]
+    assert muster["-ad-banner."]["isUrlFilterCaseSensitive"] is False
+    cdn = [r for r in sperren if r["condition"].get("requestDomains") == ["cdn.example"]][0]["condition"]
+    assert cdn["initiatorDomains"] == ["seite.example"] and cdn["excludedInitiatorDomains"] == ["gut.seite.example"]
+    for r in rs:                                            # die Seite selbst wird nie gesperrt
+        assert "main_frame" not in r["condition"]["resourceTypes"]
+    assert len(W.listen_regeln([EASY], max_regeln=3)) == 3
+
+
+def test_erweiterung_11_mit_popup_schutz_und_listen(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    r = W.erzeugen(hosts, tmp_path)
+    ordner = W.ordner_fuer(tmp_path)
+    assert r["ok"] and r["listen_regeln"] == 0
+    assert json.loads((ordner / "listen.json").read_text(encoding="utf-8")) == []   # noch keine Listen: leer, gueltig
+    m = json.loads((ordner / "manifest.json").read_text(encoding="utf-8"))
+    assert m["version"] == W.VERSION == "1.1.0" and m["permissions"] == ["declarativeNetRequest"]
+    assert [x["path"] for x in m["declarative_net_request"]["rule_resources"]] == ["regeln.json", "listen.json"]
+    js = [c for c in m["content_scripts"] if "js" in c][0]
+    assert js["js"] == ["popup_schutz.js"] and js["world"] == "MAIN" and js["run_at"] == "document_start"
+    assert js["all_frames"] and js["match_about_blank"]
+    code = (ordner / "popup_schutz.js").read_text(encoding="utf-8")
+    assert code == W.POPUP_JS and code.isascii()
+    for teil in ("__novaPopupSchutz", "contentWindow", "currentTarget", "userActivation", "Trotzdem \\u00f6ffnen"):
+        assert teil in code, teil
+    for netz in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "chrome.runtime", "localStorage"):
+        assert netz not in code, netz                      # liest nichts mit, schickt nichts weg
+    # mit geholten Listen
+    lo = W.listen_ordner(tmp_path)
+    lo.mkdir(parents=True)
+    (lo / "easylist.txt").write_text(EASY, encoding="utf-8")
+    (lo / "easylistgermany.txt").write_text("kaputt", encoding="utf-8")   # keine Filterliste: wird ignoriert
+    r = W.erzeugen(hosts, tmp_path)
+    listen = json.loads((ordner / "listen.json").read_text(encoding="utf-8"))
+    assert r["listen_regeln"] == len(listen) > 5
+    assert any("12ezo5v60.com" in x["condition"].get("requestDomains", []) for x in listen)
+
+
+def test_listen_holen_pruefen_und_bei_fehlern_die_alten_behalten(tmp_path):
+    abrufe = []
+
+    def http(url):
+        abrufe.append(url)
+        if "germany" in url:
+            raise OSError("offline")
+        return EASY.encode("utf-8")
+
+    r = W.listen_aktualisieren(tmp_path, http=http)
+    assert r["geholt"] == ["easylist"] and r["fehler"] and r["ok"]
+    assert (W.listen_ordner(tmp_path) / "easylist.txt").read_text(encoding="utf-8") == EASY
+    # Muell (keine Filterliste) und Riesen-Dateien ersetzen die gute Liste nicht
+    r = W.listen_aktualisieren(tmp_path, http=lambda u: b"<html>Captcha</html>")
+    assert not r["ok"] and (W.listen_ordner(tmp_path) / "easylist.txt").read_text(encoding="utf-8") == EASY
+    # nur_wenn_alt: frisch -> kein Abruf; fehlt eine -> Abruf
+    (W.listen_ordner(tmp_path) / "easylistgermany.txt").write_text(EASY, encoding="utf-8")
+    abrufe.clear()
+    assert W.listen_aktualisieren(tmp_path, http=http, nur_wenn_alt=True)["frisch"] and abrufe == []
+    spaeter = time.time() + W.LISTEN_MAX_ALTER_S + 10
+    W.listen_aktualisieren(tmp_path, http=http, nur_wenn_alt=True, jetzt=spaeter)
+    assert len(abrufe) == 2
+
+
+def test_tests_holen_nie_etwas_aus_dem_netz():
+    import pytest as _pytest
+
+    with _pytest.raises(RuntimeError):
+        W._http_echt("https://easylist.to/easylist/easylist.txt")
+
+
+def test_auffrischen_schreibt_alte_erweiterung_neu_und_holt_listen_nur_alle_4_tage(tmp_path):
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    assert W.auffrischen(hosts, tmp_path, http=lambda u: 1 / 0) == {"neu": False}     # nicht eingerichtet: nichts
+    W.erzeugen(hosts, tmp_path)
+    ordner = W.ordner_fuer(tmp_path)
+    m = json.loads((ordner / "manifest.json").read_text(encoding="utf-8"))
+    m["version"] = "1.0.0"                                   # so lag 2.84-2.92 beim Owner
+    (ordner / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    (ordner / "popup_schutz.js").unlink()
+    assert W.veraltet(tmp_path)
+    abrufe = []
+    r = W.auffrischen(hosts, tmp_path, http=lambda u: abrufe.append(u) or EASY.encode("utf-8"))
+    assert r["neu"] and not W.veraltet(tmp_path) and len(abrufe) == 2
+    assert json.loads((ordner / "listen.json").read_text(encoding="utf-8"))
+    abrufe.clear()
+    r = W.auffrischen(hosts, tmp_path, http=lambda u: abrufe.append(u) or EASY.encode("utf-8"))
+    assert not r["neu"] and abrufe == []                    # frisch: kein Netz, nichts neu
+
+
+def test_reiter_zeigt_listen_und_popup_schutz(tmp_path, monkeypatch):
+    ctl, hosts = _ctl(tmp_path, monkeypatch)
+    try:
+        monkeypatch.setattr(W, "_http_echt", lambda url: EASY.encode("utf-8"))
+        r = ctl.adblocker_aktion({"aktion": "browser_blocker"})
+        bb = r["zustand"]["browser_blocker"]
+        assert r["ok"] and bb["popup_schutz"] and bb["listen_regeln"] > 5 and not bb["veraltet"]
+        assert "Pop-up-Schutz" in r["hinweis"] and "EasyList" in r["hinweis"]
+    finally:
+        ctl.shutdown()

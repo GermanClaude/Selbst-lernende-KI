@@ -5159,7 +5159,37 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                          if r.get("action", {}).get("type") == "block")
         except (OSError, ValueError, AttributeError):
             pass
-        return {"vorhanden": True, "ordner": str(WB.ordner_fuer(root)), "anzahl": anzahl}
+        listen = 0
+        try:
+            import json as _json
+
+            listen = len(_json.loads((WB.ordner_fuer(root) / "listen.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+        return {"vorhanden": True, "ordner": str(WB.ordner_fuer(root)), "anzahl": anzahl, "listen_regeln": listen,
+                "popup_schutz": (WB.ordner_fuer(root) / "popup_schutz.js").is_file(), "veraltet": WB.veraltet(root)}
+
+    def _browser_blocker_auffrischen(self) -> None:
+        """Beim Start, im Hintergrund: Ist der Browser-Blocker eingerichtet, schreibt Nova eine aeltere Fassung
+        sofort neu (z.B. mit dem Pop-up-Schutz) und holt EasyList hoechstens alle 4 Tage neu."""
+        from .. import werbeblocker_browser as WB
+        from .handy_server import cloud_modus
+
+        root = self.config.project_root
+        if cloud_modus() or not WB.vorhanden(root):
+            return
+
+        def lauf() -> None:
+            try:
+                r = WB.auffrischen(self._adblocker_hosts(), root)
+                if r.get("neu"):
+                    logger.info("Browser-Blocker aufgefrischt (Version %s, Listen: %s)", WB.VERSION,
+                                (r.get("listen") or {}).get("geholt"))
+                    self._event({"type": "adblocker"})
+            except Exception:  # noqa: BLE001 - der Browser-Blocker darf den Start nie stoeren
+                logger.info("Browser-Blocker liess sich nicht auffrischen", exc_info=True)
+
+        threading.Thread(target=lauf, name="browser-blocker", daemon=True).start()
 
     def _browser_blocker(self, hosts, akt: str) -> dict:
         """Browser-Blocker erstellen bzw. seinen Ordner zeigen - nur auf Klick, nur am PC. Eingerichtet wird er
@@ -5180,11 +5210,16 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             if _sys.platform == "win32":
                 os.startfile(str(ordner))  # noqa: S606 - eigener Datenordner, nur auf Klick
             return {"ok": True, "zustand": self.adblocker_zustand()}
+        l = WB.listen_aktualisieren(root)      # EasyList + EasyList Germany (offline: die alten bleiben)
         r = WB.erzeugen(hosts, root)
         if not r.get("ok"):
             return {"ok": False, "error": schoen(str(r.get("error") or "Ging nicht."))}
-        return {"ok": True, "hinweis": schoen(f"Browser-Blocker erstellt ({r['anzahl']:,} Domains). Jetzt einmal im "
-                                              "Browser einrichten - die Schritte stehen unten.".replace(",", ".")),
+        listen = (f" + {r.get('listen_regeln', 0):,} Regeln aus EasyList" if r.get("listen_regeln") else
+                  " (EasyList liess sich gerade nicht holen - kommt beim naechsten Mal)" if l.get("fehler") else "")
+        return {"ok": True, "hinweis": schoen((f"Browser-Blocker erstellt: {r['anzahl']:,} Domains{listen} und "
+                                               "Pop-up-Schutz. Schon eingerichtet? Dann im Browser einmal neu starten "
+                                               "(oder bei Nova-Werbeblocker auf \u201eNeu laden\u201c). Sonst die "
+                                               "Schritte unten.").replace(",", ".")),
                 "zustand": self.adblocker_zustand()}
 
     # -- Lernen-Reiter (Lernspiele zu den Lernkarten) --------------------------------------------
@@ -5963,6 +5998,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         self._telefon_starten()         # Nova-Telefon: eigener SIM-Stick (nur wenn einer steckt)
         self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
+        self._browser_blocker_auffrischen()   # Browser-Werbeblocker: neue Fassung/Listen (nur wenn eingerichtet)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["sim_anrufen"] = self._sim_anrufen           # Nova-Telefon (eigener SIM-Stick)
         self.tool_ctx.extra["sim_bereit"] = lambda: bool(self.__dict__.get("_telefon") and self._telefon.bereit())

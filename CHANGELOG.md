@@ -10,6 +10,12 @@ deine KI erklärt sie dir in eigenen Worten.
   - Ist die Suche ungenau (z. B. „Minigun Blaster“), erkennt Nova das gemeinte Modell und sucht sofort gezielt danach.
   - Im Preisfinder-Fenster siehst du live, was gerade passiert: suchen, Seiten lesen, prüfen.
   - Nova zeigt nur Angebote von Seiten, die sie wirklich gelesen hat – nichts Erfundenes. Findet die schnelle Suche nichts Passendes, sucht Nova wie bisher gründlich weiter.
+- **Browser-Werbeblocker hält jetzt auch Pop-ups auf:** Auf Seiten mit sehr viel Werbung kamen bisher Werbe-Fenster und Pop-unders durch. Die Werbenetze dahinter nehmen jeden Tag neue Adressen, die auf keiner Sperrliste stehen.
+  - Neu ist ein Pop-up-Schutz, der Werbe-Fenster am Verhalten erkennt statt an der Adresse: Fenster ohne deinen Klick, „Klick irgendwo auf die Seite öffnet Werbung“, unsichtbare Klickflächen über der Seite, vorgetäuschte Klicks.
+  - Echte Fenster gehen weiter auf: Links, die du anklickst, Knöpfe der Seite, Anmelden und Bezahlen. Blockiert er doch einmal zu viel, zeigt ein kleiner Hinweis unten rechts „Trotzdem öffnen“.
+  - Dazu kommen die Listen, die auch uBlock und AdBlock nutzen (EasyList und die deutsche EasyList). Nova holt sie selbst und hält sie aktuell, höchstens alle vier Tage.
+  - Im Test auf der Extrem-Werbeseite: vorher 1 Pop-up und 4 geblockte Werbe-Anfragen, jetzt 0 Pop-ups und 11 geblockte. Normale Seiten sehen genauso aus wie vorher.
+  - Nach dem Update übernimmt Nova das selbst. Du musst nur den Browser einmal neu starten oder in `edge://extensions` bei „Nova-Werbeblocker“ auf „Neu laden“ klicken.
 - **Live-Übersetzer versteht viel genauer und macht aus Geräuschen keine Wörter mehr:** Bisher ging alles, was laut war, an die Spracherkennung – Tastatur, Schüsse, Musik, Lachen oder Gemurmel wurden dann zu erfundenen Sätzen, und leise Sprache unter Musik wurde oft falsch verstanden.
   - Neu ist ein Sprach-Wächter: Er hört, ob da wirklich jemand spricht, und lässt Geräusche gar nicht erst zur Erkennung durch.
   - Mit NVIDIA-Grafikkarte hört Nova jeden fertigen Satz zusätzlich mit Whisper genau nach. Im Test mit Spiel-Lärm, leiser Sprache unter Musik und Discord-Qualität sank der Anteil falscher Wörter von 9 % auf unter 1 %. Kauderwelsch, „hm“ und „haha“ fallen ganz weg, statt übersetzt zu werden.
