@@ -94,20 +94,52 @@ def pruefen(ausdruck: str) -> ast.Expression:
     return baum
 
 
+_LAEUFT = [0]                 # Rechnungen, auf die niemand mehr wartet (laufen leise zu Ende)
+MAX_UEBERHAENGE = 2
+
+
+def _leise() -> None:
+    """Diesen Faden auf niedrigste Prioritaet setzen (Windows): eine zu schwere Rechnung bremst den PC nie."""
+    try:
+        import ctypes
+        import sys
+
+        if sys.platform == "win32":
+            k = ctypes.windll.kernel32
+            k.SetThreadPriority(k.GetCurrentThread(), -15)     # THREAD_PRIORITY_IDLE
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _mit_zeitgrenze(fn, zeit_s: float):
+    """Rechnet in einem eigenen Faden mit niedrigster Prioritaet. Nach zeit_s wartet niemand mehr - die Rechnung
+    laeuft dann leise zu Ende (Python kann Faeden nicht abbrechen), hoechstens MAX_UEBERHAENGE gleichzeitig."""
+    if _LAEUFT[0] >= MAX_UEBERHAENGE:
+        raise MatheFehler("Es laufen noch zu schwere Rechnungen im Hintergrund \u2013 gleich nochmal versuchen.")
     ergebnis: dict[str, Any] = {}
 
     def lauf():
+        _leise()
         try:
             ergebnis["wert"] = fn()
         except Exception as exc:  # noqa: BLE001
             ergebnis["fehler"] = exc
 
-    f = threading.Thread(target=lauf, name="mathe", daemon=True)
+    def mit_zaehler():
+        try:
+            lauf()
+        finally:
+            if ergebnis.get("_verwaist"):
+                _LAEUFT[0] = max(0, _LAEUFT[0] - 1)
+
+    f = threading.Thread(target=mit_zaehler, name="mathe", daemon=True)
     f.start()
     f.join(zeit_s)
     if f.is_alive():
-        raise MatheFehler(f"Das ist in {zeit_s:.0f} s nicht zu schaffen - ich rechne nicht weiter.")
+        ergebnis["_verwaist"] = True
+        _LAEUFT[0] += 1
+        raise MatheFehler(f"Das ist in {zeit_s:.0f} s nicht zu schaffen \u2013 ich warte nicht l\u00e4nger "
+                          "(die Rechnung l\u00e4uft mit niedrigster Priorit\u00e4t zu Ende, ohne den PC zu bremsen).")
     if "fehler" in ergebnis:
         exc = ergebnis["fehler"]
         raise MatheFehler(f"Rechnung ging nicht: {type(exc).__name__}: {exc}"[:300]) from exc
@@ -150,6 +182,12 @@ def rechnen(aufgabe: str, *, zeit_s: float = ZEIT_S, stellen: int = 50) -> dict:
         ergebnis = _mit_zeitgrenze(lambda: _sympy(sp, art, ausdruck, stellen, schritte), zeit_s)
     except MatheFehler as exc:
         return {"ok": False, "error": str(exc), "art": art, "eingabe": aufgabe, "schritte": schritte}
+    for feld in ("ergebnis", "numerisch"):        # 390.000000000000 -> 390
+        wert = str(ergebnis.get(feld) or "")
+        if re.fullmatch(r"-?\d+\.0+", wert):
+            ergebnis[feld] = wert.split(".")[0]
+        elif re.fullmatch(r"-?\d+\.\d*?[1-9]0{4,}", wert):
+            ergebnis[feld] = wert.rstrip("0")
     ergebnis.update({"ok": True, "art": art, "eingabe": aufgabe, "schritte": schritte,
                      "dauer": round(time.monotonic() - start, 3)})
     return ergebnis

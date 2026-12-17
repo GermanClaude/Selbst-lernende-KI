@@ -61,7 +61,7 @@ logger = get_logger()
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 _MAX_BODY = 1_000_000
 _MAX_BODY_BILDER = 40 * 1024 * 1024           # /api/send und /api/feedback (Bilder als data:-URL)
-_GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank",
+_GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank", "/api/labor",
                     "/api/appearance/hintergrund")  # Bilder/Dateien als data:-URL
 # Schutz gegen langsame Verbindungen (Slowloris): jede einzelne Lese-/Schreib-Operation am Socket darf
 # hoechstens so lange haengen. Eine Verbindung, die nur tropfenweise Bytes schickt (oder nach einer Antwort
@@ -91,6 +91,13 @@ _VERALTET_HTML = (
     "<p>Dieses Fenster geh\u00f6rt zu einer fr\u00fcheren Sitzung von Nova. Bitte schlie\u00dfe es und starte "
     "Nova neu \u2013 dann \u00f6ffnet sich das aktuelle Fenster von selbst.</p></div></body></html>"
 ).encode("utf-8")
+
+
+def _zahl_abfrage(query: dict, name: str) -> int:
+    try:
+        return max(0, int((query.get(name) or ["0"])[0] or 0))
+    except (ValueError, TypeError):
+        return 0
 
 
 def _abfrage(query: dict, name: str) -> str:
@@ -282,6 +289,9 @@ class AppServer:
         from ..preisfinder import fuer_server as _preisfinder
 
         self.preisfinder = _preisfinder(self)   # Preisfinder (Wunschliste 17): Spur "preisfinder", Fenster /preisfinder
+        from ..dechiffrier_labor import fuer_server as _labor
+
+        self.labor = _labor(self)               # Dechiffrier-Labor (nur Owner), Fenster /labor
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
         self._kopplung_vorbereiten()
         self._schutz_vorbereiten()
@@ -626,6 +636,17 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("marktplatz.html")
+                if url.path == "/labor":           # Dechiffrier-Labor (nur Owner; die Seite fragt den Zustand ab)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("labor.html")
+                if url.path == "/api/labor":
+                    return self._json(server.labor.zustand(_abfrage(query, "id"), _zahl_abfrage(query, "seit")))
+                if url.path == "/api/labor/bild":
+                    bild = server.labor.bild(_abfrage(query, "id"), _abfrage(query, "name"))
+                    if bild is None:
+                        return self._deny(404)
+                    return self._send(200, bild, "image/png")
                 if url.path == "/preisfinder":     # Preisfinder: eigener Chat fuer Preisvergleiche (eigenes Fenster)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -1299,6 +1320,8 @@ class AppServer:
                         return self._json({"ok": False, "error": str(exc)})
                 if url.path == "/api/memory":
                     return self._json(ctl.memory_action(body))
+                if url.path == "/api/labor":           # Dechiffrier-Labor: start/stopp/ki/schluessel/fenster
+                    return self._json(server.labor.aktion(body or {}))
                 if url.path == "/api/auftraege":       # abhaken/streichen/Punkt dazu/... durch den Menschen
                     return self._json(ctl.auftraege_aktion(body))
                 if url.path == "/api/skills":

@@ -526,6 +526,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
             "update_fortschritt": self._update_stand,
             "voice_autosend": bool(self.config.voice.sofort_senden),
             "einwurf": self._einwurf_an(),
+            "labor": self._labor_erlaubt(),     # Dechiffrier-Labor: nur Owner (Seitenleisten-Knopf)
             "jarvis": self._jarvis_active(),
             "jarvis_state": self._live.state if self._jarvis_active() else "off",  # fuer ein neu geoeffnetes Fenster
             "jarvis_live": bool(self._jarvis_active() and self._live.ear.live),

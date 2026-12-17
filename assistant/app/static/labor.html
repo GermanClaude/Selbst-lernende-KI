@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova – Dechiffrier-Labor</title>
+  <link rel="icon" href="/static/nova.svg">
+  <link rel="stylesheet" href="/static/labor.css">
+</head>
+<body>
+  <canvas id="regen" aria-hidden="true"></canvas>
+  <div class="scan" aria-hidden="true"></div>
+
+  <header class="kopf">
+    <div class="marke"><span class="punkt" id="lampe"></span>NOVA <b>//</b> DECRYPT LAB</div>
+    <div class="kopf-mitte" id="status">BEREIT</div>
+    <div class="kopf-rechts"><span class="abzeichen">OWNER</span><span id="uhr">--:--:--</span></div>
+  </header>
+
+  <section class="gesperrt" id="gesperrt" hidden>
+    <div class="gesperrt-box">
+      <div class="gross">ZUGRIFF VERWEIGERT</div>
+      <p>Das Dechiffrier-Labor ist nur für die Owner-Stufe freigeschaltet.</p>
+    </div>
+  </section>
+
+  <main class="raster" id="raster">
+    <!-- Eingabe -->
+    <section class="feld eingabe">
+      <div class="reiter" role="tablist" aria-label="Was soll analysiert werden?">
+        <button role="tab" class="reiter-k an" data-art="text" aria-selected="true">CODE / TEXT</button>
+        <button role="tab" class="reiter-k" data-art="datei" aria-selected="false">DATEI</button>
+        <button role="tab" class="reiter-k" data-art="bild" aria-selected="false">BILD</button>
+        <button role="tab" class="reiter-k" data-art="video" aria-selected="false">VIDEO</button>
+        <button role="tab" class="reiter-k" data-art="mathe" aria-selected="false">MATHE</button>
+      </div>
+      <div class="art art-text">
+        <label class="sr" for="ein-text">Eingabe</label>
+        <textarea id="ein-text" spellcheck="false" placeholder="Verschlüsselten Text, Kodiertes, verschleierten Code … hier einfügen. Beispiele: SGFsbG8gV2VsdA== · Uryyb Jbeyq · 01101000 01101001 · .... .- .-.. .-.. ---"></textarea>
+      </div>
+      <div class="art art-datei art-bild art-video" hidden>
+        <div class="ablage" id="ablage" tabindex="0">
+          <div class="ablage-text" id="ablage-text">Datei hierher ziehen oder klicken</div>
+          <input type="file" id="ein-datei" hidden>
+        </div>
+        <label class="zeile">Oder Pfad auf diesem PC <input class="eingabe-feld" id="ein-pfad" type="text" spellcheck="false" placeholder="C:\Pfad\zur\Datei"></label>
+        <div class="art-video-extra" hidden>
+          <label class="zeile">Von (s) <input class="eingabe-feld kurz" id="vid-start" type="number" min="0" step="0.5" value="0"></label>
+          <label class="zeile">Bis (s) <input class="eingabe-feld kurz" id="vid-ende" type="number" min="0" step="0.5" placeholder="Ende"></label>
+          <label class="zeile">Bereich x,y,b,h <input class="eingabe-feld" id="vid-bereich" type="text" placeholder="optional, z. B. 120,300,600,140"></label>
+        </div>
+        <label class="zeile haken"><input type="checkbox" id="ki-lesen" checked> KI liest zusätzlich mit (Gehirn mit Bildverständnis)</label>
+      </div>
+      <div class="art art-mathe" hidden>
+        <label class="sr" for="ein-mathe">Aufgabe</label>
+        <textarea id="ein-mathe" spellcheck="false" placeholder="z. B. löse x^2 - 5x + 6 = 0 · integral x*exp(-x) · faktorisiere 2^67-1 · ist 2^61-1 prim · Sum(1/k^2, (k,1,oo)) · oder als Textaufgabe"></textarea>
+      </div>
+      <div class="knoepfe">
+        <button class="k haupt" id="los">ENTSCHLÜSSELN ▶</button>
+        <button class="k" id="stopp" hidden>STOPP ■</button>
+        <label class="zeile budget">Zeit <select class="eingabe-feld" id="budget"><option value="3">3 s</option><option value="6" selected>6 s</option><option value="15">15 s</option><option value="30">30 s</option></select></label>
+      </div>
+    </section>
+
+    <!-- Live-Monitor -->
+    <section class="feld monitor">
+      <div class="feld-kopf">LIVE-ANALYSE <span id="zaehler" class="dezent"></span></div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="messwerte">
+        <div class="mess"><div class="mess-titel">ENTROPIE</div><div class="mess-wert" id="m-entropie">–</div><div class="mess-balken"><span id="m-entropie-b"></span></div></div>
+        <div class="mess"><div class="mess-titel">GRÖSSE</div><div class="mess-wert" id="m-groesse">–</div></div>
+        <div class="mess"><div class="mess-titel">KOINZIDENZ</div><div class="mess-wert" id="m-ic">–</div></div>
+        <div class="mess breit"><div class="mess-titel">BYTE-VERTEILUNG</div><canvas id="verteilung" width="320" height="56"></canvas></div>
+      </div>
+      <div class="einschaetzung" id="einschaetzung"></div>
+    </section>
+
+    <!-- Ergebnis -->
+    <section class="feld ergebnis">
+      <div class="feld-kopf">ERGEBNIS <span id="dauer" class="dezent"></span></div>
+      <div class="kette" id="kette"></div>
+      <pre class="klartext" id="klartext"></pre>
+      <div class="ergebnis-knoepfe">
+        <button class="k klein" id="kopieren" hidden>KOPIEREN</button>
+        <button class="k klein" id="ki" hidden>KI-AUSWERTUNG ◆</button>
+      </div>
+      <div class="ki-box" id="ki-box" hidden>
+        <div class="feld-kopf">KI-AUSWERTUNG</div>
+        <div class="ki-text" id="ki-text"></div>
+        <div class="kandidaten" id="ki-versuche"></div>
+      </div>
+      <div class="bilder" id="bilder" hidden></div>
+      <div class="code-box" id="code-box" hidden></div>
+      <div class="feld-kopf klein-kopf" id="kand-kopf" hidden>WEITERE KANDIDATEN</div>
+      <div class="kandidaten" id="kandidaten"></div>
+      <details class="handschluessel">
+        <summary>Eigenen Schlüssel probieren</summary>
+        <div class="zeile">
+          <select class="eingabe-feld" id="hs-verfahren">
+            <option value="vigenere">Vigenère</option><option value="xor">XOR</option><option value="caesar">Caesar (Zahl)</option>
+            <option value="gartenzaun">Gartenzaun (Schienen)</option><option value="affin">Affin (a,b)</option><option value="ersetzung">Ersetzung (26 Buchstaben)</option>
+          </select>
+          <input class="eingabe-feld" id="hs-schluessel" type="text" spellcheck="false" placeholder="Schlüssel">
+          <button class="k klein" id="hs-los">PROBIEREN</button>
+        </div>
+      </details>
+    </section>
+  </main>
+  <script src="/static/labor.js"></script>
+</body>
+</html>

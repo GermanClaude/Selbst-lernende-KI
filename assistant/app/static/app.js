@@ -7141,6 +7141,8 @@
 
   function renderSwitches() {
     const s = state;
+    const labor = byId('sb-labor');   // Dechiffrier-Labor: nur für die Owner-Stufe sichtbar
+    if (labor) labor.hidden = s.labor !== true;
     const val = (key) => (own(pendingVal, key) ? !!pendingVal[key] : !!s[key]);
     for (const id of ['sw-erlauben', 'sec-sw-erlauben']) setSwitch(byId(id), val('auto_confirm'));
     // Vollzugriff: nur zeigen, wenn die KI den Schalter kennt (aeltere Versionen nicht)
@@ -7810,7 +7812,8 @@
   }
   // Preisfinder und Marktplatz: eigene Programmfenster - im Browser ein neuer Tab.
   for (const [knopf, api, seite] of [['sb-preisfinder', '/api/preisfinder', '/preisfinder'],
-                                      ['sb-marktplatz', '/api/marktplatz', '/marktplatz']]) {
+                                      ['sb-marktplatz', '/api/marktplatz', '/marktplatz'],
+                                      ['sb-labor', '/api/labor', '/labor']]) {
     const b = byId(knopf);
     if (b) b.addEventListener('click', async () => {
       closeSidebar();

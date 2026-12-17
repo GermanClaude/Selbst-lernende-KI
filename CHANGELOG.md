@@ -4,6 +4,16 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.195.0 – 2026-12-18
+
+- **Neu für den Owner: das Dechiffrier-Labor** (Seitenleiste, nur mit Owner-Lizenz sichtbar). Ein eigenes Fenster im Stil eines Lagezentrums: Live-Protokoll jedes Versuchs, Entropie- und Byte-Anzeige, Ketten-Diagramm und ein Klartext, der sich vor deinen Augen „entschlüsselt“.
+  - **Code und Verschlüsselung knacken:** Base64/32/58/85, Hex, Binär, Morse, URL, gzip/zlib, JWT, Caesar/ROT, Vigenère, XOR, Ersetzung, Gartenzaun, Brainfuck und mehr – auch verschachtelt (z. B. Base64 → gzip → Base64) und auch beschädigt oder abgeschnitten. Meist in unter einer Sekunde.
+  - **Verschleierter Code** (PowerShell, JavaScript-Packer, PHP, Python) wird entpackt, nie ausgeführt. Adressen, IPs und Mails darin werden herausgezogen.
+  - **Mathe in Sekunden:** Gleichungen, Ableitungen, Integrale, Grenzwerte, Summen, Primzahlen, Faktorisieren riesiger Zahlen – exakt gerechnet. Textaufgaben übersetzt Nova vorher in eine Formel.
+  - **Unscharfe Bilder und Videos lesbar machen:** Nova schärft auf mehreren Wegen, lässt die Texterkennung laufen und ein Gehirn mit Bildverständnis mitlesen. Bei Videos legt sie viele Einzelbilder exakt übereinander – so wird aus vielen schlechten ein gutes Bild. Im Test las sie aus einem stark verwischten, verrauschten Bild den kompletten Text, wo die normale Texterkennung nur eine einzige Ziffer fand.
+  - **KI-Auswertung:** Nova erklärt, was es ist und was drinsteht, schlägt Schlüssel vor und probiert sie gleich aus. Ehrlich: Moderne Verschlüsselung ohne Schlüssel und Hashes knackt niemand – das sagt sie auch so.
+  - Auch im Chat: Nova kann für dich direkt entschlüsseln und rechnen.
+
 ## 1.194.0 – 2026-12-17
 
 - **Nova vergisst keine Aufträge mehr – mit Strichliste:** Gibst du Nova mehrere oder größere Aufträge, besonders über Nacht, legt sie sich jetzt eine dauerhafte Auftragsliste an. Die übersteht Neustarts und lange AFK-Nächte.

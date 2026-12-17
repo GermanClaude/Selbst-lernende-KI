@@ -775,6 +775,10 @@ def c_vigenere(daten: bytes) -> tuple[bytes, str]:
             continue
         gesehen.add(schluessel)
         schluessel = _vig_feinschliff(t, schluessel)
+        for p in range(1, len(schluessel)):        # nach dem Feinschliff nochmal: NOVANOVA -> NOVA
+            if len(schluessel) % p == 0 and schluessel[:p] * (len(schluessel) // p) == schluessel:
+                schluessel = schluessel[:p]
+                break
         klar = vigenere_entschluesseln(t, schluessel)
         w = _sprach_wert(klar)
         if w > wert:

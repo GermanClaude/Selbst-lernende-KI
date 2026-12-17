@@ -31,6 +31,7 @@ class AuftraegeMixin:
         self.tool_ctx.extra["auftragsliste"] = self.auftraege
         self.tool_ctx.extra["auftragsliste_aus"] = lambda: not self._auftraege_an()
         self.tool_ctx.extra["gedaechtnis_aus"] = lambda: not bool(getattr(self.config.memory, "aktiv", True))
+        self.tool_ctx.extra["labor_erlaubt"] = lambda: self._labor_erlaubt()   # Werkzeug 'dechiffrieren' (Owner)
         self.__dict__.setdefault("_zwischenstand_zuletzt", 0.0)
         self.__dict__.setdefault("_antwort_start", 0.0)
 
@@ -148,6 +149,18 @@ class AuftraegeMixin:
         if not self._auftraege_an():
             return "Die Auftragsliste ist ausgeschaltet."
         return self.auftraege.uebersicht_text()
+
+    def _labor_erlaubt(self) -> bool:
+        """Dechiffrier-Labor nur fuer die Owner-Stufe (zwischengespeichert: die Lizenzpruefung liest Dateien)."""
+        jetzt = time.monotonic()
+        merk = self.__dict__.get("_labor_merk")
+        if merk and jetzt - merk[0] < 60:
+            return merk[1]
+        from ..dechiffrier_labor import ist_owner
+
+        wert = ist_owner(self.config.project_root)
+        self.__dict__["_labor_merk"] = (jetzt, wert)
+        return wert
 
     # ------------------------------------------------------------------ Reiter "Auftraege" (API)
     def auftraege_zustand(self) -> dict:

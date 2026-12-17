@@ -16,6 +16,35 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.95 (1.195.0, in Arbeit) – Dechiffrier-Labor (nur Owner, Claude):**
+  - **Kern `dechiffrieren.py`:**
+    - Analyse: Entropie, Magic-Dateityp, Hash-Erkennung, Koinzidenzindex, Einschätzung.
+    - 34 Verfahren in `VERFAHREN`.
+    - Bestensuche `entschluesseln`: erst die billigen Verfahren, dann die teuren; höchstens eine Chiffre je Kette; `_UNSCHAERFE` lässt geschätzte Lösungen bei Gleichstand gegen exakte verlieren; frühes Ende 0,35 s nach einem Treffer ≥ 0,8; Ereignisse über `melde`.
+    - `lesbarkeit` bewertet über Wortliste DE/EN + Bigramme + Struktur; Container (gzip …) zählen nur 0,45.
+    - Vigenère mit Feinschliff je Schlüsselstelle; Ersetzung per Bergsteigen + Wort-Feinschliff; XOR mit 1 Byte und mit Schlüssel (Hamming).
+    - `code_analysieren` entpackt statisch: PS -enc, JS-Packer, fromCharCode, atob/base64_decode + gzinflate/zlib, unescape; Spuren (URLs/IPs/Mails/Domains/BTC).
+    - `mit_schluessel` für Menschen- und KI-Vorschläge.
+  - **Mathe `dechiffrieren_mathe.py`:**
+    - sympy hinter einer AST-Whitelist (keine Attribute, Unterstriche, Indizes oder lambda; Exponent-Deckel), `parse_expr` mit leeren builtins.
+    - Arten: lösen/ableiten/integrieren/grenzwert/faktorisieren/prim/vereinfachen.
+    - Zeitgrenze per Faden mit IDLE-Priorität; höchstens 2 verwaiste Fäden.
+    - Textaufgaben gehen über `aufgabe_fuer_gehirn`.
+    - CI installiert sympy (Workflow-Schritt, +14 MB).
+  - **Bild/Video `dechiffrieren_bild.py`:**
+    - Fassungen: Kontrast, RL-Entfalten mit geschätztem Radius, Wiener, entrauscht+entfaltet, Unscharf-Maske, Sauvola.
+    - Texterkennung über `scanner_drucker.texterkennung` (Windows OCR via PowerShell); `bester_text` wählt nach Lesbarkeit.
+    - Video über PyAV: Phasenkorrelation (Subpixel), ×2-Shift-and-Add, schärfste Einzelbilder.
+  - **`dechiffrier_labor.py`:**
+    - Jobs mit Ereignisliste, Vorschaubildern und Abbruch.
+    - KI-Lesung über `respond(bilder=…)` mit leerer ToolRegistry; KI-Auswertung (Eingabe als DATEN) inklusive JSON-Schlüsselvorschlägen, die automatisch probiert werden.
+    - Owner-Sperre `premium.stufe == "owner"` im Code (Seite, API, Bilder, Werkzeug).
+    - Fenster `/labor` (`labor.html/js/css`, CIA-Stil); Seitenleisten-Knopf nur bei `state.labor`; Werkzeug `dechiffrieren` (Chat).
+  - **Echt gemessen:**
+    - Base64→Vigenère „NOVA“: 1,74 s.
+    - Textaufgabe Zug: Gehirn-Formel → 390.
+    - Verwischtes+verrauschtes Bild: OCR „4“, KI-Lesung vollständig richtig.
+    - Video aus 30 verrauschten Bildern: OCR fast richtig, KI-Lesung fehlerfrei.
 - **2.94 (1.194.0, 17.12.2026) – Auftragsliste, Zwischenstände, Gedächtnis-Schalter, Werkzeug-Grenze (Claude):**
   - **Anlass (Owner):** Über Nacht verlor Nova bei mehreren Aufträgen den Faden. Bestandsaufnahme: Es gab nichts Dauerhaftes. AFK-Notizen lebten nur im Speicher (`AfkSession`), die Auftrags-Mappe war nur ein Hinweis zum Dateien-Schreiben, Gedächtnis-Fakten kamen nur beim Prompt-Bau, und das Gedächtnis ließ sich nicht abschalten.
   - **`assistant/auftragsliste.py`:**
