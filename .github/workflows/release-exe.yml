@@ -111,6 +111,14 @@ jobs:
           pip install numpy "faster-whisper>=1.0" || echo "::warning::Transkription: faster-whisper liess sich nicht installieren"
           python -c "from pathlib import Path; from assistant.mitschnitt import Mitschnitt; print('Transkription bereit:', Mitschnitt(Path('.')).problem() or 'ja')" || true
 
+      - name: Mathematik (sympy) fuers Dechiffrier-Labor dazu
+        if: steps.version.outputs.neu == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          pip install "sympy>=1.12" || echo "::warning::Mathe: sympy liess sich nicht installieren (Labor rechnet dann nur Zahlen)"
+          python -c "from assistant.dechiffrieren_mathe import rechnen; print('Mathe bereit:', rechnen('integral x*exp(-x)').get('ergebnis'))" || true
+
       - name: Hardware (pyserial, bleak) dazu
         if: steps.version.outputs.neu == 'true'
         continue-on-error: true
