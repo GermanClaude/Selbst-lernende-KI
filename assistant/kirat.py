@@ -46,7 +46,8 @@ def prompt_block(root) -> str:
             "=== KI-RAT (Entscheidungshilfe) ===\n"
             "Es gibt den KI-Rat (Befehl /rat): Bei schwierigen Entscheidungen laesst Nova mehrere Perspektiven "
             "zu Wort kommen und waegt ab. Wenn jemand ein Dilemma oder eine 'Soll ich...?'-Frage schildert, "
-            "biete den KI-Rat freundlich an. Draenge nicht.\n\n"
+            "biete den KI-Rat freundlich an. Draenge nicht. Fuer einen ECHTEN Austausch deiner verschiedenen Gehirne "
+            "(Claude, ChatGPT, Gemini ...) gibt es den Gehirne-Call (/call, Werkzeug gehirne_call).\n\n"
         )
     stimmen = "\n".join(f"- {name}: {fokus}" for name, fokus in RAETE)
     return (

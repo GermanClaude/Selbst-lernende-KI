@@ -494,6 +494,12 @@ class OberflaecheMixin:
                     self.brain.prompt_auffrischen()   # Kraftstufe & Co. gelten ab der naechsten Antwort
                 except Exception:  # noqa: BLE001
                     pass
+            if str((body or {}).get("section") or "") == "bildschirm_gedaechtnis":
+                self._bildschirm_gedaechtnis_starten()   # an/aus/Takt/Ausnahmen sofort wirksam
+                try:
+                    self.brain.prompt_auffrischen()
+                except Exception:  # noqa: BLE001
+                    pass
             self._state_changed()
         return r
 

@@ -708,6 +708,38 @@ class _Arbeiter:
 _ARBEITER = _Arbeiter()
 
 
+_VORWAERMEN_LOCK = None
+
+
+def vorwaermen() -> bool:
+    """Den dauerhaften PowerShell-Helfer schon starten (im Hintergrund), waehrend das Gehirn noch nachdenkt - der
+    allererste Aufruf kostet sonst ~0,7 s (PowerShell + Bedienungshilfen laden), jeder weitere nur ~50 ms.
+    Liest nichts und tut nichts am PC. True = Vorwaermen angestossen."""
+    import threading
+
+    global _VORWAERMEN_LOCK
+    if not verfuegbar() or not _arbeiter_nutzen(subprocess.run):
+        return False
+    if _ARBEITER.proc is not None and _ARBEITER.proc.poll() is None:
+        return False
+    if _VORWAERMEN_LOCK is None:
+        _VORWAERMEN_LOCK = threading.Lock()
+    if not _VORWAERMEN_LOCK.acquire(blocking=False):
+        return False
+
+    def los():
+        try:
+            args = json.dumps({"eigen_pid": os.getpid(), "eigen_titel": []})
+            _ARBEITER.ausfuehren(_VORSPANN + _UIA + "\nAus @{ok = $true}\n", args, 20)
+        except Exception:  # noqa: BLE001 - nur Tempo, nie ein Fehler fuer den Menschen
+            pass
+        finally:
+            _VORWAERMEN_LOCK.release()
+
+    threading.Thread(target=los, name="nova-ps-vorwaermen", daemon=True).start()
+    return True
+
+
 def _arbeiter_nutzen(lauf) -> bool:
     import time
 

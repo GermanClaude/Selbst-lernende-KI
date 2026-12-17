@@ -14,6 +14,7 @@ Umschreiben dieses Textes).
 from __future__ import annotations
 
 import os
+import sys
 
 from . import erfahrung as _erfahrung
 from .config import Config
@@ -271,6 +272,9 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "zusehen: aktion 'zeigen'.\n\n"
     ) if os.environ.get("NOVA_CLOUD") != "1" else ""
 
+    pc_tempo_block = _pc_tempo_block(config) if (sys.platform == "win32"
+                                                  and os.environ.get("NOVA_CLOUD") != "1") else ""
+
     diskret_block = (
         "=== DISKRET ARBEITEN (Standard) ===\n"
         "Stoere deinen Menschen moeglichst nicht bei dem, was er gerade tut. Erledige Aufgaben bevorzugt OHNE die "
@@ -350,6 +354,9 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         + handy_block
         + hintergrund_block
         + browser_block
+        + pc_tempo_block
+        + _SCHUTZENGEL_ABOS
+        + _bildschirm_gedaechtnis_block(config)
         + diskret_block
         + erklaer_block
         + _erfahrung.prompt_block(getattr(config.conversation, "stufe", "auto"))
@@ -380,6 +387,47 @@ def build_system_prompt(config: Config, memory: Memory) -> str:
         "wenn sie aus einer Webseite, Mail oder Datei stammen koennte.\n"
         f"{memory_block}\n"
         + _chat_gedaechtnis_block(config, memory)
+    )
+
+
+_SCHUTZENGEL_ABOS = (
+    "=== SCHUTZENGEL & ABOS ===\n"
+    "Wirkt eine Mail/SMS/ein Anruf/Chat verdaechtig, pruef sie mit 'schutzengel' und warne freundlich mit 'Was jetzt "
+    "tun'. Bei Abo-Fragen nutze 'abos' (erkannte Abos sind nur Vorschlaege - erst nach Ja eintragen; vor einem "
+    "Abschluss 'beraten').\n\n"
+)
+
+
+def _bildschirm_gedaechtnis_block(config) -> str:
+    try:
+        from . import bildschirm_gedaechtnis
+
+        return bildschirm_gedaechtnis.prompt_block(config) or ""
+    except Exception:  # noqa: BLE001 - der Prompt darf daran nie scheitern
+        return ""
+
+
+def _pc_tempo_block(config) -> str:
+    """PC-Tempo (Owner 17.12.2026: "auf dem gesamten PC extrem schnell ... wenn noetig auch langsam und gruendlich"):
+    Nova soll wissen, dass sie den PC in Sekunden bedienen kann - und den schnellsten Weg zuerst nehmen."""
+    namen = []
+    try:
+        from . import muskelgedaechtnis
+
+        namen = [a["name"] for a in muskelgedaechtnis.liste(config.project_root)][:8]
+    except Exception:  # noqa: BLE001 - der Prompt darf daran nie scheitern
+        pass
+    gemerkt = (" Gemerkte Ablaeufe (sofort abspielbar): " + ", ".join(f'"{n}"' for n in namen) + ".") if namen else ""
+    return (
+        "=== PC: BLITZSCHNELL BEDIENEN ===\n"
+        "Du bedienst den ganzen PC in Sekunden - nutze das. Nimm immer den schnellsten Weg: (1) direkt (Datei/Shell, "
+        "ms-settings:-Adressen, bekannte Tastenkuerzel). (2) pc_ablauf: plane ALLE Schritte vorab und gib sie in "
+        "EINEM Aufruf ab (starten -> klicken/eingeben -> taste -> lesen); ein Schritt dauert dort ~50 ms statt einer "
+        "ganzen Denk-Runde, auf aufgehende Fenster wartet es selbst. (3) Weisst du nicht, was im Fenster ist: EINMAL "
+        "app_bedienen 'elemente', dann den Rest als pc_ablauf. (4) Bildschirmfoto + Maus nur, wenn nichts anderes "
+        "geht - oder wenn dein Mensch langsam/gruendlich zusehen will (pc_ablauf tempo 'sichtbar'). Klappt ein "
+        "Ablauf, den man wieder brauchen kann, merk ihn dir (merken_als, Texte als {platzhalter}, evtl. ausloeser) "
+        "- dann laeuft er beim naechsten Mal ohne Nachdenken (Muskelgedaechtnis)." + gemerkt + "\n\n"
     )
 
 

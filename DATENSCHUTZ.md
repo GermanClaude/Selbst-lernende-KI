@@ -155,6 +155,10 @@ Funktionen, die ausdrücklich einen Online-Dienst nutzen – und nur, wenn **du*
 | Spracheingabe (Whisper/Vosk lokal) | lokal | nichts |
 | Spracheingabe (Google, online) | Cloud | die Audioaufnahme an Google |
 | Live-Sehen / Bildschirm / Kamera | lokal | an ein Cloud-Modell nur, wenn du eines nutzt |
+| **Bildschirm-Gedächtnis** (freiwillig, **Standard AUS**) | lokal | nichts – nur der **Text** des Vordergrundfensters landet in einer Datenbank auf deinem PC (`data/bildschirm_gedaechtnis.db`), nie Bilder, nie private Fenster/Passwort-Manager/Passwortfelder; nach 14 Tagen gelöscht, jederzeit pausier- und löschbar. Sucht Nova darin, gehen nur die gefundenen Ausschnitte an dein gewähltes KI-Modell |
+| **Gehirne-Call** | Cloud | Thema und bisheriges Gespräch gehen an **jedes** beteiligte KI-Modell (Abschnitt 3.1); deine Sprachaufnahme wird **lokal** erkannt (bzw. mit deiner eingestellten Spracherkennung); Mitschrift/Protokoll bleiben lokal (`data/gehirne_calls`) |
+| **Offline-Gehirn** | lokal | nur wenn eine KI-Anfrage scheitert: kurzer Verbindungstest (ohne Daten) zu 1.1.1.1 (Cloudflare) bzw. 8.8.8.8 (Google) – dabei ist deine IP sichtbar; danach antwortet das lokale Modell |
+| Zeitmaschine, Muskelgedächtnis, Schutzengel, Abo-Überblick | lokal | nichts (Schutzengel und Abo-Erkennung prüfen nur lokal; gespeichert werden höchstens kurze Ausschnitte und Gründe) |
 | **Live-Coding-Fenster** | lokal | nichts (zeigt nur an, was Nova schreibt) |
 | **Video-Studio** (ffmpeg) | lokal | nichts; die einmalige ffmpeg-Installation lädt von winget/ffmpeg.org (IP sichtbar) |
 | **God's Eye / Weltkugel** (Spaß-Funktion) | lokal + Online-Dienste | ruft Live-Daten ab: USGS (Erdbeben), wheretheiss.at (ISS), Windy (Webcams) – dabei IP bei diesen Diensten sichtbar |

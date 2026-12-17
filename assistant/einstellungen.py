@@ -43,6 +43,7 @@ SCHEMA = [
     ("conversation", "compact_after_messages", "Verlauf zusammenfassen nach N Nachrichten", "int", None),
     ("conversation", "kraftstufe", "Kraftstufe (nur Denk-Tiefe & Antwortlänge, nicht die Werkzeugzahl)", "choice", ["sparflamme", "normal", "volle_kraft", "extrem"]),
     ("conversation", "parallel_arbeiten", "Mehrere Sachen parallel (Neben-Novas im eigenen Fenster „Nova-Team“)", "choice", ["fragen", "immer", "aus"]),
+    ("conversation", "offline_gehirn", "Ohne Internet mit dem lokalen Gehirn weiterarbeiten (Ollama/Strata)", "choice", ["auto", "aus"]),
     ("conversation", "extrem_beim_coden", "Beim Programmieren extrem tief denken (höchste Denkstufe, plant und prüft sich selbst – dauert länger)", "bool", None),
     ("conversation", "folgefehler", "Folgefehler-Kontrolle (nach einer Reparatur auch nach Folgefehlern schauen)", "choice", ["auto", "immer", "fragen", "aus"]),
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
@@ -94,6 +95,12 @@ SCHEMA = [
     ("schutz", "temp_grenze", "Schutzwächter: kritische Temperatur (°C, falls der PC sie meldet)", "int", None),
     ("schutz", "countdown", "Schutzwächter: Countdown vor dem Herunterfahren (Sekunden)", "int", None),
     ("schutz", "schadware_auto", "Schutzwächter: sicher erkannte Schadsoftware selbst stoppen (Quarantäne, umkehrbar)", "bool", None),
+    ("bildschirm_gedaechtnis", "aktiv", "Bildschirm-Ged\u00e4chtnis (privat): nur den TEXT des Vordergrundfensters lokal merken \u2013 keine Bilder, nie private Fenster/Passwort-Manager", "bool", None),
+    ("bildschirm_gedaechtnis", "takt_sekunden", "Bildschirm-Ged\u00e4chtnis: dasselbe Fenster h\u00f6chstens alle \u2026 Sekunden neu lesen", "int", None),
+    ("bildschirm_gedaechtnis", "aufbewahrung_tage", "Bildschirm-Ged\u00e4chtnis: so viele Tage aufbewahren", "int", None),
+    ("bildschirm_gedaechtnis", "max_mb", "Bildschirm-Ged\u00e4chtnis: h\u00f6chstens so viele MB", "int", None),
+    ("bildschirm_gedaechtnis", "ausnahmen", "Bildschirm-Ged\u00e4chtnis: nie aufnehmen (z.B. banking.exe, sparkasse.de \u2013 mit Komma)", "text", None),
+    ("bildschirm_gedaechtnis", "texterkennung", "Bildschirm-Ged\u00e4chtnis: Texterkennung, wenn ein Fenster keinen Text liefert", "bool", None),
 ]
 
 

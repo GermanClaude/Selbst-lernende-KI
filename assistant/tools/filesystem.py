@@ -20,6 +20,21 @@ _CHARS_PER_READ = 40_000    # ... und hoechstens so viele Zeichen
 _MAX_DIR_ENTRIES = 100      # so viele Eintraege zeigt ordner_auflisten hoechstens (Rest als Hinweis)
 
 
+def _zeitmaschine_sichern(ctx: ToolContext, path: Path, grund: str, art: str | None = None) -> None:
+    """Zeitmaschine (Wunschliste 3): Stand VOR der Aenderung versioniert sichern (fehlertolerant - nie ein
+    Abbruchgrund). Mit Grenzen (50 MB je Datei, 2 GB gesamt, 30 Tage) und nie fuer Schluessel/Geheimnisse."""
+    extra = ctx.extra if isinstance(ctx.extra, dict) else {}
+    root = extra.get("app_root") or getattr(ctx.permissions, "app_root", None)
+    if root is None:
+        return
+    try:
+        from .. import zeitmaschine
+
+        zeitmaschine.sichern_vor_aenderung(root, path, grund, art=art)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _journal_merken(ctx: ToolContext, path: Path, aktion: str, grund: str,
                     vorher: bytes | None) -> None:
     """Eine Dateiaenderung ins Aenderungsjournal schreiben (fehlertolerant).
@@ -132,6 +147,7 @@ class WriteFileTool(Tool):
         else:
             action = "Ueberschreiben" if existed else "Neu anlegen"
         ctx.permissions.require(Risk.MODERATE, f"{action}: {path}")
+        _zeitmaschine_sichern(ctx, path, action)
         vorher = path.read_bytes() if existed else None     # Stand VOR der Aenderung (fuers Journal)
         path.parent.mkdir(parents=True, exist_ok=True)
         if anhaengen:
@@ -177,6 +193,7 @@ class EditFileTool(Tool):
             return "Der zu ersetzende Text wurde nicht gefunden - nichts geaendert."
         if count > 1:
             return f"Der Text kommt {count}-mal vor; er muss eindeutig sein. Nichts geaendert."
+        _zeitmaschine_sichern(ctx, path, f"Bearbeiten: {path.name}")
         vorher = text.encode("utf-8", "replace")            # Stand VOR der Aenderung (fuers Journal)
         neuer = text.replace(suchen, ersetzen, 1)
         path.write_text(neuer, encoding="utf-8")
@@ -230,6 +247,7 @@ class DeleteFileTool(Tool):
     def run(self, ctx: ToolContext, pfad: str) -> str:
         path = ctx.permissions.resolve_path(pfad, must_exist=True)
         ctx.permissions.require(Risk.DANGEROUS, f"Loeschen: {path}", zerstoerend=True)
+        _zeitmaschine_sichern(ctx, path, f"Loeschen: {path.name}", art="geloescht")
         vorher = path.read_bytes() if path.is_file() else None   # Stand VOR dem Loeschen (fuers Journal)
         if ctx.permissions.settings.use_quarantine:
             quarantine = ctx.permissions.workspace_root / ".papierkorb"

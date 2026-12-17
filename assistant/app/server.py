@@ -277,6 +277,7 @@ class AppServer:
             self.controller.tool_ctx.extra["team_fenster"] = self.controller.team_fenster_oeffnen
         except Exception:  # noqa: BLE001 - Test-Dummy ohne tool_ctx
             pass
+        self.gehirne_call = self._call_zentrale()
         threading.Thread(target=self.httpd.serve_forever, name="app-server", daemon=True).start()
         self._kopplung_vorbereiten()
         self._schutz_vorbereiten()
@@ -386,6 +387,57 @@ class AppServer:
                 ctl.shutdown()
             except Exception:  # noqa: BLE001
                 logger.exception("Neben-Spur %s schliessen", spur)
+
+    def _call_zentrale(self):
+        """Gehirne-Call (Wunschliste 6): EIN Call zur Zeit, gesteuert vom Call-Fenster und vom Werkzeug."""
+        from ..gehirne_call import CallZentrale
+
+        ctl = self.controller
+        extra = getattr(getattr(ctl, "tool_ctx", None), "extra", None)
+        nutzung = extra.get("nutzung_dazu") if isinstance(extra, dict) else None
+        root = getattr(getattr(ctl, "config", None), "project_root", None)
+
+        def hoeren(pcm: bytes) -> str:
+            """Dazwischenreden im Call: Aufnahme des Fensters -> Text (eingestellte Spracherkennung)."""
+            from ..voice import VoiceCapture
+
+            cap = VoiceCapture(ctl.config.voice, root=ctl.config.project_root)
+            if cap.backend() is None:
+                raise RuntimeError("Die Spracheingabe ist noch nicht eingerichtet")
+            if len(pcm) < 2 * 16000 // 3:
+                return ""
+            return cap.transcribe(pcm)
+
+        def vorwaermen() -> None:
+            """Stimme und Spracherkennung schon laden, bevor der erste Beitrag kommt (kurze Reaktionszeit)."""
+            from ..feedback import testlauf_ohne_netz
+
+            if testlauf_ohne_netz():
+                return
+            from .. import nova_stimme, whisper_motor
+
+            v = ctl.config.voice
+            try:
+                art = nova_stimme.motor_art(getattr(v, "stimme_motor", "") or "eigen")
+                name = nova_stimme.stimm_name(getattr(v, "stimme_name", "") or "")
+                if nova_stimme.bereit(name, art):
+                    nova_stimme.vorwaermen(name, 1.0, art=art)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                whisper_motor.vorladen(v)
+            except Exception:  # noqa: BLE001
+                pass
+
+        zentrale = CallZentrale(lambda: ctl.config, root=root, fabrik=getattr(ctl, "_call_fabrik", None),
+                                on_nutzung=nutzung, hoeren_fn=hoeren if hasattr(ctl, "config") else None,
+                                vorwaermen_fn=vorwaermen if hasattr(ctl, "config") else None)
+        if isinstance(extra, dict):
+            extra["gehirne_call"] = zentrale
+            fenster = getattr(ctl, "call_fenster_oeffnen", None)
+            if fenster is not None:
+                extra["call_fenster"] = fenster
+        return zentrale
 
     def team_aktion(self, body):
         """Nova-Team-Fenster (Klick = Zustimmung des Menschen): neue Neben-Nova, an eine schreiben, eine schliessen."""
@@ -536,6 +588,10 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("team.html")
+                if url.path == "/call":            # Gehirne-Call: die Gehirne reden miteinander (eigenes Fenster)
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("call.html")
                 if url.path == "/blank":           # Blanke KI als eigenes Fenster (eigene, schlanke Seite)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -606,6 +662,37 @@ class AppServer:
                     return self._json(ctl.blank_zustand())
                 if url.path == "/api/team":            # Nova-Team-Fenster: alle Neben-Novas mit Verlauf
                     return self._json({"ok": True, "novas": server.team.liste()})
+                if url.path == "/api/call":            # Gehirne-Call: Zustand (nur Neues ab ?seit=)
+                    try:
+                        seit = int((query.get("seit") or ["0"])[0] or 0)
+                    except ValueError:
+                        seit = 0
+                    return self._json(server.gehirne_call.zustand(seit))
+                if url.path == "/api/call/probe":      # Gehirne-Call: Probe hoeren (fester Satz, gewaehlte Stimme)
+                    from ..gehirne_call import probe_wav
+
+                    try:
+                        lage = float((query.get("ton") or ["0"])[0] or 0) or None
+                    except ValueError:
+                        lage = None
+                    wav = probe_wav(ctl.config, (query.get("stimme") or [""])[0], lage)
+                    if not wav:
+                        return self._json({"ok": False, "error": "Novas Stimme ist nicht bereit."}, 404)
+                    return self._send(200, wav, "audio/wav")
+                if url.path == "/api/call/ton":        # Gehirne-Call: ein Beitrag als WAV in Novas Stimme
+                    from ..gehirne_call import ton_wav
+
+                    c = server.gehirne_call.call((query.get("id") or [""])[0])
+                    try:
+                        nr = int((query.get("nr") or ["0"])[0] or 0)
+                        lage = float((query.get("ton") or ["0"])[0] or 0) or None
+                    except ValueError:
+                        nr, lage = 0, None
+                    wav = ton_wav(c, nr, text=(query.get("text") or [""])[0], stimme=(query.get("stimme") or [""])[0],
+                                  ton=lage) if c is not None else None
+                    if not wav:
+                        return self._json({"ok": False, "error": "Novas Stimme ist nicht bereit."}, 404)
+                    return self._send(200, wav, "audio/wav")
                 if url.path == "/api/strata":          # Strata-Hintergrunddienst: Profil/Hardware/Status
                     return self._json(ctl.strata_dienst_zustand())
                 if url.path == "/api/tagesbrief":      # Tagesbrief: Zeit/Datum/Wetter/Tagesregeln
@@ -970,6 +1057,11 @@ class AppServer:
                     return self._json(ctl.dauer_aktion(body or {}))
                 if url.path == "/api/team":            # Nova-Team-Fenster: neu / senden / schliessen
                     return self._json(server.team_aktion(body or {}))
+                if url.path == "/api/call":            # Gehirne-Call: starten / sagen / gehoert / fazit / auflegen
+                    if (body or {}).get("aktion") == "fenster":
+                        oeffnen = getattr(ctl, "call_fenster_oeffnen", None)
+                        return self._json(oeffnen() if callable(oeffnen) else {"ok": True, "fenster": "browser"})
+                    return self._json(server.gehirne_call.aktion(body or {}))
                 if url.path == "/api/blank":           # Blanke KI: starten / senden / schliessen
                     akt = str((body or {}).get("aktion") or "")
                     if akt == "start":

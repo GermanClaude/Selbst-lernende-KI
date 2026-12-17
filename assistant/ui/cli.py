@@ -3528,6 +3528,7 @@ class CLI:
             self._start_update_watch()
             self._start_feedback_watch()
             self._sehen_beim_start()
+            self._bildschirm_gedaechtnis_starten()   # nur wenn der Mensch es eingeschaltet hat
             self._handy_beim_start()  # Nachrichten vom Handy, waehrend Nova aus war -> nachfragen
             self._abgleich_starten()  # Gedaechtnis mit Cloud/anderen Novas abgleichen (wenn eingerichtet)
             self._plugins_starten()   # Plugins (MCP) fuer alle Modelle
@@ -3745,6 +3746,12 @@ class CLI:
             self._livecode_command(cmd.split()[1:])
         elif base in ("/team", "/nebennovas", "/neben-novas", "/parallel"):
             self._team_command()
+        elif base in ("/call", "/gehirnecall", "/gehirne-call", "/konferenz"):
+            self._call_command(cmd.split()[1:])
+        elif base in ("/ablauf", "/ablaeufe", "/muskel", "/muskelgedaechtnis"):
+            self._ablauf_command(cmd.split()[1:])
+        elif base in ("/bildschirmgedaechtnis", "/bildschirm-gedaechtnis", "/bildschirmged\u00e4chtnis", "/bgedaechtnis"):
+            self._bildschirm_gedaechtnis_befehl(cmd.split()[1:])
         elif base in ("/mitteilen", "/nutzerinfo"):
             self._mitteilen_command(cmd.split()[1:])
         elif base in ("/benutzername", "/username", "/nutzername"):
@@ -5059,6 +5066,86 @@ class CLI:
         else:
             print(_c("Hier geht kein eigenes Fenster auf - die Neben-Novas laufen trotzdem (Reiter oben).", GREY))
 
+    def _bildschirm_gedaechtnis_starten(self) -> None:
+        """Privates Bildschirm-Gedaechtnis: laeuft nur, wenn der Mensch es eingeschaltet hat. Passt sich der
+        Einstellung an (an/aus/Takt/Ausnahmen)."""
+        try:
+            from .. import bildschirm_gedaechtnis as BG
+
+            aktuell = self.__dict__.get("_bg") or BG.aktiver_aufnehmer(self.config.project_root)
+            self._bg = BG.nach_einstellung(aktuell, self.config, ki_name=self.config.ki.name,
+                                           abwesend=lambda: bool(self.permissions.away))
+            self.tool_ctx.extra["bildschirm_gedaechtnis"] = self._bg
+        except Exception as exc:  # noqa: BLE001 - darf den Start nie stoeren
+            logger.info("Bildschirm-Gedaechtnis: %s", type(exc).__name__)
+
+    def _bildschirm_gedaechtnis_befehl(self, args: list) -> None:
+        """/bildschirmgedaechtnis an|aus|status|pause [min]|fortsetzen|suche <frage>|loeschen alles|stunde|heute|
+        ausnahme <...>"""
+        from .. import bildschirm_gedaechtnis as BG
+
+        aktuell = self.__dict__.get("_bg") or BG.aktiver_aufnehmer(self.config.project_root)
+        text, self._bg = BG.befehl(args, self.config, aktuell, ki_name=self.config.ki.name,
+                                   abwesend=lambda: bool(self.permissions.away))
+        self.tool_ctx.extra["bildschirm_gedaechtnis"] = self._bg
+        try:
+            self._prompt_auffrischen()
+        except Exception:  # noqa: BLE001
+            pass
+        print(_c(text, CYAN))
+
+    def _ablauf_command(self, args: list) -> None:
+        """/ablauf [Name] [wert=...]: Muskelgedaechtnis - gemerkte PC-Ablaeufe ohne KI abspielen (0 Cent, Sekunden).
+        /ablauf = Liste, /ablauf loeschen <Name>, /ablauf zeigen <Name>."""
+        werte: dict = {}
+        rest = []
+        letzter = ""
+        for a in args:                     # "/ablauf Notiz text=Hallo Welt" -> text = "Hallo Welt"
+            k, gleich, v = str(a).partition("=")
+            if gleich and k.strip().isidentifier():
+                letzter = k.strip()
+                werte[letzter] = v
+            elif letzter:
+                werte[letzter] += " " + str(a)
+            else:
+                rest.append(str(a))
+        if not rest:
+            eingabe = {"aktion": "liste"}
+        elif rest[0].lower() in ("loeschen", "l\u00f6schen", "vergessen", "zeigen"):
+            aktion = "zeigen" if rest[0].lower() == "zeigen" else "loeschen"
+            eingabe = {"aktion": aktion, "name": " ".join(rest[1:])}
+        else:
+            eingabe = {"aktion": "abspielen", "name": " ".join(rest), "werte": werte}
+        ergebnis, fehler = self.registry.execute(self.tool_ctx, "pc_ablauf", eingabe)
+        print(_c(str(ergebnis), YELLOW if fehler else GREEN))
+
+    def _call_command(self, args: list) -> None:
+        """/call [still] [Thema]: Gehirne-Call - die Gehirne reden miteinander wie in einem Video-Call (nur App)."""
+        zentrale = getattr(self, "tool_ctx", None) and self.tool_ctx.extra.get("gehirne_call")
+        oeffnen = getattr(self, "call_fenster_oeffnen", None)
+        if not zentrale or not callable(oeffnen):
+            print(_c("Den Gehirne-Call gibt es nur in der App (nicht im Terminal).", YELLOW))
+            return
+        modus = "offen"
+        if args and str(args[0]).lower() in ("still", "leise", "intern"):
+            modus, args = "still", args[1:]
+        thema = " ".join(str(a) for a in args).strip()
+        if thema:
+            r = zentrale.starten(thema, modus=modus)
+            if not r.get("ok"):
+                print(_c(r.get("error") or "Der Call ging nicht los.", YELLOW))
+                return
+        f = oeffnen()
+        if thema:
+            wer = ", ".join(r.get("teilnehmer") or [])
+            wie = ("Sie besprechen sich still - im Call-Fenster siehst du nur, wer gerade spricht; am Ende kommt das "
+                   "Fazit.") if modus == "still" else "Du kannst jederzeit mitreden (Mikrofon oder Text)."
+            print(_c(f"Gehirne-Call laeuft mit {wer}. {wie}", GREEN))
+        elif f.get("fenster") == "nativ":
+            print(_c("Das Call-Fenster ist offen: Thema eingeben, Gehirne waehlen, starten.", GREEN))
+        else:
+            print(_c("Hier geht kein eigenes Fenster auf - starte den Call mit /call <Thema>.", GREY))
+
     def _livecode_command(self, args: list) -> None:
         """Live-Coding-Fenster (Premium) oeffnen/schliessen: zeigt live, was Nova schreibt."""
         from .. import premium as PM
@@ -5330,6 +5417,11 @@ class CLI:
     def _shutdown(self) -> None:
         try:
             self.sehen.aus()  # nie weiter zusehen, wenn die KI endet
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            if self.__dict__.get("_bg") is not None:
+                self._bg.stop()   # Bildschirm-Gedaechtnis: nie weiter aufnehmen, wenn die KI endet
         except Exception:  # noqa: BLE001
             pass
         try:

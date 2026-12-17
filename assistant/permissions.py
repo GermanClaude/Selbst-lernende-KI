@@ -229,9 +229,11 @@ class PermissionManager:
                 "data/premium.json", "data/tresor.bin", "data/tresor.tmp", "data/generator.json",
                 "data/codewort.json", "data/proaktiv.json", "data/lizenzserver.txt",
                 "data/telemetrie.json", "data/geraet.id", "data/freigaben.json", "data/echtheit.json",
-                "data/kontingent.json", "config/mail-konten.json", "data/extern_zugang.json")
+                "data/kontingent.json", "config/mail-konten.json", "data/extern_zugang.json",
+                "data/bildschirm_gedaechtnis.db", "data/bildschirm_gedaechtnis.db-wal",
+                "data/bildschirm_gedaechtnis.db-shm")
     # Novas eigener Code und das Premium-Paket sind fuer Werkzeuge tabu (Schutz des Werks, siehe LICENSE).
-    GESPERRT_PRAEFIXE = ("config/plugins/", "data/premium")
+    GESPERRT_PRAEFIXE = ("config/plugins/", "data/premium", "data/zeitmaschine")
     GESPERRT_ENDUNGEN = (".session", ".key", ".pem", ".keystore", ".jks")
 
     def _ist_programmcode(self, rel: str) -> bool:

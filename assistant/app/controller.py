@@ -136,6 +136,11 @@ COMMANDS = [
     ("/zeitkapsel", "Nachricht/Ziel/Frage an dein spaeteres Ich - Nova erinnert dich am faelligen Tag"),
     ("/proben", "Schwierige Gespraeche ueben (Bewerbung, Gehalt, Konflikt ...) - Nova spielt mit und gibt Feedback"),
     ("/rat", "KI-Rat: bei Entscheidungen mehrere Perspektiven abwaegen (an/aus)"),
+    ("/call", "Gehirne-Call: Claude, ChatGPT, Gemini ... reden miteinander - du kannst mitreden (/call <Thema>, "
+              "/call still <Thema>)"),
+    ("/ablauf", "Muskelgedaechtnis: gemerkte PC-Ablaeufe ohne KI abspielen (/ablauf = Liste, /ablauf <Name>)"),
+    ("/bildschirmgedaechtnis", "Privates Bildschirm-Gedaechtnis: nur Text, nur lokal (an, aus, status, pause, suche, "
+                              "loeschen)"),
     ("/musik", "Musik-Werkzeug: Nova schreibt mit dir Songtext, Aufbau und Akkorde (an/aus)"),
     ("/shodan", "Shodan.io durchsuchen: ins Internet gestellte Geraete/Dienste (Sicherheit/OSINT, eigener Schluessel)"),
     ("/terminal", "zur Terminal-Version wechseln"),
@@ -1353,6 +1358,12 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
                         self._entwickler_nachricht_zeigen(m.get("text", ""))
             except Exception:  # noqa: BLE001
                 logger.debug("Nutzer-Hintergrund ging nicht", exc_info=True)
+            try:   # Zeitmaschine: hoechstens 1x pro Tag automatisch einen Zeitpunkt (nur lesen, ~0,1 s)
+                from .. import zeitmaschine as _zm
+
+                _zm.vielleicht_zeitpunkt(root)
+            except Exception:  # noqa: BLE001
+                logger.debug("Zeitmaschine-Zeitpunkt ging nicht", exc_info=True)
             _t.sleep(600)   # alle 10 Minuten erneut (Nachrichten erreichen den Nutzer auch im Betrieb)
 
     # -- Freiwillige Fragen des Herausgebers (abfrageplan.py) ---------------------------------------------------
@@ -2772,11 +2783,14 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             else:
                 schnell = None if bilder else self._schnell_auftrag(text)
                 sofort = None if (bilder or schnell is not None) else self._sofort_antwort(text)
+                if sofort is None and not bilder and schnell is None:
+                    sofort = self._muskel_aktion(text)   # gemerkter Ablauf mit Ausloeser-Satz: ohne Gehirn
                 if sofort is not None:    # reiner Dank: Nova antwortet selbst, ohne Gehirn (0 s, 0 Cent)
                     answer = sofort
                 elif schnell is not None:   # Mail/langer Text: ein schneller Aufruf statt der Werkzeug-Schleife
                     answer = self._schnell_antworten(schnell, text)
                 else:
+                    self._pc_vorwaermen(text)
                     answer = self.brain.respond(model_text or text, on_text=self._emit, **mit_bildern)
         except KeyboardInterrupt:  # Stopp-Knopf (Abgebrochen) - oder Strg+C im Hintergrund
             # (Ein vorgemerkter AFK-Modus wird beim Anhalten dort verworfen, wo angehalten wird:
@@ -3723,6 +3737,15 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             s = scam_warnung.pruefe(f"{m.get('betreff', '')} {m.get('von', '')}")
             if s["stufe"] != "ok":
                 m["scam"] = s["stufe"]
+        try:   # Schutzengel: neue, ungelesene Mails einmal pruefen und bei Verdacht warnen (nur warnen)
+            from .. import schutzengel
+
+            neu = [{"id": m.get("uid"), "art": "mail", "absender": m.get("von", ""), "betreff": m.get("betreff", "")}
+                   for m in liste if not m.get("gelesen") and not m.get("werbung")]
+            for w in schutzengel.bei_neuen_nachrichten(self.config.project_root, neu):   # je Mail nur 1x
+                self._notice(w["kurz"], "warn")
+        except Exception:  # noqa: BLE001 - die Warnung darf die Liste nie verhindern
+            logger.debug("Schutzengel (Liste) ging nicht", exc_info=True)
         return {"ok": True, "ordner": ordner or "INBOX", "nachrichten": liste}
 
     def mail_nachricht(self, konto_id, uid, ordner="INBOX") -> dict:
@@ -3747,6 +3770,15 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
         if s["stufe"] != "ok":
             m["scam"] = s["stufe"]
             m["scam_details"] = s
+        try:   # Schutzengel: Volltext genauer pruefen (Marke vs. Absender, TAN-Abfrage, Druck ...) - nur warnen
+            from .. import schutzengel
+
+            se = schutzengel.bei_neuer_nachricht(self.config.project_root, "mail", absender=m.get("von", ""),
+                                                 betreff=m.get("betreff", ""), text=m.get("text", ""))
+            if se is not None:
+                m["schutzengel"] = {"stufe": se["stufe"], "warntext": se["warntext"], "gruende": se["gruende"]}
+        except Exception:  # noqa: BLE001
+            logger.debug("Schutzengel (Mail) ging nicht", exc_info=True)
         m["ok"] = True
         return m
 
@@ -4366,6 +4398,36 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         try:   # groesser als das Standard-Nebenfenster: hier sitzen mehrere Novas nebeneinander
             win.resize(1280, 860)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True, "fenster": "nativ"}
+
+    def call_fenster_oeffnen(self) -> dict:
+        """Das Fenster "Gehirne-Call" (die Gehirne reden miteinander wie in einem Video-Call) als EIGENES
+        Programmfenster. Schon offen -> nach vorne. Ohne echtes Fenster: 'browser'."""
+        neu = getattr(self, "_neues_fenster", None)
+        url = getattr(self, "_call_url", "")
+        if not neu or not url:
+            return {"ok": True, "fenster": "browser"}
+        vorhanden = self.__dict__.get("_call_window")
+        if vorhanden is not None:
+            try:
+                vorhanden.show()
+                return {"ok": True, "fenster": "nativ"}
+            except Exception:  # noqa: BLE001 - war wohl schon zu
+                self._call_window = None
+        try:
+            win = neu("Nova \u2013 Gehirne-Call", url)
+        except Exception as exc:  # noqa: BLE001
+            logger.info("Call-Fenster ging nicht: %s", exc)
+            return {"ok": True, "fenster": "browser"}
+        self._call_window = win
+        try:
+            win.events.closed += lambda *_a: self.__dict__.__setitem__("_call_window", None)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            win.resize(1180, 820)
         except Exception:  # noqa: BLE001
             pass
         return {"ok": True, "fenster": "nativ"}
@@ -5262,6 +5324,54 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             pass
         return r
 
+    def _pc_vorwaermen(self, text: str) -> None:
+        """Klingt die Nachricht nach PC-Bedienung, den Windows-Helfer schon starten, waehrend das Gehirn nachdenkt
+        (der erste Aufruf kostet sonst ~0,7 s, danach ~50 ms je Schritt)."""
+        try:
+            from ..tools.pc_ablauf_tool import klingt_nach_pc
+
+            if klingt_nach_pc(text):
+                from .. import windows_steuerung
+
+                windows_steuerung.vorwaermen()
+        except Exception:  # noqa: BLE001 - nur Tempo
+            pass
+
+    def _muskel_aktion(self, text: str) -> str | None:
+        """Muskelgedaechtnis: passt der Satz genau zu einem Ausloeser eines gemerkten Ablaufs, laeuft er sofort -
+        ohne Gehirn-Runde (Millisekunden, 0 Cent). Gleiche Rechte-Pruefungen wie sonst (ueber das Werkzeug)."""
+        try:
+            from .. import muskelgedaechtnis
+            from ..providers.base import werkzeug_ankuendigen
+
+            a = muskelgedaechtnis.ausloeser_finden(self.config.project_root, text)
+            if a is None:
+                return None
+            args = {"aktion": "abspielen", "name": a["name"]}
+            werkzeug_ankuendigen(self._emit, "pc_ablauf", args)
+            ausgabe, fehler = self.brain.provider._exec_tool("pc_ablauf", args)
+        except KeyboardInterrupt:
+            raise
+        except Exception:  # noqa: BLE001
+            return None
+        ausgabe = str(ausgabe or "")
+        if fehler:
+            return None          # z.B. abgelehnt/gesperrt -> normal ans Gehirn
+        kopf = ausgabe.split("\n", 1)[0]
+        if "mit Fehler" in kopf:
+            r = f"Der gemerkte Ablauf \u201e{a['name']}\u201c hat nicht ganz geklappt:\n{ausgabe[:1500]}"
+        else:
+            dauer = re.search(r"in (\d+) ms", kopf)
+            r = (f"Erledigt: \u201e{a['name']}\u201c" + (f" in {int(dauer.group(1)) / 1000:.1f} s" if dauer else "")
+                 + " (aus dem Muskelged\u00e4chtnis).")
+        self._emit(r)
+        try:
+            self.brain.provider.messages.append({"role": "user", "content": text})
+            self.brain.provider.messages.append({"role": "assistant", "content": r + "\n\n" + ausgabe[:2000]})
+        except Exception:  # noqa: BLE001
+            pass
+        return r
+
     def _sofort_aktion(self, text: str) -> str | None:
         """Eindeutige Kurzbefehle (assistant/sofortaktion.py) ohne Gehirn-Runde: App oeffnen, Uhrzeit, Datum.
         Klappt das Oeffnen nicht, None -> die Nachricht geht normal ans Gehirn. Sagt der Mensch bei der Rueckfrage
@@ -5593,6 +5703,7 @@ class AppController(Auftrag8Mixin, DiensteMixin, ZusammenarbeitMixin, Oberflaech
             self._sehen_beim_start()
         except Exception as exc:  # noqa: BLE001
             logger.info("Live-Sehen beim Start: %s", type(exc).__name__)
+        self._bildschirm_gedaechtnis_starten()   # nur wenn der Mensch es eingeschaltet hat
         try:
             alte_uploads_loeschen(self.upload_dir())
         except Exception as exc:  # noqa: BLE001

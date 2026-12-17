@@ -932,10 +932,24 @@ class TelefonDienst:
             threading.Thread(target=self._eingehend, args=(e.nummer,), name="sim-eingehend", daemon=True).start()
 
     # -- Eingehend -------------------------------------------------------------------------------
+    def _schutzengel(self, nummer: str, text: str) -> None:
+        """Schutzengel: verdaechtige Nummer bzw. Masche in der Nachricht (Enkeltrick, falscher Polizist ...) melden."""
+        try:
+            from . import schutzengel
+
+            se = schutzengel.bei_neuer_nachricht(self.root, "anruf", text=text or "", nummer=nummer,
+                                                 nur_neue=not text)
+            if se is not None:
+                self.melden(se["kurz"], "warn")
+        except Exception:  # noqa: BLE001 - nie ein Anruf-Abbruch wegen der Warnung
+            pass
+
     def _eingehend(self, nummer: str) -> None:
         try:
             e = self.einstellungen()
             rolle = eingehend_rolle(nummer, e.besitzer, e.annehmen)
+            if rolle != "nova":
+                self._schutzengel(nummer, "")
             if rolle == "anrufbeantworter" and not e.anrufbeantworter:
                 rolle = "ablehnen"
             if rolle == "ablehnen" or not self.bereit():
@@ -957,6 +971,7 @@ class TelefonDienst:
                 g.ton.spielen(ton_piep())
                 nachricht = self._nachricht_aufnehmen(g)
                 g.verlauf.append(("anrufer", nachricht))
+                self._schutzengel(nummer, nachricht)
                 try:
                     g.sagen("Danke, ich richte es aus. Auf Wiederhoeren!")
                 except Exception:  # noqa: BLE001

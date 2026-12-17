@@ -537,6 +537,19 @@ class FeedbackSettings:
 
 
 @dataclass
+class BildschirmGedaechtnisSettings:
+    # Privates Bildschirm-Gedaechtnis (assistant/bildschirm_gedaechtnis.py): nur den TEXT des Vordergrundfensters,
+    # nur lokal (data/bildschirm_gedaechtnis.db). Standard AUS - einschalten nur der Mensch (/bildschirmgedaechtnis an).
+    aktiv: bool = False
+    takt_sekunden: int = 20          # gleiches Fenster hoechstens so oft neu lesen (5-600)
+    aufbewahrung_tage: int = 14      # 1-365
+    max_mb: int = 200                # Groessen-Obergrenze
+    ausnahmen: str = ""              # z.B. "banking.exe, sparkasse.de, Steuer" (Programme oder Titel-/Adressteile)
+    texterkennung: bool = True       # Windows-Texterkennung, wenn ein Fenster keinen Text liefert
+    bei_abwesenheit: bool = False    # auch im AFK-Modus aufnehmen
+
+
+@dataclass
 class SehenSettings:
     # Live-Sehen: Nova schaut (nur wenn du es einschaltest) auf deinen Bildschirm und/oder
     # durch deine Webcam und meldet sich von selbst, wenn etwas Wichtiges passiert.
@@ -666,6 +679,9 @@ class ConversationSettings:
     # Neben-Novas (Owner-Wunsch 16.12.2026): mehrere Sachen parallel - "fragen" (einmal fragen, Standard), "immer"
     # (ohne Frage aufteilen, wenn sinnvoll), "aus". Im AFK-Modus teilt sie sich ohne Frage auf, wenn es hilft.
     parallel_arbeiten: str = "fragen"
+    # Offline-Gehirn (Wunschliste 5): faellt das Internet weg, arbeitet Nova mit einem lokalen Modell (Ollama/Strata)
+    # weiter und wechselt zurueck, sobald das Netz wieder da ist. "auto" (Standard) oder "aus".
+    offline_gehirn: str = "auto"
     # Folgefehler-Kontrolle: Nach einer Reparatur auch nach Folgefehlern schauen, statt nur den einen
     # gemeldeten Punkt abzuhaken. "auto" (Standard: mit Vollzugriff wie "immer", sonst wie "fragen"),
     # "immer" (prueft/behebt immer selbst), "fragen" (kurze Zwischenfrage), "aus". Siehe
@@ -813,6 +829,7 @@ class Config:
     telefon: TelefonSettings = field(default_factory=TelefonSettings)
     bilder: BilderSettings = field(default_factory=BilderSettings)
     sehen: SehenSettings = field(default_factory=SehenSettings)
+    bildschirm_gedaechtnis: BildschirmGedaechtnisSettings = field(default_factory=BildschirmGedaechtnisSettings)
     spiel: SpielSettings = field(default_factory=SpielSettings)
     feedback: FeedbackSettings = field(default_factory=FeedbackSettings)
     cloudflare_api_key: str | None = None  # Bildgenerator (optional, eigener Gratis-Schluessel)
@@ -1214,6 +1231,7 @@ def load_config(project_root: Path | None = None) -> Config:
         telefon=_merge(TelefonSettings(), raw.get("telefon", {})),
         bilder=_merge(BilderSettings(), raw.get("bilder", {})),
         sehen=_merge(SehenSettings(), raw.get("sehen", {})),
+        bildschirm_gedaechtnis=_merge(BildschirmGedaechtnisSettings(), raw.get("bildschirm_gedaechtnis", {})),
         spiel=_merge(SpielSettings(), raw.get("spiel", {})),
         feedback=_merge(FeedbackSettings(), raw.get("feedback", {})),
         cloudflare_api_key=os.environ.get("CLOUDFLARE_AI_API_KEY") or None,

@@ -116,9 +116,12 @@ def prompt_block(config, aktiver_faden: str | None = None) -> str:
     try:
         chats = uebersicht(root, ohne_id=aktiver_faden)
         team = team_berichte(getattr(config, "workspace_path", None))
+        from . import gehirne_call
+
+        calls = gehirne_call.zuletzt(root, 2)
     except Exception:  # noqa: BLE001 - das Gedaechtnis darf den Start nie verhindern
         return ""
-    if not chats and not team:
+    if not chats and not team and not calls:
         return ""
     zeilen = ["=== ANDERE CHATS & PROJEKTE (dein Chat-Gedaechtnis) ===",
               "Das lief zuletzt in den anderen Chats deines Menschen (nur kurz; Einzelheiten: Werkzeug chat_verlauf, "
@@ -132,6 +135,10 @@ def prompt_block(config, aktiver_faden: str | None = None) -> str:
     if team:
         zeilen.append("Entwickler-Team (letzte Laeufe, Bericht im Arbeitsordner):")
         zeilen.extend(f"- {_wann(t['zuletzt'])}: {t['aufgabe']}" for t in team)
+    if calls:
+        zeilen.append("Gehirne-Call (die Gehirne haben miteinander geredet):")
+        zeilen.extend(f"- {_wann(c['start'])}: {_eine_zeile(c['thema'], 90)} -> Fazit: "
+                      f"{_eine_zeile(c['fazit'], 160)}" for c in calls)
     zeilen.append(
         "Passt eine Nachricht zu einem dieser Chats oder Projekte, schlag kurz vor, DORT weiterzumachen bzw. "
         "an den bisherigen Stand anzuknuepfen, statt neu anzufangen (hol dir vorher mit chat_verlauf die "

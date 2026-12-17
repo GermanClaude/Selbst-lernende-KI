@@ -4,6 +4,22 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.189.0 – 2026-12-17
+
+- **Gehirne-Call – deine KIs reden miteinander:** Claude, ChatGPT, Gemini, DeepSeek & Co. sitzen zusammen in einem Videoanruf-Fenster, jedes mit eigener Stimme, und hören sich gegenseitig zu. Öffnen über den Knopf „Gehirne-Call“ in der Seitenleiste oder mit `/call`.
+  - **Mitreden:** Du kannst jederzeit dazwischenreden, getippt oder mit dem Mikrofon. Mit „Freisprechen“ redest du einfach los: Wer gerade spricht, verstummt sofort, und sprichst du jemanden mit Namen an, antwortet genau der.
+  - **Schnelle Reaktion:** Die Gehirne fangen schon nach dem ersten fertigen Satz an zu sprechen. Antwortet niemand Bestimmtes, kommt das schnellste Gehirn zuerst dran.
+  - **Eigene Namen, Stimme und Tempo:** Klick auf ein Gehirn: Gib ihm einen Namen (z. B. „Max“), auf den es dann hört, und stell Stimme, Sprechtempo und Stimmlage ein, mit „Probe hören“.
+  - **Tagesordnung und Protokoll:** Gib Themen vor, die der Reihe nach besprochen werden. Neben der Mitschrift gibt es ein Protokoll mit Abmachungen, Aufgaben und offenen Fragen. Sag „halte fest: …“, tippe es ein, oder die Gehirne halten Einigungen selbst fest. Am Ende gibt es ein Fazit.
+  - **Still absprechen:** Die Gehirne besprechen sich allein und du bekommst nur das Ergebnis. Das kann Nova auch selbst nutzen, wenn eine Frage mehrere Meinungen braucht.
+- **Nova am ganzen PC blitzschnell:** Nova plant mehrere Schritte am PC auf einmal (Programm öffnen, klicken, tippen, Tasten, lesen) und erledigt sie in einem Rutsch, statt für jeden Klick neu nachzudenken. Ein Schritt dauert so meist nur 30–50 Millisekunden. Auf Wunsch arbeitet sie langsam und gründlich, damit du zusehen kannst.
+- **Muskelgedächtnis:** Einen Ablauf, der einmal geklappt hat, merkt sich Nova und spielt ihn später ohne Nachdenken ab: in Sekundenbruchteilen und ohne Kosten. Mit einem eigenen Auslöser-Satz (z. B. „Feierabend“) läuft er sofort. `/ablauf` zeigt alle gemerkten Abläufe.
+- **Zeitmaschine für den PC:** Nova merkt sich täglich, welche Programme installiert sind, was beim Start mitläuft und wichtige Einstellungen. Bevor sie eine Datei ändert oder löscht, sichert sie den alten Stand. Frag „Was hat sich seit gestern geändert?“ oder lass etwas rückgängig machen. Programme deinstalliert sie nie heimlich, das bestätigst du immer selbst.
+- **Offline-Gehirn:** Fällt das Internet weg, arbeitet Nova mit einem lokalen Gehirn weiter (Ollama oder Strata, falls eingerichtet). Ist das Netz wieder da, wechselt sie zurück. Abschaltbar in den Einstellungen.
+- **Schutzengel:** Nova prüft neue Mails und eingehende Anrufe auf Betrugsmaschen und warnt dich mit klaren Tipps, was zu tun ist. Sie erkennt zum Beispiel gefälschte Absender, TAN-Abfragen, Paket-SMS, den Enkeltrick oder den falschen Polizisten. Sie warnt nur, gelöscht oder geklickt wird nie etwas.
+- **Abo-Überblick und Abo-Beratung:** Nova findet deine Abos (installierte Dienste, Rechnungs-Mails) und zeigt, was du im Monat und im Jahr zahlst und wann du kündigen musst. Vor einem neuen Abo erklärt sie dir Widerrufsrecht, Kündigungsfristen und günstigere Alternativen. Erkannte Abos werden erst nach deinem Ja eingetragen.
+- **Privates Bildschirm-Gedächtnis (freiwillig):** Schaltest du es ein (`/bildschirmgedaechtnis an` oder in den Einstellungen), merkt sich Nova nur den Text, der auf deinem Bildschirm stand, und das nur auf deinem PC. Dann geht zum Beispiel: „Welche Seite mit dem roten Sofa hatte ich gestern offen?“. Private Fenster, Passwort-Manager und Passwortfelder werden nie aufgenommen. Standardmäßig ist es aus, nach 14 Tagen wird automatisch gelöscht, und du kannst jederzeit pausieren oder alles löschen.
+
 ## 1.188.0 – 2026-12-16
 
 - **Keine AFK-Endlosschleife mehr:** Kam Nova im AFK-Modus nicht weiter, versuchte sie Schritt für Schritt dieselbe gesperrte Aktion und verbrauchte dabei Budget. Jetzt hält sie nach zwei Schritten ohne Fortschritt an und schreibt dir einen Bericht. Außerdem kann sie im AFK jetzt immer Notizen machen und „fertig“ sagen. Hast du den Schutzschild aus und „Rechte: alles“ an oder einen AFK ohne Zeitlimit gegeben, wird sie auch nicht mehr unnötig ausgebremst.

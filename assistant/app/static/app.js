@@ -204,6 +204,7 @@
     bowtie: '<path d="M3 7v10l7-3.2v-3.6z"/><path d="M21 7v10l-7-3.2v-3.6z"/><rect x="10" y="10" width="4" height="4" rx="1"/>',
     cap: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 10v6"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m22 8-6 4 6 4V8z"/>',
     palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h2A5.6 5.6 0 0 0 22 11c0-5-4.5-9-10-9z"/>',
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
@@ -7656,6 +7657,15 @@
       closeSidebar();
       const r = await post('/api/blank', { aktion: 'fenster' });
       if (!r || r.fenster !== 'nativ') window.open('/blank?t=' + encodeURIComponent(TOKEN), 'nova-blank');
+    });
+  }
+  // Gehirne-Call: eigenes Programmfenster (Seite /call) - im Browser ein neuer Tab.
+  {
+    const bc = byId('sb-call');
+    if (bc) bc.addEventListener('click', async () => {
+      closeSidebar();
+      const r = await post('/api/call', { aktion: 'fenster' });
+      if (!r || r.fenster !== 'nativ') window.open('/call?t=' + encodeURIComponent(TOKEN), 'nova-call');
     });
   }
   byId('tb-update').addEventListener('click', () => send('/update'));

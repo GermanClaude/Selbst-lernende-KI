@@ -21,7 +21,8 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                canary_tool, livefenster_tool, plattform_tool, steuer_tool, gesundheit_tool,
                nutzer_diagnose, preisvergleich_tool, scam_tool, mail_tool, berater_tool, passwort_tool,
                lernkarten_tool, vertretung_tool, dauer_tool, discord_tool, tonstudio_tool,
-               fachmodus_tool, zusatzrollen_tool, optimierung_tool, neben_nova_tool)
+               fachmodus_tool, zusatzrollen_tool, optimierung_tool, neben_nova_tool, gehirne_call_tool,
+               pc_ablauf_tool, zeitmaschine_tool, schutzengel_tool, abos_tool, bildschirm_gedaechtnis_tool)
 from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -47,6 +48,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     gehirn.register(registry)
     abwesenheit.register(registry)
     sehen.register(registry)
+    bildschirm_gedaechtnis_tool.register(registry)   # privates Bildschirm-Gedaechtnis (suchen/pausieren/loeschen)
     spiel.register(registry)
     sicherheit.register(registry)
     stimme.register(registry)
@@ -70,6 +72,9 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     musikmacher_tool.register(registry)  # Musikmacher: Melodie vorsingen -> Noten/MIDI, Musikstudio oeffnen
     team_tool.register(registry)        # KI-Team: mehrere Gehirne gleichzeitig an einer Aufgabe
     neben_nova_tool.register(registry)  # Neben-Novas: Nova teilt sich auf (eigenes Fenster "Nova-Team")
+    gehirne_call_tool.register(registry)  # Gehirne-Call: die Gehirne reden miteinander (still beraten / offener Call)
+    pc_ablauf_tool.register(registry)   # PC-Tempo: viele PC-Schritte in EINEM Aufruf + Muskelgedaechtnis
+    zeitmaschine_tool.register(registry)  # Zeitmaschine: Programme/Autostart/Einstellungen/Dateien merken + rueckgaengig
     selbsttest.register(registry)       # Code-Selbsttest (pytest) - Nova prueft ihren eigenen Programmcode
     drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
     drucker3d_tool.register(registry)   # 3D-Drucker im Heimnetz (OctoPrint/Moonraker): Status, drucken
@@ -89,6 +94,8 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     nutzer_diagnose.register(registry)  # Owner-Diagnose: warum bleibt die Alle-Nutzer-Liste leer?
     preisvergleich_tool.register(registry)  # Einkaeufer-Kern: Preise aus Text ziehen, Shop pruefen, vergleichen
     scam_tool.register(registry)        # Sicherheitsbeauftragter: Nachricht auf Betrug/Phishing pruefen (nur warnen)
+    schutzengel_tool.register(registry)  # Schutzengel: Mail/SMS/Anruf/Chat auf Betrug pruefen (nur warnen)
+    abos_tool.register(registry)         # Abo-Ueberblick + Abo-Beratung (Vorschlaege erst nach Ja eintragen)
     mail_tool.register(registry)        # Mail schreiben/senden + Werbung aufraeumen (per Chat, nur nach Bestaetigung)
     berater_tool.register(registry)     # Berater: Optionen gewichtet vergleichen (Entscheidungshilfe, rechnet nur)
     passwort_tool.register(registry)    # Passwort-Staerke pruefen + starke Passwoerter erzeugen (sicherer Zufall)
@@ -125,6 +132,9 @@ def subset(registry: ToolRegistry, names) -> ToolRegistry:
             continue
         if name == META_WERKZEUG:
             tool = WerkzeugNutzenTool()
+            tool._registry = result
+        elif name == pc_ablauf_tool.PcAblaufTool.name:   # Schritte nur mit den Werkzeugen DIESES Ausschnitts
+            tool = pc_ablauf_tool.PcAblaufTool()
             tool._registry = result
         result.register(tool)
     return result

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova – Gehirne-Call</title>
+  <link rel="icon" href="/static/nova.svg">
+  <style>
+    /* Gehirne-Call: die Gehirne reden miteinander wie in einem Video-Call - du kannst beitreten, dazwischenreden,
+       Namen/Stimmen/Tempo je Gehirn einstellen, eine Tagesordnung vorgeben und Abmachungen festhalten. */
+    :root {
+      --bg: #0e1015; --surface: #161a22; --surface-2: #1c212b; --border: #2a303c;
+      --text: #e8ebf0; --text-2: #aeb6c2; --text-3: #7b8494; --accent: #6b6bff; --rot: #e5484d; --ok: #4fd18b;
+      --abmachung: #4fd18b; --ergebnis: #4f9cf0; --aufgabe: #f0a03c; --offen: #8a93a3;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+           display: flex; flex-direction: column; overflow: hidden; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    .kopf { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .titel { font-size: 17px; font-weight: 800; }
+    .pille { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+    .pille.live { border-color: var(--rot); color: #fff; background: color-mix(in srgb, var(--rot) 70%, transparent); }
+    .pille.punkt { color: var(--text); border-color: var(--accent); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fuell { flex: 1; }
+    .status { font-size: 13px; color: var(--text-2); }
+
+    /* Start */
+    .start { flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; }
+    .karte { width: min(760px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .karte h1 { margin: 0 0 4px; font-size: 22px; }
+    .karte p.leise { margin: 0 0 12px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+    label.feld { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-2); margin: 14px 0 6px; }
+    label.feld small { font-weight: 400; color: var(--text-3); }
+    textarea, input[type=text] { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; }
+    textarea { min-height: 70px; resize: vertical; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 11px; border-radius: 999px; background: var(--surface-2);
+      border: 1px solid var(--border); font-size: 13.5px; user-select: none; }
+    .chip input { margin: 0; }
+    .chip.an { border-color: var(--accent); }
+    .chip .stift { background: none; border: none; cursor: pointer; color: var(--text-2); padding: 2px 6px; border-radius: 999px; }
+    .chip .stift:hover { background: var(--surface); color: var(--text); }
+    .chip .alias { color: var(--text-3); font-size: 12px; }
+    .modi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modus { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; cursor: pointer; background: var(--surface-2); }
+    .modus.an { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .modus b { display: block; margin-bottom: 3px; }
+    .modus span { font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+    .zeile { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .los { margin-top: 18px; display: flex; gap: 10px; align-items: center; }
+    .btn { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+    .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn.sek { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .btn.klein { padding: 6px 11px; font-size: 13px; }
+    .fehler { color: #ff8a8a; font-size: 13px; min-height: 16px; }
+
+    /* Raum */
+    .raum { flex: 1; min-height: 0; display: flex; }
+    .buehne { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .kacheln { flex: 1; min-height: 0; padding: 14px; display: grid; gap: 12px; grid-auto-rows: minmax(150px, 1fr); overflow: auto; }
+    .kachel { position: relative; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--farbe) 18%, var(--surface)) 0%, var(--surface) 70%);
+      border: 2px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; overflow: hidden; transition: border-color .2s; cursor: pointer; }
+    .kachel.du { cursor: default; }
+    .kachel:hover .zahnrad { opacity: 1; }
+    .zahnrad { position: absolute; top: 8px; right: 10px; opacity: .45; font-size: 15px; color: var(--text-2); }
+    .kachel.du .zahnrad { display: none; }
+    .kachel.spricht { border-color: var(--farbe); box-shadow: 0 0 0 3px color-mix(in srgb, var(--farbe) 30%, transparent); }
+    .kachel.weg { opacity: .45; filter: grayscale(.8); }
+    .avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 800;
+      color: #fff; background: var(--farbe); position: relative; }
+    .kachel.spricht .avatar::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--farbe);
+      animation: puls 1.1s ease-out infinite; }
+    @keyframes puls { from { transform: scale(.92); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+    .kname { font-weight: 800; font-size: 15px; }
+    .kanb { font-size: 11px; color: var(--text-3); margin-top: -6px; min-height: 13px; }
+    .kzust { font-size: 12px; color: var(--text-2); min-height: 15px; }
+    .balken { display: flex; gap: 3px; height: 16px; align-items: flex-end; opacity: 0; }
+    .kachel.spricht .balken { opacity: 1; }
+    .balken i { width: 4px; background: var(--farbe); border-radius: 2px; animation: hoch .7s ease-in-out infinite; }
+    .balken i:nth-child(2) { animation-delay: .15s; } .balken i:nth-child(3) { animation-delay: .3s; } .balken i:nth-child(4) { animation-delay: .45s; }
+    @keyframes hoch { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+    .punkte::after { content: "…"; animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: .2; } }
+    .kachel.du { --farbe: #5a6170; }
+    .kachel.du.aufnahme { border-color: var(--rot); }
+    @media (prefers-reduced-motion: reduce) { .kachel.spricht .avatar::after, .balken i, .punkte::after { animation: none; } }
+
+    .untertitel { margin: 0 14px; padding: 12px 16px; min-height: 60px; max-height: 160px; overflow: auto; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 16px; line-height: 1.5; }
+    .untertitel b { color: var(--farbe, var(--text)); margin-right: 6px; }
+    .untertitel .leise { color: var(--text-3); font-size: 14px; }
+
+    .leiste { display: flex; align-items: center; gap: 8px; padding: 12px 14px; flex-wrap: wrap; }
+    .leiste input[type=text] { flex: 1; min-width: 140px; border-radius: 999px; }
+    .rund { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer;
+      display: grid; place-items: center; font-size: 18px; flex: none; }
+    .rund:hover { filter: brightness(1.15); }
+    .rund.aus { background: #3a2226; border-color: #5a2a30; }
+    .rund.an { background: var(--rot); border-color: var(--rot); color: #fff; }
+    .frei { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 9px 12px;
+      background: var(--surface-2); cursor: pointer; font-size: 13px; font-weight: 700; }
+    .frei.an { border-color: var(--ok); color: var(--ok); }
+    .frei .pegel { width: 36px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+    .frei .pegel i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .08s; }
+    .auflegen { background: var(--rot); color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-weight: 800; cursor: pointer; }
+    .fazitbtn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+
+    .seite { width: 360px; flex: none; border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+    .reiter { display: flex; border-bottom: 1px solid var(--border); }
+    .reiter button { flex: 1; background: none; border: none; padding: 11px 8px; cursor: pointer; font-weight: 700; color: var(--text-2);
+      border-bottom: 2px solid transparent; }
+    .reiter button.an { color: var(--text); border-bottom-color: var(--accent); }
+    .reiter .anzahl { font-size: 11px; background: var(--surface-2); border-radius: 999px; padding: 1px 6px; margin-left: 4px; color: var(--text-2); }
+    .verlauf, .protokoll { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; padding: 7px 10px; border-radius: 10px;
+      background: var(--surface-2); border-left: 3px solid var(--farbe, var(--text-3)); }
+    .msg .von { display: block; font-size: 11px; font-weight: 800; color: var(--farbe, var(--text-2)); margin-bottom: 2px; }
+    .msg.system { background: none; border-left: none; color: var(--text-3); font-size: 12px; padding: 2px 4px; }
+    .msg.fehler { color: #ff8a8a; }
+    .msg.unterbrochen { opacity: .65; }
+    .msg.unterbrochen::after { content: " — unterbrochen"; color: var(--text-3); font-style: italic; }
+    .p-eintrag { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; padding: 7px 8px; border-radius: 10px; background: var(--surface-2); }
+    .p-art { flex: none; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; border-radius: 6px; padding: 2px 6px; color: #0e1015; }
+    .p-art.abmachung { background: var(--abmachung); } .p-art.ergebnis { background: var(--ergebnis); }
+    .p-art.aufgabe { background: var(--aufgabe); } .p-art.offen { background: var(--offen); }
+    .p-text { flex: 1; overflow-wrap: anywhere; }
+    .p-von { display: block; font-size: 11px; color: var(--text-3); }
+    .p-weg { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 15px; padding: 0 4px; }
+    .p-weg:hover { color: var(--text); }
+    .p-leer { color: var(--text-3); font-size: 13px; line-height: 1.5; }
+    .p-neu { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .p-neu .zeile { gap: 6px; flex-wrap: nowrap; }
+    .p-neu input { flex: 1; }
+    .fazit { margin: 0 14px 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--surface); max-height: 40vh; overflow: auto; }
+    .fazit h3 { margin: 0 0 8px; font-size: 15px; }
+    .fazit p, .fazit li { font-size: 14px; line-height: 1.5; margin: 4px 0; }
+    .fazit .knoepfe { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+    /* Einstellungen je Gehirn */
+    .person { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 20; }
+    .person .karte { width: min(440px, 94vw); }
+    .person h2 { margin: 0 0 2px; font-size: 18px; }
+    .regler { display: flex; align-items: center; gap: 10px; }
+    .regler input[type=range] { flex: 1; }
+    .regler output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+    .person .knoepfe { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="kopf">
+    <span class="titel">Gehirne-Call</span>
+    <span id="live" class="pille" hidden>LIVE</span>
+    <span id="dauer" class="pille" hidden>0:00</span>
+    <span id="moduspille" class="pille" hidden></span>
+    <span id="punktpille" class="pille punkt" hidden></span>
+    <span class="fuell"></span>
+    <span id="status" class="status"></span>
+  </div>
+
+  <section id="start" class="start">
+    <div class="karte">
+      <h1>Gehirne-Call starten</h1>
+      <p class="leise">Deine KI-Gehirne reden miteinander – jedes mit eigener Stimme – und hören sich gegenseitig zu.
+        Du kannst jederzeit dazwischenreden, Fragen stellen oder eine Aufgabe hineingeben.</p>
+      <label class="feld" for="thema">Worüber sollen sie reden?</label>
+      <textarea id="thema" maxlength="2000" placeholder="z. B. Welcher Name passt zu meinem neuen YouTube-Kanal über Retro-Spiele?"></textarea>
+      <label class="feld" for="punkte">Tagesordnung <small>(optional – ein Punkt pro Zeile, wird der Reihe nach besprochen und protokolliert)</small></label>
+      <textarea id="punkte" maxlength="3000" placeholder="1. Zielgruppe&#10;2. Namensideen&#10;3. Entscheidung"></textarea>
+      <label class="feld">Wer ist dabei? <small>(✎ = Name, Stimme, Tempo)</small></label>
+      <div id="gehirne" class="chips"></div>
+      <label class="feld">Wie?</label>
+      <div class="modi">
+        <div class="modus an" data-modus="offen" role="button" tabindex="0"><b>Offener Call</b><span>Du hörst zu und redest mit. Nach den Runden warten sie, bis du wieder etwas sagst.</span></div>
+        <div class="modus" data-modus="still" role="button" tabindex="0"><b>Still absprechen</b><span>Sie besprechen sich allein. Du siehst nur, wer gerade spricht – am Ende kommt das Ergebnis.</span></div>
+      </div>
+      <div class="zeile" style="margin-top:14px">
+        <label>Runden <select id="runden"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>Stimmen <select id="stimmen"><option value="auto" selected>Automatisch</option><option value="nova">Novas Stimme</option><option value="windows">Windows-Stimmen</option><option value="aus">Kein Ton (nur lesen)</option></select></label>
+      </div>
+      <div class="los">
+        <button id="los" class="btn" type="button">Call starten</button>
+        <span id="startfehler" class="fehler"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="raum" class="raum" hidden>
+    <div class="buehne">
+      <div id="kacheln" class="kacheln"></div>
+      <div id="fazit" class="fazit" hidden></div>
+      <div id="untertitel" class="untertitel"><span class="leise">Gleich geht's los …</span></div>
+      <div class="leiste">
+        <button id="frei" class="frei" type="button" title="Freisprechen: einfach losreden – wer gerade spricht, hört sofort auf"><span>🎙 Freisprechen</span><span class="pegel"><i id="pegel"></i></span></button>
+        <button id="mikro" class="rund" type="button" title="Mikrofon: klicken, sprechen, nochmal klicken" aria-label="Mikrofon">🎤</button>
+        <input id="eingabe" type="text" maxlength="4000" placeholder="Etwas in den Call sagen … („halte fest: …“ kommt ins Protokoll)" aria-label="In den Call sagen">
+        <button id="senden" class="rund" type="button" title="Sagen" aria-label="Sagen">➤</button>
+        <button id="ton" class="rund" type="button" title="Ton an/aus" aria-label="Ton an/aus">🔊</button>
+        <button id="seitebtn" class="rund" type="button" title="Mitschrift/Protokoll ein-/ausblenden" aria-label="Mitschrift und Protokoll">☰</button>
+        <button id="fazitbtn" class="fazitbtn" type="button" title="Die Gehirne fassen zusammen und beenden den Call">Fazit</button>
+        <button id="auflegen" class="auflegen" type="button">Auflegen</button>
+      </div>
+    </div>
+    <aside id="seite" class="seite">
+      <div class="reiter">
+        <button id="r-mitschrift" class="an" type="button">Mitschrift</button>
+        <button id="r-protokoll" type="button">Protokoll<span id="p-anzahl" class="anzahl">0</span></button>
+      </div>
+      <div id="verlauf" class="verlauf"></div>
+      <div id="protokoll" class="protokoll" hidden></div>
+      <div id="p-neu" class="p-neu" hidden>
+        <div class="zeile">
+          <select id="p-art" aria-label="Art"><option value="abmachung">Abmachung</option><option value="aufgabe">Aufgabe</option><option value="offen">Offene Frage</option><option value="ergebnis">Ergebnis</option></select>
+          <input id="p-text" type="text" maxlength="400" placeholder="Festhalten …" aria-label="Ins Protokoll">
+        </div>
+        <div class="zeile">
+          <button id="p-los" class="btn klein" type="button">Festhalten</button>
+          <button id="p-kopieren" class="btn sek klein" type="button">Protokoll kopieren</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <div id="person" class="person" hidden>
+    <div class="karte" role="dialog" aria-modal="true" aria-labelledby="pe-titel">
+      <h2 id="pe-titel">Einstellungen</h2>
+      <p class="leise" id="pe-anbieter"></p>
+      <label class="feld" for="pe-name">Name im Call <small>(darauf reagiert es, wenn du es ansprichst)</small></label>
+      <input id="pe-name" type="text" maxlength="24">
+      <label class="feld" for="pe-stimme">Stimme</label>
+      <select id="pe-stimme" style="width:100%"></select>
+      <label class="feld" for="pe-tempo">Sprechtempo</label>
+      <div class="regler"><input id="pe-tempo" type="range" min="0.6" max="1.8" step="0.05"><output id="pe-tempo-w"></output></div>
+      <label class="feld" for="pe-ton">Stimmlage</label>
+      <div class="regler"><input id="pe-ton" type="range" min="0.6" max="1.5" step="0.02"><output id="pe-ton-w"></output></div>
+      <div class="knoepfe">
+        <button id="pe-probe" class="btn sek" type="button">▶ Probe hören</button>
+        <button id="pe-zurueck" class="btn sek" type="button">Zurücksetzen</button>
+        <button id="pe-ok" class="btn" type="button">Übernehmen</button>
+      </div>
+    </div>
+  </div>
+  <script src="/static/call.js"></script>
+</body>
+</html>

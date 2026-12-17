@@ -91,6 +91,7 @@ class Brain:
         self.autopilot_stand: dict = {}
         self._runde_ok: bool | None = None
         self._runde_status: int | None = None
+        self._offline_von: str | None = None    # laeuft lokal, weil das Internet fehlte (Offline-Gehirn)
         self._kompakt_faden: threading.Thread | None = None
         # Woraus ein anderes Gehirn gebaut wird (Tests ersetzen das). In Tests ohne Ersatz: kein echter Wechsel.
         self._fabrik = build_provider
@@ -220,6 +221,57 @@ class Brain:
                 return antwort
             alt = neu
         return None
+
+    def _offline_ausweichen(self, text: str, snapshot: int, on_text: StreamFn | None, **kw) -> str | None:
+        """Offline-Gehirn (Wunschliste 5): Runde gescheitert UND kein Internet -> mit dem lokalen Gehirn (Ollama/
+        Strata) weiter. Zurueck geht es von selbst, sobald das Netz wieder da ist (_offline_zurueck)."""
+        from . import offline_gehirn as O
+        from .team import gehirn_label
+
+        alt = getattr(self.provider, "name", "") or ""
+        if not O.an(self.config) or alt in O.LOKALE:
+            return None
+        try:
+            if O.internet_da():
+                return None
+            lokal = O.lokales_gehirn(self.config)
+        except Exception:  # noqa: BLE001
+            return None
+        if not lokal:
+            if on_text:
+                on_text("\n[Kein Internet \u2013 und auf diesem PC l\u00e4uft kein lokales Gehirn (z.B. Ollama mit "
+                        "einem Modell). Sobald eins l\u00e4uft, arbeite ich auch offline weiter.]\n")
+            return None
+        if lokal == "ollama" and not O.modell_fuer_ollama(self.config) == str(
+                getattr(getattr(self.config, "ollama", None), "model", "") or ""):
+            if on_text:
+                on_text("\n[Kein Internet \u2013 Ollama l\u00e4uft, aber das eingestellte Modell fehlt. W\u00e4hle "
+                        "auf der Ollama-Seite ein vorhandenes Modell.]\n")
+            return None
+        von_vorn = self.provider.drop_turn(snapshot, text)
+        if not self._gehirn_wechseln(lokal, f"Kein Internet \u2013 ich arbeite offline mit {gehirn_label(lokal)} "
+                                            "weiter", on_text):
+            return None
+        self._offline_von = alt
+        self._runde_ok = None
+        return self.provider.respond(text if von_vorn else CONTINUE_PROMPT, on_text=on_text, **kw)
+
+    def _offline_zurueck(self, on_text: StreamFn | None) -> None:
+        """Laeuft Nova wegen fehlenden Internets lokal und ist das Netz wieder da: zurueck zum gewohnten Gehirn."""
+        von = getattr(self, "_offline_von", None)
+        if not von:
+            return
+        from . import offline_gehirn as O
+        from .team import gehirn_label
+
+        try:
+            if not O.internet_da():
+                return
+        except Exception:  # noqa: BLE001
+            return
+        if self._gehirn_wechseln(von, f"Das Internet ist wieder da \u2013 zur\u00fcck zu {gehirn_label(von)}",
+                                 on_text):
+            self._offline_von = None
 
     def _gegenpruefen(self, auftrag: str, antwort: str, wahl, on_text: StreamFn | None) -> str:
         """Gruendlich (Einstellung gehirnwahl.gruendlich): ein ANDERES Gehirn prueft die Arbeit. Findet es echte
@@ -410,6 +462,7 @@ class Brain:
             pass
         parts: list[str] = []
         text = user_text
+        self._offline_zurueck(on_text)
         wahl, stufe_gesetzt = self._autopilot_vor(user_text, bilder, on_text)
         try:
             for part in range(extra + 1):
@@ -431,10 +484,14 @@ class Brain:
                     # Nur diese Hauptrunde darf fuer eine Uebergabe enden (provider.kreis_hilfe sagt, ob es dazu
                     # kam) - jeder spaetere Aufruf (Ausweich-Gehirn, Nachbesserung, Wortmeldung) nicht mehr.
                     self._kreis_hilfe_aus()
-                if self._runde_ok is False and self._runde_status not in (400, 413, 422) and self._autopilot_an():
-                    # Das Gehirn ist gescheitert (nicht die Anfrage selbst) -> Ausweich-Gehirn.
-                    ersatz = self._ausweichen(text, snapshot, wahl, on_text, max_tool_rounds=rounds_limit,
-                                              announce_limit=(part == extra), sackgasse=sackgasse_an, **mit_bildern)
+                if self._runde_ok is False and self._runde_status not in (400, 413, 422):
+                    # Das Gehirn ist gescheitert (nicht die Anfrage selbst). Fehlt das Internet ganz, hilft kein
+                    # anderes Cloud-Gehirn -> zuerst das lokale (Offline-Gehirn), sonst das naechste gesunde.
+                    weiter_kw = dict(max_tool_rounds=rounds_limit, announce_limit=(part == extra),
+                                     sackgasse=sackgasse_an, **mit_bildern)
+                    ersatz = self._offline_ausweichen(text, snapshot, on_text, **weiter_kw)
+                    if ersatz is None and self._autopilot_an():
+                        ersatz = self._ausweichen(text, snapshot, wahl, on_text, **weiter_kw)
                     if ersatz is not None:
                         answer = ersatz
                 answer = self._kreis_hilfe(answer, wahl, on_text, max_tool_rounds=rounds_limit,
