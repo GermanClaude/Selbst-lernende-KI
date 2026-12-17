@@ -438,7 +438,7 @@ def settings_session(settings, auftrag: str = "", minutes: int | None = None, bu
         max_eur=clamp(budget if budget is not None else settings.max_euro, 0.01, 50.0, 1.0),
         max_rounds=max_rounds,
         pause_seconds=clamp(settings.pause_sekunden, 0.0, 600.0, 20.0),
-        max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 0), 0, 200, 0),  # 0 = unbegrenzt
+        max_tool_rounds=clamp(getattr(settings, "max_werkzeug_schritte", 0), 0, 100_000, 0),  # 0 = unbegrenzt; Wert = [conversation] werkzeug_grenze
         start_eur=start_eur,
         darf_loeschen=bool(getattr(settings, "darf_loeschen", False) if darf_loeschen is None else darf_loeschen),
     )

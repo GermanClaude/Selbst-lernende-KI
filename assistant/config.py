@@ -664,6 +664,11 @@ class ConversationSettings:
     # 0 = unbegrenzt (Standard, wie der Haupt-Loop) - der Agent arbeitet, bis er fertig ist;
     # einzige Bremse ist die Sackgassen-Erkennung, der Stopp-Knopf haelt jederzeit an.
     agent_runden: int = 0
+    # Werkzeug-Grenze pro Nachricht, frei einstellbar (Owner 17.12.2026: "erweitere das Werkzeug-Limit pro Nachricht
+    # (25) auf individualisierbare Menge"). 0 = unbegrenzt (Standard). Gilt fuer den Chat UND jeden AFK-Schritt;
+    # die alten Felder max_werkzeug_runden ([conversation]) und max_werkzeug_schritte ([afk]) aus frueheren
+    # Vorlagen (60 bzw. 25) zaehlen nicht mehr - sie wurden nie bewusst gewaehlt.
+    werkzeug_grenze: int = 0
     # Hintergrund-Modus: wenn an, uebernimmt Nova NICHT die echte Maus/Tastatur im Vordergrund
     # (maus_klick/tastatur_tippen/tastenkombination verweigern und verweisen auf Dienst-APIs), damit
     # Spielen/Schreiben nicht gestoert wird. Standard aus (= bisheriges Verhalten). (Wunsch AR, Stufe 1)
@@ -1151,6 +1156,22 @@ def _merge(dc_instance: Any, data: dict[str, Any]) -> Any:
     return dc_instance
 
 
+def werkzeug_grenze_anwenden(cfg) -> int:
+    """Die eine, frei einstellbare Werkzeug-Grenze ([conversation] werkzeug_grenze, 0 = unbegrenzt) auf Chat und
+    AFK-Modus uebertragen. Alte Vorlagen-Werte (max_werkzeug_runden = 60, [afk] max_werkzeug_schritte = 25)
+    ueberschreibt sie: die hatte niemand gewaehlt - beim Owner hielt Nova im AFK-Modus deshalb nach 25 Schritten."""
+    try:
+        grenze = max(0, min(100_000, int(getattr(cfg.conversation, "werkzeug_grenze", 0) or 0)))
+    except (TypeError, ValueError):
+        grenze = 0
+    cfg.conversation.werkzeug_grenze = grenze
+    cfg.conversation.max_werkzeug_runden = grenze
+    afk = getattr(cfg, "afk", None)
+    if afk is not None:
+        afk.max_werkzeug_schritte = grenze
+    return grenze
+
+
 def load_config(project_root: Path | None = None) -> Config:
     """Laedt die komplette Konfiguration. Fehlt settings.toml, gelten Standardwerte."""
     root = (project_root or PROJECT_ROOT).resolve()
@@ -1319,7 +1340,7 @@ def load_config(project_root: Path | None = None) -> Config:
     # Einstellung gibt es in der Oberflaeche nicht mehr, man kann sie dort also auch nicht zuruecksetzen.
     # Folge war: nach 4 x 60 Schritten hielt Nova an und wartete auf "weiter" - auch im AFK-Modus, wo
     # niemand "weiter" schreibt. Darum hier immer unbegrenzt; einzige Bremse bleibt die Sackgassen-Erkennung.
-    cfg.conversation.max_werkzeug_runden = 0
+    werkzeug_grenze_anwenden(cfg)
     cfg.conversation.agent_runden = 0
     # Kraftstufe auf einen gueltigen Wert bringen (Werkzeuge sind unbegrenzt - kein Budget mehr).
     from . import kraftstufe as _kstufe

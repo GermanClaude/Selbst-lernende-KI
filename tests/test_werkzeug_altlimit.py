@@ -67,3 +67,39 @@ def test_arbeitet_mit_alter_datei_ueber_240_schritte_ohne_weiter(tmp_path):
         assert prov.hit_limit is False
     finally:
         mem.close()
+
+
+# ----------------------------------------------------------------- 17.12.2026: frei einstellbare Werkzeug-Grenze
+def test_alte_afk_grenze_25_haelt_nicht_mehr_an(tmp_path):
+    """Beim Owner stand aus einer alten Vorlage [afk] max_werkzeug_schritte = 25 - Nova hielt im AFK-Modus nach
+    25 Werkzeug-Schritten an. Ohne eigene Wahl gilt jetzt: unbegrenzt."""
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "settings.toml").write_text(
+        "[afk]\nmax_minuten = 120\nmax_werkzeug_schritte = 25  # alt\n", encoding="utf-8")
+    cfg = load_config(tmp_path)
+    assert cfg.afk.max_werkzeug_schritte == 0 and cfg.conversation.max_werkzeug_runden == 0
+    assert cfg.conversation.werkzeug_grenze == 0
+
+
+def test_eigene_werkzeug_grenze_gilt_fuer_chat_und_afk(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "settings.toml").write_text(
+        "[conversation]\nwerkzeug_grenze = 40\n[afk]\nmax_werkzeug_schritte = 25\n", encoding="utf-8")
+    cfg = load_config(tmp_path)
+    assert cfg.conversation.werkzeug_grenze == 40
+    assert cfg.conversation.max_werkzeug_runden == 40 and cfg.afk.max_werkzeug_schritte == 40
+
+
+def test_werkzeug_grenze_im_einstellungen_panel_sofort_wirksam(tmp_path):
+    from assistant import einstellungen
+
+    cfg = load_config(tmp_path)
+    eintrag = [e for e in einstellungen.lesen(cfg) if e["key"] == "werkzeug_grenze"]
+    assert eintrag and eintrag[0]["typ"] == "int" and eintrag[0]["wert"] == 0
+    r = einstellungen.schreiben(tmp_path, cfg, "conversation", "werkzeug_grenze", "75")
+    assert r == {"ok": True, "wert": 75}
+    assert cfg.conversation.max_werkzeug_runden == 75 and cfg.afk.max_werkzeug_schritte == 75
+    assert load_config(tmp_path).conversation.max_werkzeug_runden == 75          # gespeichert
+    assert einstellungen.schreiben(tmp_path, cfg, "conversation", "werkzeug_grenze", 0)["wert"] == 0
+    assert cfg.conversation.max_werkzeug_runden == 0 and cfg.afk.max_werkzeug_schritte == 0
+    assert einstellungen.schreiben(tmp_path, cfg, "conversation", "werkzeug_grenze", "viele")["ok"] is False

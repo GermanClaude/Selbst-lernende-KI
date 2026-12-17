@@ -47,6 +47,8 @@ SCHEMA = [
     ("conversation", "extrem_beim_coden", "Beim Programmieren extrem tief denken (höchste Denkstufe, plant und prüft sich selbst – dauert länger)", "bool", None),
     ("conversation", "folgefehler", "Folgefehler-Kontrolle (nach einer Reparatur auch nach Folgefehlern schauen)", "choice", ["auto", "immer", "fragen", "aus"]),
     ("conversation", "sackgasse", "Sackgassen-Erkennung (stupst an, wenn sich derselbe Aufruf im Kreis dreht)", "bool", None),
+    ("conversation", "werkzeug_grenze", "Werkzeug-Schritte pro Nachricht (0 = unbegrenzt; gilt auch im AFK-Modus)",
+     "int", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "diskret", "Diskret arbeiten (Aufgaben m\u00f6glichst ohne deine Maus/Tastatur; zusehen auf "
      "Wunsch im Live-Fenster)", "bool", None),
@@ -217,6 +219,9 @@ def schreiben(root, config, section: str, key: str, wert) -> dict:
     try:
         save_setting(root, section, key, toml)
         setattr(getattr(config, section), key, neu)   # sofort wirksam, ohne Neustart
+        if section == "conversation" and key == "werkzeug_grenze":
+            from .config import werkzeug_grenze_anwenden
+            neu = werkzeug_grenze_anwenden(config)       # Chat + AFK sofort
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"Konnte nicht speichern: {exc}"}
     return {"ok": True, "wert": neu}

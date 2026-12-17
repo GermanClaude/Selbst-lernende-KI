@@ -6,6 +6,7 @@ deine KI erklärt sie dir in eigenen Worten.
 
 ## 1.194.0 – 2026-12-17
 
+- **Werkzeug-Grenze selbst einstellen:** In den Einstellungen gibt es jetzt „Werkzeug-Schritte pro Nachricht“. 0 heißt unbegrenzt (Standard), sonst hält Nova nach so vielen Schritten an und fragt – im Chat und im AFK-Modus. Bisher stand bei manchen aus einer alten Vorlage still „25“ für den AFK-Modus drin; dieser alte Wert zählt nicht mehr.
 - **Übersetzer ist schon beim ersten Satz schnell:** Mit Grafikkarte lädt Nova das genaue Nachhören jetzt schon beim Öffnen des Übersetzer-Fensters. Bisher wurde es erst beim Klick auf „Start“ geladen, und die ersten ein, zwei Sätze brauchten deshalb 2–4 Sekunden statt einer halben.
 - **Handy-App: aufgeräumtere, schönere Startseite.** Die Hilfe- und Steuerseite der Handy-App ist übersichtlicher: Novas Handy-Funktionen (Handy-Steuerung, Anruf, Sprachaktivierung, Mitschau-Fenster) sind jetzt gruppiert und zeigen auf einen Blick ihren Status (An/Aus). Die Einrichtungs-Erklärungen sind einklappbar, sodass es nicht mehr so lang scrollt, die Knöpfe sind größer und fingerfreundlicher, und die Seite passt sich sauber an randlose Displays an.
 
