@@ -7813,7 +7813,8 @@
   // Preisfinder und Marktplatz: eigene Programmfenster - im Browser ein neuer Tab.
   for (const [knopf, api, seite] of [['sb-preisfinder', '/api/preisfinder', '/preisfinder'],
                                       ['sb-marktplatz', '/api/marktplatz', '/marktplatz'],
-                                      ['sb-labor', '/api/labor', '/labor']]) {
+                                      ['sb-labor', '/api/labor', '/labor'],
+                                      ['sb-netz', '/api/netz', '/netz']]) {
     const b = byId(knopf);
     if (b) b.addEventListener('click', async () => {
       closeSidebar();

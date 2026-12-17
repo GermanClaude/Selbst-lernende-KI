@@ -296,6 +296,16 @@ class StrataSettings:
 
 
 @dataclass
+class NetzSettings:
+    # Nova-Netz (assistant/nova_netz.py, 17.12.2026): Novas im eigenen WLAN finden, per Code koppeln, Gedaechtnis
+    # teilen, Auftraege schicken. Standard aus (oeffnet sonst einen Port im Heimnetz); der USB-Stick schaltet es an.
+    sichtbar: bool = False
+    name: str = ""               # wie diese Nova im Netz heisst (leer = Rechnername)
+    art: str = "pc"              # pc | usb | handy | server
+    auftraege_annehmen: bool = True
+
+
+@dataclass
 class SchutzSettings:
     # Schutzwaechter (assistant/schutzwaechter.py): beobachtet laufend die Systemlast und greift ein.
     # an: Last beobachten und Novas eigene Arbeit drosseln, wenn der PC am Anschlag ist.
@@ -921,6 +931,7 @@ class Config:
     strata: StrataSettings = field(default_factory=StrataSettings)  # lokale Engine, kein Schluessel
     tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
     schutz: SchutzSettings = field(default_factory=SchutzSettings)  # Schutzwaechter (Last, Schaden, Schadware)
+    netz: NetzSettings = field(default_factory=NetzSettings)  # Nova-Netz (WLAN, Kopplung per Code)
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -1342,6 +1353,7 @@ def load_config(project_root: Path | None = None) -> Config:
         strata=strata,
         tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
         schutz=_merge(SchutzSettings(), raw.get("schutz", {})),
+        netz=_merge(NetzSettings(), raw.get("netz", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,

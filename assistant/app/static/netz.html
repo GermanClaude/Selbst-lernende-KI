@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova – Netz</title>
+  <link rel="icon" href="/static/nova.svg">
+  <style>
+    /* Nova-Netz: Novas im WLAN finden, per Code koppeln, Gedächtnis teilen, Aufträge schicken, USB-Stick. */
+    :root { --bg: #0c1016; --fl: #141a22; --fl2: #1b232d; --rand: #263140; --text: #e8eef4; --text2: #9fb0c0;
+      --akzent: #6d8cff; --gut: #3ed598; --warn: #ffb547; --r: 14px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(900px 400px at 15% -10%, #18264a 0%, transparent 60%) no-repeat, var(--bg);
+      color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+    main { max-width: 980px; margin: 0 auto; padding: 22px 18px 40px; display: grid; gap: 14px; }
+    h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; }
+    .unter { color: var(--text2); margin: 2px 0 0; }
+    .karte { background: var(--fl); border: 1px solid var(--rand); border-radius: var(--r); padding: 14px 16px; }
+    .karte h2 { font-size: 15px; margin: 0 0 10px; }
+    .zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .dezent { color: var(--text2); font-size: 12.5px; }
+    button { font: inherit; border-radius: 9px; border: 1px solid var(--rand); background: var(--fl2); color: var(--text);
+      padding: 7px 12px; cursor: pointer; }
+    button.haupt { background: var(--akzent); border-color: var(--akzent); color: #fff; font-weight: 600; }
+    button:disabled { opacity: .5; cursor: default; }
+    input[type=text], select { font: inherit; background: #0b0f14; color: var(--text); border: 1px solid var(--rand);
+      border-radius: 9px; padding: 7px 10px; }
+    .schalter { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .liste { display: grid; gap: 8px; }
+    .geraet { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px;
+      border: 1px solid var(--rand); border-radius: 12px; background: var(--fl2); }
+    .symbol { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 20px;
+      background: #0b0f14; border: 1px solid var(--rand); }
+    .name { font-weight: 600; }
+    .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #22314a; color: #b9c8ff; margin-left: 6px; }
+    .chip.gut { background: #12382a; color: var(--gut); }
+    .chip.aus { background: #2a2a2a; color: #aaa; }
+    .code-box { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .code-box input.code { width: 130px; letter-spacing: .3em; font-size: 18px; text-align: center; }
+    .code-box input.auftrag { flex: 1 1 220px; min-width: 0; max-width: 460px; }
+    .code-gross { font-size: 30px; letter-spacing: .35em; font-weight: 700; color: var(--warn); }
+    .hinweis { border-left: 3px solid var(--warn); padding: 8px 12px; background: rgba(255,181,71,.07); border-radius: 8px; }
+    .balken { height: 8px; border-radius: 6px; background: #0b0f14; overflow: hidden; margin-top: 8px; }
+    .balken span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--akzent), var(--gut)); transition: width .3s; }
+    .meldung { min-height: 1.4em; color: var(--warn); }
+    .meldung.gut { color: var(--gut); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>🌐 Nova-Netz</h1>
+    <p class="unter">Deine Novas im WLAN: koppeln per Code, Gedächtnis teilen, sich gegenseitig Aufträge geben.</p>
+  </div>
+
+  <section class="karte">
+    <h2>Diese Nova</h2>
+    <div class="zeile">
+      <label class="schalter"><input type="checkbox" id="sichtbar"> Im WLAN sichtbar (andere Novas finden diese)</label>
+      <span class="dezent" id="ich"></span>
+    </div>
+    <div class="zeile" style="margin-top:8px">
+      <label class="dezent" for="name">Name im Netz</label>
+      <input type="text" id="name" maxlength="40" placeholder="z. B. PC-Büro">
+      <button id="name-ok">Speichern</button>
+      <label class="schalter dezent"><input type="checkbox" id="annehmen"> Aufträge von gekoppelten Novas annehmen</label>
+    </div>
+    <p class="dezent">Nur im eigenen Netz (WLAN/LAN) – Anfragen aus dem Internet werden immer abgewiesen. Windows fragt beim ersten Einschalten evtl., ob Nova im Netzwerk erreichbar sein darf.</p>
+  </section>
+
+  <section class="karte hinweis" id="code-karte" hidden>
+    <h2>Kopplungs-Code</h2>
+    <div id="code-text"></div>
+  </section>
+
+  <section class="karte">
+    <h2>Novas in der Nähe</h2>
+    <div class="liste" id="geraete"></div>
+    <div class="meldung" id="meldung"></div>
+  </section>
+
+  <section class="karte">
+    <h2>💾 Nova auf USB-Stick</h2>
+    <p class="dezent">Kopiert Nova auf einen Stick – an jedem Windows-PC mit „Nova starten.cmd“ startbar. Sie sucht dann im WLAN nach deinen anderen Novas (Kopplung per Code). Daten bleiben auf dem Stick; deine Schlüssel nur, wenn du es unten erlaubst.</p>
+    <div class="zeile">
+      <select id="usb-lw"></select>
+      <label class="schalter dezent"><input type="checkbox" id="usb-schluessel"> Schlüssel (.env) mitnehmen – verloren = weg</label>
+      <button class="haupt" id="usb-los">Auf den Stick</button>
+    </div>
+    <div class="balken" id="usb-balken" hidden><span id="usb-fuell"></span></div>
+    <div class="dezent" id="usb-text"></div>
+  </section>
+</main>
+<script src="/static/netz.js"></script>
+</body>
+</html>

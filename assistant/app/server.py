@@ -636,17 +636,14 @@ class AppServer:
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("marktplatz.html")
+                if url.path == "/netz":            # Nova-Netz: Novas im WLAN, Kopplung per Code, USB-Stick
+                    if not self._token_ok(query):
+                        return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
+                    return self._static("netz.html")
                 if url.path == "/labor":           # Dechiffrier-Labor (nur Owner; die Seite fragt den Zustand ab)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
                     return self._static("labor.html")
-                if url.path == "/api/labor":
-                    return self._json(server.labor.zustand(_abfrage(query, "id"), _zahl_abfrage(query, "seit")))
-                if url.path == "/api/labor/bild":
-                    bild = server.labor.bild(_abfrage(query, "id"), _abfrage(query, "name"))
-                    if bild is None:
-                        return self._deny(404)
-                    return self._send(200, bild, "image/png")
                 if url.path == "/preisfinder":     # Preisfinder: eigener Chat fuer Preisvergleiche (eigenes Fenster)
                     if not self._token_ok(query):
                         return self._send(403, _VERALTET_HTML, "text/html; charset=utf-8")
@@ -666,6 +663,15 @@ class AppServer:
                 if url.path == "/custom.css":  # Aussehen, das Nova angepasst hat - nur mit Schluessel
                     return self._send(200, server.controller.custom_css().encode("utf-8"), "text/css; charset=utf-8")
                 ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
+                if url.path == "/api/netz":            # Nova-Netz: Geraete, Kopplungen, USB-Stick
+                    return self._json(ctl.netz_zustand())
+                if url.path == "/api/labor":           # Dechiffrier-Labor (nur mit Schluessel, wie alle APIs)
+                    return self._json(server.labor.zustand(_abfrage(query, "id"), _zahl_abfrage(query, "seit")))
+                if url.path == "/api/labor/bild":
+                    bild = server.labor.bild(_abfrage(query, "id"), _abfrage(query, "name"))
+                    if bild is None:
+                        return self._deny(404)
+                    return self._send(200, bild, "image/png")
                 if url.path == "/api/events":
                     return self._events()
                 if url.path == "/api/geraet/auftrag":   # die Handy-App holt Auftraege ab (wartet bis zu 25 s)
@@ -1320,6 +1326,8 @@ class AppServer:
                         return self._json({"ok": False, "error": str(exc)})
                 if url.path == "/api/memory":
                     return self._json(ctl.memory_action(body))
+                if url.path == "/api/netz":            # Nova-Netz: sichtbar/koppeln/code/auftrag/usb ...
+                    return self._json(ctl.netz_aktion(body or {}))
                 if url.path == "/api/labor":           # Dechiffrier-Labor: start/stopp/ki/schluessel/fenster
                     return self._json(server.labor.aktion(body or {}))
                 if url.path == "/api/auftraege":       # abhaken/streichen/Punkt dazu/... durch den Menschen

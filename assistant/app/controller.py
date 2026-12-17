@@ -38,6 +38,7 @@ from ..sehen.dienst import ist_still
 from ..voice import VoiceOutput
 from .controller_auftrag8 import Auftrag8Mixin
 from .controller_auftraege import AuftraegeMixin
+from .controller_netz import NetzMixin
 from .controller_dienste import DiensteMixin
 from .controller_zusammenarbeit import ZusammenarbeitMixin
 from .controller_oberflaeche import OberflaecheMixin
@@ -60,8 +61,8 @@ def _soll_handy_live(autostart: str | None, hat_token: bool, hat_chat_id: bool) 
     return bool(hat_token) and bool(hat_chat_id) and autostart != "0"
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_TOOL_LINE = re.compile(r"^\s*… nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
-_AGENT_TOOL = re.compile(r"^\s*\[Agent (\w+)\] … nutze Werkzeug: (\S+)(?: · (.*?))?\s*$")
+_TOOL_LINE = re.compile(r"^\s*\u2026 nutze Werkzeug: (\S+)(?: \u00b7 (.*?))?\s*$")
+_AGENT_TOOL = re.compile(r"^\s*\[Agent (\w+)\] \u2026 nutze Werkzeug: (\S+)(?: \u00b7 (.*?))?\s*$")
 _AGENT_START = re.compile(r"^\s*>> Agent '(\w+)' startet: (.*)$")
 _AGENT_END = re.compile(r"^\s*<< Agent '(\w+)' fertig\s*$")
 _INFO_LINE = re.compile(r"^\s*\[(Ich arbeite weiter[^\]]*)\]\s*$")
@@ -120,7 +121,7 @@ COMMANDS = [
     ("/handy aus", "Handy-Fernzugriff beenden"),
     ("/rechtliches", "Nutzungsbedingungen, Lizenzvertrag & Datenschutz"),
     ("/lizenz", "Endbenutzer-Lizenzvertrag (EULA)"),
-    ("/datenschutz", "Datenschutzerklärung (DSGVO)"),
+    ("/datenschutz", "Datenschutzerkl\u00e4rung (DSGVO)"),
     ("/livecode", "Live-Coding-Fenster: live sehen, was Nova schreibt (Premium)"),
     ("/sehen", "Live-Sehen: Nova schaut auf Bildschirm/Webcam (an, aus, pause, status)"),
     ("/spiel", "Spielmodus: Nova spielt selbst (z.B. Manor Lords) - start, nacht, stopp, kalibrieren"),
@@ -282,7 +283,7 @@ class _NoticeWriter(io.TextIOBase):
 
 _AFK_FUELLWOERTER = {"aeh", "aehm", "aehmm", "aehh", "hm", "hmm", "hmmm", "mhm", "mh", "oeh", "oehm",
                      "ah", "aha", "oh", "ohh", "na", "so", "tja", "hae", "he", "ne", "aahh", "aah",
-                     "äh", "ähm", "ähmm", "öh", "öhm", "hä"}
+                     "\u00e4h", "\u00e4hm", "\u00e4hmm", "\u00f6h", "\u00f6hm", "h\u00e4"}
 
 
 def _afk_noise(text: str) -> bool:
@@ -294,13 +295,13 @@ def _afk_noise(text: str) -> bool:
     t = (text or "").strip().lower()
     if not t:
         return True
-    woerter = re.findall(r"[0-9a-zäöüß]{2,}", t)
+    woerter = re.findall(r"[0-9a-z\u00e4\u00f6\u00fc\u00df]{2,}", t)
     if not woerter:
         return True  # nur Satzzeichen oder einzelne Buchstaben
     return all(w in _AFK_FUELLWOERTER for w in woerter)  # nur Fuelllaute, nichts Inhaltliches
 
 
-class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
+class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
                     DiscordSicherungMixin, TelefonMixin, AppAnrufMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
@@ -1343,8 +1344,8 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
                          daemon=True).start()
         return True, ""
 
-    _SPERR_TEXT = ("Dieses Gerät wurde vom Entwickler gesperrt. Falls das ein Irrtum ist, melde dich "
-                   "bitte über die Feedback-Funktion.")
+    _SPERR_TEXT = ("Dieses Ger\u00e4t wurde vom Entwickler gesperrt. Falls das ein Irrtum ist, melde dich "
+                   "bitte \u00fcber die Feedback-Funktion.")
 
     def _nutzer_start(self) -> None:
         """Startet den Hintergrund-Check genau einmal (beim ersten State-Abruf = Fensterstart, oder spaetestens
@@ -1461,7 +1462,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
     def _ohne_denkanzeige(self):
         """Hintergrund-Wortmeldung (Autostart-Gruss, Proaktiv): KEINE "denkt nach"-Blase im Fenster
         anstossen. Diese Wege enden mit einer Hinweis-Karte statt mit "done" - eine geoeffnete Blase
-        zaehlte sonst endlos weiter ("denkt nach … 53 s") und sah aus, als schreibe Nova gerade. Sicher,
+        zaehlte sonst endlos weiter ("denkt nach \u2026 53 s") und sah aus, als schreibe Nova gerade. Sicher,
         weil waehrenddessen busy=True gilt (keine Haupt-Antwort parallel). Wie bei der Nebenantwort."""
         provider = self.brain.provider
         alt, alt_denk = provider.wait_fn, getattr(provider, "denk_fn", None)
@@ -2656,7 +2657,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         self.permissions.confirm_fn = lambda beschreibung, _risk=None: g.darf_ich(str(beschreibung))
         self._last_answer = ""
         try:
-            self._answer(f"📞 {text}", model_text=self._TELEFON_HINWEIS + text, as_notice=True,
+            self._answer(f"\U0001f4de {text}", model_text=self._TELEFON_HINWEIS + text, as_notice=True,
                          notice_level="afk")
         except Exception:  # noqa: BLE001
             logger.exception("Telefon-Gespraech")
@@ -2879,7 +2880,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         try:
             if not schon_weg:
                 self.permissions.begin_away()
-            self._answer(f"⏰ Geplant: {eintrag['auftrag']}",
+            self._answer(f"\u23f0 Geplant: {eintrag['auftrag']}",
                          model_text=Z.modell_auftrag(eintrag, self.config.ki.name), as_notice=True,
                          notice_level="afk")
         except Exception:  # noqa: BLE001
@@ -2895,7 +2896,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         relay = getattr(self, "_handy_relay", None)
         if antwort and relay is not None:
             try:
-                relay.sende(f"⏰ {eintrag['auftrag'][:120]}\n\n{antwort[:3500]}")
+                relay.sende(f"\u23f0 {eintrag['auftrag'][:120]}\n\n{antwort[:3500]}")
             except Exception:  # noqa: BLE001
                 pass
 
@@ -2919,7 +2920,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
 
     def _arbeitsordner_command(self, args: list[str]) -> None:
         sub = args[0].lower() if args else ""
-        if sub in ("waehlen", "wählen", "auswaehlen", "auswählen", "pick"):
+        if sub in ("waehlen", "w\u00e4hlen", "auswaehlen", "ausw\u00e4hlen", "pick"):
             pfad = self._arbeitsordner_picker()
             if not pfad:
                 print("Kein Ordner gewaehlt.")
@@ -3317,7 +3318,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
             return
         from ..abwesend import budget_abtrennen
 
-        budget, auftrag = budget_abtrennen(" ".join(args))  # /afk 0,30€ ...
+        budget, auftrag = budget_abtrennen(" ".join(args))  # /afk 0,30\u20ac ...
         if self._afk_request(auftrag, budget=budget):
             print("AFK-Modus vorgemerkt - geht gleich los. Zurueck? Einfach eine Nachricht schreiben.")
         else:
@@ -4185,7 +4186,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         if not spawn_terminal(self.config.project_root, wait_for_pid=os.getpid()):
             print("Das Terminal liess sich hier nicht oeffnen - starte start.bat (bzw. KI.exe).")
             return None
-        print("Ich oeffne die Terminal-Version und schliesse die App …")
+        print("Ich oeffne die Terminal-Version und schliesse die App \u2026")
         self._event({"type": "bye"})
         return 0
 
@@ -4772,7 +4773,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
             except Exception:  # noqa: BLE001 - war wohl schon zu
                 self._live_window = None
         try:
-            win = neu("Nova – live", ziel)
+            win = neu("Nova \u2013 live", ziel)
         except Exception as exc:  # noqa: BLE001 - WebView2/pywebview mag gerade nicht
             logger.info("Live-Fenster ging nicht: %s", exc)
             return {"ok": True, "fenster": "browser", "modus": modus}
@@ -5410,7 +5411,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         /scan datei <pfad>, /scan letzter, /scan ignorieren laufen wie bisher (Terminal-Variante)."""
         teile = (args or "").strip().split(None, 1)
         sub = teile[0].lower() if teile else ""
-        if sub in ("", "schnell", "voll", "gruendlich", "gründlich", "vollstaendig", "ordner"):
+        if sub in ("", "schnell", "voll", "gruendlich", "gr\u00fcndlich", "vollstaendig", "ordner"):
             if sub == "ordner":
                 umfang, ordner = "ordner", (teile[1].strip().strip('"') if len(teile) > 1 else "")
             else:
@@ -5418,7 +5419,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
             r = self._virenscanner().starten(umfang, ordner)
             self._event({"type": "open", "what": "werkzeug", "werkzeug": "virenscan"})
             if r.get("ok"):
-                print("Der Virenscanner läuft – Fortschritt und Funde siehst du im Reiter „Virenscanner“.")
+                print("Der Virenscanner l\u00e4uft \u2013 Fortschritt und Funde siehst du im Reiter \u201eVirenscanner\u201c.")
             else:
                 print(r.get("error") or "Der Scan ging nicht.")
             return
@@ -6012,6 +6013,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
         self._unterbrechung_anbieten()  # Update/Absturz mitten in einer Aufgabe: Weitermachen ANBIETEN (Knopf)
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self._auftraege_beim_start()   # offene Auftraege von vorher: erinnern
+        self._netz_starten()           # Nova-Netz (nur wenn "im Netz sichtbar" an ist)
         self._browser_blocker_auffrischen()   # Browser-Werbeblocker: neue Fassung/Listen (nur wenn eingerichtet)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["sim_anrufen"] = self._sim_anrufen           # Nova-Telefon (eigener SIM-Stick)
@@ -6154,7 +6156,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
 
             try:
                 self.updater.restart_exe(["--app"])
-                print("Starte die neue Version …")
+                print("Starte die neue Version \u2026")
             except UpdateError as exc:  # z.B. neue Version vom Virenscanner entfernt: weiterlaufen
                 print(str(exc))
                 unterbrechung.neustart_markieren(False)   # kein Neustart -> normal weiter
@@ -6171,7 +6173,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
             exe = pythonw  # ohne schwarzes Konsolenfenster
         try:
             subprocess.Popen([exe, "-m", "assistant", "--app"], cwd=str(self.config.project_root), env=env)
-            print("Starte die neue Version …")
+            print("Starte die neue Version \u2026")
         except Exception as exc:  # noqa: BLE001
             print(f"Bitte starte die App jetzt neu ({exc}).")
         self.exit_code = 0
@@ -6179,6 +6181,12 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
 
     def shutdown(self) -> None:
         self._closing = True
+        n = self.__dict__.get("_netz")
+        if n is not None:
+            try:
+                n.stoppen()        # Nova-Netz: Port wieder freigeben
+            except Exception:  # noqa: BLE001
+                pass
         if self.primary:
             # Fenster bewusst geschlossen: kein "Weitermachen?"-Angebot beim naechsten Start (bei einem
             # Update-Neustart behaelt _aufgabe_endet die Marke).
@@ -6206,7 +6214,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, DiensteMixin, ZusammenarbeitM
 _GEHEIME_BEFEHLE = re.compile(
     r"^(/telegram\s+konto\s+(?:passwort|code|zugang)|/handy\s+token|/telegram\s+token|/discord\s+token"
     r"|/anruf\s+schluessel|/drucker\s+\S+"
-    r"|/geraete\s+smarthome\s+\S+|/abgleich\s+einrichten\s+\S+|/plugins\s+einfuegen|/plugins\s+einfügen)\s+\S.*$",
+    r"|/geraete\s+smarthome\s+\S+|/abgleich\s+einrichten\s+\S+|/plugins\s+einfuegen|/plugins\s+einf\u00fcgen)\s+\S.*$",
     re.IGNORECASE | re.DOTALL)
 
 

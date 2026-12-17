@@ -24,7 +24,8 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                fachmodus_tool, zusatzrollen_tool, optimierung_tool, neben_nova_tool, gehirne_call_tool,
                pc_ablauf_tool, zeitmaschine_tool, schutzengel_tool, abos_tool, bildschirm_gedaechtnis_tool,
                anrufnotizen_tool, sicherheit_bericht_tool, spiel_begleiter_tool, marktplatz_tool,
-               steuererklaerung_tool, scanner_drucker_tool, uebersetzer_tool, auftragsliste_tool, dechiffrieren_tool)
+               steuererklaerung_tool, scanner_drucker_tool, uebersetzer_tool, auftragsliste_tool, dechiffrieren_tool,
+               nova_netz_tool)
 from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -83,6 +84,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     uebersetzer_tool.register(registry)  # Live-Uebersetzer: Discord/Spiel/Mikrofon live uebersetzen (Untertitel)
     auftragsliste_tool.register(registry)   # Auftragsliste: dauerhafte Strichliste fuer Auftraege (17.12.2026)
     dechiffrieren_tool.register(registry)   # Dechiffrier-Labor im Chat (nur Owner)
+    nova_netz_tool.register(registry)       # andere Novas im Heimnetz (Auftraege, Abgleich)
     selbsttest.register(registry)       # Code-Selbsttest (pytest) - Nova prueft ihren eigenen Programmcode
     drucken3d_tool.register(registry)   # 3D-Macher: einfache Modelle (STL) + Slicer finden/oeffnen
     drucker3d_tool.register(registry)   # 3D-Drucker im Heimnetz (OctoPrint/Moonraker): Status, drucken

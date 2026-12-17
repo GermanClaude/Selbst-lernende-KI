@@ -4,8 +4,18 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
-## 1.195.0 – 2026-12-18
+## 1.195.0 – 2026-12-17
 
+- **Neu: das Nova-Netz – deine Novas finden sich und arbeiten zusammen** (Seitenleiste „Nova-Netz“).
+  - **Im WLAN finden:** Schalte auf zwei oder mehr Geräten „Im WLAN sichtbar“ ein, dann sehen sich die Novas gegenseitig, zum Beispiel PC im Büro, PC im Wohnzimmer oder die Nova auf dem USB-Stick. Das geht nur im eigenen Netz; Anfragen aus dem Internet werden immer abgewiesen. Ab Werk ist es aus.
+  - **Koppeln per Code:** Auf dem einen Gerät drückst du „Koppeln“. Das andere zeigt einen 6-stelligen Code, den tippst du ein – fertig. Wer den Code nicht sieht, kommt nicht hinein, auch nicht, wer im WLAN mithört oder sich dazwischenschaltet. Nach dreimal falsch ist der Code verbrannt.
+  - **Ein Gedächtnis für alle:** Gekoppelte Novas gleichen alle 2 Minuten ab, was sie sich gemerkt haben. Dazu gehören auch deine Angaben über dich und die Auftragsliste. Pro Gerät abschaltbar.
+  - **Aufträge weitergeben:** Schick einer anderen Nova einen Auftrag, zum Beispiel „Rendere das Video“ an den starken PC. Im Fenster geht das per Knopf, im Chat sagst du es Nova einfach. Die andere Nova arbeitet mit ihren eigenen Rechten und Rückfragen, und du kannst das Annehmen von Aufträgen dort ausschalten.
+  - Alles zwischen den Novas ist verschlüsselt und gegen Fälschen und Wiederholen geschützt.
+- **Neu: Nova auf dem USB-Stick** (im Fenster „Nova-Netz“). Stick einstecken, Laufwerk wählen, „Auf den Stick“. An jedem Windows-PC startet sie dann mit „Nova starten.cmd“.
+  - Ihre Daten bleiben auf dem Stick. Sie ist gleich im WLAN sichtbar und lässt sich mit deinen anderen Novas koppeln.
+  - Deine Schlüssel kommen nur mit, wenn du es ausdrücklich ankreuzt.
+  - Ein späteres erneutes „Auf den Stick“ bringt sie auf den neuesten Stand und lässt ihre Daten in Ruhe.
 - **Neu für den Owner: das Dechiffrier-Labor** (Seitenleiste, nur mit Owner-Lizenz sichtbar). Ein eigenes Fenster im Stil eines Lagezentrums: Live-Protokoll jedes Versuchs, Entropie- und Byte-Anzeige, Ketten-Diagramm und ein Klartext, der sich vor deinen Augen „entschlüsselt“.
   - **Code und Verschlüsselung knacken:** Base64/32/58/85, Hex, Binär, Morse, URL, gzip/zlib, JWT, Caesar/ROT, Vigenère, XOR, Ersetzung, Gartenzaun, Brainfuck und mehr – auch verschachtelt (z. B. Base64 → gzip → Base64) und auch beschädigt oder abgeschnitten. Meist in unter einer Sekunde.
   - **Verschleierter Code** (PowerShell, JavaScript-Packer, PHP, Python) wird entpackt, nie ausgeführt. Adressen, IPs und Mails darin werden herausgezogen.

@@ -16,7 +16,34 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
-- **2.95 (1.195.0, in Arbeit) – Dechiffrier-Labor (nur Owner, Claude):**
+- **2.95 (1.195.0, 17.12.2026) – Nova-Netz + USB-Stick-Nova (Claude):**
+  - **`assistant/nova_netz.py` (Eigenbau, keine Pakete):**
+    - Erkennen: UDP-Rundruf alle 5 s auf 8768 (Steckbrief ohne Geheimnis), Tor als HTTP auf 8767. `privat()` lässt nur RFC 1918, Loopback, Link-Local, CGNAT und IPv6-ULA durch, für Rundruf, Tor und Sender. Höchstens 200 gesehene Geräte.
+    - Koppeln mit **SPAKE2** über RFC 3526 Gruppe 14 (Primzahl und sichere Primzahl beim Einbau mit sympy geprüft):
+      - B würfelt den Code und zeigt ihn; A schickt T und `HMAC(K,"A")`, B antwortet mit `HMAC(K,"B")`.
+      - Ein Rateversuch je Versuch; nach 3 Fehlern ist der Code verbrannt; 10 Fehler je IP in 10 Minuten führen zur Sperre.
+      - Empfangene Werte werden auf die Untergruppe geprüft (`_element`).
+      - Der erste Entwurf (Zahlenvergleich aus X25519-K) ließ ein stilles Ankoppeln an B zu, weil der Initiator K kennt und den Code selbst ausrechnen konnte. Deshalb wurde er verworfen; ein Test sichert das ab.
+    - Nachrichten: HMAC-SHA256-CTR + HMAC (Encrypt-then-MAC). Zeitfenster 120 s, Einmal-Werte gegen Wiederholung.
+    - Arten: hallo, sync (`abgleich.MitDateien` + `data/auftragsliste.json`) und auftrag.
+    - Partner liegen in `data/netz/partner.json`, am PC mit DPAPI umhüllt, auf dem USB-Stick ohne (Stick-Ordner).
+    - `sender`/`uhr` sind einsteckbar; `starten(bind, rundruf)` erlaubt Tests auf Loopback ohne Rundruf.
+  - **`app/controller_netz.py` (NetzMixin):**
+    - Start nur bei `[netz] sichtbar`, nur in der Haupt-Spur und nicht in der Cloud. Stopp beim Beenden.
+    - Ein Auftrag aus dem Netz landet in der Auftragsliste (`quelle="netz"`) und geht per `submit` in den Chat. Es gelten die lokalen Rechte, und das Annehmen ist abschaltbar.
+    - API: GET/POST `/api/netz` (hinter der Schlüssel-Prüfung), Seite `/netz` (`netz.html/js`), eigenes Fenster, Seitenleisten-Knopf `sb-netz`, Werkzeug `nova_netz` (liste/auftrag/abgleichen; Auftrag = Risk.MODERATE).
+  - **`assistant/usb_nova.py`:**
+    - Nur echte Wechsellaufwerke (`GetDriveTypeW == 2`) und nur in der installierten Nova (`sys.frozen`).
+    - Kopiert nach `programm.neu` und tauscht erst danach.
+    - Legt `daten/config/settings.toml` mit `[netz] sichtbar=true, art="usb"` und `[update] modus="aus"` an, dazu `Nova starten.cmd` (`NOVA_DATEN=%~dp0daten`) und LIESMICH.
+    - `.env` nur auf ausdrücklichen Wunsch.
+  - **Nebenbei behoben:** GET `/api/labor` und `/api/labor/bild` standen vor der Schlüssel-Prüfung (nur Host-Prüfung); jetzt dahinter, mit Regressionstest.
+  - **Geprüft:**
+    - 13 Tests: Mithörer in der Mitte, stilles Ankoppeln, Wiederholung, Fälschung, Abgleich-Schalter, USB-Stick, echtes HTTP auf Loopback, Schlüssel-Pflicht.
+    - Oberfläche mit Wegwerf-Nova und zweiter Nova „Wohnzimmer“ nur auf 127.0.0.1: falscher Code abgelehnt, echter Code gekoppelt, Auftrag hin und zurück, Abgleich, Code-Karte in der Gegenrichtung.
+    - Gefunden und behoben: Eingaben gingen beim Neuzeichnen verloren, und CRLF wurde doppelt geschrieben.
+    - **Nicht an zwei echten PCs im WLAN getestet** (Windows-Firewall fragt beim ersten Einschalten).
+- **2.95 (1.195.0, 17.12.2026) – Dechiffrier-Labor (nur Owner, Claude):**
   - **Kern `dechiffrieren.py`:**
     - Analyse: Entropie, Magic-Dateityp, Hash-Erkennung, Koinzidenzindex, Einschätzung.
     - 34 Verfahren in `VERFAHREN`.
