@@ -51,7 +51,9 @@
     .feld { padding: 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--fl2); }
     .feld h3 { font-size: 13.5px; margin: 0 0 8px; }
     .einladung { font-size: 26px; letter-spacing: .12em; font-weight: 700; color: var(--warn); font-variant-numeric: tabular-nums; }
-    input.familiencode { width: 190px; letter-spacing: .12em; font-size: 16px; text-align: center; }
+    input.familiencode { width: 290px; letter-spacing: .06em; font-size: 15px; }
+    input.briefkasten { width: 220px; }
+    .einladung-zusatz { font-size: 15px; color: var(--text2); font-weight: 600; }
     .kontakt { padding: 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--fl2); display: grid; gap: 8px; }
     .kontakt .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .rechte { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -84,19 +86,26 @@
       <input type="text" id="f-name" maxlength="40" placeholder="z. B. Papa">
       <button id="f-name-ok">Speichern</button>
     </div>
+    <div class="zeile" style="margin-top:8px" id="f-kasten-zeile">
+      <span class="dezent">📮 Briefkasten:</span>
+      <span id="f-kasten"></span>
+      <input type="text" id="f-kasten-eingabe" class="briefkasten" maxlength="120" placeholder="z. B. nova-ab12">
+      <button id="f-kasten-ok">Speichern</button>
+    </div>
+    <div class="dezent" id="f-kasten-hilfe"></div>
     <div id="f-inhalt">
       <div class="zwei" style="margin-top:12px">
         <div class="feld">
           <h3>Jemanden einladen</h3>
-          <div class="dezent">Du bekommst einen 12-stelligen Code. Gib ihn der anderen Person (vorlesen, per Nachricht) – sie tippt ihn in ihrer Nova ein. Gültig 24 Stunden, nur einmal.</div>
+          <div class="dezent">Du bekommst eine Einladung wie „4821-3307-9516 @ nova-ab12“ (Code + Briefkasten). Gib sie der anderen Person (vorlesen, per Nachricht) – sie tippt sie in ihrer Nova ein. Gültig 24 Stunden, nur einmal.</div>
           <div id="f-einladungen" class="liste" style="margin-top:8px"></div>
           <button class="haupt" id="f-einladen" style="margin-top:8px">Code erzeugen</button>
         </div>
         <div class="feld">
           <h3>Code von jemand anderem eingeben</h3>
-          <div class="dezent">Hat dir jemand einen Code gegeben? Hier eintippen – die Nova der anderen Person muss dafür eingeschaltet sein.</div>
+          <div class="dezent">Hat dir jemand eine Einladung gegeben? Hier alles eintippen, was du bekommen hast – die Nova der anderen Person muss dafür eingeschaltet sein.</div>
           <div class="zeile" style="margin-top:8px">
-            <input type="text" id="f-code" class="familiencode" maxlength="16" inputmode="numeric" placeholder="1234-5678-9012">
+            <input type="text" id="f-code" class="familiencode" maxlength="120" placeholder="1234-5678-9012 @ nova-ab12">
             <button class="haupt" id="f-beitreten">Verbinden</button>
           </div>
           <div class="dezent" id="f-beitritt" style="margin-top:6px"></div>
@@ -106,7 +115,7 @@
       <h3 style="font-size:13.5px;margin:14px 0 8px">Verbunden</h3>
       <div id="f-kontakte" class="liste"></div>
       <div class="meldung" id="f-meldung"></div>
-      <p class="dezent">🔒 Verschlüsselt von Gerät zu Gerät. Vermittelt über einen kostenlosen Briefkasten (<span id="f-server">ntfy.sh</span>), der nur verschlüsselte Pakete sieht – keine Namen, keine Inhalte. Keine Portfreigabe nötig. Ist eine Nova aus, kommt alles an, sobald sie wieder läuft (bis zu 7 Tage). Die andere Nova braucht mindestens Version 2.97 – ältere holen sie sich mit /update.</p>
+      <p class="dezent">🔒 Verschlüsselt von Gerät zu Gerät. Vermittelt über <span id="f-server">deinen eigenen Nova-Briefkasten</span>, der nur verschlüsselte Pakete sieht – keine Namen, keine Inhalte. Keine Portfreigabe nötig. Ist eine Nova aus, kommt alles an, sobald sie wieder läuft (bis zu 7 Tage). Die andere Nova braucht mindestens Version 2.97 – ältere holen sie sich mit /update.</p>
     </div>
   </section>
 

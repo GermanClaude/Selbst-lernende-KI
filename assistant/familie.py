@@ -11,9 +11,14 @@ Unterschied zum Nova-Netz (nova_netz.py): dort koppelt EIN Mensch SEINE Geraete 
 Hier sind es verschiedene Menschen - kein Gedaechtnis-Teilen, jede Person bekommt eigene Rechte.
 
 Aufbau:
-  * Briefkasten: ein oeffentlicher Nachrichten-Vermittler (Standard ntfy.sh - kostenlos, ohne Konto, quelloffen,
-    auch selbst betreibbar: [familie] briefkasten). Er sieht NUR verschluesselte Pakete und zufaellige
-    Postfach-Namen - keine Inhalte, Namen oder Rechte. Keine Portfreigabe noetig, geht hinter jedem Router.
+  * Briefkasten: Novas EIGENER Vermittler (assistant/briefkasten.py) in der Cloud-Nova (Owner-Wunsch: kein fremder
+    Dienst). Gefunden wird er ueber [familie] briefkasten, sonst ueber die eigene Cloud-Nova (Lizenzserver-Adresse),
+    sonst ueber eine angenommene Einladung. ntfy.sh (gleiches Protokoll) nur, wenn der Mensch es ausdruecklich
+    einstellt. Der Briefkasten sieht NUR verschluesselte Pakete und zufaellige Postfach-Namen - keine Inhalte, Namen
+    oder Rechte. Keine Portfreigabe noetig, geht hinter jedem Router.
+  * Einladung: "4821-3307-9516 @ nova-ab12" - Code plus Briefkasten (Kurzform: ohne Punkt = <name>.onrender.com,
+    sonst Rechnername; "ntfy.sh" = ntfy). Wer schon denselben Briefkasten hat, braucht nur den Code; wer noch
+    keinen hat, uebernimmt den aus der Einladung (so landet die ganze Familie im selben Briefkasten).
   * Einladen: A zeigt einen 12-stelligen Code "4821-3307-9516" (24 h gueltig, einmal verwendbar). Die ersten
     4 Ziffern waehlen den Treffpunkt im Briefkasten, die letzten 8 sind das Passwort fuer SPAKE2 (gleiche Gruppe
     wie im Nova-Netz). Wer mitliest, lernt nichts; wer sich dazwischen schaltet, hat pro Versuch EINEN Rateversuch
@@ -23,8 +28,10 @@ Aufbau:
       B prueft -> k3 {Beweis B, versiegelt: Name, Postfach, Version} (wiederholt, bis k4 kommt)
       A prueft, merkt sich B -> k4; B merkt sich A.
   * Danach hat jede Nova ein geheimes Postfach (zufaelliger Name). Pakete sind verschluesselt + signiert
-    (nova_netz.versiegeln), bis 8 Tage gueltig und werden nur einmal angenommen (Einmal-Wert). Der Briefkasten haelt
-    12 h - was die Gegenseite nicht quittiert, wird alle 10 h neu eingeworfen, bis 7 Tage lang.
+    (nova_netz.versiegeln), bis 8 Tage gueltig und werden nur einmal angenommen (Einmal-Wert). Was die Gegenseite
+    nicht quittiert, wird neu eingeworfen (eigener Briefkasten: stuendlich, er kann bei Render neu starten; ntfy:
+    alle 10 h, er haelt 12 h), bis 7 Tage lang. Wechselt der Briefkasten, sagt die Nova es allen Kontakten (hallo
+    mit Postfach + Briefkasten) und liest den alten noch 7 Tage mit.
   * Versionsfest: jedes Paket traegt die Protokoll-Version, unbekannte Felder werden ignoriert, unbekannte Arten
     beantwortet die Gegenseite mit "kenne ich noch nicht" statt sie zu verschlucken. So verstehen sich alte und neue
     Novas ab dieser Version dauerhaft. Novas vor 2.97 holen sich die Funktion mit /update.
@@ -49,7 +56,9 @@ from .nova_netz import _Q, Ablage, _element, _hkdf, _zahl, beweis, oeffnen, spak
 
 logger = get_logger()
 
-BRIEFKASTEN = "https://ntfy.sh"
+NTFY = "https://ntfy.sh"
+BRIEFKASTEN = NTFY                    # alt (2.97): Standard war ntfy.sh - nur noch fuer aeltere Gegenstellen
+BRIEFKASTEN_PFAD = "/briefkasten"     # so heisst der eigene Briefkasten auf jeder Nova (assistant/briefkasten.py)
 PROTOKOLL = 1
 KANN = ("hallo", "nachricht", "erinnerung", "auftrag", "antwort", "quittung", "tschuess")
 STUFEN = ("aus", "nachfragen", "erlaubt")
@@ -63,7 +72,9 @@ K3_GUELTIG_S = 600.0
 FERTIG_HALTEN_S = 1800.0
 PAKET_GUELTIG_S = 8 * 86400
 ZUSTELLEN_S = 7 * 86400
-NEU_EINWERFEN_S = 10 * 3600
+NEU_EINWERFEN_S = 10 * 3600          # ntfy.sh haelt 12 h
+NEU_EINWERFEN_EIGEN_S = 3600          # eigener Briefkasten (Render Free startet mal neu und vergisst dann)
+ALT_LESEN_S = 7 * 86400               # nach einem Briefkasten-Wechsel den alten noch so lange mitlesen
 MAX_STUECK = 3000                     # Zeichen je Einwurf (ntfy nimmt hoechstens 4096 Bytes als Nachricht)
 MAX_STUECKE = 40
 RUNDE_S = 15.0
@@ -88,8 +99,9 @@ def neuer_einladungscode() -> str:
 
 
 def code_lesen(code) -> tuple[str, str]:
-    """'4821-3307-9516' (Leerzeichen/Striche egal) -> (Treffpunkt-Ziffern, Passwort-Ziffern)."""
-    ziffern = "".join(c for c in str(code or "") if c.isdigit())
+    """'4821-3307-9516' (Leerzeichen/Striche egal, ein '@ briefkasten' dahinter wird ignoriert) ->
+    (Treffpunkt-Ziffern, Passwort-Ziffern)."""
+    ziffern = "".join(c for c in str(code or "").split("@")[0] if c.isdigit())
     if len(ziffern) != 12:
         raise ValueError("Der Einladungscode hat 12 Ziffern, z. B. 4821-3307-9516.")
     return ziffern[:4], ziffern[4:]
@@ -115,10 +127,64 @@ def schwaerzen(text) -> str:
 
 
 def pruefe_server(server) -> str:
-    s = str(server or "").strip().rstrip("/") or BRIEFKASTEN
+    s = str(server or "").strip().rstrip("/")
+    if not s:
+        raise ValueError("Kein Briefkasten angegeben.")
     if s.startswith("https://") or s.startswith("http://127.0.0.1") or s.startswith("http://localhost"):
         return s
     raise ValueError("Der Briefkasten braucht eine https-Adresse.")
+
+
+_HOST = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:\d{1,5})?$")
+
+
+def briefkasten_adresse(eingabe) -> str:
+    """Was ein Mensch (oder eine Einladung) als Briefkasten angibt -> volle Adresse.
+    'nova-ab12' -> https://nova-ab12.onrender.com/briefkasten, 'mein.server.de' -> https://mein.server.de/briefkasten,
+    'ntfy.sh' -> https://ntfy.sh, volle https-Adresse ohne Pfad bekommt /briefkasten. '' -> ''."""
+    t = str(eingabe or "").strip().rstrip("/")
+    if not t:
+        return ""
+    if "://" in t:
+        s = pruefe_server(t)
+        schema, rest = s.split("://", 1)
+        host, _, pfad = rest.partition("/")
+        if host.lower() == "ntfy.sh":
+            return NTFY
+        return s if pfad else s + BRIEFKASTEN_PFAD
+    t = t.lower()
+    if t == "ntfy.sh":
+        return NTFY
+    if not _HOST.match(t):
+        raise ValueError("Das ist keine Briefkasten-Adresse (z. B. nova-ab12 oder mein-server.de).")
+    if "." not in t.split(":")[0]:
+        t += ".onrender.com"
+    return f"https://{t}{BRIEFKASTEN_PFAD}"
+
+
+def briefkasten_kurz(url) -> str:
+    """Kurzform fuer Einladungen und Anzeige - die Umkehrung von briefkasten_adresse."""
+    u = str(url or "").strip().rstrip("/")
+    if not u:
+        return ""
+    if u == NTFY:
+        return "ntfy.sh"
+    if u.startswith("https://") and u.endswith(BRIEFKASTEN_PFAD):
+        host = u[len("https://"):-len(BRIEFKASTEN_PFAD)]
+        if "/" not in host:
+            return host[:-len(".onrender.com")] if host.endswith(".onrender.com") else host
+    return u
+
+
+def einladung_lesen(text) -> tuple[str, str, str]:
+    """'4821-3307-9516 @ nova-ab12' -> (Treffpunkt, Passwort, Briefkasten-Adresse oder '')."""
+    platz, pw = code_lesen(text)
+    _, at, rest = str(text or "").partition("@")
+    return platz, pw, (briefkasten_adresse(rest) if at and rest.strip() else "")
+
+
+def ist_ntfy(server) -> bool:
+    return "://ntfy.sh" in str(server or "")
 
 
 def _text(wert, laenge: int) -> str:
@@ -129,7 +195,7 @@ def _text(wert, laenge: int) -> str:
 class NtfyBriefkasten:
     """ntfy-Protokoll: POST <server>/<thema> wirft ein, GET <server>/<thema>/json?poll=1&since=<zeit> holt ab."""
 
-    def __init__(self, server: str = BRIEFKASTEN, oeffner: Callable | None = None, timeout: float = 15.0):
+    def __init__(self, server: str, oeffner: Callable | None = None, timeout: float = 15.0):
         self.server = pruefe_server(server)
         self._oeffner = oeffner
         self.timeout = timeout
@@ -213,7 +279,7 @@ class Familie:
     ruft spaeter antworten(kontakt_id, mid, status, text)."""
 
     def __init__(self, root, *, name_fn: Callable[[], str] | None = None, version: str = "", art: str = "pc",
-                 tragbar: bool = False, server: str = BRIEFKASTEN, briefkasten=None,
+                 tragbar: bool = False, server: str = "", briefkasten=None,
                  ereignis: Callable[[dict], None] | None = None,
                  erinnerung: Callable[[str, str, str, str], str] | None = None,
                  auftrag: Callable[[str, str, str, str, bool], None] | None = None,
@@ -222,10 +288,7 @@ class Familie:
         self._name_fn = name_fn or (lambda: "Nova")
         self.id = self.ablage.ich((self._name_fn() or "Nova"), art)["id"]
         self.version = str(version or "")
-        try:
-            self.server = pruefe_server(server)
-        except ValueError:
-            self.server = BRIEFKASTEN
+        self._server_cfg = self._server_ok(server)    # eingestellt oder eigene Cloud-Nova ('' = keiner)
         self._fest = briefkasten                       # eingesteckt (Tests): gilt fuer alle Server
         self._kaesten: dict[str, object] = {}
         self._ereignis, self._erinnerung_fn, self._auftrag_fn = ereignis, erinnerung, auftrag
@@ -253,6 +316,10 @@ class Familie:
         if not _THEMA.match(str(z["ich"].get("postfach") or "")):
             z["ich"] = {"postfach": "nova-p-" + secrets.token_hex(16), "seit": int(self._uhr())}
             self.ablage._schreiben("familie.json", z, geheim=True)
+        if z["kontakte"] and not z["ich"].get("server_gemeldet"):
+            # Verbindungen aus 2.97 liefen ueber ntfy.sh - dort weiterlesen, bis alle vom neuen Briefkasten wissen
+            z["ich"]["server_gemeldet"] = NTFY
+            z["ich"].setdefault("briefkasten", NTFY)
         return z
 
     def _speichern(self) -> None:
@@ -271,10 +338,53 @@ class Familie:
         except Exception:  # noqa: BLE001
             return "Nova"
 
+    @staticmethod
+    def _server_ok(server) -> str:
+        try:
+            return pruefe_server(server)
+        except ValueError:
+            return ""
+
+    @property
+    def server(self) -> str:
+        """Der Briefkasten DIESER Nova: eingestellt/eigene Cloud, sonst der aus einer angenommenen Einladung."""
+        return self._server_cfg or self._server_ok(self._z["ich"].get("briefkasten"))
+
+    def briefkasten_setzen(self, server: str) -> None:
+        """Neuer eingestellter Briefkasten (Fenster/Einstellungen). Den Kontakten sagt es starten()/runde()."""
+        with self._lock:
+            self._server_cfg = self._server_ok(server)
+            self._briefkasten_wechsel()
+        self.wecken()
+
+    def _briefkasten_wechsel(self) -> None:
+        """Unter Sperre: hat sich der eigene Briefkasten geaendert? Dann allen Kontakten Postfach + Briefkasten neu
+        sagen und den alten noch ALT_LESEN_S mitlesen (dorthin schicken die Kontakte, bis sie es wissen)."""
+        ich = self._z["ich"]
+        alt, neu = str(ich.get("server_gemeldet") or ""), self.server
+        if not neu or alt == neu:
+            return
+        if alt:
+            pf = ich["postfach"]
+            if pf in self._z["abruf"]:
+                self._z["abruf"][f"{pf}@{alt}"] = dict(self._z["abruf"][pf])
+            liste = [x for x in (ich.get("alte_server") or []) if isinstance(x, dict) and x.get("server") != neu]
+            liste.append({"server": alt, "bis": self._uhr() + ALT_LESEN_S})
+            ich["alte_server"] = liste[-5:]
+            for cid in list(self._z["kontakte"]):
+                try:
+                    self._verschicken(cid, {"art": "hallo", **self._hallo()})
+                except ValueError:
+                    pass
+        ich["server_gemeldet"] = neu
+        self._speichern()
+
     def _kasten(self, server: str | None = None):
         if self._fest is not None:
             return self._fest
         s = server or self.server
+        if not s:
+            raise OSError("Kein Briefkasten eingerichtet")
         if s not in self._kaesten:
             self._kaesten[s] = NtfyBriefkasten(s)
         return self._kaesten[s]
@@ -310,6 +420,9 @@ class Familie:
     def einladen(self) -> dict:
         with self._lock:
             jetzt = self._uhr()
+            if not self.server:
+                raise ValueError("Noch kein Briefkasten eingerichtet \u2013 trag oben die Adresse deiner Cloud-Nova ein "
+                                 "(oder nimm die Einladung von jemandem an, der schon einen hat).")
             self._aufraeumen(jetzt)
             if len(self._z["einladungen"]) >= MAX_EINLADUNGEN:
                 raise ValueError("Schon 3 offene Einladungen \u2013 erst eine abbrechen.")
@@ -319,11 +432,14 @@ class Familie:
                 platz, pw = code_lesen(neuer_einladungscode())
                 if platz not in self._z["einladungen"]:
                     break
-            self._z["einladungen"][platz] = {"pw": pw, "erstellt": jetzt, "versuche": 0, "sitzungen": {}}
+            self._z["einladungen"][platz] = {"pw": pw, "erstellt": jetzt, "versuche": 0, "sitzungen": {},
+                                             "server": self.server}
             self._z["abruf"][treffpunkt(platz)] = {"seit": int(jetzt) - 5, "ids": []}
             self._speichern()
         self.wecken()
-        return {"ok": True, "code": code_anzeige(platz, pw), "bis": jetzt + EINLADUNG_GUELTIG_S}
+        code = code_anzeige(platz, pw)
+        return {"ok": True, "code": code, "einladung": f"{code} @ {briefkasten_kurz(self.server)}",
+                "bis": jetzt + EINLADUNG_GUELTIG_S}
 
     def einladung_abbrechen(self, code: str) -> None:
         platz = "".join(c for c in str(code or "") if c.isdigit())[:4]
@@ -333,7 +449,11 @@ class Familie:
                 self._speichern()
 
     def beitreten(self, code: str) -> dict:
-        platz, pw = code_lesen(code)
+        platz, pw, server = einladung_lesen(code)
+        server = server or self.server
+        if not server:
+            raise ValueError("Zu der Einladung geh\u00f6rt ein Briefkasten \u2013 bitte alles eingeben, was die andere "
+                             "Person bekommen hat, z. B. 4821-3307-9516 @ nova-ab12.")
         with self._lock:
             if platz in self._z["einladungen"] and self._z["einladungen"][platz]["pw"] == pw:
                 raise ValueError("Das ist dein eigener Einladungscode \u2013 den tippt die ANDERE Person bei sich ein.")
@@ -346,12 +466,12 @@ class Familie:
         jetzt = self._uhr()
         k1 = {"typ": "k1", "v": PROTOKOLL, "sitzung": sitzung, "id": self.id, "t": _zahl(t)}
         try:
-            self._kasten().einwerfen(treff, json.dumps(k1, separators=(",", ":")))
+            self._kasten(server).einwerfen(treff, json.dumps(k1, separators=(",", ":")))
         except (OSError, ValueError) as exc:
             raise ValueError(f"Der Briefkasten ist gerade nicht erreichbar \u2013 Internet da? ({exc})"[:200]) from exc
         with self._lock:
             self._beitritt = {"phase": "k1", "w": w, "x": x, "t": t, "sitzung": sitzung, "treff": treff,
-                              "seit": jetzt, "fehler": ""}
+                              "seit": jetzt, "fehler": "", "server": server}
             self._z["abruf"][treff] = {"seit": int(jetzt) - 5, "ids": []}
         self.wecken()
         return {"ok": True, "hinweis": "Code angekommen \u2013 jetzt meldet sich die andere Nova (sie muss "
@@ -366,9 +486,9 @@ class Familie:
         if not _THEMA.match(postfach) or not cid or cid == self.id:
             raise PermissionError("Postfach fehlt")
         try:
-            server = pruefe_server(info.get("server") or BRIEFKASTEN)
-        except ValueError:
-            server = BRIEFKASTEN
+            server = pruefe_server(info.get("server") or NTFY)
+        except ValueError as exc:
+            raise PermissionError("Briefkasten fehlt") from exc
         alt = self._z["kontakte"].get(cid) or {}
         jetzt = self._uhr()
         self._z["kontakte"][cid] = {
@@ -386,7 +506,7 @@ class Familie:
         if typ == "k1" and sitzung:
             alt = inv["sitzungen"].get(sitzung)
             if alt is not None:                         # doppelt angekommen: gleiche Antwort noch einmal
-                self._raus.append((self.server, treff, alt["k2"]))
+                self._raus.append((inv.get("server") or self.server, treff, alt["k2"]))
                 return
             jid = str(d.get("id") or "")[:32]
             if not jid or jid == self.id or inv["versuche"] >= EINLADUNG_VERSUCHE:
@@ -403,7 +523,7 @@ class Familie:
                              "beweis": beweis(k, "b"),
                              "paket": versiegeln(_hkdf(k, b"familie"), self._info(), jetzt)}, separators=(",", ":"))
             inv["sitzungen"][sitzung] = {"jid": jid, "k": k.hex(), "zeit": jetzt, "k2": k2}
-            self._raus.append((self.server, treff, k2))
+            self._raus.append((inv.get("server") or self.server, treff, k2))
             self._speichern()
         elif typ == "k3" and sitzung in inv["sitzungen"]:
             s = inv["sitzungen"][sitzung]
@@ -418,8 +538,9 @@ class Familie:
                 return
             k4 = json.dumps({"typ": "k4", "sitzung": sitzung, "beweis": beweis(k, "fertig")}, separators=(",", ":"))
             self._z["einladungen"].pop(platz, None)
-            self._z["fertig"][sitzung] = {"treff": treff, "k4": k4, "zeit": jetzt}
-            self._raus.append((self.server, treff, k4))
+            self._z["fertig"][sitzung] = {"treff": treff, "k4": k4, "zeit": jetzt,
+                                          "server": inv.get("server") or self.server}
+            self._raus.append((inv.get("server") or self.server, treff, k4))
             self._speichern()
             self._melde("verbunden", id=s["jid"], name=name)
 
@@ -446,12 +567,15 @@ class Familie:
                 info = oeffnen(kk, d.get("paket") or {}, jetzt, fenster=PAKET_GUELTIG_S)
             except PermissionError:
                 return
+            if not self.server:                     # noch kein eigener Briefkasten: den der Familie uebernehmen
+                self._z["ich"]["briefkasten"] = b["server"]
+                self._z["ich"]["server_gemeldet"] = b["server"]
             k3 = json.dumps({"typ": "k3", "v": PROTOKOLL, "sitzung": b["sitzung"], "id": self.id,
                              "beweis": beweis(k, "a"), "paket": versiegeln(kk, self._info(), jetzt)},
                             separators=(",", ":"))
             b.update(phase="k3", k=k, iid=iid, info=info, k3=k3, k3_seit=jetzt, k3_zuletzt=jetzt,
                      name=_text(info.get("name") or "Nova", 40))
-            self._raus.append((self.server, b["treff"], k3))
+            self._raus.append((b["server"], b["treff"], k3))
         elif d.get("typ") == "k4" and b["phase"] == "k3":
             if not hmac.compare_digest(str(d.get("beweis") or ""), beweis(b["k"], "fertig")):
                 return
@@ -552,7 +676,8 @@ class Familie:
         self.wecken()
 
     def _hallo(self) -> dict:
-        return {"name": self.name, "version": self.version, "kann": list(KANN)}
+        return {"name": self.name, "version": self.version, "kann": list(KANN),
+                "postfach": self._z["ich"]["postfach"], "server": self.server}
 
     def antworten(self, cid: str, zu: str, status: str, text: str) -> None:
         """Antwort auf eine Bitte (auch spaeter aus dem Controller, wenn ein Auftrag fertig ist)."""
@@ -683,7 +808,7 @@ class Familie:
         art = str(d.get("art") or "")
         mid = str(d.get("mid") or nonce)[:32]
         k["zuletzt"] = jetzt
-        if art not in ("quittung", "hallo", "tschuess"):
+        if art not in ("quittung", "tschuess"):
             self._verschicken(von, {"art": "quittung", "zu": mid}, quittieren=False)
         if nonce in self._z["gesehen"]:
             return
@@ -703,6 +828,9 @@ class Familie:
         if art == "hallo":
             k.update(name=_text(d.get("name") or k.get("name"), 40), version=_text(d.get("version"), 20),
                      kann=[_text(x, 20) for x in (d.get("kann") or [])][:30])
+            server, postfach = self._server_ok(d.get("server")), str(d.get("postfach") or "")
+            if server and _THEMA.match(postfach):    # die andere Nova ist umgezogen (anderer Briefkasten)
+                k.update(server=server, postfach=postfach)
             if d.get("frage"):
                 self._verschicken(cid, {"art": "hallo", **self._hallo()}, quittieren=False)
             self._melde("hallo", id=cid, name=name, version=k["version"])
@@ -784,13 +912,15 @@ class Familie:
             return int(self._z["ich"].get("seit") or self._uhr()) - 5
         return int(self._uhr()) - 5
 
-    def _abholen(self, server: str, thema: str) -> list[dict]:
-        """Neue Nachrichten eines Themas (ausserhalb der Sperre aufrufen)."""
+    def _abholen(self, server: str, thema: str, stand_schluessel: str = "") -> list[dict]:
+        """Neue Nachrichten eines Themas (ausserhalb der Sperre aufrufen). stand_schluessel: eigener Abruf-Stand
+        (z.B. das eigene Postfach im ALTEN Briefkasten)."""
+        k = stand_schluessel or thema
         with self._lock:
-            stand = dict(self._z["abruf"].get(thema) or {"seit": self._start_seit(thema), "ids": []})
+            stand = dict(self._z["abruf"].get(k) or {"seit": self._start_seit(thema), "ids": []})
         neu = self._kasten(server).abholen(thema, max(0, int(stand.get("seit", 0)) - 1))
         with self._lock:
-            stand = self._z["abruf"].setdefault(thema, {"seit": self._start_seit(thema), "ids": []})
+            stand = self._z["abruf"].setdefault(k, {"seit": self._start_seit(thema), "ids": []})
             bekannt = set(stand.get("ids") or [])
             frisch = [m for m in neu if m.get("id") not in bekannt]
             if frisch:
@@ -799,25 +929,33 @@ class Familie:
                 stand["ids"] = ids[-200:]
         return frisch
 
-    def _themen(self, jetzt: float, alles: bool) -> list[tuple[str, str, str]]:
-        """(art, thema, schluessel) - was diese Runde abgeholt wird."""
+    def _themen(self, jetzt: float, alles: bool) -> list[tuple[str, str, str, str]]:
+        """(art, thema, schluessel, briefkasten) - was diese Runde abgeholt wird."""
         themen = []
-        if self._z["kontakte"]:
-            themen.append(("postfach", self._z["ich"]["postfach"], ""))
+        pf = self._z["ich"]["postfach"]
+        if self._z["kontakte"] and self.server:
+            themen.append(("postfach", pf, "", self.server))
+        for x in self._z["ich"].get("alte_server") or []:
+            if isinstance(x, dict) and x.get("server") and x["server"] != self.server and jetzt < x.get("bis", 0):
+                themen.append(("postfach", pf, f"{pf}@{x['server']}", x["server"]))
         for platz, e in self._z["einladungen"].items():
             t = treffpunkt(platz)
             abstand = 0.0 if self._einladung_eilig(e, jetzt) else \
                 TREFF_FRISCH_S if jetzt - e["erstellt"] < FRISCH_S else TREFF_ABRUF_S
             if alles or jetzt - self._letzter_abruf.get(t, 0) >= abstand:
-                themen.append(("einladung", t, platz))
+                themen.append(("einladung", t, platz, e.get("server") or self.server))
         for sitzung, f in self._z["fertig"].items():
             abstand = 0.0 if jetzt - f["zeit"] < EILIG_S else TREFF_ABRUF_S
             if alles or jetzt - self._letzter_abruf.get(f["treff"], 0) >= abstand:
-                themen.append(("fertig", f["treff"], sitzung))
+                themen.append(("fertig", f["treff"], sitzung, f.get("server") or self.server))
         b = self._beitritt
         if b and b.get("phase") in ("k1", "k3"):
-            themen.append(("beitritt", b["treff"], ""))
-        return themen
+            themen.append(("beitritt", b["treff"], "", b["server"]))
+        return [t for t in themen if t[3]]
+
+    def _neu_einwerfen_s(self, cid: str) -> float:
+        server = (self._z["kontakte"].get(cid) or {}).get("server", "")
+        return NEU_EINWERFEN_S if ist_ntfy(server) else NEU_EINWERFEN_EIGEN_S
 
     @staticmethod
     def _einladung_eilig(e: dict, jetzt: float) -> bool:
@@ -838,12 +976,12 @@ class Familie:
             self._aufraeumen(jetzt)
             themen = self._themen(jetzt, alles)
         fehler = ""
-        for art, thema, schluessel in themen:
+        for art, thema, schluessel, server in themen:
             try:
-                nachrichten = self._abholen(self.server, thema)
-            except Exception as exc:  # noqa: BLE001 - Netz weg: naechste Runde
+                nachrichten = self._abholen(server, thema, schluessel if art == "postfach" else "")
+            except Exception as exc:  # noqa: BLE001 - Netz weg: naechste Runde (andere Briefkaesten trotzdem)
                 fehler = f"Briefkasten nicht erreichbar ({exc})"[:160]
-                break
+                continue
             self._letzter_abruf[thema] = jetzt
             with self._lock:
                 for m in nachrichten:
@@ -861,18 +999,18 @@ class Familie:
                     elif art == "fertig" and d.get("typ") == "k3":
                         f = self._z["fertig"].get(schluessel)
                         if f and str(d.get("sitzung") or "") == schluessel:
-                            self._raus.append((self.server, thema, f["k4"]))
+                            self._raus.append((server, thema, f["k4"]))
                     elif art == "beitritt":
                         self._treff_beitritt(d)
         with self._lock:
             b = self._beitritt
             if b and b.get("phase") == "k3" and jetzt - b["k3_zuletzt"] >= K3_WIEDERHOLEN_S:
                 b["k3_zuletzt"] = jetzt
-                self._raus.append((self.server, b["treff"], b["k3"]))
+                self._raus.append((b["server"], b["treff"], b["k3"]))
             raus, self._raus = self._raus, []
             faellig = [e for e in self._z["ausgang"] if e.get("an") in self._z["kontakte"] and (
                 (not e["gesendet"] and jetzt >= e.get("naechst", 0)) or
-                (e["gesendet"] and jetzt - e["gesendet"] >= NEU_EINWERFEN_S))]
+                (e["gesendet"] and jetzt - e["gesendet"] >= self._neu_einwerfen_s(e["an"])))]
             ziele = {e["mid"]: (self._z["kontakte"][e["an"]]["server"], self._z["kontakte"][e["an"]]["postfach"])
                      for e in faellig}
         for server, thema, text in raus:
@@ -925,7 +1063,8 @@ class Familie:
             v = self._verlauf_setzen(e["an"], e["mid"], False)
             if v is not None and v.get("status") == "unterwegs":
                 v["status"] = "nicht zugestellt"
-            self._melde("nicht_zugestellt", id=e["an"], name=self.anzeigename(e["an"]), text=e.get("kurz", ""))
+            if e.get("art") != "hallo":
+                self._melde("nicht_zugestellt", id=e["an"], name=self.anzeigename(e["an"]), text=e.get("kurz", ""))
 
     # ------------------------------------------------------------------ Start/Stopp
     def starten(self) -> None:
@@ -933,6 +1072,7 @@ class Familie:
             return
         self._stop.clear()
         with self._lock:
+            self._briefkasten_wechsel()
             alt = self._z["ich"].get("version_gemeldet")
             if self.version and alt != self.version:
                 for cid in list(self._z["kontakte"]):
@@ -982,8 +1122,11 @@ class Familie:
                 unterwegs[e["an"]] = unterwegs.get(e["an"], 0) + 1
             return {
                 "ok": True, "id": self.id, "name": self.name, "server": self.server, "laeuft": self.laeuft,
-                "fehler": self.fehler,
+                "fehler": self.fehler, "briefkasten": briefkasten_kurz(self.server),
+                "briefkasten_eingestellt": bool(self._server_cfg), "ntfy": ist_ntfy(self.server),
                 "einladungen": [{"code": code_anzeige(p, e["pw"]), "bis": e["erstellt"] + EINLADUNG_GUELTIG_S,
+                                 "einladung": f"{code_anzeige(p, e['pw'])} @ "
+                                              f"{briefkasten_kurz(e.get('server') or self.server)}",
                                  "versuche": e["versuche"]} for p, e in z["einladungen"].items()],
                 "beitritt": None if not b else {"phase": b["phase"], "fehler": b.get("fehler", ""),
                                                 "name": b.get("name", ""), "seit": b.get("seit", jetzt)},

@@ -16,6 +16,28 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.98 (1.198.0, 18.12.2026) – Eigener Briefkasten (Claude):**
+  - **Wunsch:** Owner wählte „Eigener Briefkasten“ statt ntfy.sh für die Familien-Verbindung.
+  - **`assistant/briefkasten.py`:** ntfy-kompatible Teilmenge im Nova-Server, `POST /briefkasten/<thema>` und `GET /briefkasten/<thema>/json?poll=1&since=<t>`. Ohne NOVA_TOKEN, vor `_host_ok`, wie der Lizenzserver.
+    - Aktiv nur im Cloud-Modus (`NOVA_CLOUD=1`), sonst mit `NOVA_BRIEFKASTEN=1`; `NOVA_BRIEFKASTEN=0` schaltet ab. Am PC gibt es 404.
+    - Grenzen: nur Themen `nova-…` (≤ 64 Zeichen), ≤ 4096 Bytes, je Absender 60 Einwürfe und 240 Abrufe pro Minute, 300 Nachrichten je Thema, 20 000 Themen, 64 MB, Haltbarkeit 7 Tage.
+    - Ablage `data/briefkasten.json` (alle 30 s, beim Stopp). Bei Render Free ist sie flüchtig, darum werfen die Clients Unquittiertes stündlich neu ein.
+    - `AppServer.briefkasten_holen()` erzeugt ihn bei Bedarf.
+  - **`familie.py`:**
+    - Kein Standard-Briefkasten mehr. `Familie.server` = eingestellt/eigene Cloud (`_server_cfg`), sonst aus einer angenommenen Einladung (`ich.briefkasten`).
+    - `briefkasten_adresse`/`briefkasten_kurz`: `nova-ab12` → `https://nova-ab12.onrender.com/briefkasten`, Host → `https://host/briefkasten`, `ntfy.sh` → ntfy.
+    - Einladung `CODE @ kurz` (`einladung_lesen`). `einladen` ohne Briefkasten gibt ValueError. Beim Beitreten wird der Briefkasten der Einladung übernommen, falls keiner da ist (schon bei k2, damit k3 ihn nennt).
+    - Einladung/fertig/Beitritt merken sich ihren Briefkasten.
+    - `hallo` trägt Postfach + Briefkasten (Gegenseite übernimmt sie) und wird jetzt quittiert.
+    - `briefkasten_setzen`/`_briefkasten_wechsel`: hallo an alle, der alte Briefkasten wird 7 Tage mitgelesen (`ich.alte_server`, eigener Abruf-Stand `postfach@server`).
+    - Verbindungen aus 2.97 ohne `server_gemeldet` laufen als ntfy weiter, bis gewechselt wird.
+    - Neu einwerfen: ntfy alle 10 h, eigener Briefkasten jede Stunde.
+  - **Controller:** `_familie_briefkasten()` sucht in dieser Reihenfolge: `[familie] briefkasten` → `NOVA_BRIEFKASTEN_URL` → `premium.lizenzserver(...)` + `/briefkasten`. Dadurch landen der Owner und Premium-Nutzer automatisch in der Cloud des Entwicklers. Die Adresse steht nicht im Repo, wie beim Lizenzserver. Aktion `briefkasten` speichert die Eingabe.
+  - **Oberfläche:** Zeile „📮 Briefkasten“ mit Eingabe; ohne Briefkasten ist „Code erzeugen“ gesperrt und es erscheint eine Hilfe. Die Einladung wird mit `@ kurz` angezeigt, dazu „Kopieren“. Das Codefeld nimmt `@ …` an.
+  - **Wichtig:** Damit der Briefkasten existiert, muss die Cloud-Nova bei Render auf ≥ 1.198.0 neu deployt werden (stand zuletzt auf 1.16.0 bzw. 502). Pollende Novas halten Render Free wach.
+  - **Geprüft:**
+    - `tests/test_briefkasten.py` (12 Tests): Adressen, Grenzen, Haltbarkeit, Neustart, Übernahme aus Einladung, Umzug, 2.97-Übergang, Controller-Suche, echte Cloud-Nova auf 127.0.0.1, 404 am PC.
+    - Echttest mit drei Novas (Cloud-Nova mit echtem Server, Papa mit Fenster, Mama): Einladung mit Briefkasten angenommen, Briefkasten übernommen, Nachrichten in beide Richtungen.
 - **2.97 (1.197.0, 18.12.2026) – Familien-Verbindung (Claude):**
   - **Wunsch:** Novas VERSCHIEDENER Menschen (Familie, Freunde, egal welche Version) per Code verbinden – Termine stellen, erinnern, mit Erlaubnis Dinge am PC einstellen.
   - **`assistant/familie.py` (Eigenbau, keine Pakete):**

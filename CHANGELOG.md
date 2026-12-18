@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.198.0 – 2026-12-18
+
+- **Familie & Freunde laufen jetzt über Novas eigenen Briefkasten** statt über einen fremden Dienst.
+  - Der Briefkasten steckt in der Cloud-Nova. Er sieht nur verschlüsselte Pakete – keine Namen, keine Inhalte – und hält Nachrichten bis zu 7 Tage bereit.
+  - **Einladungen enthalten den Briefkasten:** Sie sehen jetzt so aus: „4821-3307-9516 @ nova-ab12“. Wer noch keinen Briefkasten hat, übernimmt ihn einfach mit der Einladung, so landet die ganze Familie im selben. Ein Knopf „Kopieren“ legt die Einladung für eine Nachricht bereit.
+  - Hast du eine eigene Cloud-Nova, nutzt Nova automatisch deren Briefkasten. Im Fenster „Netz & Familie“ siehst und änderst du ihn. Der öffentliche Dienst ntfy.sh geht weiterhin, aber nur, wenn du ihn dort ausdrücklich einträgst.
+  - Ziehst du in einen anderen Briefkasten um, sagt Nova das allen Verbundenen und liest den alten noch 7 Tage mit. So geht nichts verloren.
+
 ## 1.197.0 – 2026-12-18
 
 - **Neu: Familie & Freunde – Novas verschiedener Menschen verbinden, auch übers Internet** (Seitenleiste „Nova-Netz“, jetzt „Nova-Netz & Familie“).

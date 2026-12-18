@@ -13,6 +13,9 @@ import pytest
 from assistant import familie as F
 
 
+KASTEN = "https://briefkasten.test/briefkasten"
+
+
 class Uhr:
     def __init__(self, t: float = 1_800_000_000.0):
         self.t = t
@@ -38,6 +41,7 @@ def _paar(tmp_path, uhr=None, kasten=None, **kw):
         def auftrag(cid, von, text, mid, frei):
             auftraege[seite].append((cid, von, text, mid, frei))
 
+        kw.setdefault("server", KASTEN)
         return F.Familie(tmp_path / seite, name_fn=lambda: name, version="1.197.0", briefkasten=kasten, uhr=uhr,
                          ereignis=ereignisse[seite].append, erinnerung=erinnerung, auftrag=auftrag, **kw)
 
@@ -76,9 +80,9 @@ def test_code_form_und_treffpunkt_verraet_kein_passwort():
 
 def test_briefkasten_nur_https():
     assert F.pruefe_server("https://ntfy.sh/") == "https://ntfy.sh"
-    assert F.pruefe_server("") == F.BRIEFKASTEN
-    with pytest.raises(ValueError):
-        F.pruefe_server("http://example.com")
+    for falsch in ("", "http://example.com"):
+        with pytest.raises(ValueError):
+            F.pruefe_server(falsch)
 
 
 # ----------------------------------------------------------------------------------------------- Koppeln
@@ -334,7 +338,8 @@ def test_hallo_frage_aktualisiert_version(tmp_path):
 def test_bleibt_nach_neustart_verbunden(tmp_path):
     a, b, uhr, kasten, ereignisse, *_ = _paar(tmp_path)
     _verbinden(a, b)
-    a2 = F.Familie(tmp_path / "a", name_fn=lambda: "Papa", version="1.197.0", briefkasten=kasten, uhr=uhr)
+    a2 = F.Familie(tmp_path / "a", name_fn=lambda: "Papa", version="1.197.0", briefkasten=kasten, uhr=uhr,
+                   server=KASTEN)
     assert a2.id == a.id and [k["name"] for k in a2.zustand()["kontakte"]] == ["Mama"]
     a2.nachricht_senden(a2.finden("mama"), "Nach dem Neustart")
     _runden(a2, b)
@@ -466,6 +471,7 @@ def _mixin(tmp_path, kasten=None, uhr=None):
     m._handy_relay = SimpleNamespace(sende=m.handy.append)
     if kasten is not None:
         m.__dict__["_familie"] = F.Familie(tmp_path, name_fn=m._familie_name, version="1.197.0", briefkasten=kasten,
+                                           server=KASTEN,
                                            uhr=uhr or Uhr(), ereignis=m._familie_ereignis,
                                            erinnerung=m._familie_erinnerung, auftrag=m._familie_auftrag)
     return m
@@ -579,7 +585,7 @@ def test_api_familie_nur_mit_schluessel_und_einladen(tmp_path):
     srv.start()
     try:
         ctl = srv.controller
-        ctl.__dict__["_familie"] = F.Familie(tmp_path, name_fn=ctl._familie_name, version="1.197.0",
+        ctl.__dict__["_familie"] = F.Familie(tmp_path, name_fn=ctl._familie_name, version="1.197.0", server=KASTEN,
                                              briefkasten=F.SpeicherBriefkasten(), ereignis=ctl._familie_ereignis)
         basis = f"http://127.0.0.1:{srv.port}"
         with pytest.raises(urllib.error.HTTPError) as fehler:
@@ -598,6 +604,7 @@ def test_api_familie_nur_mit_schluessel_und_einladen(tmp_path):
         assert z["ok"] and z["an"] and z["kontakte"] == []
         r = post({"aktion": "einladen"})
         assert r["ok"] and len(r["code"]) == 14 and r["zustand"]["einladungen"][0]["code"] == r["code"]
+        assert r["einladung"] == r["code"] + " @ briefkasten.test" and r["zustand"]["briefkasten"] == "briefkasten.test"
         assert post({"aktion": "beitreten", "code": "123"})["ok"] is False
         assert post({"aktion": "nachricht", "id": "gibtsnicht", "text": "x"})["ok"] is False
         assert post({"aktion": "an", "an": False})["zustand"] == {"ok": True, "an": False}

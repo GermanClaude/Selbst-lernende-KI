@@ -32,13 +32,36 @@ class FamilieMixin:
             from .. import __version__
             from ..familie import Familie
 
-            c = self.config.familie
             art = self.config.netz.art
             f = Familie(self.config.project_root, name_fn=self._familie_name, version=__version__, art=art,
-                        tragbar=art == "usb", server=c.briefkasten, ereignis=self._familie_ereignis,
+                        tragbar=art == "usb", server=self._familie_briefkasten(), ereignis=self._familie_ereignis,
                         erinnerung=self._familie_erinnerung, auftrag=self._familie_auftrag)
             self.__dict__["_familie"] = f
         return f
+
+    def _familie_briefkasten(self) -> str:
+        """Welcher Briefkasten? 1. [familie] briefkasten, 2. die eigene Cloud-Nova (Lizenzserver-Adresse aus
+        data/premium.json / data/lizenzserver.txt / NOVA_LIZENZSERVER_URL) + /briefkasten, 3. NOVA_BRIEFKASTEN_URL.
+        '' = keiner eingestellt (dann gilt der aus einer angenommenen Einladung, siehe Familie.server)."""
+        import os
+
+        from ..familie import briefkasten_adresse
+
+        for kandidat in (str(self.config.familie.briefkasten or ""), os.environ.get("NOVA_BRIEFKASTEN_URL", "")):
+            try:
+                adresse = briefkasten_adresse(kandidat)
+            except ValueError:
+                adresse = ""
+            if adresse:
+                return adresse
+        try:
+            from .. import premium
+
+            root = self.config.project_root
+            cloud = premium.lizenzserver(premium.lizenz(root), root)
+        except Exception:  # noqa: BLE001
+            cloud = ""
+        return briefkasten_adresse(cloud) if cloud else ""
 
     def _familie_name(self) -> str:
         name = str(self.config.familie.name or "").strip()
@@ -227,6 +250,17 @@ class FamilieMixin:
                 return {**r, "zustand": self.familie_zustand()}
             elif akt == "beitritt_weg":
                 f.beitritt_abbrechen()
+            elif akt == "briefkasten":
+                from ..familie import briefkasten_adresse
+
+                eingabe = str(b.get("adresse") or "").strip()
+                adresse = briefkasten_adresse(eingabe)          # ValueError -> Meldung
+                save_setting(self.config.project_root, "familie", "briefkasten", toml_string(eingabe))
+                self.config.familie.briefkasten = eingabe
+                f.briefkasten_setzen(self._familie_briefkasten())
+                return {"ok": True, "hinweis": ("Briefkasten gespeichert." if adresse else
+                                                "Briefkasten zur\u00fcckgesetzt (eigene Cloud-Nova, falls vorhanden)."),
+                        "zustand": self.familie_zustand()}
             elif akt == "name":
                 name = " ".join(str(b.get("name") or "").split())[:40]
                 save_setting(self.config.project_root, "familie", "name", toml_string(name))

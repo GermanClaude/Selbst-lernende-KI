@@ -169,6 +169,7 @@ class AppServer:
         self._fehl_lock = threading.Lock()
         self.hub = EventHub()
         self.controller = None       # = die Haupt-Spur (Rueckwaertskompatibilitaet)
+        self._briefkasten = None     # Nova-Briefkasten (assistant/briefkasten.py) - nur Cloud/eigener Server
         self.lanes: dict = {}        # spur-id -> Controller (parallele Chat-Spuren)
         self._factory = controller_factory
         self.httpd = _LeiserServer((host, port), self._handler_class())
@@ -333,8 +334,25 @@ class AppServer:
         except Exception:  # noqa: BLE001
             logger.warning("Schutzwaechter nicht verfuegbar", exc_info=True)
 
+    def briefkasten_holen(self):
+        """Der Nova-Briefkasten dieser Nova - None, wenn sie keinen anbietet (am PC nie)."""
+        from .. import briefkasten as B
+
+        if not B.aktiv():
+            return None
+        with self._fehl_lock:
+            if self._briefkasten is None:
+                root = getattr(getattr(self.controller, "config", None), "project_root", None)
+                self._briefkasten = B.Briefkasten(root)
+            return self._briefkasten
+
     def stop(self) -> None:
         self.stopping.set()
+        if self._briefkasten is not None:
+            try:
+                self._briefkasten.speichern()
+            except Exception:  # noqa: BLE001
+                pass
         if getattr(self, "schutz", None) is not None:
             try:
                 self.schutz.stoppen()
@@ -612,6 +630,8 @@ class AppServer:
                     return self._lizenz_sperrliste()
                 if url.path == "/lizenz/freischaltung":  # No-Code-Upgrade: vom Entwickler vergebene Stufen
                     return self._lizenz_freischaltung()
+                if url.path.startswith("/briefkasten/"):  # Nova-Briefkasten (nur Cloud, ohne Schluessel, gebremst)
+                    return self._briefkasten_abholen(url, query)
                 if not self._host_ok():
                     return self._deny()
                 if url.path in ("/", "/index.html"):
@@ -957,6 +977,8 @@ class AppServer:
                     return self._vonage_webhook(url.path)
                 if url.path == "/lizenz/paket":       # Lizenzserver: Paket nur gegen gueltigen Code
                     return self._lizenz_paket()
+                if url.path.startswith("/briefkasten/"):   # Nova-Briefkasten: verschluesseltes Paket einwerfen
+                    return self._briefkasten_einwerfen(url)
                 if url.path == "/api/extern":         # Fremd-App-Zugang (eigener App-Schluessel, NICHT der UI-Token)
                     return self._extern_bridge()
                 if not self._host_ok() or not self._token_ok({}):
@@ -987,6 +1009,45 @@ class AppServer:
                 except Exception as exc:  # noqa: BLE001 - Antwort statt abgebrochener Verbindung
                     logger.exception("Fehler bei %s", url.path)
                     return self._json({"ok": False, "error": str(exc)}, 500)
+
+            # -- Nova-Briefkasten (assistant/briefkasten.py): ohne NOVA_TOKEN, aber mit Grenzen -----------
+            def _briefkasten_abholen(self, url, query) -> None:
+                from .. import briefkasten as B
+
+                kasten = server.briefkasten_holen()
+                teile = url.path[len(B.PFAD) + 1:].split("/")
+                if kasten is None or len(teile) != 2 or teile[1] != "json":
+                    return self._deny(404)
+                try:
+                    seit = int((query.get("since") or ["0"])[0])
+                except ValueError:
+                    seit = 0                       # "all" & Co.: alles, was noch da ist
+                try:
+                    roh = kasten.json_zeilen(teile[0], seit, self._absender())
+                except B.Voll as exc:
+                    return self._json({"ok": False, "error": str(exc)}, 429)
+                except ValueError:
+                    return self._deny(404)
+                return self._send(200, roh, "application/x-ndjson; charset=utf-8", {"Cache-Control": "no-store"})
+
+            def _briefkasten_einwerfen(self, url) -> None:
+                from .. import briefkasten as B
+
+                kasten = server.briefkasten_holen()
+                if kasten is None:
+                    self.close_connection = True
+                    return self._deny(404)
+                try:
+                    laenge = int(self.headers.get("Content-Length") or 0)
+                    if laenge <= 0 or laenge > B.MAX_BYTES:
+                        raise ValueError("Laenge")
+                    text = self.rfile.read(laenge).decode("utf-8")
+                    return self._json(kasten.einwerfen(url.path[len(B.PFAD) + 1:], text, self._absender()))
+                except B.Voll as exc:
+                    return self._json({"ok": False, "error": str(exc)}, 429)
+                except (ValueError, UnicodeDecodeError):
+                    self.close_connection = True
+                    return self._json({"ok": False, "error": "ungueltig"}, 400)
 
             # -- Lizenzserver (assistant/lizenzserver.py): ohne NOVA_TOKEN, aber mit Bremse --------------
             def _lizenz_bremse(self) -> bool:

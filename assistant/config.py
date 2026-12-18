@@ -311,7 +311,9 @@ class FamilieSettings:
     # verbinden - auch uebers Internet. Ohne Verbindung/Einladung geht nichts ins Netz.
     an: bool = True
     name: str = ""               # wie du bei den anderen heisst (leer = Benutzername bzw. Rechnername)
-    briefkasten: str = "https://ntfy.sh"   # Vermittler fuer die verschluesselten Pakete (ntfy-Protokoll)
+    # Vermittler fuer die verschluesselten Pakete: leer = Novas eigener Briefkasten in deiner Cloud-Nova (bzw. der aus
+    # einer angenommenen Einladung). Sonst Kurzform "nova-ab12", "mein-server.de" oder "ntfy.sh" (fremder Dienst).
+    briefkasten: str = ""
 
 
 @dataclass

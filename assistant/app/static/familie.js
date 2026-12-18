@@ -149,7 +149,14 @@
     $('f-name-ok').disabled = !z.an;
     if (!z.an) return;
     if (document.activeElement !== $('f-name')) $('f-name').value = z.name || '';
-    $('f-server').textContent = (z.server || '').replace(/^https?:\/\//, '');
+    var kasten = z.briefkasten || '';
+    $('f-kasten').textContent = !kasten ? '⚠️ noch keiner' : kasten + (z.ntfy ? ' (öffentlicher Dienst)' : kasten.indexOf('.') < 0 ? ' (deine Cloud-Nova)' : '');
+    $('f-kasten').className = kasten ? 'chip gut' : 'chip warn';
+    if (document.activeElement !== $('f-kasten-eingabe') && !$('f-kasten-eingabe').dataset.angefasst) $('f-kasten-eingabe').value = '';
+    $('f-kasten-hilfe').textContent = kasten ? '' :
+      'Für Einladungen braucht deine Nova einen Briefkasten: trag den Namen deiner Cloud-Nova ein (z. B. nova-ab12 bei Render) – oder nimm einfach die Einladung von jemandem an, der schon einen hat. „ntfy.sh“ ginge auch (öffentlicher Dienst).';
+    $('f-einladen').disabled = !kasten;
+    $('f-server').textContent = !kasten ? 'deinen eigenen Nova-Briefkasten' : z.ntfy ? 'den öffentlichen Dienst ntfy.sh' : 'deinen eigenen Nova-Briefkasten (' + kasten + ')';
     var akt = document.activeElement;
     var fokus = akt && akt.dataset && akt.dataset.k ? akt.dataset.k : null;
     var pos = fokus ? akt.selectionStart : null;
@@ -157,11 +164,18 @@
     var ein = $('f-einladungen'); ein.replaceChildren();
     (z.einladungen || []).forEach(function (e) {
       var zeile = el('div', 'zeile');
-      zeile.append(el('span', 'einladung', e.code),
-        el('span', 'dezent', 'gültig bis ' + uhr(e.bis) + (e.versuche ? ' · ' + e.versuche + ' Versuch(e)' : '')));
+      var zusatz = (e.einladung || '').split('@')[1] || '';
+      var text = el('span');
+      text.append(el('span', 'einladung', e.code), el('span', 'einladung-zusatz', zusatz ? ' @ ' + zusatz.trim() : ''));
+      zeile.append(text, el('span', 'dezent', 'gültig bis ' + uhr(e.bis) + (e.versuche ? ' · ' + e.versuche + ' Versuch(e)' : '')));
+      var kopie = el('button', null, 'Kopieren');
+      kopie.addEventListener('click', async function () {
+        try { await navigator.clipboard.writeText('Meine Nova-Einladung: ' + e.einladung); meldung('Kopiert – füg sie in eine Nachricht ein.', true); }
+        catch (x) { meldung('Kopieren ging nicht – lies sie einfach vor: ' + e.einladung, false); }
+      });
       var ab = el('button', null, 'Abbrechen');
       ab.addEventListener('click', function () { tu({ aktion: 'einladung_weg', code: e.code }); });
-      zeile.append(ab);
+      zeile.append(kopie, ab);
       ein.append(zeile);
     });
 
@@ -209,6 +223,11 @@
 
   $('f-an').addEventListener('change', function (e) { tu({ aktion: 'an', an: e.target.checked }); });
   $('f-name-ok').addEventListener('click', function () { tu({ aktion: 'name', name: $('f-name').value }); });
+  $('f-kasten-eingabe').addEventListener('input', function () { $('f-kasten-eingabe').dataset.angefasst = '1'; });
+  $('f-kasten-ok').addEventListener('click', async function () {
+    var r = await tu({ aktion: 'briefkasten', adresse: $('f-kasten-eingabe').value });
+    if (r.ok) { delete $('f-kasten-eingabe').dataset.angefasst; $('f-kasten-eingabe').value = ''; }
+  });
   $('f-einladen').addEventListener('click', function () { tu({ aktion: 'einladen' }); });
   $('f-beitreten').addEventListener('click', async function () {
     var c = $('f-code').value;
