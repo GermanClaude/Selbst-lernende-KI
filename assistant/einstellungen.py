@@ -59,6 +59,8 @@ SCHEMA = [
      "int", None),
     ("permissions", "folgen_warnen", "Vor riskanten System-Eingriffen warnen und vor Neustarts pr\u00fcfen "
      "(Folgenabsch\u00e4tzung, auch bei Rechte \u201ealles\u201c)", "bool", None),
+    ("familie", "an", "Familien-Verbindung (Novas von Familie und Freunden per Einladungscode verbinden, auch "
+     "\u00fcbers Internet \u2013 Fenster \u201eNova-Netz & Familie\u201c)", "bool", None),
     ("conversation", "automatisch_weiter", "Am Schritt-Limit automatisch weiter (0 = immer fragen)", "int", None),
     ("conversation", "diskret", "Diskret arbeiten (Aufgaben m\u00f6glichst ohne deine Maus/Tastatur; zusehen auf "
      "Wunsch im Live-Fenster)", "bool", None),

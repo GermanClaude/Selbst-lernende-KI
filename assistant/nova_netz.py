@@ -149,7 +149,10 @@ def versiegeln(k: bytes, daten: dict, jetzt: float) -> dict:
     return {"nonce": nonce.hex(), "zeit": int(jetzt), "ct": ct.hex(), "mac": mac}
 
 
-def oeffnen(k: bytes, paket: dict, jetzt: float, gesehen: set | None = None) -> dict:
+def oeffnen(k: bytes, paket: dict, jetzt: float, gesehen: set | None = None,
+            fenster: float = ZEITFENSTER_S) -> dict:
+    """Pruefen + entschluesseln. fenster = wie alt (oder wie weit in der Zukunft) ein Paket sein darf - im WLAN
+    2 Minuten, ueber den Briefkasten der Familien-Verbindung bis 8 Tage (dort schuetzt der Einmal-Wert)."""
     k_enc, k_mac = _hkdf(k, b"enc"), _hkdf(k, b"mac")
     try:
         nonce = bytes.fromhex(paket["nonce"])
@@ -160,7 +163,7 @@ def oeffnen(k: bytes, paket: dict, jetzt: float, gesehen: set | None = None) -> 
     soll = hmac.new(k_mac, nonce + str(zeit).encode() + ct, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(soll, str(paket.get("mac", ""))):
         raise PermissionError("Signatur falsch")
-    if abs(jetzt - zeit) > ZEITFENSTER_S:
+    if abs(jetzt - zeit) > fenster:
         raise PermissionError("zu alt")
     if gesehen is not None:
         if nonce in gesehen:
@@ -212,6 +215,9 @@ def _schuetzer(tragbar: bool):
         return None
 
 
+_ICH_LOCK = threading.Lock()
+
+
 class Ablage:
     def __init__(self, root: Path | None, tragbar: bool = False):
         self.ordner = (Path(root) / "data" / "netz") if root else None
@@ -248,10 +254,12 @@ class Ablage:
         tmp.replace(self.ordner / name)
 
     def ich(self, name_vorschlag: str, art: str) -> dict:
-        d = self._lesen("ich.json")
-        if not d.get("id"):
-            d = {"id": uuid.uuid4().hex[:16], "name": name_vorschlag[:40] or "Nova", "art": art}
-            self._schreiben("ich.json", d)
+        # Nova-Netz und Familien-Verbindung fragen beim ersten Start gleichzeitig - nur EINE Kennung anlegen.
+        with _ICH_LOCK:
+            d = self._lesen("ich.json")
+            if not d.get("id"):
+                d = {"id": uuid.uuid4().hex[:16], "name": name_vorschlag[:40] or "Nova", "art": art}
+                self._schreiben("ich.json", d)
         return d
 
     def partner(self) -> dict:

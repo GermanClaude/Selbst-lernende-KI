@@ -157,7 +157,10 @@ def _speichern(root, eintraege: list[dict]) -> None:
     os.replace(tmp, pfad)
 
 
-def planen(root, wann: str, auftrag: str, wiederholen: str = "", basis: datetime | None = None) -> dict:
+def planen(root, wann: str, auftrag: str, wiederholen: str = "", basis: datetime | None = None,
+           art: str = "", von: str = "") -> dict:
+    """art 'erinnerung' (Familien-Verbindung): zur Zeit nur Bescheid geben - ohne KI, ohne Werkzeuge; 'von' ist die
+    Person, die sie eingetragen hat."""
     auftrag = " ".join((auftrag or "").split())
     if not auftrag:
         raise ZeitplanFehler("Was soll ich dann tun? Ohne Auftrag plane ich nichts.")
@@ -175,6 +178,8 @@ def planen(root, wann: str, auftrag: str, wiederholen: str = "", basis: datetime
             raise ZeitplanFehler(f"Schon {MAX_EINTRAEGE} geplante Aufgaben - loesch erst alte.")
         eintrag = {"id": secrets.token_hex(3), "wann": ziel.strftime("%Y-%m-%d %H:%M"), "wiederholen": wiederholen,
                    "auftrag": auftrag[:1500], "erstellt": (basis or jetzt()).strftime("%Y-%m-%d %H:%M")}
+        if art == "erinnerung":
+            eintrag.update(art="erinnerung", von=" ".join(str(von or "").split())[:40])
         eintraege.append(eintrag)
         _speichern(root, eintraege)
     return eintrag
@@ -224,7 +229,8 @@ def uebersicht(root) -> str:
     zeilen = [kopf, f"{len(eintraege)} geplante Aufgabe(n):"]
     for e in eintraege:
         wdh = f" ({e['wiederholen']})" if e.get("wiederholen") else ""
-        zeilen.append(f"- [{e['id']}] {e['wann']}{wdh}: {e['auftrag'][:200]}")
+        von = f" (Erinnerung von {e.get('von') or 'jemandem'} - nur Bescheid geben)" if e.get("art") == "erinnerung" else ""
+        zeilen.append(f"- [{e['id']}] {e['wann']}{wdh}{von}: {e['auftrag'][:200]}")
     return "\n".join(zeilen)
 
 

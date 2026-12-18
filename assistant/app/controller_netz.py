@@ -178,7 +178,7 @@ class NetzMixin:
                 self.__dict__.pop("_netz_win", None)
         wurzel, abfrage = basis.split("?", 1)
         try:
-            win = neu("Nova \u2013 Netz", wurzel.rstrip("/") + "/netz?" + abfrage)
+            win = neu("Nova \u2013 Netz & Familie", wurzel.rstrip("/") + "/netz?" + abfrage)
         except Exception as exc:  # noqa: BLE001
             logger.info("Netz-Fenster ging nicht: %s", exc)
             return {"ok": True, "fenster": "browser"}

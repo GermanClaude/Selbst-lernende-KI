@@ -665,6 +665,8 @@ class AppServer:
                 ctl = server.lane((query.get("spur") or [""])[0])   # parallele Spuren; fehlt spur -> Haupt
                 if url.path == "/api/netz":            # Nova-Netz: Geraete, Kopplungen, USB-Stick
                     return self._json(ctl.netz_zustand())
+                if url.path == "/api/familie":         # Familien-Verbindung: Kontakte, Einladungen, Anfragen
+                    return self._json(ctl.familie_zustand())
                 if url.path == "/api/labor":           # Dechiffrier-Labor (nur mit Schluessel, wie alle APIs)
                     return self._json(server.labor.zustand(_abfrage(query, "id"), _zahl_abfrage(query, "seit")))
                 if url.path == "/api/labor/bild":
@@ -1328,6 +1330,8 @@ class AppServer:
                     return self._json(ctl.memory_action(body))
                 if url.path == "/api/netz":            # Nova-Netz: sichtbar/koppeln/code/auftrag/usb ...
                     return self._json(ctl.netz_aktion(body or {}))
+                if url.path == "/api/familie":         # Familien-Verbindung: einladen/beitreten/nachricht/rechte ...
+                    return self._json(ctl.familie_aktion(body or {}))
                 if url.path == "/api/labor":           # Dechiffrier-Labor: start/stopp/ki/schluessel/fenster
                     return self._json(server.labor.aktion(body or {}))
                 if url.path == "/api/auftraege":       # abhaken/streichen/Punkt dazu/... durch den Menschen

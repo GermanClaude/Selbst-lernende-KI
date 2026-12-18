@@ -4,6 +4,20 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.197.0 – 2026-12-18
+
+- **Neu: Familie & Freunde – Novas verschiedener Menschen verbinden, auch übers Internet** (Seitenleiste „Nova-Netz“, jetzt „Nova-Netz & Familie“).
+  - **Verbinden per Code:** Du drückst „Code erzeugen“ und bekommst einen 12-stelligen Code. Den liest du der anderen Person vor oder schickst ihn per Nachricht, sie tippt ihn in ihrer Nova ein – fertig. Egal, wo sie wohnt; eine Portfreigabe am Router ist nicht nötig. Der Code gilt 24 Stunden und nur einmal. Wer ihn nicht kennt, kommt nicht hinein.
+  - **Nachrichten:** Schreibt euch direkt von Nova zu Nova. Neue Nachrichten erscheinen im Chat und, wenn verbunden, auf dem Handy.
+  - **Erinnerungen und Termine füreinander:** „Erinnere Mama morgen um 9 an den Zahnarzt“ – bei ihr erscheint die Erinnerung pünktlich, auch auf dem Handy. Du siehst, ob sie eingetragen wurde.
+  - **Aufträge an die andere Nova:** z. B. „Stell bei Oma den Ton lauter“. Die andere Person entscheidet selbst, ob ihre Nova das darf: erst fragen (Standard), immer erlauben oder gar nicht. Erlaubte Aufträge laufen geschützt: keine privaten Daten an die andere Person, nichts löschen, kaufen oder installieren.
+  - **Du bestimmst pro Person,** was sie bei dir darf: Erinnerungen eintragen (Standard: erlaubt) und deiner Nova Aufträge geben (Standard: erst fragen). Nachrichten kommen immer an.
+  - **Im Chat:** Sag Nova einfach „Schreib Papa, dass ich später komme“ oder „Trag bei Mama Sonntag 12 Uhr Essen ein“.
+  - **Kommt sicher an:** Ist die andere Nova gerade aus, wartet alles und kommt an, sobald sie wieder läuft (bis zu 7 Tage). Jede Nachricht wird bestätigt, du siehst „angekommen“, „erledigt“ oder „wartet auf Freigabe“.
+  - **Privat:** Alles ist von Gerät zu Gerät verschlüsselt. Vermittelt wird über einen kostenlosen Briefkasten (ntfy.sh), der nur verschlüsselte Pakete sieht – keine Namen, keine Inhalte.
+  - **Versionsfest:** Novas mit verschiedenen Versionen verstehen sich. Kennt eine ältere Nova etwas Neues noch nicht, sagt sie das, statt es zu verschlucken. Die andere Nova braucht mindestens diese Version – jede ältere holt sie sich mit /update.
+- **Behoben:** Beim allerersten Öffnen des Netz-Fensters konnte die Geräte-Kennung doppelt angelegt werden.
+
 ## 1.196.0 – 2026-12-18
 
 - **Nova denkt jetzt an die Folgen, bevor sie am System etwas ändert.** Anlass war ein echter Fall: Nach dem Deinstallieren eines Virenschutzes und einem Neustart startete ein PC nicht mehr. Der Virenschutz hatte Reste an der Festplatte hinterlassen.

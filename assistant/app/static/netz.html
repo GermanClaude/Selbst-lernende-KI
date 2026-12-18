@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nova – Netz</title>
+  <title>Nova – Netz &amp; Familie</title>
   <link rel="icon" href="/static/nova.svg">
   <style>
     /* Nova-Netz: Novas im WLAN finden, per Code koppeln, Gedächtnis teilen, Aufträge schicken, USB-Stick. */
@@ -45,14 +45,70 @@
     .meldung { min-height: 1.4em; color: var(--warn); }
     .meldung.gut { color: var(--gut); }
     [hidden] { display: none !important; }
+    /* Familie & Freunde */
+    .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 720px) { .zwei { grid-template-columns: 1fr; } }
+    .feld { padding: 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--fl2); }
+    .feld h3 { font-size: 13.5px; margin: 0 0 8px; }
+    .einladung { font-size: 26px; letter-spacing: .12em; font-weight: 700; color: var(--warn); font-variant-numeric: tabular-nums; }
+    input.familiencode { width: 190px; letter-spacing: .12em; font-size: 16px; text-align: center; }
+    .kontakt { padding: 12px; border: 1px solid var(--rand); border-radius: 12px; background: var(--fl2); display: grid; gap: 8px; }
+    .kontakt .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .rechte { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .rechte label { display: inline-flex; gap: 6px; align-items: center; }
+    .schreiben { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .schreiben input.text { flex: 1 1 240px; min-width: 0; }
+    .schreiben input.wann { width: 150px; }
+    .verlauf { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding-right: 4px; }
+    .vz { font-size: 12.5px; padding: 5px 9px; border-radius: 9px; background: #0f141b; border: 1px solid #1f2935; }
+    .vz.rein { border-left: 3px solid var(--akzent); }
+    .vz.raus { border-left: 3px solid var(--gut); }
+    .vz .antwort { color: var(--text2); margin-top: 2px; }
+    .anfrage { border: 1px solid var(--warn); background: rgba(255,181,71,.07); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+    .chip.warn { background: #3a2c12; color: var(--warn); }
   </style>
 </head>
 <body>
 <main>
   <div>
-    <h1>🌐 Nova-Netz</h1>
-    <p class="unter">Deine Novas im WLAN: koppeln per Code, Gedächtnis teilen, sich gegenseitig Aufträge geben.</p>
+    <h1>🌐 Nova-Netz &amp; Familie</h1>
+    <p class="unter">Deine eigenen Novas im WLAN koppeln – und die Novas von Familie und Freunden verbinden, auch übers Internet.</p>
   </div>
+
+  <section class="karte" id="familie">
+    <h2>👪 Familie &amp; Freunde – auch übers Internet</h2>
+    <p class="dezent" style="margin-top:-4px">Verbinde deine Nova mit der Nova von Familie oder Freunden – egal, wo sie wohnen. Ihr könnt euch Nachrichten schicken, gegenseitig Erinnerungen und Termine eintragen und – wenn du es erlaubst – Aufträge geben, z. B. „stell den Ton lauter“. Was jede Person bei dir darf, legst du hier fest.</p>
+    <div class="zeile">
+      <label class="schalter"><input type="checkbox" id="f-an"> Familien-Verbindung an</label>
+      <label class="dezent" for="f-name">Dein Name für die anderen</label>
+      <input type="text" id="f-name" maxlength="40" placeholder="z. B. Papa">
+      <button id="f-name-ok">Speichern</button>
+    </div>
+    <div id="f-inhalt">
+      <div class="zwei" style="margin-top:12px">
+        <div class="feld">
+          <h3>Jemanden einladen</h3>
+          <div class="dezent">Du bekommst einen 12-stelligen Code. Gib ihn der anderen Person (vorlesen, per Nachricht) – sie tippt ihn in ihrer Nova ein. Gültig 24 Stunden, nur einmal.</div>
+          <div id="f-einladungen" class="liste" style="margin-top:8px"></div>
+          <button class="haupt" id="f-einladen" style="margin-top:8px">Code erzeugen</button>
+        </div>
+        <div class="feld">
+          <h3>Code von jemand anderem eingeben</h3>
+          <div class="dezent">Hat dir jemand einen Code gegeben? Hier eintippen – die Nova der anderen Person muss dafür eingeschaltet sein.</div>
+          <div class="zeile" style="margin-top:8px">
+            <input type="text" id="f-code" class="familiencode" maxlength="16" inputmode="numeric" placeholder="1234-5678-9012">
+            <button class="haupt" id="f-beitreten">Verbinden</button>
+          </div>
+          <div class="dezent" id="f-beitritt" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div id="f-anfragen" class="liste" style="margin-top:12px"></div>
+      <h3 style="font-size:13.5px;margin:14px 0 8px">Verbunden</h3>
+      <div id="f-kontakte" class="liste"></div>
+      <div class="meldung" id="f-meldung"></div>
+      <p class="dezent">🔒 Verschlüsselt von Gerät zu Gerät. Vermittelt über einen kostenlosen Briefkasten (<span id="f-server">ntfy.sh</span>), der nur verschlüsselte Pakete sieht – keine Namen, keine Inhalte. Keine Portfreigabe nötig. Ist eine Nova aus, kommt alles an, sobald sie wieder läuft (bis zu 7 Tage). Die andere Nova braucht mindestens Version 2.97 – ältere holen sie sich mit /update.</p>
+    </div>
+  </section>
 
   <section class="karte">
     <h2>Diese Nova</h2>
@@ -75,7 +131,7 @@
   </section>
 
   <section class="karte">
-    <h2>Novas in der Nähe</h2>
+    <h2>Deine Novas in der Nähe (WLAN)</h2>
     <div class="liste" id="geraete"></div>
     <div class="meldung" id="meldung"></div>
   </section>
@@ -93,5 +149,6 @@
   </section>
 </main>
 <script src="/static/netz.js"></script>
+<script src="/static/familie.js"></script>
 </body>
 </html>

@@ -306,6 +306,15 @@ class NetzSettings:
 
 
 @dataclass
+class FamilieSettings:
+    # Familien-Verbindung (assistant/familie.py, 18.12.2026): Novas verschiedener Menschen per Einladungscode
+    # verbinden - auch uebers Internet. Ohne Verbindung/Einladung geht nichts ins Netz.
+    an: bool = True
+    name: str = ""               # wie du bei den anderen heisst (leer = Benutzername bzw. Rechnername)
+    briefkasten: str = "https://ntfy.sh"   # Vermittler fuer die verschluesselten Pakete (ntfy-Protokoll)
+
+
+@dataclass
 class SchutzSettings:
     # Schutzwaechter (assistant/schutzwaechter.py): beobachtet laufend die Systemlast und greift ein.
     # an: Last beobachten und Novas eigene Arbeit drosseln, wenn der PC am Anschlag ist.
@@ -938,6 +947,7 @@ class Config:
     tagesbrief: TagesbriefSettings = field(default_factory=TagesbriefSettings)  # kostenloser Tagesbrief
     schutz: SchutzSettings = field(default_factory=SchutzSettings)  # Schutzwaechter (Last, Schaden, Schadware)
     netz: NetzSettings = field(default_factory=NetzSettings)  # Nova-Netz (WLAN, Kopplung per Code)
+    familie: FamilieSettings = field(default_factory=FamilieSettings)  # Familien-Verbindung (Code, Internet)
     elevenlabs_api_key: str | None = None  # nur fuer die realistische ElevenLabs-Stimme
     fishaudio_api_key: str | None = None  # nur fuer die realistische Fish-Audio-Stimme
     shodan_api_key: str | None = None  # eigener Shodan-Schluessel fuer die Geraete-/Sicherheitssuche
@@ -1360,6 +1370,7 @@ def load_config(project_root: Path | None = None) -> Config:
         tagesbrief=_merge(TagesbriefSettings(), raw.get("tagesbrief", {})),
         schutz=_merge(SchutzSettings(), raw.get("schutz", {})),
         netz=_merge(NetzSettings(), raw.get("netz", {})),
+        familie=_merge(FamilieSettings(), raw.get("familie", {})),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY") or None,
         fishaudio_api_key=os.environ.get("FISHAUDIO_API_KEY") or None,
         shodan_api_key=os.environ.get("SHODAN_API_KEY") or None,

@@ -233,7 +233,9 @@ class PermissionManager:
                 "data/bildschirm_gedaechtnis.db", "data/bildschirm_gedaechtnis.db-wal",
                 "data/bildschirm_gedaechtnis.db-shm")
     # Novas eigener Code und das Premium-Paket sind fuer Werkzeuge tabu (Schutz des Werks, siehe LICENSE).
-    GESPERRT_PRAEFIXE = ("config/plugins/", "data/premium", "data/zeitmaschine")
+    # data/netz/: Schluessel und Rechte von Nova-Netz/Familien-Verbindung - die aendert nur der Mensch im Fenster
+    # (sonst koennte sich eine fremde Bitte selbst Rechte geben).
+    GESPERRT_PRAEFIXE = ("config/plugins/", "data/premium", "data/zeitmaschine", "data/netz/")
     GESPERRT_ENDUNGEN = (".session", ".key", ".pem", ".keystore", ".jks")
 
     def _ist_programmcode(self, rel: str) -> bool:

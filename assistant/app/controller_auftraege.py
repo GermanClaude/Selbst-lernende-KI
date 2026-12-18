@@ -33,6 +33,7 @@ class AuftraegeMixin:
         self.tool_ctx.extra["gedaechtnis_aus"] = lambda: not bool(getattr(self.config.memory, "aktiv", True))
         self.tool_ctx.extra["labor_erlaubt"] = lambda: self._labor_erlaubt()   # Werkzeug 'dechiffrieren' (Owner)
         self.tool_ctx.extra["netz_api"] = lambda: self     # Werkzeug 'nova_netz' (Geraete, Auftraege, Abgleich)
+        self.tool_ctx.extra["familie_api"] = lambda: self  # Werkzeug 'familie' (Nachrichten/Erinnerungen/Auftraege)
         self.__dict__.setdefault("_zwischenstand_zuletzt", 0.0)
         self.__dict__.setdefault("_antwort_start", 0.0)
 

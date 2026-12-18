@@ -38,6 +38,7 @@ from ..sehen.dienst import ist_still
 from ..voice import VoiceOutput
 from .controller_auftrag8 import Auftrag8Mixin
 from .controller_auftraege import AuftraegeMixin
+from .controller_familie import FamilieMixin
 from .controller_netz import NetzMixin
 from .controller_dienste import DiensteMixin
 from .controller_zusammenarbeit import ZusammenarbeitMixin
@@ -301,7 +302,7 @@ def _afk_noise(text: str) -> bool:
     return all(w in _AFK_FUELLWOERTER for w in woerter)  # nur Fuelllaute, nichts Inhaltliches
 
 
-class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
+class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, DiensteMixin, ZusammenarbeitMixin, OberflaecheMixin, DauerMixin,
                     DiscordSicherungMixin, TelefonMixin, AppAnrufMixin, CLI):
     def __init__(self, config: Config, broadcast: Callable[[dict], None], started_by: str | None = None,
                  primary: bool = True, spur: str = "haupt"):
@@ -2858,6 +2859,9 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, DiensteMixin, Zusa
         """Eine faellige Aufgabe: wie im AFK-Modus (niemand da, keine Rueckfragen), Ergebnis aufs Handy."""
         from .. import zeitplan as Z
 
+        if eintrag.get("art") == "erinnerung":     # von jemandem aus der Familie eingetragen: nur Bescheid geben
+            self._familie_erinnerung_faellig(eintrag)
+            return
         wartezeit = 0
         while True:
             with self._lock:
@@ -6014,6 +6018,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, DiensteMixin, Zusa
         self._autosave_starten()  # Dauer-Autospeichern: Stand alle paar Sekunden sichern (Absturzschutz)
         self._auftraege_beim_start()   # offene Auftraege von vorher: erinnern
         self._netz_starten()           # Nova-Netz (nur wenn "im Netz sichtbar" an ist)
+        self._familie_starten()        # Familien-Verbindung (ohne Verbindung/Einladung kein Netz)
         self._browser_blocker_auffrischen()   # Browser-Werbeblocker: neue Fassung/Listen (nur wenn eingerichtet)
         self.tool_ctx.extra["anruf_gespraech"] = self._anruf_gespraech   # Telefonat mit Auftraegen (Vonage)
         self.tool_ctx.extra["sim_anrufen"] = self._sim_anrufen           # Nova-Telefon (eigener SIM-Stick)
@@ -6187,6 +6192,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, DiensteMixin, Zusa
                 n.stoppen()        # Nova-Netz: Port wieder freigeben
             except Exception:  # noqa: BLE001
                 pass
+        self._familie_stoppen()
         if self.primary:
             # Fenster bewusst geschlossen: kein "Weitermachen?"-Angebot beim naechsten Start (bei einem
             # Update-Neustart behaelt _aufgabe_endet die Marke).
