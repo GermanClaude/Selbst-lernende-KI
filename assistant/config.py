@@ -833,6 +833,12 @@ class PermissionSettings:
     # Auch bei auto_confirm nachfragen, bevor ein automatischer Start eingerichtet
     # oder die KI erneut gestartet wird (sonst oeffnen sich Fenster "von selbst").
     autostart_immer_fragen: bool = True
+    # Folgenabschaetzung (assistant/folgen.py, nach dem Avast-Vorfall 18.12.2026): vor Eingriffen, die den
+    # Windows-Start oder die Rettung gefaehrden (Treiber/Dienste entfernen, Startkonfiguration, Sicherheitssoftware
+    # deinstallieren, ...), warnt Nova IMMER mit Klartext und fragt - auch im Rechte-Modus "alles" - und legt
+    # vorher einen Wiederherstellungspunkt an; vor jedem Neustart prueft sie, ob Treiber-Reste den Start
+    # verhindern wuerden. Im AFK-Modus macht sie so etwas nie. false = alter Stand (nur Protokoll).
+    folgen_warnen: bool = True
     # Vollzugriff ("Stuetzraeder: alles"): hebt zusaetzlich die letzten Bremsen auf -
     # die Shell-Sperrliste und die Autostart-Rueckfrage. Dann darf die KI am ganzen PC
     # wirklich ALLES ohne Rueckfrage.

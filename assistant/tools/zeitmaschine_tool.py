@@ -156,14 +156,28 @@ class ZeitmaschineTool(Tool):
         if not plan.get("ok"):
             return plan["error"]
         p = plan["programm"]
-        ctx.permissions.require(
-            Risk.DANGEROUS,
-            f"Zeitmaschine: Deinstallationsprogramm von '{p.get('name')}' starten (sichtbar - du entscheidest in "
-            f"seinem Fenster)\n    Befehl: {str(plan['befehl'])[:300]}",
-            zerstoerend=True)
+        beschreibung = (f"Zeitmaschine: Deinstallationsprogramm von '{p.get('name')}' starten (sichtbar - du "
+                        f"entscheidest in seinem Fenster)\n    Befehl: {str(plan['befehl'])[:300]}")
+        # Folgenabschaetzung: Sicherheitssoftware/Programme mit System-Treibern -> Klartext-Warnung (auch im
+        # Modus "alles"), Wiederherstellungspunkt vorher, Hinweis auf den Neustart-Check.
+        from ..folgen import programm_einschaetzen, vorsorge
+
+        folge = programm_einschaetzen(str(p.get("name") or ""))
+        freigabe = getattr(ctx.permissions, "folgen_freigabe", None)
+        entscheidung = freigabe(folge, beschreibung) if folge is not None and callable(freigabe) else None
+        if entscheidung is None:
+            ctx.permissions.require(Risk.DANGEROUS, beschreibung, zerstoerend=True)
+        elif not entscheidung.allowed:
+            raise PermissionError_(entscheidung.reason)
+        notiz = vorsorge(folge.titel) if entscheidung is not None and folge.vorsorge else ""
         starter = _einspeisung(ctx, "zeitmaschine_starter")
         r = Z.deinstallation_starten(root, plan, starter if callable(starter) else None)
-        return r["text"] if r.get("ok") else r["error"]
+        text = r["text"] if r.get("ok") else r["error"]
+        if folge is not None and r.get("ok"):
+            text += ("\nWICHTIG (Folgenabschaetzung): Erst neu starten, wenn das Deinstallationsprogramm ganz fertig "
+                     "ist - vorher pruefe ich mit folgen_pruefen (neustart_pruefen), ob Reste den Start verhindern "
+                     "wuerden. Nichts von Hand nachloeschen.")
+        return "\n".join(x for x in (notiz, text) if x)
 
 
 def register(registry) -> None:

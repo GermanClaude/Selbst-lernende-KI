@@ -16,6 +16,31 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.96 (1.196.0, 18.12.2026) – Folgenabschätzung (Claude):**
+  - **Anlass:** Nova hatte auf dem PC der Eltern Avast deinstalliert und neu gestartet. Danach Endlosschleife „Automatische Reparatur“.
+    - Ursache (offline per Windows-Stick gefunden): `Class\{4d36e967…}` (DiskDrive) `UpperFilters = partmgr + aswArDisk` und `{4d36e96b…}` (Keyboard) `aswKbd + kbdclass`, aber die Avast-Treiber waren weg.
+    - Repariert mit `reg add … /d partmgr` bzw. `/d kbdclass` auf dem offline geladenen SYSTEM-Hive (vorher Kopie `SYSTEM.vor-reparatur`).
+    - Nova hatte nicht gewarnt. Im Rechte-Modus „alles“ liefen solche Befehle ohne Rückfrage, und vor einem Neustart wurde nichts geprüft.
+  - **`assistant/folgen.py`:**
+    - `befehl_einschaetzen` erkennt per Regex: sc delete/config disabled, pnputil, Remove-Service, fltmc, devcon, Filter-Listen ändern, `reg add/delete HKLM\SYSTEM`, Treiber-Dateien löschen, PendingFileRename, takeown/icacls auf Windows, bcdedit/bootrec, diskpart/format, manage-bde, dism remove, wusa uninstall, vssadmin/wbadmin/reagentc (Rettung), Sicherheitssoftware deinstallieren (Herstellerliste + offizielle Entfernungstools). Neustart-Befehle werden als `neustart` markiert.
+    - `programm_einschaetzen` deckt Sicherheitssoftware und Programme mit eigenen Treibern ab.
+    - `neustart_pruefen` liest über winreg (nur lesen, ~0,07 s):
+      - Filter in `Control\Class\*\Upper/LowerFilters`, deren Dienst fehlt, `DeleteFlag`, Start=4, deren Datei fehlt oder in `PendingFileRenameOperations` steht: blockiert.
+      - Start-Treiber (Typ 1/2, Start 0/1) ohne Datei: blockiert bei ErrorControl ≥ 2, sonst Warnung.
+    - `filter_entfernen` nimmt genau diesen einen Namen aus der Liste.
+    - `vorsorge` ruft `Checkpoint-Computer` auf, höchstens alle 30 min, nie im Testlauf.
+  - **PermissionManager:**
+    - `folgen_freigabe` fragt immer, auch bei „alles“, und lehnt im AFK ab.
+    - `neustart_freigabe` startet bei Blockern nur nach Rückfrage.
+    - `check_shell` nutzt beide vor dem „mittel“-Block.
+    - Schalter `[permissions] folgen_warnen` (Standard an; Einstellungen-Panel).
+  - **Werkzeuge:**
+    - `shell_befehl` legt vorher einen Wiederherstellungspunkt an.
+    - `herunterfahren` macht vorher den Neustart-Check.
+    - `zeitmaschine` (Deinstallieren) warnt bei Sicherheits- und Treiberprogrammen.
+    - Neues Werkzeug `folgen_pruefen` (einschaetzen/neustart_pruefen/reparieren/wiederherstellungspunkt, in `KERN_WERKZEUGE`).
+    - Prompt-Regel in `personality._FRAME`.
+  - **Tests:** `tests/test_folgen.py` (36), u. a. mit genau dem Avast-Zustand. Echter Lese-Check auf dem Entwickler-PC ohne Fehlalarm.
 - **2.95 (1.195.0, 17.12.2026) – Nova-Netz + USB-Stick-Nova (Claude):**
   - **`assistant/nova_netz.py` (Eigenbau, keine Pakete):**
     - Erkennen: UDP-Rundruf alle 5 s auf 8768 (Steckbrief ohne Geheimnis), Tor als HTTP auf 8767. `privat()` lässt nur RFC 1918, Loopback, Link-Local, CGNAT und IPv6-ULA durch, für Rundruf, Tor und Sender. Höchstens 200 gesehene Geräte.

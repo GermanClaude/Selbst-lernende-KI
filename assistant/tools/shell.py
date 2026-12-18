@@ -60,7 +60,7 @@ def _letters(text: str) -> int:
 
 
 def _has_box_drawing(text: str) -> bool:
-    return any("─" <= c <= "╿" for c in text)
+    return any("\u2500" <= c <= "\u257f" for c in text)
 
 
 def _strict(data: bytes, encoding: str | None) -> str | None:
@@ -77,7 +77,7 @@ def _decode(data: bytes | None) -> str:
     if not data:
         return ""
     if _looks_like_utf16(data):
-        return data.decode("utf-16-le", errors="replace").lstrip("﻿")
+        return data.decode("utf-16-le", errors="replace").lstrip("\ufeff")
     text = _strict(data, "utf-8")
     if text is not None:
         return text
@@ -169,6 +169,14 @@ class ShellTool(Tool):
         decision = ctx.permissions.check_shell(befehl, cwd=cwd)
         if not decision.allowed:
             return f"Nicht ausgefuehrt: {decision.reason}"
+        # Folgenabschaetzung: vor Eingriffen in den Windows-Start erst einen Wiederherstellungspunkt anlegen.
+        from ..folgen import befehl_einschaetzen, vorsorge
+
+        folge = befehl_einschaetzen(befehl)
+        notiz = ""
+        if (folge is not None and folge.vorsorge
+                and bool(getattr(getattr(ctx.permissions, "settings", None), "folgen_warnen", True))):
+            notiz = vorsorge(folge.titel)
 
         extra = {} if sys.platform == "win32" else {"start_new_session": True}
         timed_out = False
@@ -208,6 +216,8 @@ class ShellTool(Tool):
             parts = [f"Abgebrochen: Befehl lief laenger als {_TIMEOUT} Sekunden und wurde beendet."]
         else:
             parts = [f"Rueckgabecode: {proc.returncode}"]
+        if notiz:
+            parts.insert(0, notiz)
         if out:
             parts.append(f"Ausgabe:\n{out}")
         if err:

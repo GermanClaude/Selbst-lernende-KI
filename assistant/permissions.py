@@ -39,7 +39,7 @@ logger = logging.getLogger("ki.permissions")
 # und dann gegen praefix-bewusste Muster geprueft. So greifen auch PowerShell-Abkuerzungen
 # (-enc, -enco, ... -encodedcommand), En-/Em-Striche (-EncodedCommand), Tabs/Zeilenumbrueche und
 # cmd-Trennzeichen (Backtick, ^), mit denen die alte Liste umgangen werden konnte.
-_UNICODE_STRICHE = "‐‑‒–—―−⁃﹘－"
+_UNICODE_STRICHE = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u2043\ufe58\uff0d"
 
 
 def _norm_befehl(command: str) -> str:
@@ -433,6 +433,54 @@ class PermissionManager:
             "nicht selbst, ausser dein Mensch bittet ausdruecklich darum.",
         )
 
+    # -- Folgenabschaetzung (assistant/folgen.py) ----------------------------------------------
+    def folgen_freigabe(self, folge, was: str) -> "Decision | None":
+        """Eingriff mit moeglichen Folgen fuer den Windows-Start: IMMER mit Klartext-Warnung fragen (auch im
+        Modus "alles"), im AFK nie. None = Folgenabschaetzung aus -> normale Pruefung laeuft weiter."""
+        if not bool(getattr(self.settings, "folgen_warnen", True)):
+            logger.warning("Folgenabschaetzung aus - ohne Warnung: %s | %s", getattr(folge, "titel", ""), was[:200])
+            return None
+        if self.away:
+            return Decision(False, f"{folge.titel}: {folge.warnung} Im AFK-Modus mache ich so etwas nie - es ist "
+                                   "niemand da, der den PC retten koennte. Schreib es als Vorschlag auf.")
+        if self.confirm_fn(folge.frage(was), Risk.DANGEROUS):
+            return Decision(True)
+        return Decision(False, f"Nach der Folgenabschaetzung abgelehnt ({folge.titel}).")
+
+    def neustart_freigabe(self, was: str) -> "Decision | None":
+        """Vor Neustart/Herunterfahren: Neustart-Check (nur lesen). Findet er etwas, das den Start verhindern
+        wuerde, wird NICHT einfach neu gestartet. None = nichts gefunden (bzw. Check aus) -> normal weiter."""
+        from . import folgen
+
+        pruefer = getattr(self, "neustart_pruefer", None)
+        if pruefer is None:
+            try:
+                from .feedback import testlauf_ohne_netz
+
+                if testlauf_ohne_netz():
+                    return None
+            except ImportError:
+                pass
+            pruefer = folgen.neustart_pruefen
+        try:
+            befunde = folgen.blockierend(pruefer())
+        except Exception as exc:  # noqa: BLE001 - ein kaputter Check darf nie blockieren, nur melden
+            logger.info("Neustart-Check ging nicht: %s", exc)
+            return None
+        if not befunde:
+            return None
+        text = folgen.befunde_text(befunde)
+        logger.warning("Neustart-Check vor '%s': %s", was, text)
+        if not bool(getattr(self.settings, "folgen_warnen", True)):
+            return None
+        if self.away:
+            return Decision(False, text + "\nIm AFK-Modus starte ich so nicht neu.")
+        frage = (text + f"\n\nWenn ich jetzt trotzdem {was}, startet Windows sehr wahrscheinlich NICHT MEHR. "
+                        "Besser erst reparieren. Trotzdem fortfahren?")
+        if self.confirm_fn(frage, Risk.DANGEROUS):
+            return Decision(True)
+        return Decision(False, text + "\nNicht neu gestartet - erst reparieren (folgen_pruefen, aktion 'reparieren').")
+
     def check_path_write(self, path: Path) -> Decision:
         """Schreiben in einen Autostart-Ordner nur mit ausdruecklicher Zustimmung.
 
@@ -605,6 +653,17 @@ class PermissionManager:
             return self.confirm_always(f"{AUTOSTART_WARNING}\n    {command}")
         if starts_the_ki(command, self.app_root, cwd):
             return self.confirm_always(f"{SELF_START_WARNING}\n    {command}")
+        # Folgenabschaetzung: Eingriffe in den Windows-Start (Treiber/Dienste/Filter/Startkonfiguration,
+        # Sicherheitssoftware entfernen, Rettung abschalten) -> IMMER Klartext-Warnung + Rueckfrage, auch im
+        # Modus "alles"; Neustart-Befehle -> erst der Neustart-Check (Avast-Vorfall 18.12.2026).
+        from .folgen import befehl_einschaetzen
+
+        folge = befehl_einschaetzen(command)
+        if folge is not None:
+            entscheidung = (self.neustart_freigabe("den PC neu starte/herunterfahre") if folge.art == "neustart"
+                            else self.folgen_freigabe(folge, command))
+            if entscheidung is not None:
+                return entscheidung
         # Rechte-Modus "mittel": sonst arbeitet Nova durch - aber vor systemkritischen Befehlen
         # (Windows/System, schwer umkehrbar) fragt sie nach. Vollzugriff ("alles") faellt oben schon
         # durch, "streng" fragt ohnehin unten bei allem nach.

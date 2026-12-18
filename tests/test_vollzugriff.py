@@ -16,8 +16,13 @@ def test_vollzugriff_hebt_die_shell_sperrliste_auf(tmp_path):
     # Ohne Vollzugriff blockt ein gesperrtes Muster, mit Vollzugriff laeuft es durch.
     pm, _ = _pm(tmp_path, shell_denylist=["format "])
     assert not pm.check_shell("format C: /q").allowed
-    pm_voll, asked = _pm(tmp_path, shell_denylist=["format "], vollzugriff=True)
+    # (Folgenabschaetzung aus = genau dieser alte Stand; mit ihr fragt Nova vor "format" trotzdem - siehe unten.)
+    pm_voll, asked = _pm(tmp_path, shell_denylist=["format "], vollzugriff=True, folgen_warnen=False)
     assert pm_voll.check_shell("format C: /q").allowed and asked == []
+    # Folgenabschaetzung an (Standard, 18.12.2026): die Sperrliste ist aufgehoben, aber vor einem Eingriff, der den
+    # Windows-Start treffen kann, wird auch bei Vollzugriff mit Klartext gefragt (hier: Nein -> nicht ausgefuehrt).
+    pm_folgen, asked = _pm(tmp_path, shell_denylist=["format "], vollzugriff=True)
+    assert not pm_folgen.check_shell("format C: /q").allowed and "Folgenabsch" in asked[0]
 
 
 def test_vollzugriff_fragt_bei_autostart_nicht_mehr(tmp_path):
@@ -41,11 +46,16 @@ def test_vollzugriff_im_afk_modus_darf_handeln_aber_kein_autostart(tmp_path):
     # NEU: Loeschen/Vernichten bleibt im AFK ohne Vorab-Zustimmung gesperrt - auch mit Vollzugriff.
     assert not pm.check_shell("format C: /q").allowed
     assert not pm.check(Risk.DANGEROUS, "Loeschen: x", zerstoerend=True).allowed
-    # Mit ausdruecklicher Zustimmung ist es dann erlaubt.
+    # Mit ausdruecklicher Zustimmung ist Loeschen dann erlaubt ...
     pm.end_away()
     pm.begin_away(darf_loeschen=True)
-    assert pm.check_shell("format C: /q").allowed
     assert pm.check(Risk.DANGEROUS, "Loeschen: x", zerstoerend=True).allowed
+    assert pm.check_shell("del /q alt.txt").allowed
+    # ... aber Eingriffe, die den Windows-Start treffen koennen, macht Nova im AFK NIE (Folgenabschaetzung,
+    # 18.12.2026): niemand waere da, der den PC retten koennte. Nur mit abgeschalteter Folgenabschaetzung wie frueher.
+    assert not pm.check_shell("format C: /q").allowed
+    pm.settings.folgen_warnen = False
+    assert pm.check_shell("format C: /q").allowed
 
 
 def test_vollzugriff_afk_ohne_vollmacht_bleibt_vorsichtig(tmp_path):

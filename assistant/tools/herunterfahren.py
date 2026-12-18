@@ -108,9 +108,17 @@ class HerunterfahrenTool(Tool):
         was = "neu starten" if aktion == "neustart" else "herunterfahren"
         zielzeit = (datetime.now() + timedelta(seconds=sek)).strftime("%H:%M")
         hinweis = " Offene Programme werden dabei ohne Speichern geschlossen." if erzwingen else ""
-        ctx.permissions.require(
-            Risk.DANGEROUS,
-            f"den PC {wann} (gegen {zielzeit} Uhr) {was}.{hinweis}")
+        # Folgenabschaetzung: vor JEDEM Neustart/Herunterfahren pruefen, ob Treiber-Reste den naechsten Start
+        # verhindern wuerden (Avast-Vorfall 18.12.2026). Findet der Check etwas, wird nicht einfach geplant.
+        freigabe = getattr(ctx.permissions, "neustart_freigabe", None)
+        entscheidung = freigabe("den PC " + ("neu starte" if aktion == "neustart" else "herunterfahre")) \
+            if callable(freigabe) else None
+        if entscheidung is not None and not entscheidung.allowed:
+            return entscheidung.reason
+        if entscheidung is None:
+            ctx.permissions.require(
+                Risk.DANGEROUS,
+                f"den PC {wann} (gegen {zielzeit} Uhr) {was}.{hinweis}")
 
         flagge = "/r" if aktion == "neustart" else "/s"
         args = [flagge, "/t", str(sek)]

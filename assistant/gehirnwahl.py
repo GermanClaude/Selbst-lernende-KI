@@ -185,7 +185,7 @@ KERN_WERKZEUGE = frozenset({
     "tastatur_tippen", "tastenkombination", "tasten", "app_bedienen", "programm_starten", "prozesse", "system_info",
     "merken", "erinnern", "vergessen", "agent_beauftragen", "abwesenheit", "mail", "telegram", "discord",
     "live_fenster", "zeitplan", "rechner", "faehigkeiten", "zwischenablage", "wetter", "datum_rechnen",
-    "browser", "pc_ablauf", "auftragsliste",
+    "browser", "pc_ablauf", "auftragsliste", "folgen_pruefen",
 })
 MIN_NUTZUNG = 2
 

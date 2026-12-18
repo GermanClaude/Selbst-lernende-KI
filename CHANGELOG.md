@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.196.0 – 2026-12-18
+
+- **Nova denkt jetzt an die Folgen, bevor sie am System etwas ändert.** Anlass war ein echter Fall: Nach dem Deinstallieren eines Virenschutzes und einem Neustart startete ein PC nicht mehr. Der Virenschutz hatte Reste an der Festplatte hinterlassen.
+  - **Vorwarnung in Klartext:** Bevor Nova etwas tut, das den Windows-Start gefährden kann (Treiber oder Dienste entfernen, Startkonfiguration ändern, Virenschutz oder Programme mit eigenen Treibern deinstallieren, Wiederherstellung abschalten), sagt sie klar, was schlimmstenfalls passieren kann, und fragt nach. Das gilt auch, wenn du ihr bei den Rechten „alles“ erlaubt hast. Im AFK-Modus macht sie so etwas gar nicht.
+  - **Vorsorge:** Vor so einem Eingriff legt Nova automatisch einen Windows-Wiederherstellungspunkt an.
+  - **Neustart-Check:** Vor jedem Neustart oder Herunterfahren prüft Nova in Sekundenbruchteilen, ob Reste von Treibern den nächsten Start verhindern würden. Findet sie etwas, startet sie nicht einfach neu, sondern sagt dir, was los ist, und kann genau diesen Rest gezielt entfernen.
+  - Abschaltbar in den Einstellungen („Vor riskanten System-Eingriffen warnen“), standardmäßig an.
+
 ## 1.195.0 – 2026-12-17
 
 - **Neu: das Nova-Netz – deine Novas finden sich und arbeiten zusammen** (Seitenleiste „Nova-Netz“).
