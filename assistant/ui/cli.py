@@ -2855,9 +2855,11 @@ class CLI:
             print(_c(f"\n--- AFK - Schritt {session.rounds} ---", GREY))
             print(_c(f"{self.config.ki.name}: ", CYAN), end="", flush=True)
             snapshot = self.brain.provider.history_snapshot()
+            self.tool_ctx.extra["runde_zaehler"] = {}
             try:
                 self.brain.respond(prompt, on_text=self._emit, max_tool_rounds=session.max_tool_rounds,
                                    auto_continue=0)
+                session.schritt_auswerten(self.tool_ctx.extra.get("runde_zaehler"))   # steckt Nova fest?
             except KeyboardInterrupt:
                 self.brain.provider.abort_turn(snapshot, prompt)
                 raise

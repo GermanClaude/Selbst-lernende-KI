@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.199.2 – 2026-12-19
+
+- **Nova dreht sich nicht mehr im Kreis.** Anlass war ein echter Fall: Zehn Minuten lang fragte sie abwechselnd „Läuft das Spiel?“ und „Wann wurde die Log-Datei geändert?“, über 300-mal. Weil sich jedes Mal die Uhrzeit änderte, hielt sie das für Fortschritt.
+  - Ändern sich in einem Ergebnis nur Uhrzeiten oder Zahlen, gilt es jetzt als dasselbe. Nach ein paar gleichen Abfragen schaut Nova nicht noch einmal nach, sondern handelt oder wartet am Stück.
+  - Sie merkt auch, wenn sie dieselbe Frage nur anders formuliert oder vergeblich auf etwas wartet. Dann denkt sie gründlicher nach, holt sich wenn möglich ein anderes Gehirn dazu und sagt dir zum Schluss ehrlich, woran es hängt und was sie von dir braucht.
+  - Echte Arbeit bleibt frei: Ändern, testen, wieder ändern gilt nie als Kreis. Eine feste Grenze für Schritte gibt es weiterhin nicht.
+  - **AFK-Modus:** Kommt mehrere Schritte lang nichts Neues dazu, hält Nova an und sagt warum, statt Budget zu verbrauchen. Nur „Ich warte“ zu schreiben zählt nicht mehr als Arbeit.
+
 ## 1.199.1 – 2026-12-19
 
 - **Schlüssel und Passwörter in Befehls-Ausgaben werden jetzt geschwärzt**, bevor sie in den Chat oder zur KI gelangen. Anlass war ein echter Fall: Nova hatte einen GitHub-Schlüssel ausgelesen, und er stand danach lesbar im Gespräch.

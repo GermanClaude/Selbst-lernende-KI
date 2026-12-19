@@ -192,7 +192,8 @@ class AnthropicProvider(LLMProvider):
             tool_results = []
             # Mehrere reine Lese-Werkzeuge in dieser Antwort? Dann gleichzeitig (sonst leer -> nacheinander).
             vorab = self._werkzeuge_vorab(
-                [(None, None) if (truncated and i == len(tool_uses) - 1) else (b.name, b.input)
+                [(None, None) if (truncated and i == len(tool_uses) - 1) or self._aufruf_gesperrt(b.name, b.input)
+                 else (b.name, b.input)
                  for i, b in enumerate(tool_uses)], on_text)
             for i, block in enumerate(tool_uses):
                 if truncated and i == len(tool_uses) - 1:
@@ -233,6 +234,9 @@ class AnthropicProvider(LLMProvider):
             # gar nichts hilft, mit einer kurzen Bitte um einen Tipp anhalten (sackgasse.py).
             eskalation = self._kreis_eskalation()
             if eskalation == "hilfe":
+                break
+            if eskalation == "ende" and getattr(self, "kreis_bericht", False):
+                self.kreis_ende = True      # der Brain laesst Nova sagen, woran es haengt (statt "gib mir einen Tipp")
                 break
             if eskalation == "ende":
                 final_parts.append(KREIS_ABBRUCH_NOTE.strip())

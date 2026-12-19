@@ -74,6 +74,12 @@ _RULES_AUTONOM = """So arbeitest du jetzt allein - du DARFST eigenstaendig hande
 - Ist alles Sinnvolle erledigt: abwesenheit, aktion 'fertig', mit einer kurzen Zusammenfassung. Erfinde
   keine Arbeit, nur um beschaeftigt zu sein."""
 
+_LEERLAUF_HINWEIS = (
+    "\n\n[Achtung, {n} Schritt(e) in Folge ohne etwas Neues - dreh dich nicht im Kreis. Ist alles Sinnvolle erledigt, "
+    "melde es JETZT mit abwesenheit, aktion 'fertig'. Sonst geh einen anderen Weg als bisher; wartest du auf etwas, dann "
+    "mit einem Befehl, der am Stueck wartet.]"
+)
+
 _TASK_GIVEN = "Dein Auftrag fuer die Zeit, in der er weg ist: {auftrag}"
 _TASK_OPEN = (
     "Er hat keinen ausdruecklichen Auftrag gegeben. Mach weiter mit dem, woran ihr zuletzt gearbeitet habt, "
@@ -119,8 +125,8 @@ def sounds_like_away(text: str) -> bool:
 
 
 def _ohne_umlaute(text: str) -> str:
-    tausch = {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
-              "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}
+    tausch = {"\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00df": "ss",
+              "\u00c4": "Ae", "\u00d6": "Oe", "\u00dc": "Ue"}
     return "".join(tausch.get(c, c) for c in text)
 
 
@@ -156,6 +162,9 @@ UNBEGRENZT_MIN = 100 * 365 * 24 * 60
 
 # So viele Schritte in Folge nur Gesperrtes -> AFK haelt an (Grund "blockiert").
 FRUCHTLOS_GRENZE = 2
+# So viele Schritte in Folge ohne irgendetwas Neues (nur "ich warte", nur schon Bekanntes nachgesehen) -> AFK haelt an
+# (Grund "leerlauf"). Wer wirklich auf etwas WARTET (Start-Sleep ...), zaehlt nicht als Leerlauf.
+LEERLAUF_GRENZE = 4
 
 
 @dataclass
@@ -179,6 +188,9 @@ class AfkSession:
     ended: str = ""          # warum Schluss ist ("zurueck", "fertig", "zeit", "budget", "schritte", "fehler")
     limit_hit: str = ""      # vom Waechter mitten im Schritt erkannt ("zeit"/"budget"/"blockiert")
     fruchtlos: int = 0       # Schritte in Folge, in denen nur Gesperrtes versucht und nichts geschafft wurde
+    leerlauf: int = 0        # Schritte in Folge ohne irgendetwas Neues (gegen Im-Kreis-Drehen ueber Schritte hinweg)
+    gesehen: set = field(default_factory=set, repr=False)   # was es in dieser Abwesenheit schon gab (Aufruf + Ergebnis)
+    gearbeitet: bool | None = None   # brachte der letzte Schritt etwas Neues? None = nicht ausgewertet
     stop_event: threading.Event = field(default_factory=threading.Event)
     eingaben: list[str] = field(default_factory=list)   # Zusatz-Auftraege, die der Mensch im AFK schickt
     wake: threading.Event = field(default_factory=threading.Event, repr=False)  # weckt die Pause bei neuer Eingabe
@@ -193,6 +205,7 @@ class AfkSession:
         with self._eingaben_lock:
             if len(self.eingaben) < 50:
                 self.eingaben.append(text[:2000])
+        self.leerlauf = 0                                # neuer Auftrag: frisch anfangen
         self.wake.set()
 
     def eingaben_abholen(self) -> list[str]:
@@ -241,6 +254,13 @@ class AfkSession:
             self.fruchtlos = 0
         if self.fruchtlos >= FRUCHTLOS_GRENZE and not self.limit_hit:
             self.limit_hit = "blockiert"
+        self.gearbeitet = int(z.get("neu", 0)) > 0
+        if self.gearbeitet or int(z.get("gewartet", 0)) > 0 or self.eingaben:
+            self.leerlauf = 0
+        else:
+            self.leerlauf += 1
+        if self.leerlauf >= LEERLAUF_GRENZE and not self.limit_hit:
+            self.limit_hit = "leerlauf"
 
     def limit_reached(self) -> str:
         if self.stop_event.is_set():
@@ -263,8 +283,11 @@ class AfkSession:
         rules = _RULES_AUTONOM if self.autonom else _RULES_VORSICHTIG
         zeit_rest = self.zeit_text()
         max_rounds_txt = "unbegrenzt" if self.unbegrenzt else self.max_rounds
-        return _ROUND_PROMPT.format(n=self.rounds, max_rounds=max_rounds_txt, minutes=self.minutes,
+        text = _ROUND_PROMPT.format(n=self.rounds, max_rounds=max_rounds_txt, minutes=self.minutes,
                                     zeit_rest=zeit_rest, left_eur=left_eur, task=task, rules=rules)
+        if self.leerlauf:
+            text += _LEERLAUF_HINWEIS.format(n=self.leerlauf)
+        return text
 
     def status(self) -> dict:
         return {
@@ -294,6 +317,8 @@ class AfkSession:
             "fehler": "Es gab ein Problem \u2013 ich habe sicherheitshalber aufgehoert.",
             "blockiert": ("Ich kam ohne dich nicht weiter \u2013 mehrere Schritte hintereinander war alles gesperrt. "
                           "Statt weiter Budget zu verbrennen, habe ich angehalten."),
+            "leerlauf": ("Es kam nichts Neues mehr dazu \u2013 mehrere Schritte hintereinander ohne echte Arbeit. Statt "
+                         "mich im Kreis zu drehen, habe ich angehalten."),
         }
         cost = f"{self.spent_eur:.2f}".replace(".", ",")
         lines = [f"**Waehrend du weg warst** ({self.minutes} Min., {self.rounds} Schritte, ca. {cost} EUR). "
@@ -311,12 +336,12 @@ class AfkSession:
         return "\n".join(lines)
 
 
-_BETRAG = re.compile(r"^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:€|eur\b|euro\b)\s*", re.I)
+_BETRAG = re.compile(r"^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:\u20ac|eur\b|euro\b)\s*", re.I)
 _CENT = re.compile(r"^\s*(\d{1,4})\s*(?:ct\b|cent\b)\s*", re.I)
 
 
 def budget_abtrennen(text: str) -> tuple[float | None, str]:
-    """'/afk 0,30€ recherchiere ...' -> (0.3, 'recherchiere ...'). Auch '30 Cent', '2 Euro'."""
+    """'/afk 0,30\u20ac recherchiere ...' -> (0.3, 'recherchiere ...'). Auch '30 Cent', '2 Euro'."""
     text = str(text or "")
     treffer = _BETRAG.match(text)
     if treffer:
@@ -329,7 +354,7 @@ def budget_abtrennen(text: str) -> tuple[float | None, str]:
 
 # Freitext-Dauer: "unbegrenzt"/"bis ich zurueck bin" -> 0 (bis zur Rueckkehr).
 _RUECKKEHR = re.compile(
-    r"\b(unbegrenzt|rueckkehr|zur(?:ue|ü)ck|wiederkomm|wieder\s*da|offenes?\s*ende|ohne\s*(?:zeit)?limit)\b",
+    r"\b(unbegrenzt|rueckkehr|zur(?:ue|\u00fc)ck|wiederkomm|wieder\s*da|offenes?\s*ende|ohne\s*(?:zeit)?limit)\b",
     re.IGNORECASE,
 )
 _NUR_MINUTEN = re.compile(r"^\s*(\d{1,4})\s*(?:min|minute|minuten|m)\b", re.IGNORECASE)
@@ -498,8 +523,8 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
             if session.limit_reached():
                 continue  # oben sauber beenden
             try:
-                _pause(session.stop_event, _pausenlaenge(session.pause_seconds, time.monotonic() - begonnen),
-                       wake=session.wake)
+                _pause(session.stop_event, _pausenlaenge(session.pause_seconds, time.monotonic() - begonnen,
+                                                         session.gearbeitet), wake=session.wake)
             except KeyboardInterrupt:
                 session.stop_event.set()
     except KeyboardInterrupt:
@@ -521,10 +546,12 @@ PRODUKTIV_AB_S = 4.0
 KURZE_PAUSE_S = 0.5
 
 
-def _pausenlaenge(eingestellt: float, schritt_dauer: float) -> float:
+def _pausenlaenge(eingestellt: float, schritt_dauer: float, gearbeitet: bool | None = None) -> float:
     """[afk] pause_sekunden gilt nur noch nach Leerlauf-Schritten (nichts zu tun, sofortiger Fehler) - frueher wartete
     Nova nach JEDEM Schritt so lange: in einer Nacht ueber vier Stunden (gemessen 17.12.2026). Zeit-, Kosten- und
     Schritt-Grenzen bleiben, wie sie sind."""
+    if gearbeitet is False:
+        return eingestellt                 # nur geredet oder Bekanntes nachgesehen: das ist keine Arbeit, egal wie lang
     return min(eingestellt, KURZE_PAUSE_S) if schritt_dauer >= PRODUKTIV_AB_S else eingestellt
 
 

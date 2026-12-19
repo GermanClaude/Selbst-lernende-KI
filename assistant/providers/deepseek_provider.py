@@ -170,7 +170,8 @@ class DeepSeekProvider(LLMProvider):
                 except json.JSONDecodeError:
                     argumente.append(_KAPUTT)
             vorab = self._werkzeuge_vorab(
-                [(None, None) if a is _KAPUTT else (tc["name"], a) for tc, a in zip(tool_calls, argumente)], on_text)
+                [(None, None) if a is _KAPUTT or self._aufruf_gesperrt(tc["name"], a) else (tc["name"], a)
+                 for tc, a in zip(tool_calls, argumente)], on_text)
             for idx, tc in enumerate(tool_calls):
                 parsed = argumente[idx]
                 if parsed is _KAPUTT:
@@ -222,6 +223,9 @@ class DeepSeekProvider(LLMProvider):
             # gar nichts hilft, mit einer kurzen Bitte um einen Tipp anhalten (sackgasse.py).
             eskalation = self._kreis_eskalation()
             if eskalation == "hilfe":
+                break
+            if eskalation == "ende" and getattr(self, "kreis_bericht", False):
+                self.kreis_ende = True      # der Brain laesst Nova sagen, woran es haengt (statt "gib mir einen Tipp")
                 break
             if eskalation == "ende":
                 final_parts.append(KREIS_ABBRUCH_NOTE.strip())

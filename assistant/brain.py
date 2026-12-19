@@ -357,6 +357,34 @@ class Brain:
         except Exception:  # noqa: BLE001
             pass
 
+    def _kreis_bericht(self, antwort: str, on_text: StreamFn | None) -> str:
+        """Nichts half gegen den Kreis (sackgasse.STAU_ENDE/NOTBREMSE): Nova sagt in einer Antwort OHNE Werkzeuge, was sie
+        herausgefunden hat und woran es haengt - statt stumm weiter im Kreis zu laufen oder nur "gib mir einen Tipp"."""
+        prov = self.provider
+        if not getattr(prov, "kreis_ende", False):
+            return antwort
+        prov.kreis_ende = False
+        _kreis_ende(prov)
+        from .providers.base import KEINE_TEXTANTWORT, KREIS_ABBRUCH_NOTE
+
+        if on_text:
+            on_text("\n\n")
+        try:
+            bericht = prov.respond(
+                "[Halt: Du hast dich im Kreis gedreht - viele Schritte ohne neue Erkenntnis und ohne Veraenderung. Keine "
+                "Werkzeuge mehr in dieser Antwort. Sag deinem Menschen jetzt kurz und ehrlich: was du sicher herausgefunden "
+                "hast (wichtige Fehlermeldungen genau nennen), woran es haengt, und welchen naechsten Schritt du "
+                "vorschlaegst oder welche Entscheidung du von ihm brauchst.]",
+                on_text=on_text, allow_tools=False, announce_limit=False, sackgasse=False)
+        except Exception:  # noqa: BLE001 - dann eben der feste Text
+            logger.info("Kreis-Bericht ging nicht", exc_info=True)
+            bericht = ""
+        if not str(bericht or "").strip() or bericht == KEINE_TEXTANTWORT:
+            bericht = KREIS_ABBRUCH_NOTE.strip()
+            if on_text:
+                on_text(bericht)
+        return _zusammen(antwort, bericht)
+
     def _kreis_hilfe(self, antwort: str, wahl, on_text: StreamFn | None, **kw) -> str:
         """Das Gehirn drehte sich im Kreis (gesperrter Aufruf immer wieder): ein ANDERES Gehirn uebernimmt mit dem
         ganzen Verlauf und frischem Blick und arbeitet weiter - statt die Antwort abzubrechen (Owner 15.12.2026).
@@ -566,6 +594,7 @@ class Brain:
         # (assistant/sorgfalt.py). Hier gesetzt, damit es auch nach einem Gehirn-Wechsel gilt.
         try:
             self.provider.sorgfalt_aktiv = True
+            self.provider.kreis_bericht = True
         except Exception:  # noqa: BLE001
             pass
         parts: list[str] = []
@@ -604,6 +633,7 @@ class Brain:
                         answer = ersatz
                 answer = self._kreis_hilfe(answer, wahl, on_text, max_tool_rounds=rounds_limit,
                                            announce_limit=(part == extra), sackgasse=sackgasse_an)
+                answer = self._kreis_bericht(answer, on_text)
                 parts.append(answer)
                 if not getattr(self.provider, "hit_limit", False) or part == extra:
                     break
@@ -763,7 +793,7 @@ class Brain:
                 emit(f"    [Agent {role}] {chunk.strip()}\n")
 
         short = " ".join(task.split())
-        emit(f"\n  >> Agent '{role}' startet: {short[:110]}{'…' if len(short) > 110 else ''}\n")
+        emit(f"\n  >> Agent '{role}' startet: {short[:110]}{'\u2026' if len(short) > 110 else ''}\n")
         self._agent_running = True
         try:
             agent.respond(

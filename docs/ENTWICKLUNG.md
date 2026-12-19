@@ -16,6 +16,16 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.99.2 (1.199.2, 19.12.2026) – Nicht mehr im Kreis drehen (Claude, Owner: „nicht immer dieselben Prozesse wiederholt“):**
+  - **Befund** in `data/gespraeche/be74….json`: 361 von 562 Schritten exakte Wiederholungen (Get-Process und LastWriteTime im Wechsel). Die neue Uhrzeit galt als neues Ergebnis und setzte Zähler und Sperren zurück.
+  - **`assistant/sackgasse.py`,** zusätzlich zur alten Regel:
+    - **Abfrage-Regel:** `nur_lesen()` erkennt reine Abfragen. Gezählt wird seit der letzten Änderung, Zahlen egal (`grobe_marke`). Sperre nach `LESE_SPERRE` 4 gleichen bzw. 6 nur in Zahlen anderen Ergebnissen; die Sperre liefert das letzte Ergebnis mit. Frei durch eine neue Tat, Warten oder nach 45 s.
+    - **Alle Aufrufe:** Nur andere Zahlen beim selben Aufruf sind kein Fortschritt mehr.
+    - **Stillstand (`stau`):** Schritte hintereinander ohne neue Erkenntnis und ohne Änderung, egal wie formuliert (`_kennt_aehnliches`). 6/12/18 Hinweis, ab 6 gründliches Denken, ab 12 anderes Gehirn, ab 25 Ende mit Bericht. Neutral: leicht geänderte Tat oder nur andere Zahlen nach einer Tat (Werte ausprobieren ist Arbeit).
+    - Warten wird nie gesperrt, vergebliches Warten bekommt Hinweise (6, 12, 24 …).
+  - **`brain._kreis_bericht`:** Am Ende eine Antwort ohne Werkzeuge (was herausgefunden, woran es hängt, was gebraucht wird) statt „Gib mir einen Tipp“. Das Kreis-„high“ endet, sobald Nova wieder vorankommt.
+  - **AFK (`abwesend.py`):** `_neuheit_merken` vergleicht über alle Schritte der Abwesenheit. `LEERLAUF_GRENZE` 4 Schritte ohne Neues und ohne Warten → Ende „leerlauf“, vorher Hinweis im Schritt-Text. `_pausenlaenge` beachtet `gearbeitet` (Fehler aus 2.99: langes Reden galt als Arbeit, sofort nächster Schritt). Gilt auch im Terminal-AFK.
+  - **Geprüft:** `tests/test_sackgasse_abfragen.py`. Echte Gespräche nachgespielt: 269 Wiederholungen gestoppt statt 0, die zwei anderen langen Gespräche laufen ohne Abbruch durch. Nachgestellte Schleife mit echtem DeepSeek und Werkzeug-Attrappen: alt 3 von 6 Läufen nach 120 s noch im Kreis, neu 0 von 6.
 - **2.99.1 (1.199.1, 19.12.2026) – Schlüssel in Befehls-Ausgaben schwärzen (Claude, Owner: „Ja, schwärzen“):**
   - **Anlass:** `gh auth token` → der Schlüssel stand im Klartext im Modell-Verlauf (und damit beim KI-Anbieter).
   - **`geheimnisse.ausgabe_schwaerzen(text, befehl)`** → (Text, Anzahl). Genauer als `verschleiere()` (das bleibt für Protokolle): bekannte Formate, private Schlüssel (auch abgeschnitten), `Bearer`/`Basic`, Zugang in Adressen, `NAME=wert`/`"password": "…"` mit Prüfung gegen Quellcode/Platzhalter/Pfade, und allein stehende Token nur, wenn der Befehl danach fragt. Hex (Git, SHA) nie.

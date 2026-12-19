@@ -225,8 +225,10 @@ def test_warten_ist_kein_kreis():
     assert ist_warten("shell_befehl", {"befehl": "Start-Sleep 10; Get-Process steam"})
     assert not ist_warten("shell_befehl", {"befehl": "Get-Process steam"})
     s = Sackgasse()
-    for _ in range(20):
-        assert s.beobachte("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}, "laeuft noch") is None
+    for _ in range(20):      # nie gesperrt; seit 19.12.2026 gibt es bei vergeblichem Warten aber Hinweise
+        hinweis = s.beobachte("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}, "laeuft noch")
+        assert hinweis is None or ("vergeblich gewartet" in hinweis and "SPERRE" not in hinweis)
+        assert s.sperre_pruefen("shell_befehl", {"befehl": "timeout /t 5 && type log.txt"}) is None
     assert not s.gesperrt
 
 

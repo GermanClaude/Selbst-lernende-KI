@@ -173,7 +173,7 @@ def werkzeug_detail(name: str, args: Any) -> str:
         d = pfad + (f"  ({len(inhalt)} Zeichen)" if inhalt else "")
     elif name == "datei_bearbeiten":
         pfad, suchen = g("pfad", "datei", "path"), g("suchen", "alt")
-        d = pfad + (f"  « {suchen} »" if suchen else "")
+        d = pfad + (f"  \u00ab {suchen} \u00bb" if suchen else "")
     elif name == "shell_befehl":
         d = g("befehl", "command", "cmd")
         mehrere = [str(b) for b in args.get("befehle") or [] if str(b).strip()] if isinstance(args.get("befehle"), list) else []
@@ -207,8 +207,8 @@ def werkzeug_detail(name: str, args: Any) -> str:
             "premium-git", "_eigentum")):
         return "(geschuetzter Bereich)"
     if len(d) > 180:
-        d = d[:179].rstrip() + "…"
-    return d.replace(" · ", " — ")        # ' . ' (Separator) im Detail nicht zulassen
+        d = d[:179].rstrip() + "\u2026"
+    return d.replace(" \u00b7 ", " \u2014 ")        # ' . ' (Separator) im Detail nicht zulassen
 
 
 class BildTeil(dict):
@@ -268,7 +268,7 @@ def summary_input(history_text: str, limit: int = 60_000, head: int = 8_000) -> 
     """Anfang (Aufgabe bzw. fruehere Zusammenfassung) + Ende (aktueller Stand)."""
     if len(history_text) <= limit:
         return history_text
-    return history_text[:head] + "\n…(Mitte ausgelassen)…\n" + history_text[-(limit - head) :]
+    return history_text[:head] + "\n\u2026(Mitte ausgelassen)\u2026\n" + history_text[-(limit - head) :]
 
 
 @dataclass
@@ -307,6 +307,9 @@ class LLMProvider(ABC):
     # Selbstpruefung/Auftrags-Mappe als Hinweis erst bei GROSSEN Aufgaben (assistant/sorgfalt.py).
     # Nur das Hauptgespraech setzt das (Brain.respond) - Agenten, Spielmodus usw. bleiben ohne.
     sorgfalt_aktiv: bool = False
+    # Kreis ohne Ausweg: True = der Brain holt danach einen ehrlichen Bericht (Brain._kreis_bericht); kreis_ende meldet es
+    kreis_bericht: bool = False
+    kreis_ende: bool = False
 
     # -- API-Client: im Hintergrund bauen, damit der Start nicht wartet ----------------------------
     @property
@@ -684,7 +687,32 @@ class LLMProvider(ABC):
         dieser Aufruf sich im Kreis dreht - sonst None. Bremst nie den Lauf."""
         if self._sackgasse is None:
             return None
-        return self._sackgasse.beobachte(name, args, output)
+        hinweis = self._sackgasse.beobachte(name, args, output)
+        self._neuheit_merken(name, args, output)
+        return hinweis
+
+    def _neuheit_merken(self, name, args, output) -> None:
+        """Fuer den AFK-Modus: brachte dieser Schritt etwas, das es in der ganzen Abwesenheit noch nicht gab? Ein neuer
+        AFK-Schritt beginnt sonst immer wieder bei null (assistant/abwesend.py schritt_auswerten)."""
+        extra = getattr(getattr(self, "tool_ctx", None), "extra", None)
+        gesehen = getattr(extra.get("afk_session"), "gesehen", None) if isinstance(extra, dict) else None
+        if not isinstance(gesehen, set) or not isinstance(extra.get("runde_zaehler"), dict):
+            return
+        from .. import sackgasse as sg
+
+        z = extra["runde_zaehler"]
+        if sg.ist_warten(name, args):
+            z["gewartet"] = z.get("gewartet", 0) + 1
+            return
+        if name in ("abwesenheit", "auftragsliste", "merken"):
+            return                                       # Notizen ueber die Arbeit sind keine Arbeit
+        marke = (sg.signatur(name, args), sg.grobe_marke(output))
+        if marke not in gesehen:
+            gesehen.add(marke)
+            z["neu"] = z.get("neu", 0) + 1
+
+    def _aufruf_gesperrt(self, name, args) -> bool:
+        return self._sackgasse is not None and self._sackgasse.ist_gesperrt(name, args)
 
     def _tempo_anhaengen(self, name: str, args: Any, output: Any, in_runde: int = 1) -> Any:
         """Nach jedem ausgefuehrten Werkzeug: liest Nova eine Datei in Haeppchen oder macht sie lauter Mini-Schritte?
@@ -734,15 +762,17 @@ class LLMProvider(ABC):
         s = self._sackgasse
         if s is None:
             return ""
-        from ..sackgasse import KREIS_DENKEN, KREIS_HILFE
+        from ..sackgasse import KREIS_DENKEN, KREIS_HILFE, STAU_DENKEN, STAU_HILFE
 
-        if s.gesperrt_folge >= KREIS_DENKEN and not getattr(self, "_kreis_denken", False):
+        if getattr(self, "_kreis_denken", False) and s.gesperrt_folge == 0 and s.schritte_frei >= 3 and s.stau < 2:
+            self.kreis_zuruecksetzen()                   # wieder frei: nicht die ganze Antwort lang langsam gruebeln
+        if (s.gesperrt_folge >= KREIS_DENKEN or s.stau >= STAU_DENKEN) and not getattr(self, "_kreis_denken", False):
             self._kreis_denken = True
             self._kreis_effort_alt = self.effort_override     # Wert von VOR der Eskalation (kreis_zuruecksetzen)
             self.effort_override = KREIS_EFFORT
-            logger.info("Kreis: %s denkt jetzt gruendlich nach (%d gesperrte Versuche).", getattr(self, "name", "?"),
-                        s.gesperrt_folge)
-        if (s.gesperrt_folge >= KREIS_HILFE and getattr(self, "kreis_hilfe_moeglich", False)
+            logger.info("Kreis: %s denkt jetzt gruendlich nach (%d gesperrte Versuche, %d Schritte Stillstand).",
+                        getattr(self, "name", "?"), s.gesperrt_folge, s.stau)
+        if ((s.gesperrt_folge >= KREIS_HILFE or s.stau >= STAU_HILFE) and getattr(self, "kreis_hilfe_moeglich", False)
                 and not getattr(self, "kreis_hilfe", False)):
             self.kreis_hilfe = True
             return "hilfe"
@@ -806,7 +836,7 @@ class LLMProvider(ABC):
         if tool is None or getattr(tool, "sparmodus_kuerzen", True):
             cap = self.config.economy.max_werkzeug_ausgabe if self.config.economy.aktiv else 0
             if cap and len(text) > cap:
-                text = text[:cap] + "\n…(Ausgabe gekuerzt, um Token zu sparen)"
+                text = text[:cap] + "\n\u2026(Ausgabe gekuerzt, um Token zu sparen)"
         if bilder:
             return ToolOutput(text, bilder), is_error
         return text, is_error

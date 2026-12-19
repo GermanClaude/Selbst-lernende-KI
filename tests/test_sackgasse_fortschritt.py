@@ -14,7 +14,7 @@ from assistant.memory import Memory
 from assistant.permissions import PermissionManager
 from assistant.providers.anthropic_provider import AnthropicProvider
 from assistant.providers.deepseek_provider import DeepSeekProvider
-from assistant.sackgasse import ABBRUCH, NOTBREMSE, Sackgasse, ergebnis_marke
+from assistant.sackgasse import ABBRUCH, LESE_SPERRE, NOTBREMSE, Sackgasse, ergebnis_marke
 from assistant.tools import ToolContext, build_registry
 from assistant.tools.base import ToolOutput
 
@@ -152,8 +152,8 @@ def test_deepseek_kreis_dann_anderer_schritt_antwort_laeuft_zu_ende(tmp_path):
         tool = [m["content"] for m in prov.messages if m.get("role") == "tool"]
         assert "fertig" in out and "angehalten" not in out
         assert len(tool) == n + 1
-        assert sum("Nicht ausgefuehrt" in t for t in tool) == n - ABBRUCH      # nur die gesperrten
-        assert "KREIS-SPERRE" in tool[ABBRUCH - 1]
+        assert sum("Nicht noch einmal ausgefuehrt" in t for t in tool) == n - LESE_SPERRE      # nur die gesperrten
+        assert "KREIS-SPERRE" in tool[LESE_SPERRE - 1]
         assert prov._sackgasse.abbruch is False
     finally:
         mem.close()
@@ -171,7 +171,7 @@ def test_anthropic_kreis_dann_anderer_schritt_antwort_laeuft_zu_ende(tmp_path):
         ergebnisse = [b for m in prov.messages if isinstance(m["content"], list) for b in m["content"]
                       if isinstance(b, dict) and b.get("type") == "tool_result"]
         assert "fertig" in out and prov._sackgasse.abbruch is False
-        gesperrt = [b for b in ergebnisse if "Nicht ausgefuehrt" in str(b.get("content"))]
-        assert len(gesperrt) == n - ABBRUCH and all(b["is_error"] for b in gesperrt)
+        gesperrt = [b for b in ergebnisse if "Nicht noch einmal ausgefuehrt" in str(b.get("content"))]
+        assert len(gesperrt) == n - LESE_SPERRE and all(b["is_error"] for b in gesperrt)
     finally:
         mem.close()
