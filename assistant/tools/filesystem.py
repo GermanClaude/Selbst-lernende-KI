@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from .. import journal, live_coding
+from ..geheimnisse import ERSATZ, NICHT_SCHREIBEN, SCHWAERZ_HINWEIS, formate_schwaerzen
 from ..permissions import Risk
 from .base import Tool, ToolContext
 
@@ -85,6 +86,10 @@ class ReadFileTool(Tool):
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             return f"(Binaerdatei, {path.stat().st_size} Bytes - kann nicht als Text angezeigt werden.)"
+        geheim = 0
+        if getattr(getattr(ctx.permissions, "settings", None), "ausgaben_schwaerzen", True):
+            text, geheim = formate_schwaerzen(text)      # nur eindeutige Schluessel-Formate, Quellcode bleibt unberuehrt
+        hinweis = SCHWAERZ_HINWEIS.format(n=geheim) if geheim else ""
 
         extra = ctx.extra if isinstance(ctx.extra, dict) else {}
         max_zeichen = _CHARS_LOKAL if extra.get("gehirn_lokal") else _CHARS_PER_READ
@@ -109,7 +114,7 @@ class ReadFileTool(Tool):
         cut_note = f"\n\u2026(Zeile gekuerzt: {'; '.join(cut_lines)})" if cut_lines else ""
 
         if start == 1 and end >= total and path.stat().st_size <= _MAX_READ_BYTES and not cut_lines:
-            return f"Inhalt von {path.name}:\n{''.join(chunk)}"
+            return f"Inhalt von {path.name}:\n{''.join(chunk)}{hinweis}"
         header = f"Inhalt von {path.name} (Zeilen {start}-{end} von {total}):\n"
         if end < total:
             footer = f"\n\u2026(noch {total - end} Zeilen - weiterlesen mit ab_zeile={end + 1})"
@@ -117,7 +122,7 @@ class ReadFileTool(Tool):
             footer = "\n\u2026(Datei ist zu gross, der Rest wird nicht angezeigt)"
         else:
             footer = "\n(Ende der Datei)"
-        return header + "".join(chunk) + cut_note + footer
+        return header + "".join(chunk) + cut_note + footer + (hinweis if ERSATZ in "".join(chunk) else "")
 
 
 class WriteFileTool(Tool):
@@ -142,6 +147,8 @@ class WriteFileTool(Tool):
     }
 
     def run(self, ctx: ToolContext, pfad: str, inhalt: str, anhaengen: bool = False) -> str:
+        if ERSATZ in str(inhalt or ""):          # geschwaerzter Schluessel: nie den Platzhalter in die Datei schreiben
+            return NICHT_SCHREIBEN
         path = ctx.permissions.resolve_path(pfad)
         decision = ctx.permissions.check_path_write(path)
         if not decision.allowed:
@@ -187,6 +194,8 @@ class EditFileTool(Tool):
     }
 
     def run(self, ctx: ToolContext, pfad: str, suchen: str, ersetzen: str) -> str:
+        if ERSATZ in str(ersetzen or "") or ERSATZ in str(suchen or ""):
+            return NICHT_SCHREIBEN
         path = ctx.permissions.resolve_path(pfad, must_exist=True)
         decision = ctx.permissions.check_path_write(path)
         if not decision.allowed:

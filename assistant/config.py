@@ -850,6 +850,9 @@ class PermissionSettings:
     # vorher einen Wiederherstellungspunkt an; vor jedem Neustart prueft sie, ob Treiber-Reste den Start
     # verhindern wuerden. Im AFK-Modus macht sie so etwas nie. false = alter Stand (nur Protokoll).
     folgen_warnen: bool = True
+    # Schluessel/Passwoerter in Befehls-Ausgaben schwaerzen, bevor sie die KI und den Chat erreichen
+    # (assistant/geheimnisse.py ausgabe_schwaerzen). Novas EIGENE Schluessel werden immer geschwaerzt.
+    ausgaben_schwaerzen: bool = True
     # Vollzugriff ("Stuetzraeder: alles"): hebt zusaetzlich die letzten Bremsen auf -
     # die Shell-Sperrliste und die Autostart-Rueckfrage. Dann darf die KI am ganzen PC
     # wirklich ALLES ohne Rueckfrage.

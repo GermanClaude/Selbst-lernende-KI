@@ -166,7 +166,14 @@ class SshTool(Tool):
             return "Dafuer brauche ich name und befehl."
         ctx.permissions.require(Risk.DANGEROUS, f"Befehl auf '{name}' ausfuehren:\n    {befehl}")
         try:
-            return g.ssh_befehl(root, name, befehl)
+            from ..geheimnisse import SCHWAERZ_HINWEIS, ausgabe_schwaerzen
+            from .shell import schwaerzen_an
+
+            aus = g.ssh_befehl(root, name, befehl)
+            if isinstance(aus, str) and schwaerzen_an(ctx):
+                aus, n = ausgabe_schwaerzen(aus, befehl)
+                aus += SCHWAERZ_HINWEIS.format(n=n) if n else ""
+            return aus
         except g.GeraetFehler as exc:
             return _fehlertext(exc)
 

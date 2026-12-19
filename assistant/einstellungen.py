@@ -57,6 +57,8 @@ SCHEMA = [
     ("conversation", "zwischenstand_minuten", "Zwischenstand h\u00f6chstens alle N Minuten", "int", None),
     ("conversation", "werkzeug_grenze", "Werkzeug-Schritte pro Nachricht (0 = unbegrenzt; gilt auch im AFK-Modus)",
      "int", None),
+    ("permissions", "ausgaben_schwaerzen", "Schl\u00fcssel und Passw\u00f6rter in Befehls-Ausgaben schw\u00e4rzen, bevor "
+     "die KI sie sieht", "bool", None),
     ("permissions", "folgen_warnen", "Vor riskanten System-Eingriffen warnen und vor Neustarts pr\u00fcfen "
      "(Folgenabsch\u00e4tzung, auch bei Rechte \u201ealles\u201c)", "bool", None),
     ("familie", "an", "Familien-Verbindung (Novas von Familie und Freunden per Einladungscode verbinden, auch "

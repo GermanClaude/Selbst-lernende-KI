@@ -87,7 +87,12 @@ class TempoWaechter:
     def _ganze_datei(self, pfad: str) -> str:
         from .tools.filesystem import ReadFileTool
 
+        from .geheimnisse import ausgabe_schwaerzen, werte_schwaerzen
+        from .tools.shell import schwaerzen_an
+
         text = ReadFileTool().run(self.ctx, pfad)        # prueft Rechte/gesperrte Dateien wie immer
+        if isinstance(text, str):                        # geht an der Werkzeug-Ausgabe vorbei: hier selbst schwaerzen
+            text = werte_schwaerzen(ausgabe_schwaerzen(text, pfad)[0] if schwaerzen_an(self.ctx) else text)
         return text if isinstance(text, str) and text.startswith("Inhalt von ") and "weiterlesen mit" not in text \
             and "Zeile gekuerzt" not in text else ""
 

@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.199.1 – 2026-12-19
+
+- **Schlüssel und Passwörter in Befehls-Ausgaben werden jetzt geschwärzt**, bevor sie in den Chat oder zur KI gelangen. Anlass war ein echter Fall: Nova hatte einen GitHub-Schlüssel ausgelesen, und er stand danach lesbar im Gespräch.
+  - Erkannt werden die Schlüssel vieler Dienste (zum Beispiel GitHub, Google, Claude, OpenAI, Discord, Telegram, Render), Anmelde-Codes, private Schlüssel und Passwörter aus Einstellungs-Dateien. Schlüssel dieser Dienste schwärzt Nova auch, wenn sie eine Datei liest.
+  - Nova kann solche Schlüssel weiter benutzen, sie zeigt sie nur nicht mehr. Normale Ausgaben, Quellcode und Prüfnummern bleiben lesbar.
+  - Geschützt ist auch die andere Richtung: Nova überschreibt einen echten Schlüssel nie mit dem geschwärzten Platzhalter.
+  - Abschaltbar in den Einstellungen, ab Werk an. Novas eigene Schlüssel bleiben immer verborgen.
+
 ## 1.199.0 – 2026-12-19
 
 - **Nova arbeitet in großen Schritten statt in vielen kleinen.** Gemessen an echten Gesprächen brauchte sie für manche Dinge Dutzende Mini-Schritte und las eine einzige Datei schon mal in 22 Häppchen. Im Vergleichstest mit mehrstufigen Aufgaben war sie jetzt gut 40 % schneller, und die langen Hänger (bis 84 Sekunden) sind weg.

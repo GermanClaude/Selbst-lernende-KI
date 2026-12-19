@@ -16,6 +16,14 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.99.1 (1.199.1, 19.12.2026) – Schlüssel in Befehls-Ausgaben schwärzen (Claude, Owner: „Ja, schwärzen“):**
+  - **Anlass:** `gh auth token` → der Schlüssel stand im Klartext im Modell-Verlauf (und damit beim KI-Anbieter).
+  - **`geheimnisse.ausgabe_schwaerzen(text, befehl)`** → (Text, Anzahl). Genauer als `verschleiere()` (das bleibt für Protokolle): bekannte Formate, private Schlüssel (auch abgeschnitten), `Bearer`/`Basic`, Zugang in Adressen, `NAME=wert`/`"password": "…"` mit Prüfung gegen Quellcode/Platzhalter/Pfade, und allein stehende Token nur, wenn der Befehl danach fragt. Hex (Git, SHA) nie.
+  - **`formate_schwaerzen`** (nur Eindeutiges) für `datei_lesen`.
+  - **Eingebaut in:** `tools/shell.py` (`_einer`, vor dem Kürzen), `tools/geraete.py` (SSH), `tools/filesystem.py`, `tempo._ganze_datei` (Lücke aus 2.99: die nachgelieferte Datei ging an `werte_schwaerzen` vorbei). Andere Werkzeuge: weiter nur `werte_schwaerzen` in `ToolRegistry.execute`.
+  - **Schreibsperre:** Steht `ERSATZ` im Inhalt, verweigern `datei_schreiben`, `datei_bearbeiten` und `shell_befehl` (`NICHT_SCHREIBEN`), sonst würde der Platzhalter einen echten Schlüssel überschreiben.
+  - Schalter `[permissions] ausgaben_schwaerzen` (Standard an).
+  - **Geprüft:** `tests/test_ausgaben_schwaerzen.py` (63 Fälle). Fehlalarme: 0 in 425 Quelldateien (9,1 Mio. Zeichen), Git-/Systemausgaben und 1120 echten Werkzeug-Ausgaben. Mit echtem `gh auth token` kommt nichts durch, die Benutzung in einer Variable klappt.
 - **2.99 (1.199.0, 19.12.2026) – Große Schritte + Nachrichten löschen (Claude):**
   - **Messung (Owner: „um ein Vielfaches schneller“):** aus `Desktop/logs/ki.log`, `data/gespraeche/*.json`, `data/aktivitaet.json`.
     - Eine Denk-Runde dauert im Median 1,5 s. Das Problem ist die ANZAHL: p90 100–200 Runden je Aufgabe, 73 % davon `shell_befehl`, nur 38 von 503 Runden mit mehreren Werkzeugen.

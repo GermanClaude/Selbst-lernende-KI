@@ -23,6 +23,7 @@ import tempfile
 import time
 
 from ..cancel import Abgebrochen
+from ..geheimnisse import ERSATZ, NICHT_SCHREIBEN, SCHWAERZ_HINWEIS, ausgabe_schwaerzen
 from .base import Tool, ToolContext
 
 _TIMEOUT = 120
@@ -131,6 +132,10 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         pass
 
 
+def schwaerzen_an(ctx) -> bool:
+    return bool(getattr(getattr(getattr(ctx, "permissions", None), "settings", None), "ausgaben_schwaerzen", True))
+
+
 def _read(fh) -> bytes:
     fh.seek(0)
     return fh.read(_MAX_READ_BYTES)
@@ -192,6 +197,8 @@ class ShellTool(Tool):
         from .. import shell_start
 
         skript = befehl[len(_PYTHON):] if befehl.startswith(_PYTHON) else ""
+        if ERSATZ in befehl:
+            return NICHT_SCHREIBEN
         if skript:
             befehl = f'py -3 -c "{skript}"'        # so sieht es die Rechte-Pruefung (und der Mensch in der Rueckfrage)
         cwd = None
@@ -254,8 +261,12 @@ class ShellTool(Tool):
                         except subprocess.TimeoutExpired:
                             pass
                         break
-            out = _decode(_read(out_fh))[:_MAX_OUTPUT]
-            err = _decode(_read(err_fh))[:_MAX_OUTPUT]
+            out, err = _decode(_read(out_fh)), _decode(_read(err_fh))
+        geheim = 0
+        if schwaerzen_an(ctx):           # mit Rand schwaerzen, DANN kuerzen - sonst bliebe ein halber Schluessel stehen
+            (out, a), (err, b) = (ausgabe_schwaerzen(t[:_MAX_OUTPUT + 5000], befehl) for t in (out, err))
+            geheim = a + b
+        out, err = out[:_MAX_OUTPUT], err[:_MAX_OUTPUT]
         start.aufraeumen()
 
         if timed_out:
@@ -270,7 +281,7 @@ class ShellTool(Tool):
             parts.append(f"Fehlerausgabe:\n{err}")
         if not out and not err and not timed_out:
             parts.append("(keine Ausgabe)")
-        return "\n".join(parts)
+        return "\n".join(parts) + (SCHWAERZ_HINWEIS.format(n=geheim) if geheim else "")
 
 
 def register(registry) -> None:
