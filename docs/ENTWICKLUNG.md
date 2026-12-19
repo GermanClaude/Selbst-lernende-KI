@@ -16,6 +16,26 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **2.99 (1.199.0, 19.12.2026) – Große Schritte + Nachrichten löschen (Claude):**
+  - **Messung (Owner: „um ein Vielfaches schneller“):** aus `Desktop/logs/ki.log`, `data/gespraeche/*.json`, `data/aktivitaet.json`.
+    - Eine Denk-Runde dauert im Median 1,5 s. Das Problem ist die ANZAHL: p90 100–200 Runden je Aufgabe, 73 % davon `shell_befehl`, nur 38 von 503 Runden mit mehreren Werkzeugen.
+    - Eine 54-KB-Datei wurde in 22 Scheiben gelesen, weil `datei_lesen` bei 400 Zeilen/40.000 Zeichen aufhörte und die Spar-Regeln S1/S7 kleine Schritte verlangten.
+    - 891 Pausen über 10 s in einer Nacht: `[afk] pause_sekunden = 20` nach JEDEM Schritt.
+  - **`assistant/shell_start.py`:** `vorbereiten()` startet Befehle so, wie sie gemeint sind.
+    - cmd hört am ersten Umbruch auf: `py -c "<mehrere Zeilen>"` meldete Code 0 ohne Ausgabe. Jetzt direkt ohne cmd (wenn keine Verkettung) oder über eine Temp-Datei; mehrere Befehlszeilen werden mit `&` verkettet.
+    - PowerShell-Cmdlets werden erkannt und in PowerShell gestartet, `python` → `py -3`, wenn es nur der Store-Platzhalter ist.
+    - Die Rechte-Prüfung läuft vorher auf dem vollständigen Originaltext.
+  - **`tools/shell.py`:** zusätzlich `befehle` (Liste, höchstens 20, jeder einzeln geprüft) und `python` (Skript). Python-Löschbefehle (`os.remove`, `rmtree`, `.unlink` …) stehen jetzt in `permissions._LOESCH_EXTRA` (AFK-Schutz).
+  - **`assistant/tempo.py` (`TempoWaechter`, je Antwort einer, `providers/base._tempo_anhaengen`):** ab dem 3. stückweisen Lesen derselben Datei kommt sie ganz mit (über `ReadFileTool`, also mit Rechte-Prüfung); nach 4/14/40 kleinen Einzelschritten ein Hinweis zum Bündeln. Klicken/Tippen zählt nicht.
+  - **`datei_lesen`:** 1500 Zeilen/60.000 Zeichen, lokale Gehirne (`extra["gehirn_lokal"]`) 24.000. Regeln S1/S7 in `personality._SPAR_SKILLS`: große Schritte, im Zweifel geht Zeit vor.
+  - **AFK:** `abwesend._pausenlaenge` – Pause nur nach Leerlauf-Schritten (< 4 s), sonst 0,5 s.
+  - **Vergleich alt (a1123c6) gegen neu,** echtes DeepSeek, 3 Aufgaben × 3 Läufe: 261 s → 151 s, 89 → 54 Runden, längster Lauf 84 s → 22 s, alle Ergebnisse richtig. Kleine Aufgaben (2–3 Runden) waren schon schnell, dort nur etwa 20 %.
+  - **Nachrichten löschen:**
+    - `assistant/nachrichten_loeschen.py` (reine Funktionen): ordnet Anzeige-Einträge (`nid`) den Stücken in `provider.messages` zu. Nicht eindeutig oder schon zusammengefasst → Modell-Verlauf aus den übrigen Anzeige-Texten neu aufbauen (`genau=False`), damit nie ein Rest bleibt.
+    - `app/controller_loeschen.py`: POST `/api/verlauf` {ab|auswahl|alles}; hält Nova an, vergisst Fakten (`merken`-Aufrufe bzw. Zeitraum), Zusammenfassungen (Grabstein `episode#<sha256>` in `vergessen`, damit der Abgleich sie nicht zurückbringt) und Aufträge, sichert sofort, benennt den Chat neu, wenn sein Titel die gelöschte Nachricht war.
+    - `Brain.verlauf_setzen`/`kompaktierung_verwerfen`: eine laufende Zusammenfassung des alten Verlaufs gilt nicht mehr (`_kompakt_nummer`).
+    - Oberfläche: Papierkorb je Blase, Auswahl-Modus (`loeschen` in `app.js`, `.weg-modus`).
+  - **Geprüft:** `tests/test_tempo_schritte.py`, `tests/test_nachrichten_loeschen.py`, Fenster-Test im Browser (neu anfangen, Auswahl, Gedächtnis danach leer).
 - **2.98 (1.198.0, 18.12.2026) – Eigener Briefkasten (Claude):**
   - **Wunsch:** Owner wählte „Eigener Briefkasten“ statt ntfy.sh für die Familien-Verbindung.
   - **`assistant/briefkasten.py`:** ntfy-kompatible Teilmenge im Nova-Server, `POST /briefkasten/<thema>` und `GET /briefkasten/<thema>/json?poll=1&since=<t>`. Ohne NOVA_TOKEN, vor `_host_ok`, wie der Lizenzserver.

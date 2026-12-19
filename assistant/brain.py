@@ -111,6 +111,7 @@ class Brain:
         # Ergebnis des Zusammenfassens im Hintergrund: (Gehirn, Anzahl zusammengefasster Nachrichten, Text) - wird
         # erst zwischen zwei Antworten eingesetzt, nie mitten in einer (assistant/einwurf.py: Owner 17.12.2026).
         self._kompakt_ergebnis: tuple | None = None
+        self._kompakt_nummer = 0        # zaehlt hoch, sobald ein laufendes Zusammenfassen nicht mehr gilt
         # Die App setzt eine fertige Zusammenfassung selbst VOR ihrem Schnappschuss ein (True); respond() darf sie
         # dann nicht mehr dazwischen einsetzen (der Schnappschuss wuerde sonst nicht mehr stimmen).
         self.kompakt_nur_vor_antwort = False
@@ -426,6 +427,25 @@ class Brain:
         except Exception:  # noqa: BLE001 - im Zweifel lieber warten (sicher)
             return True
 
+    def kompaktierung_verwerfen(self) -> None:
+        """Nachrichten wurden geloescht: eine laufende oder fertige Zusammenfassung kennt sie noch - wegwerfen."""
+        self._kompakt_nummer += 1
+        self._kompakt_ergebnis = None
+        self._kompakt_faden = None
+
+    def verlauf_setzen(self, messages: list) -> None:
+        """Bereinigten Verlauf einsetzen (Nachrichten geloescht) und den System-Prompt frisch bauen - das Gedaechtnis
+        steht darin und hat sich gerade geaendert."""
+        self.kompaktierung_verwerfen()
+        self.gedaechtnis_neu_laden()
+        prov = self.provider
+        neu = list(messages)
+        if neu and isinstance(neu[0], dict) and neu[0].get("role") == "system":
+            neu[0] = {**neu[0], "content": self.system_prompt}
+        prov.messages = neu
+        prov._bild_turn = None
+        prov.hit_limit = False
+
     def _kompakt_einsetzen(self) -> None:
         """Fertige Zusammenfassung einsetzen: die zusammengefassten Nachrichten werden durch sie ersetzt, alles,
         was seitdem dazukam (die naechste Antwort lief ja schon weiter), bleibt dahinter erhalten."""
@@ -456,6 +476,7 @@ class Brain:
         kopie = list(getattr(prov, "messages", []) or [])
         if not self._kompakt_noetig():
             return
+        nummer = self._kompakt_nummer
 
         def los() -> None:
             try:
@@ -463,7 +484,7 @@ class Brain:
                             prov.user_turns(), prov.history_chars())
                 start = time.monotonic()
                 summary = _zusammenfassen(prov, kopie)
-                if summary:
+                if summary and nummer == self._kompakt_nummer:   # sonst inzwischen verworfen (Nachrichten geloescht)
                     self._kompakt_ergebnis = (prov, len(kopie), summary)
                     logger.info("Zusammenfassung im Hintergrund fertig (%.1f s).", time.monotonic() - start)
             except BaseException:  # noqa: BLE001 - z.B. Stopp-Knopf; die Antwort ist laengst da

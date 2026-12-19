@@ -28,6 +28,9 @@ from .base import Tool, ToolContext
 _TIMEOUT = 120
 _MAX_OUTPUT = 20_000
 _MAX_READ_BYTES = 1_000_000
+_MAX_BEFEHLE = 20
+_MAX_GESAMT = 40_000                 # Ausgabe aller Befehle eines Aufrufs zusammen
+_PYTHON = "\x00python\x00"           # interne Marke: dieser Eintrag ist ein Skript, kein Shell-Befehl
 
 
 def _windows_codepages() -> tuple[list[str], str | None]:
@@ -141,22 +144,56 @@ class ShellTool(Tool):
         f"Befehle werden nach {_TIMEOUT} Sekunden abgebrochen; lang laufende Programme "
         "(Server, GUI-Programme) im Hintergrund starten (Windows: start \"\" programm). "
         "Es gibt keine Tastatureingabe: zum Warten unter Windows nicht 'timeout', sondern "
-        "'ping -n 6 127.0.0.1 >nul' nutzen. "
+        "'ping -n 6 127.0.0.1 >nul' nutzen. PowerShell-Befehle laufen automatisch in PowerShell. "
+        "TEMPO: jeder Aufruf kostet eine Runde - mehrere Befehle zusammen in 'befehle' geben (laufen der Reihe nach, "
+        "alle Ausgaben auf einmal); zum Untersuchen/Auswerten/Umbauen EIN Skript in 'python' schreiben, das alles "
+        "Noetige auf einmal ausgibt (mehrzeilig, ohne Anfuehrungszeichen-Tricks). Dateien lesen: datei_lesen. "
         "Erfordert, dass der Nutzer gefaehrliche Aktionen freigeschaltet hat."
     )
     input_schema = {
         "type": "object",
         "properties": {
             "befehl": {"type": "string", "description": "Der auszufuehrende Shell-Befehl"},
+            "befehle": {"type": "array", "items": {"type": "string"},
+                        "description": "Statt 'befehl': mehrere Befehle in einem Aufruf"},
+            "python": {"type": "string", "description": "Statt 'befehl': Python-Skript (mehrzeilig), wird direkt ausgefuehrt"},
             "arbeitsverzeichnis": {
                 "type": "string",
                 "description": "Optionales Verzeichnis, in dem der Befehl laeuft",
             },
         },
-        "required": ["befehl"],
+        "required": [],
     }
 
-    def run(self, ctx: ToolContext, befehl: str, arbeitsverzeichnis: str = "") -> str:
+    def run(self, ctx: ToolContext, befehl: str = "", arbeitsverzeichnis: str = "", befehle: list | None = None,
+            python: str = "") -> str:
+        if isinstance(befehle, str):
+            befehle = [befehle]
+        liste = [str(b) for b in ([befehl] if befehl else []) + list(befehle or []) if str(b or "").strip()]
+        if python and str(python).strip():
+            liste.append(_PYTHON + str(python))
+        if not liste:
+            return "Bitte 'befehl', 'befehle' oder 'python' angeben."
+        if len(liste) == 1:
+            return self._einer(ctx, liste[0], arbeitsverzeichnis)
+        if len(liste) > _MAX_BEFEHLE:
+            return f"Hoechstens {_MAX_BEFEHLE} Befehle je Aufruf - teil es auf oder nimm ein 'python'-Skript."
+        teile, platz = [], _MAX_GESAMT
+        for i, b in enumerate(liste, 1):
+            aus = self._einer(ctx, b, arbeitsverzeichnis)
+            kopf = "Python-Skript" if b.startswith(_PYTHON) else " ".join(b.split())[:120]
+            if len(aus) > max(2000, platz):
+                aus = aus[:max(2000, platz)] + "\n...(gekuerzt)"
+            platz -= len(aus)
+            teile.append(f"### {i}) {kopf}\n{aus}")
+        return "\n".join(teile)
+
+    def _einer(self, ctx: ToolContext, befehl: str, arbeitsverzeichnis: str = "") -> str:
+        from .. import shell_start
+
+        skript = befehl[len(_PYTHON):] if befehl.startswith(_PYTHON) else ""
+        if skript:
+            befehl = f'py -3 -c "{skript}"'        # so sieht es die Rechte-Pruefung (und der Mensch in der Rueckfrage)
         cwd = None
         if arbeitsverzeichnis:
             cwd = str(ctx.permissions.resolve_path(arbeitsverzeichnis, must_exist=True))
@@ -180,17 +217,24 @@ class ShellTool(Tool):
 
         extra = {} if sys.platform == "win32" else {"start_new_session": True}
         timed_out = False
+        start = shell_start.python_code(skript, cwd) if skript else shell_start.vorbereiten(befehl, cwd)
+        if start is None:
+            return "Auf diesem PC ist kein Python installiert - nimm PowerShell oder installiere es (nach Rueckfrage)."
         with tempfile.TemporaryFile() as out_fh, tempfile.TemporaryFile() as err_fh:
-            proc = subprocess.Popen(
-                befehl,
-                shell=True,
-                stdin=subprocess.DEVNULL,  # Befehle, die auf Eingabe warten, haengen nicht
-                stdout=out_fh,
-                stderr=err_fh,
-                cwd=cwd,
-                env=_child_env(),
-                **extra,
-            )
+            try:
+                proc = subprocess.Popen(
+                    start.befehl,
+                    shell=start.shell,
+                    stdin=subprocess.DEVNULL,  # Befehle, die auf Eingabe warten, haengen nicht
+                    stdout=out_fh,
+                    stderr=out_fh if start.stderr_mit else err_fh,
+                    cwd=start.cwd,
+                    env=_child_env(),
+                    **extra,
+                )
+            except OSError as exc:
+                start.aufraeumen()
+                return f"Ging nicht: {exc}"
             cancel = ctx.extra.get("cancel_event")
             deadline = time.monotonic() + _TIMEOUT
             while True:
@@ -200,6 +244,7 @@ class ShellTool(Tool):
                 except subprocess.TimeoutExpired:
                     if cancel is not None and cancel.is_set():  # Stopp-Knopf der App
                         _kill_tree(proc)
+                        start.aufraeumen()
                         raise Abgebrochen()
                     if time.monotonic() >= deadline:
                         timed_out = True
@@ -211,6 +256,7 @@ class ShellTool(Tool):
                         break
             out = _decode(_read(out_fh))[:_MAX_OUTPUT]
             err = _decode(_read(err_fh))[:_MAX_OUTPUT]
+        start.aufraeumen()
 
         if timed_out:
             parts = [f"Abgebrochen: Befehl lief laenger als {_TIMEOUT} Sekunden und wurde beendet."]
@@ -222,6 +268,8 @@ class ShellTool(Tool):
             parts.append(f"Ausgabe:\n{out}")
         if err:
             parts.append(f"Fehlerausgabe:\n{err}")
+        if not out and not err and not timed_out:
+            parts.append("(keine Ausgabe)")
         return "\n".join(parts)
 
 

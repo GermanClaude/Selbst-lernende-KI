@@ -646,7 +646,7 @@ button:disabled { cursor: default; }
 
 /* Nachrichten */
 .msg { display: flex; animation: fade-up .22s ease both; }
-.msg.user { justify-content: flex-end; }
+.msg.user { justify-content: flex-end; flex-wrap: wrap; }   /* Uhrzeit in eigener Zeile darunter */
 .msg.user .bubble {
   max-width: min(78%, 640px);
   padding: calc(10px * var(--density)) 15px;
@@ -699,7 +699,20 @@ button:disabled { cursor: default; }
 }
 .meta-btn .ic { width: 13px; height: 13px; }
 .meta-btn:hover { background: var(--surface-3); color: var(--text); }
-.msg.ai:hover .meta-btn, .meta-btn:focus-visible, .meta-btn.done { opacity: 1; }
+.msg.ai:hover .meta-btn, .msg.user:hover .meta-btn, .meta-btn:focus-visible, .meta-btn.done { opacity: 1; }
+@media (hover: none) { .msg-weg { opacity: .6; } }
+/* Nachrichten loeschen: Papierkorb an jeder Blase, Auswahl-Modus mit Leiste ueber dem Eingabefeld */
+.msg.user .msg-weg { order: -1; align-self: center; margin-right: 6px; }
+.weg-modus .msg-weg { display: none; }
+.weg-modus [data-nid] { cursor: pointer; border-radius: calc(var(--radius) * 1); outline: 1px dashed var(--border); outline-offset: 4px; user-select: none; }
+.weg-modus [data-nid]:hover { outline-color: var(--accent); }
+.weg-modus [data-nid].weg-an { outline: 2px solid var(--danger, #e5484d); background: color-mix(in srgb, var(--danger, #e5484d) 9%, transparent); }
+.weg-modus [data-nid].weg-an .bubble { opacity: .6; }
+.weg-leiste {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1);
+}
+.weg-text { flex: 1 1 140px; font-weight: 600; font-size: calc(13.5px * var(--font-scale)); }
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 9px; border-radius: 999px;
@@ -4786,7 +4799,9 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 
 /* Zeitstempel an Nachrichten (Log) */
 .msg-time { font-size: calc(10.5px * var(--font-scale)); color: var(--text-3); opacity: .75; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.msg.user .msg-time { flex-basis: 100%; margin-top: 2px; padding-left: 2px; }
+.msg.user .msg-time { flex-basis: 100%; margin-top: 2px; padding: 0 4px; text-align: right; }
+:root[data-stil="cockpit"] .msg.user .msg-time,
+:root[data-stil="neon"] .msg.user .msg-time { text-align: left; }
 .msg.ai .meta .msg-time { margin-left: 2px; }
 
 /* Freigaben auf Zeit (P2.1), Kosten-Warnung (P2.3), Aenderungs-Protokoll (P1.4) */

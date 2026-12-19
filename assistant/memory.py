@@ -14,6 +14,7 @@ Lernen, das du sogar in der Datenbank nachlesen und korrigieren kannst.
 """
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import threading
 import time
@@ -108,6 +109,13 @@ def _locked(method):
             return method(self, *args, **kwargs)
 
     return wrapper
+
+
+_GRABSTEIN = "episode#"
+
+
+def _episoden_grabstein(summary: str) -> str:
+    return _GRABSTEIN + hashlib.sha256(str(summary or "").strip().encode("utf-8")).hexdigest()
 
 
 class Memory:
@@ -223,6 +231,11 @@ class Memory:
             alt = self._conn.execute("SELECT zeit FROM vergessen WHERE content = ?", (inhalt,)).fetchone()
             if alt is None or alt["zeit"] < zeit:
                 self._conn.execute("INSERT OR REPLACE INTO vergessen (content, zeit) VALUES (?, ?)", (inhalt, zeit))
+            if inhalt.startswith(_GRABSTEIN):          # geloeschte Zusammenfassung: auch hier weg
+                for r in self._conn.execute("SELECT id, summary FROM episodes").fetchall():
+                    if _episoden_grabstein(r["summary"]) == inhalt:
+                        geloescht += self._conn.execute("DELETE FROM episodes WHERE id = ?", (r["id"],)).rowcount
+                continue
             geloescht += self._conn.execute("DELETE FROM facts WHERE content = ? AND updated_at <= ?",
                                             (inhalt, zeit)).rowcount
         for f in daten.get("fakten") or []:
@@ -248,6 +261,9 @@ class Memory:
                 geaendert += 1
         for e in daten.get("episoden") or []:
             text, zeit = str(e.get("summary") or "").strip(), float(e.get("created_at") or 0)
+            if text and self._conn.execute("SELECT 1 FROM vergessen WHERE content = ?",
+                                           (_episoden_grabstein(text),)).fetchone() is not None:
+                continue                               # hier geloescht: nicht wieder hereinholen
             if text and self._conn.execute("SELECT 1 FROM episodes WHERE summary = ? AND abs(created_at - ?) < 0.01",
                                            (text, zeit)).fetchone() is None:
                 self._conn.execute("INSERT INTO episodes (summary, created_at) VALUES (?, ?)", (text, zeit))
@@ -291,6 +307,49 @@ class Memory:
         cur = self._conn.execute("DELETE FROM episodes WHERE faden = ?", (faden,))
         self._conn.commit()
         return int(cur.rowcount or 0)
+
+    @_locked
+    def inhalte_vergessen(self, inhalte: list[str], seit: float = 0.0) -> int:
+        """Fakten mit genau diesem Inhalt vergessen, die ab 'seit' entstanden sind (Nachrichten loeschen). Was schon
+        vorher gemerkt war und nur aufgefrischt wurde, bleibt."""
+        ids = []
+        for inhalt in inhalte:
+            ids += [r["id"] for r in self._conn.execute(
+                "SELECT id FROM facts WHERE content = ? AND created_at >= ?", (str(inhalt), float(seit)))]
+        return self._fakten_weg(ids)
+
+    @_locked
+    def fakten_im_zeitraum_vergessen(self, von: float, bis: float) -> int:
+        """Im Gespraech gemerkte Fakten aus einem Zeitraum vergessen (wenn die Aufrufe selbst nicht mehr da sind)."""
+        ids = [r["id"] for r in self._conn.execute(
+            "SELECT id FROM facts WHERE source = 'gespraech' AND created_at >= ? AND created_at < ?",
+            (float(von), min(float(bis), 1e12)))]
+        return self._fakten_weg(ids)
+
+    def _fakten_weg(self, ids: list[int]) -> int:
+        jetzt = time.time()
+        for fid in set(ids):
+            row = self._conn.execute("SELECT content FROM facts WHERE id = ?", (fid,)).fetchone()
+            self._conn.execute("DELETE FROM facts WHERE id = ?", (fid,))
+            if row is not None:
+                self._conn.execute("INSERT OR REPLACE INTO vergessen (content, zeit) VALUES (?, ?)",
+                                   (row["content"], jetzt))
+        self._conn.commit()
+        return len(set(ids))
+
+    @_locked
+    def episoden_seit_vergessen(self, faden: str, seit: float) -> int:
+        """Zusammenfassungen dieses Chats vergessen, die ab 'seit' geschrieben wurden (sie koennen Geloeschtes
+        enthalten) - auch solche ohne Chat-Zuordnung (aeltere). Ein Grabstein (nur Pruefsumme, kein Text) verhindert, dass der Abgleich sie zurueckbringt."""
+        rows = self._conn.execute("SELECT id, summary FROM episodes WHERE faden IN (?, '') AND created_at >= ?",
+                                  (str(faden or ""), float(seit))).fetchall()
+        jetzt = time.time()
+        for r in rows:
+            self._conn.execute("DELETE FROM episodes WHERE id = ?", (r["id"],))
+            self._conn.execute("INSERT OR REPLACE INTO vergessen (content, zeit) VALUES (?, ?)",
+                               (_episoden_grabstein(r["summary"]), jetzt))
+        self._conn.commit()
+        return len(rows)
 
     # -- Lesen --------------------------------------------------------------
     def _row_to_fact(self, row: sqlite3.Row) -> Fact:

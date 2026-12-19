@@ -11,7 +11,7 @@ koennen. Der Server spricht nur mit der eigenen Oberflaeche:
   GET  /api/bild/<h|e|s>/<name>?t=   Bild anzeigen: h = hochgeladen (data/bilder/hochgeladen),
                                    e = erstellt (<Arbeitsordner>/bilder), s = Spielbericht
                                    (<Arbeitsordner>/spiele/<Datum>) - nur PNG/JPEG/GIF/WebP
-  POST /api/send (Text + Bilder, Warteschlange, interrupt), /api/queue, /api/gespraeche, /api/afk, /api/stop,
+  POST /api/send (Text + Bilder, Warteschlange, interrupt), /api/queue, /api/gespraeche, /api/verlauf (Nachrichten loeschen), /api/afk, /api/stop,
        /api/answer, /api/voice, /api/toggle, /api/profile, /api/memory, /api/skills, /api/fehler, /api/jarvis, /api/tutorial,
        /api/setup, /api/modell, /api/stimme, /api/update, /api/feedback, /api/feedback/spaeter,
        /api/feedback/gezeigt, /api/bilder/einstellen,
@@ -829,7 +829,7 @@ class AppServer:
 
                     return self._json(messen())
                 if url.path == "/api/history":
-                    return self._json({"messages": ctl.history[-400:]})
+                    return self._json({"messages": ctl.verlauf_anzeige()})
                 if url.path == "/api/profile":
                     return self._json(ctl.profile())
                 if url.path == "/api/memory":
@@ -1179,6 +1179,8 @@ class AppServer:
                 if url.path == "/api/queue":
                     return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id"),
                                                        body.get("text")))
+                if url.path == "/api/verlauf":      # einzelne Nachrichten loeschen (auch aus dem Gedaechtnis)
+                    return self._json(ctl.verlauf_loeschen(body))
                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
                     return self._json(ctl.gespraeche_aktion(body))
                 if url.path == "/api/einstellungen":   # Einstellungen-Panel: eine Einstellung setzen

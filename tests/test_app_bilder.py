@@ -334,6 +334,7 @@ def test_generated_image_becomes_an_event_and_stays_in_the_history(app, monkeypa
 
     hist = _req(server, "/api/history")[1]["messages"]
     assert [m["role"] for m in hist] == ["user", "image", "notice", "assistant"]
+    assert hist[1].pop("nid")              # feste Kennung zum Loeschen einzelner Nachrichten
     assert hist[1] == {"role": "image", **{k: v for k, v in image.items() if k != "type"}}
     # Das Modell bekommt nur einen kurzen Text zurueck - nie das Bild als Base64
     assert "base64" not in json.dumps(json.loads(ctl.brain.provider.client.messages.requests[-1]))

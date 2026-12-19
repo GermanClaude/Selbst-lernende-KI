@@ -534,7 +534,7 @@ class AfkSettings:
     max_minuten: int = 120
     max_euro: float = 1.0
     max_schritte: int = 12
-    pause_sekunden: float = 20.0
+    pause_sekunden: float = 20.0   # nur nach Leerlauf-Schritten; nach echter Arbeit geht es gleich weiter
     max_werkzeug_schritte: int = 0  # Werkzeug-Schritte pro Arbeitsschritt; 0 = unbegrenzt (nachts bremsen Zeit und Budget, nicht die Werkzeuganzahl)
     darf_loeschen: bool = False  # darf Nova im AFK loeschen/archivieren? Nur mit ausdruecklicher Vorab-Zustimmung (sonst nur Vorschlag)
 

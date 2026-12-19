@@ -4,6 +4,19 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.199.0 – 2026-12-19
+
+- **Nova arbeitet in großen Schritten statt in vielen kleinen.** Gemessen an echten Gesprächen brauchte sie für manche Dinge Dutzende Mini-Schritte und las eine einzige Datei schon mal in 22 Häppchen. Im Vergleichstest mit mehrstufigen Aufgaben war sie jetzt gut 40 % schneller, und die langen Hänger (bis 84 Sekunden) sind weg.
+  - Dateien liest sie am Stück. Merkt sie, dass sie häppchenweise liest, bekommt sie automatisch den ganzen Rest.
+  - Mehrere Befehle und ganze Auswertungen laufen in einem Schritt.
+  - **Behoben:** Mehrzeilige Befehle wurden unter Windows nach der ersten Zeile abgeschnitten. Nova bekam „erfolgreich“, aber kein Ergebnis, und probierte herum. PowerShell-Befehle landeten im falschen Fenster, und „python“ lief auf vielen PCs ins Leere. Alles drei klappt jetzt auf Anhieb.
+  - **AFK-Modus:** Nach jedem Arbeitsschritt wartete Nova stur 20 Sekunden, in einer Nacht über vier Stunden. Jetzt macht sie nach echter Arbeit sofort weiter. Deine Grenzen für Zeit, Kosten und Schritte gelten wie bisher.
+- **Neu: Nachrichten löschen – deine und die von Nova, beliebig viele.** Fahr über eine Nachricht und klick auf den Papierkorb, dann hak an, was weg soll.
+  - **„Ab hier neu anfangen“** löscht die Nachricht und alles danach und legt deine Frage zurück ins Eingabefeld. Praktisch, wenn Nova sich im Kreis dreht oder etwas falsch verstanden hat. Arbeitet sie gerade, hält sie dafür an.
+  - **„Nur diese löschen“** nimmt genau die angehakten heraus.
+  - Gelöscht heißt wirklich gelöscht: auch aus Novas Gedächtnis, aus Zusammenfassungen, aus dem dabei Gemerkten und aus der Auftragsliste. Auch deine anderen Geräte bringen es beim Abgleich nicht zurück. Was Nova schon getan hat (zum Beispiel geänderte Dateien), bleibt.
+- **Behoben:** Deine eigenen Nachrichten stehen wieder rechts und werden nicht mehr schmal zusammengequetscht.
+
 ## 1.198.0 – 2026-12-18
 
 - **Familie & Freunde laufen jetzt über Novas eigenen Briefkasten** statt über einen fremden Dienst.

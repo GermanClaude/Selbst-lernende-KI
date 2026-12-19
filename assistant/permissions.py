@@ -715,7 +715,9 @@ _LOESCH_VERB = re.compile(
     r"rmdir|erase|del|rd|rm|format|clc|ri|cipher|sdelete|shred|unlink)"
     r"(?:$|[\s/])"
 )
-_LOESCH_EXTRA = ("reg delete", "| ri ", "|ri ", "cipher /w")
+_LOESCH_EXTRA = ("reg delete", "| ri ", "|ri ", "cipher /w",
+                 # dasselbe aus einem Python-Skript (shell_befehl nimmt seit 19.12.2026 auch 'python')
+                 "os.remove(", "os.unlink(", ".unlink(", "shutil.rmtree(", "rmtree(", "os.rmdir(", "os.removedirs(")
 
 
 def ist_loeschbefehl(command: str) -> bool:

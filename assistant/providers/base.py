@@ -176,6 +176,11 @@ def werkzeug_detail(name: str, args: Any) -> str:
         d = pfad + (f"  « {suchen} »" if suchen else "")
     elif name == "shell_befehl":
         d = g("befehl", "command", "cmd")
+        mehrere = [str(b) for b in args.get("befehle") or [] if str(b).strip()] if isinstance(args.get("befehle"), list) else []
+        if mehrere:
+            d = (d + " | " if d else "") + " | ".join(mehrere)
+        if not d and g("python"):
+            d = "Python: " + g("python")
     elif name == "web_suche":
         d = g("q", "suche", "query", "begriff")
     elif name == "web_abrufen":
@@ -635,6 +640,12 @@ class LLMProvider(ABC):
             self._sorgfalt = _sorgfalt.Sorgfalt(text)
         except Exception:  # noqa: BLE001 - der Hinweis ist Beiwerk, die Antwort geht immer vor
             self._sorgfalt = None
+        # Grosse Schritte statt vieler kleiner (assistant/tempo.py)
+        from ..tempo import TempoWaechter
+        extra = getattr(getattr(self, "tool_ctx", None), "extra", None)
+        if isinstance(extra, dict):
+            extra["gehirn_lokal"] = getattr(self, "name", "") in ("ollama", "strata")   # kleinere Lese-Abschnitte
+        self._tempo = TempoWaechter(getattr(self, "tool_ctx", None)) if aktiv else None
 
     def _sparmodus_runde(self) -> None:
         """Vor jedem Modell-Durchlauf: alte, erledigte Zwischenschritte verdichten - nur wenn es sich mit den
@@ -674,6 +685,22 @@ class LLMProvider(ABC):
         if self._sackgasse is None:
             return None
         return self._sackgasse.beobachte(name, args, output)
+
+    def _tempo_anhaengen(self, name: str, args: Any, output: Any, in_runde: int = 1) -> Any:
+        """Nach jedem ausgefuehrten Werkzeug: liest Nova eine Datei in Haeppchen oder macht sie lauter Mini-Schritte?
+        Dann kommt die ganze Datei bzw. ein kurzer Hinweis mit (assistant/tempo.py)."""
+        waechter = getattr(self, "_tempo", None)
+        if waechter is None:
+            return output
+        try:
+            text = waechter.nach_werkzeug(name, args, in_runde)
+            if not text:
+                return output
+            from .. import sorgfalt as _sorgfalt
+            return _sorgfalt.anhaengen(output, text)
+        except Exception:  # noqa: BLE001 - Beiwerk: das Ergebnis geht immer vor
+            logger.debug("Tempo-Waechter", exc_info=True)
+            return output
 
     def _sorgfalt_anhaengen(self, output):
         """Nach jedem ausgefuehrten Werkzeug: ist die Aufgabe gerade gross geworden, einmal den

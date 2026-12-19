@@ -8581,10 +8581,126 @@
     // Live-Nachricht: aktuelle Uhrzeit. Verlauf-Aufbau: die gespeicherte Zeit (sonst nichts).
     if (!histBuilding) row.append(zeitEl(zeit));
     else if (zeit != null) row.append(zeitEl(zeit));
+    row.append(loeschKnopf(row));
     msgs.append(row);
     added();
     return row;
   }
+
+  // ---------- Nachrichten löschen: Papierkorb an jeder Blase, beliebig viele anhaken ----------
+  function loeschKnopf(row) {
+    const b = h('button', 'meta-btn msg-weg');
+    b.type = 'button';
+    b.title = 'Nachrichten löschen (auch aus dem Gedächtnis)';
+    b.setAttribute('aria-label', b.title);
+    b.append(icon('trash'));
+    b.addEventListener('click', (e) => { e.stopPropagation(); loeschen.start(row); });
+    return b;
+  }
+  const loeschen = {
+    an: false, leiste: null, zuletzt: -1,
+    zeilen() { return [...msgs.querySelectorAll('[data-nid]')]; },
+    gewaehlt() { return this.zeilen().filter((z) => z.classList.contains('weg-an')); },
+    async start(row) {
+      // Erst den Verlauf frisch laden: nur so hat jede Zeile ihre feste Kennung vom Server.
+      const art = row.classList.contains('user') ? '.msg.user' : '.msg.ai:not(.aside):not([aria-busy])';
+      const alle = [...msgs.querySelectorAll(art)];
+      const vonHinten = alle.length - alle.indexOf(row);
+      await loadHistory();
+      const frisch = [...msgs.querySelectorAll(art)].filter((z) => z.dataset.nid);
+      const z = frisch[frisch.length - vonHinten];
+      this.an = true;
+      msgs.classList.add('weg-modus');
+      this.leisteBauen();
+      for (const r of this.zeilen()) { r.tabIndex = 0; r.setAttribute('role', 'checkbox'); r.setAttribute('aria-checked', 'false'); }
+      if (z) { this.setzen(z, true); this.zuletzt = this.zeilen().indexOf(z); z.scrollIntoView({ block: 'nearest' }); z.focus({ preventScroll: true }); }
+      this.zeigen();
+    },
+    setzen(z, an) { z.classList.toggle('weg-an', an); z.setAttribute('aria-checked', an ? 'true' : 'false'); },
+    tippen(z, bereich) {
+      const zs = this.zeilen();
+      const i = zs.indexOf(z);
+      const an = !z.classList.contains('weg-an');
+      if (bereich && this.zuletzt >= 0) {
+        for (let k = Math.min(i, this.zuletzt); k <= Math.max(i, this.zuletzt); k++) this.setzen(zs[k], true);
+      } else this.setzen(z, an);
+      this.zuletzt = i;
+      this.zeigen();
+    },
+    leisteBauen() {
+      if (this.leiste) this.leiste.remove();
+      const l = this.leiste = h('div', 'weg-leiste');
+      l.setAttribute('role', 'toolbar');
+      l.setAttribute('aria-label', 'Nachrichten löschen');
+      this.text = h('span', 'weg-text');
+      const k = (t, cls, fn) => { const b = h('button', 'btn small ' + cls, t); b.type = 'button'; b.addEventListener('click', fn); l.append(b); return b; };
+      l.append(this.text);
+      this.kAlle = k('Alle', 'secondary', () => {
+        const zs = this.zeilen(), voll = this.gewaehlt().length === zs.length;
+        zs.forEach((z) => this.setzen(z, !voll));
+        this.zeigen();
+      });
+      this.kNur = k('Nur diese löschen', 'secondary', () => this.los('auswahl'));
+      this.kAb = k('Ab hier neu anfangen', 'primary', () => this.los('ab'));
+      k('Fertig', 'ghost', () => this.schluss());
+      document.querySelector('.composer-inner').prepend(l);
+    },
+    zeigen() {
+      const g = this.gewaehlt(), alle = this.zeilen().length;
+      this.text.textContent = g.length ? g.length + ' ausgewählt' : 'Nachrichten antippen (Umschalt = Bereich)';
+      this.kAlle.textContent = alle && g.length === alle ? 'Keine' : 'Alle';
+      this.kNur.disabled = this.kAb.disabled = !g.length;
+    },
+    async los(art) {
+      const g = this.gewaehlt();
+      if (!g.length) return;
+      const zs = this.zeilen();
+      const alles = art === 'auswahl' && g.length === zs.length;
+      const anzahl = art === 'ab' ? zs.length - zs.indexOf(g[0]) : g.length;
+      const was = anzahl === 1 ? 'Diese Nachricht' : anzahl + ' Nachrichten';
+      const ja = await confirmDialog({
+        icon: 'trash', cls: 'risk-hoch', cancel: 'Behalten', ok: 'Löschen',
+        title: art === 'ab' ? 'Ab hier neu anfangen?' : 'Nachrichten löschen?',
+        body: was + (anzahl === 1 ? ' verschwindet' : ' verschwinden') + (art === 'ab' ? ' (die gewählte und alles danach)' : '')
+          + ' aus dem Chat und aus dem Gedächtnis von ' + kiName() + ': Verlauf, Zusammenfassungen und was dabei gemerkt wurde. '
+          + (busy ? kiName() + ' hält dafür an. ' : '')
+          + 'Schon Erledigtes (z. B. geänderte Dateien) bleibt, wie es ist. Rückgängig machen geht nicht.',
+      });
+      if (!ja) return;
+      const body = alles ? { aktion: 'alles' } : art === 'ab' ? { aktion: 'ab', nid: g[0].dataset.nid.split(' ')[0] }
+        : { aktion: 'auswahl', nids: g.flatMap((z) => z.dataset.nid.split(' ')) };
+      const r = await post('/api/verlauf', spurBody(body));
+      if (!r || !r.ok) { toast((r && r.error) || 'Das Löschen ging nicht.', 'error'); return; }
+      this.schluss();
+      if (r.text && !input.value.trim()) { input.value = r.text; autosize(); focusInput(); }
+      const dazu = [];
+      if (r.fakten) dazu.push(r.fakten === 1 ? '1 gemerkte Sache' : r.fakten + ' gemerkte Sachen');
+      if (r.zusammenfassungen) dazu.push(r.zusammenfassungen === 1 ? '1 Zusammenfassung' : r.zusammenfassungen + ' Zusammenfassungen');
+      if (r.auftraege) dazu.push(r.auftraege === 1 ? '1 Auftrag' : r.auftraege + ' Aufträge');
+      toast((r.geloescht === 1 ? '1 Nachricht gelöscht' : r.geloescht + ' Nachrichten gelöscht')
+        + (dazu.length ? ' – mit vergessen: ' + dazu.join(', ') : '') + '.', 'ok');
+    },
+    schluss() {
+      if (!this.an) return;
+      this.an = false;
+      this.zuletzt = -1;
+      msgs.classList.remove('weg-modus');
+      if (this.leiste) { this.leiste.remove(); this.leiste = null; }
+      for (const r of this.zeilen()) { r.classList.remove('weg-an'); r.removeAttribute('tabindex'); r.removeAttribute('role'); r.removeAttribute('aria-checked'); }
+    },
+  };
+  msgs.addEventListener('click', (e) => {          // im Lösch-Modus wählt ein Klick aus – Links/Knöpfe tun dann nichts
+    if (!loeschen.an) return;
+    e.preventDefault(); e.stopPropagation();
+    const z = e.target.closest('[data-nid]');
+    if (z) loeschen.tippen(z, e.shiftKey);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (!loeschen.an || !cmodal.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); loeschen.schluss(); focusInput(); return; }
+    const z = document.activeElement;
+    if ((e.key === ' ' || e.key === 'Enter') && z && z.dataset && z.dataset.nid) { e.preventDefault(); e.stopPropagation(); loeschen.tippen(z, e.shiftKey); }
+  }, true);
 
   /** Bild vom Server (Verlauf, Echo) -> {src mit ?t=TOKEN, name}; fremde Adressen fallen weg. */
   function serverImg(b) {
@@ -9340,6 +9456,7 @@
         c.addEventListener('click', () => copyText(raw, c));
         this.meta.append(c);
       }
+      if (!this.row.classList.contains('aside')) this.meta.append(loeschKnopf(this.row));
       keepBottom();
     }
   }
@@ -17637,6 +17754,7 @@
 
   /** Chat leeren (neues Gespraech oder Neuaufbau aus dem Verlauf). */
   function clearChat() {
+    loeschen.schluss();
     if (reply) { reply.dispose(); reply = null; }
     msgs.replaceChildren();
     markLatest();
@@ -17714,8 +17832,20 @@
     histBuilding = true;
     histImgs = [];
     try {
-      for (const m of list) addFromHistory(m);
+      const bildNids = [];       // Bilder kommen erst mit der naechsten Antwort auf den Schirm
+      for (const m of list) {
+        const vorher = msgs.childElementCount;
+        addFromHistory(m);
+        if (!m || !m.nid) continue;
+        if (m.role === 'image') { bildNids.push(m.nid); continue; }
+        const neue = [...msgs.children].slice(vorher);
+        const ziel = neue[neue.length - 1];
+        if (!ziel) continue;
+        ziel.dataset.nid = bildNids.splice(0).concat(m.nid).join(' ');
+        ziel.dataset.rolle = m.role;
+      }
       flushHistImgs();
+      if (bildNids.length && msgs.lastElementChild) msgs.lastElementChild.dataset.nid = bildNids.join(' ');
     } finally {
       histBuilding = false;
     }

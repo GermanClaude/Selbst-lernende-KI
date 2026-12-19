@@ -72,7 +72,7 @@ KREIS_DENKEN = 2
 _WARTE_WERKZEUGE = ("warten", "pause", "sleep", "wait")
 _WARTE_AKTIONEN = ("warten", "wait", "sleep")
 _SHELL_WERKZEUGE = ("shell_befehl", "ssh_geraet")
-_SHELL_FELDER = ("befehl", "command", "kommando", "cmd")
+_SHELL_FELDER = ("befehl", "command", "kommando", "cmd", "python")
 # Trennt einen Shell-Befehl in einzelne Anweisungen (;  &&  ||  |  &  Zeilenumbruch  { }).
 _ANWEISUNGEN = re.compile(r"[;&|\n{}]+")
 # Vorspann vor der eigentlichen Anweisung: Schleifen-Schluesselwoerter und Huellen wie 'powershell -Command "..."'.

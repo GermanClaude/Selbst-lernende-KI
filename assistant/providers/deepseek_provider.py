@@ -193,6 +193,7 @@ class DeepSeekProvider(LLMProvider):
                         output = hinweis_anhaengen(output, hinweis)
                     # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
                     output = self._sorgfalt_anhaengen(output)
+                    output = self._tempo_anhaengen(tc["name"], parsed, output, len(tool_calls))
                 output, images = aufteilen(output)
                 if images:
                     if self._sees_images():

@@ -213,6 +213,7 @@ class AnthropicProvider(LLMProvider):
                         output = hinweis_anhaengen(output, hinweis)
                     # Grosse Aufgabe? Einmal Selbstpruefung/Auftrags-Mappe anstossen (assistant/sorgfalt.py).
                     output = self._sorgfalt_anhaengen(output)
+                    output = self._tempo_anhaengen(block.name, block.input, output, len(tool_uses))
                 tool_results.append(
                     {
                         "type": "tool_result",

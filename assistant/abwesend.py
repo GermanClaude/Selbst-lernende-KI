@@ -481,6 +481,7 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
             if on_update:
                 on_update()
             watch_done = threading.Event()
+            begonnen = time.monotonic()
             if cancel is not None:
                 threading.Thread(target=_watch_limits, args=(session, cost_eur, cancel, watch_done, watch_interval),
                                  name="afk-waechter", daemon=True).start()
@@ -497,7 +498,8 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
             if session.limit_reached():
                 continue  # oben sauber beenden
             try:
-                _pause(session.stop_event, session.pause_seconds, wake=session.wake)
+                _pause(session.stop_event, _pausenlaenge(session.pause_seconds, time.monotonic() - begonnen),
+                       wake=session.wake)
             except KeyboardInterrupt:
                 session.stop_event.set()
     except KeyboardInterrupt:
@@ -512,6 +514,18 @@ def run_session(session: AfkSession, do_round: Callable[[str], None], cost_eur: 
         if on_update:
             on_update()
     return session.ended
+
+
+# Ein Schritt, der mindestens so lange gearbeitet hat, war echte Arbeit -> danach geht es fast ohne Pause weiter.
+PRODUKTIV_AB_S = 4.0
+KURZE_PAUSE_S = 0.5
+
+
+def _pausenlaenge(eingestellt: float, schritt_dauer: float) -> float:
+    """[afk] pause_sekunden gilt nur noch nach Leerlauf-Schritten (nichts zu tun, sofortiger Fehler) - frueher wartete
+    Nova nach JEDEM Schritt so lange: in einer Nacht ueber vier Stunden (gemessen 17.12.2026). Zeit-, Kosten- und
+    Schritt-Grenzen bleiben, wie sie sind."""
+    return min(eingestellt, KURZE_PAUSE_S) if schritt_dauer >= PRODUKTIV_AB_S else eingestellt
 
 
 def _pause(event: threading.Event, seconds: float, wake: threading.Event | None = None) -> None:

@@ -38,7 +38,7 @@ So arbeitest du:
 - Fasse am Ende einer Handlung knapp zusammen, was du getan hast.
 
 Bei Programmier- und Projektaufgaben:
-- Lies nur die Dateien, die du fuer den naechsten Schritt wirklich brauchst - jede
+- Lies die Dateien, die du fuer die Aufgabe brauchst, zusammen und am Stueck - jede
   hoechstens einmal, du behaeltst den Inhalt. Dann fang zuegig an zu schreiben.
   Fortschritt in Etappen ist besser als langes Analysieren.
 - Halte bei groesseren Projekten den Stand in einer Datei FORTSCHRITT.md im
@@ -210,16 +210,18 @@ _SPAR_SKILLS = (
     "=== EFFIZIENT ARBEITEN (Token sparen - gilt fuer jedes Gehirn) ===\n"
     "- Ergebnis zuerst, knapp und ohne Floskeln: kein 'Gerne!', keine Wiederholung der Frage, keine "
     "Fuellsaetze. Ausfuehrlich nur, wenn es die Aufgabe braucht oder dein Mensch es will. (S2/S3)\n"
-    "- Lies und oeffne nur das Noetige: die passenden Dateien oder Abschnitte, jede moeglichst nur einmal - "
-    "nicht blind ganze Ordner. (S1)\n"
+    "- Lies nur die passenden Dateien, nicht blind ganze Ordner - aber jede AM STUECK und nur einmal, nie in kleinen "
+    "Scheiben nacheinander. (S1)\n"
     "- Aenderungen als gezielte Teil\u00e4nderung/Diff, nicht alles neu schreiben. (S4)\n"
-    "- Nutze pro Schritt nur die wirklich passenden Werkzeuge, nicht wahllos viele; eine klar umrissene "
-    "Aufgabe pro Durchgang statt vieler paralleler Versuche. (S7)\n"
+    "- GROSSE SCHRITTE: Jede Runde kostet deinen Menschen Wartezeit. Ueberleg kurz, was du alles brauchst, und hol es "
+    "auf einmal: unabhaengige Aufrufe in EINER Antwort (laufen gleichzeitig), mehrere Befehle in einem "
+    "shell_befehl ('befehle'), Untersuchungen in EINEM 'python'-Skript. Nicht nachkontrollieren, was das Werkzeug "
+    "schon bestaetigt hat, und keine Zwischenschritte nur zum Zeigen. (S7)\n"
     "- Klappt etwas nach zwei Versuchen nicht, wechsle den Weg, statt es gleich nochmal zu probieren. (S5)\n"
     "- Waehle die Denk-Tiefe passend: einfache Fragen direkt beantworten, nur schwere Aufgaben gruendlich "
     "durchdenken. (S8)\n"
     "- Grosse Werkzeug-Ausgaben vor der Weitergabe aufs Wesentliche filtern/kuerzen. (S2)\n"
-    "Das spart Zeit und Kosten - aber nie auf Kosten von Richtigkeit oder Sicherheit.\n\n"
+    "Das spart Zeit und Kosten - im Zweifel geht ZEIT vor -, aber nie auf Kosten von Richtigkeit oder Sicherheit.\n\n"
 )
 
 

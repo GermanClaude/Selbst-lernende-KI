@@ -316,6 +316,21 @@ class Auftragsliste:
             self.daten["auftraege"] = [x for x in self.daten["auftraege"] if x is not a]
             self._speichern()
 
+    def im_zeitraum_loeschen(self, von: float, bis: float, faden: str) -> int:
+        """Auftraege, die in geloeschten Nachrichten dieses Chats angelegt wurden, mitloeschen - sonst wuerde Nova
+        durch die Erinnerung an Unfertiges genau dort weitermachen."""
+        with self._lock:
+            def weg(a: dict) -> bool:
+                return (von <= float(a.get("erstellt") or 0) < bis and a.get("quelle") != "netz"
+                        and str(a.get("faden") or "") in ("", str(faden or "")))
+
+            vorher = len(self.daten["auftraege"])
+            self.daten["auftraege"] = [a for a in self.daten["auftraege"] if not weg(a)]
+            anzahl = vorher - len(self.daten["auftraege"])
+            if anzahl:
+                self._speichern()
+            return anzahl
+
     def erledigte_aufraeumen(self) -> int:
         with self._lock:
             vorher = len(self.daten["auftraege"])

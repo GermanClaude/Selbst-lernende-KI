@@ -15,8 +15,10 @@ from ..permissions import Risk
 from .base import Tool, ToolContext
 
 _MAX_READ_BYTES = 5_000_000
-_LINES_PER_READ = 400       # so viele Zeilen liefert datei_lesen hoechstens auf einmal
-_CHARS_PER_READ = 40_000    # ... und hoechstens so viele Zeichen
+# So viele Zeilen liefert datei_lesen hoechstens auf einmal ...
+_LINES_PER_READ = 1500
+_CHARS_PER_READ = 60_000    # ... und hoechstens so viele Zeichen (19.12.2026: 40.000 war zu knapp - Nova las in Scheiben)
+_CHARS_LOKAL = 24_000       # lokale Gehirne (Ollama, Strata) haben einen kleinen Kontext
 _MAX_DIR_ENTRIES = 100      # so viele Eintraege zeigt ordner_auflisten hoechstens (Rest als Hinweis)
 
 
@@ -58,7 +60,8 @@ class ReadFileTool(Tool):
     description = (
         "Liest den Textinhalt einer Datei. Lange Dateien kommen abschnittsweise "
         f"(hoechstens {_LINES_PER_READ} Zeilen); den Rest liest du mit 'ab_zeile'. "
-        "Lies eine Datei nur einmal - du behaeltst den Inhalt."
+        "Lies eine Datei nur einmal und am Stueck - du behaeltst den Inhalt. Mehrere Dateien: mehrere Aufrufe in "
+        "EINER Antwort (laufen gleichzeitig)."
     )
     input_schema = {
         "type": "object",
@@ -83,6 +86,8 @@ class ReadFileTool(Tool):
         except UnicodeDecodeError:
             return f"(Binaerdatei, {path.stat().st_size} Bytes - kann nicht als Text angezeigt werden.)"
 
+        extra = ctx.extra if isinstance(ctx.extra, dict) else {}
+        max_zeichen = _CHARS_LOKAL if extra.get("gehirn_lokal") else _CHARS_PER_READ
         lines = text.splitlines(keepends=True)
         total = len(lines)
         start = max(1, int(ab_zeile or 1))
@@ -93,23 +98,23 @@ class ReadFileTool(Tool):
         size = 0
         cut_lines: list[str] = []
         for number, line in enumerate(lines[start - 1 : start - 1 + _LINES_PER_READ], start=start):
-            if chunk and size + len(line) > _CHARS_PER_READ:
+            if chunk and size + len(line) > max_zeichen:
                 break
-            if len(line) > _CHARS_PER_READ:
-                cut_lines.append(f"Zeile {number} hat {len(line)} Zeichen, gezeigt: {_CHARS_PER_READ}")
-                line = line[:_CHARS_PER_READ] + "…\n"
+            if len(line) > max_zeichen:
+                cut_lines.append(f"Zeile {number} hat {len(line)} Zeichen, gezeigt: {max_zeichen}")
+                line = line[:max_zeichen] + "\u2026\n"
             chunk.append(line)
             size += len(line)
         end = start - 1 + len(chunk)
-        cut_note = f"\n…(Zeile gekuerzt: {'; '.join(cut_lines)})" if cut_lines else ""
+        cut_note = f"\n\u2026(Zeile gekuerzt: {'; '.join(cut_lines)})" if cut_lines else ""
 
         if start == 1 and end >= total and path.stat().st_size <= _MAX_READ_BYTES and not cut_lines:
             return f"Inhalt von {path.name}:\n{''.join(chunk)}"
         header = f"Inhalt von {path.name} (Zeilen {start}-{end} von {total}):\n"
         if end < total:
-            footer = f"\n…(noch {total - end} Zeilen - weiterlesen mit ab_zeile={end + 1})"
+            footer = f"\n\u2026(noch {total - end} Zeilen - weiterlesen mit ab_zeile={end + 1})"
         elif path.stat().st_size > _MAX_READ_BYTES:
-            footer = "\n…(Datei ist zu gross, der Rest wird nicht angezeigt)"
+            footer = "\n\u2026(Datei ist zu gross, der Rest wird nicht angezeigt)"
         else:
             footer = "\n(Ende der Datei)"
         return header + "".join(chunk) + cut_note + footer
@@ -155,7 +160,7 @@ class WriteFileTool(Tool):
                 fh.write(inhalt)
             _journal_merken(ctx, path, "anhaengen", action, vorher)
             try:
-                live_coding.zeige(path, path.read_text(encoding="utf-8", errors="replace"), "hängt an")
+                live_coding.zeige(path, path.read_text(encoding="utf-8", errors="replace"), "h\u00e4ngt an")
             except OSError:
                 pass
             return f"Angehaengt an {path} ({len(inhalt)} Zeichen, jetzt {path.stat().st_size} Bytes)"
@@ -198,7 +203,7 @@ class EditFileTool(Tool):
         neuer = text.replace(suchen, ersetzen, 1)
         path.write_text(neuer, encoding="utf-8")
         _journal_merken(ctx, path, "bearbeiten", f"Bearbeiten: {path.name}", vorher)
-        live_coding.zeige(path, neuer, "ändert")
+        live_coding.zeige(path, neuer, "\u00e4ndert")
         return f"Geaendert: {path}"
 
 
@@ -227,7 +232,7 @@ class ListDirTool(Tool):
             size = f" ({e.stat().st_size} B)" if e.is_file() else ""
             lines.append(f"  {e.name}{marker}{size}")
         if gesamt > _MAX_DIR_ENTRIES:
-            lines.append(f"  …({gesamt - _MAX_DIR_ENTRIES} weitere von {gesamt} - mit einem Filter/Unterordner "
+            lines.append(f"  \u2026({gesamt - _MAX_DIR_ENTRIES} weitere von {gesamt} - mit einem Filter/Unterordner "
                          "genauer nachsehen)")
         return "\n".join(lines)
 

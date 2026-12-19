@@ -75,14 +75,14 @@ def test_unknown_tool(tmp_path):
 def test_read_long_file_in_sections(tmp_path):
     reg = build_registry()
     ctx, _ = _ctx(tmp_path)
-    (tmp_path / "lang.txt").write_text("\n".join(f"Zeile {i}" for i in range(1, 1001)), encoding="utf-8", newline="\n")
+    (tmp_path / "lang.txt").write_text("\n".join(f"Zeile {i}" for i in range(1, 3001)), encoding="utf-8", newline="\n")
     out, err = reg.execute(ctx, "datei_lesen", {"pfad": "lang.txt"})
-    assert not err and "Zeilen 1-400 von 1000" in out and "ab_zeile=401" in out
-    assert "Zeile 400\n" in out and "Zeile 401" not in out
-    out, err = reg.execute(ctx, "datei_lesen", {"pfad": "lang.txt", "ab_zeile": 901})
-    assert "Zeilen 901-1000 von 1000" in out and "Zeile 1000" in out and "Ende der Datei" in out
+    assert not err and "Zeilen 1-1500 von 3000" in out and "ab_zeile=1501" in out
+    assert "Zeile 1500\n" in out and "Zeile 1501" not in out
+    out, err = reg.execute(ctx, "datei_lesen", {"pfad": "lang.txt", "ab_zeile": 2901})
+    assert "Zeilen 2901-3000 von 3000" in out and "Zeile 3000" in out and "Ende der Datei" in out
     out, _ = reg.execute(ctx, "datei_lesen", {"pfad": "lang.txt", "ab_zeile": 5000})
-    assert "nur 1000 Zeilen" in out
+    assert "nur 3000 Zeilen" in out
 
 
 def test_write_append(tmp_path):
