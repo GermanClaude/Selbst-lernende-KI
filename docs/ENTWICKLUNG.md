@@ -16,6 +16,22 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3.1.0 (1.201.0, 25.12.2026) – Teil-Update: nur Geändertes laden (Owner: „nur das Update und nicht die gesamte App“):**
+  - **Befund:** Jedes Update lud das ganze `Nova-Programm.zip` (~245 MB). Gemessen 2.99.2 → 3.0: 2182 von 2252 Dateien gleich. Fast die ganze Änderung steckt in `KI-App.exe`/`KI.exe` (je ~38 MB, darin das PYZ mit dem ganzen Python-Code). Die sind zu ~90 % gleich, nur verschoben. Ab und zu ändert sich eine Bibliothek mit (3.0: `ctranslate2.dll` 23 MB), weil die CI ungepinnt installiert.
+  - **`assistant/programm_delta.py`:**
+    - **Verzeichnis:** `verzeichnis_erstellen(zip)` listet jede Datei mit SHA-256, Größe, Datenbeginn/Länge im Zip, Art (0/8) und für unkomprimierte Dateien ab 1 MB 16-KB-Blöcke (schwach: a = Σx, b = Σ(W−i)·x; stark: SHA-256[:32]). Dazu kommen die Starter-Hashes. `packaging/update_signieren.py --release` schreibt `programm-dateien.json` und `programm-dateien.sig` (gleiche Hülle wie `programm.sig`). Beide gehören zu den Release-Assets.
+    - **`Teilupdate`:**
+      - `vergleichen` (SHA-256 der installierten Dateien)
+      - `planen` (Blocksuche in den alten exe an jeder Stelle, mit numpy über Präfixsummen in 1-MB-Stücken; Schätzung, über 60 % des Zips → `TeilFehler`)
+      - `bauen` (Abschnitte per HTTP-Range, zusammengefasst bei Lücken ≤ 64 KB, Stücke ≤ 8 MB, 4 parallel, zwischengespeichert in `.nova-teile`; die zweite exe sucht zusätzlich in der schon gebauten ersten)
+      - `kopieren` (gleiche Dateien, beim Kopieren erneut geprüft)
+      - `O.fertig_machen`
+      - Jede Datei wird gegen das signierte Verzeichnis geprüft.
+    - **`BereichLader`:** merkt sich die CDN-Adresse nach GitHubs Weiterleitung. Ein Server ohne Range (Antwort 200) bricht sofort ab.
+  - **`updater._install_programm`:** erst `_programm_teilweise`, bei jedem Fehler außer `UpdateError` (Starter-Signatur) zurück auf `_programm_ganz` (der alte Weg). Der Starter wird nicht geladen, wenn sein Hash laut Verzeichnis gleich ist. Die Ladeanzeige zeigt erst „sucht, was sich geändert hat …“, dann die echte Größe. `laden_messen = False` beim Teil-Update.
+  - **`packaging/programm_packen.py`:** Die exe im Programmordner kommen unkomprimiert ins Zip (nur so sind Blöcke per Range holbar; kostet ~1,5 MB). `ordnerinstallation.fertig_machen` ist aus `entpacken` herausgelöst.
+  - **Grenze:** Das Update auf 3.1 selbst kommt noch ganz, weil der Updater von 3.0 es ausführt. Ohne numpy kommen die exe ganz (~75 MB, immer noch weniger).
+  - **Geprüft:** `tests/test_programm_delta.py` (20, u. a. Loopback-Range-Server). Echte Daten 2.99.2 → 3.0 (Zip mit unkomprimierten exe nachgebaut) über HTTP mit Weiterleitung: 30,3 MB statt 238 MB, davon 23 MB `ctranslate2.dll`, 54 Abrufe, ~8 s ohne Netz, bitgenau. Range am echten GitHub-Release: 16 Abschnitte in 0,7 s.
 - **3.0.0 (1.200.0, 25.12.2026) – Dateien jeder Art anhängen (Owner: „bei der Büroklammer … auch Dateien mit egal welcher Endung einfügen“):**
   - **`assistant/anhaenge.py`:** zwei Wege.
     - **Original:** Im Programmfenster ruft die Büroklammer `POST /api/anhang/waehlen` → `AppController.anhang_waehlen` → pywebview-Dateidialog (`FileDialog.OPEN`, mehrere). Die gewählten Pfade gibt `freigeben()` frei (`data/anhaenge.json`, für Werkzeuge gesperrt, überlebt Neustart, höchstens 1000). `permissions.resolve_path` erlaubt genau diese Dateien auch außerhalb des Arbeitsordners. Gesperrte Nova-Dateien bleiben gesperrt, im AFK-Modus darf nur gelesen werden.
@@ -3023,6 +3039,8 @@ verwenden** – darin stehen Gedächtnis, Profil und Dateipfade.
    → erzeugt `update.sig` (für `KI-App.exe`) und `update-terminal.sig` (für `KI.exe`); am saubersten die
    fertigen .exe **aus dem Release** herunterladen und genau die signieren. Dann als Assets hochladen:
    `gh release upload v<Version> update.sig update-terminal.sig --repo GermanClaude/Selbst-lernende-KI`.
+   Ab 3.1 zusätzlich `programm.sig`, `programm-dateien.json` und `programm-dateien.sig` (Teil-Update; das
+   Skript schreibt sie, sobald `Nova-Programm.zip` im Ordner liegt).
    Erst jetzt holt sich der eingebaute Updater (`assistant/updater.py`) das Release.
 6. Zwischenstände ohne Release: Commit-Nachricht mit `[skip ci]`.
 
@@ -3052,7 +3070,7 @@ verwenden** – darin stehen Gedächtnis, Profil und Dateipfade.
 | Spielmodus | `assistant/spiel/` (Sitzung, Eingabe-Wächter, Profile z. B. Manor Lords), `tools/spiel.py` |
 | Bilder | `bilder.py`, `bildgenerator.py` (AI Horde / Cloudflare), `tools/bild_tools.py` |
 | Sicherheits-Check | `sicherheit.py` (Sammeln per PowerShell → Signaturen → Faustregeln → Bericht), `tools/sicherheit.py` |
-| Updates, Autostart | `updater.py`, `austausch.py` (exe tauschen, Verknüpfungen), `selbststart.py` |
+| Updates, Autostart | `updater.py`, `programm_delta.py` (Teil-Update: nur Geändertes per HTTP-Range), `ordnerinstallation.py`, `austausch.py` (exe tauschen, Verknüpfungen), `selbststart.py` |
 | Feedback & Bewertungen | `feedback.py` (inkl. `bewertungen()`), `packaging/nova-feedback.gs` (Apps-Skript: Mail + Tabelle + `?aktion=bewertungen`), `packaging/bewertungen.py` + `.github/workflows/bewertungen.yml` (README-Abschnitt alle 6 h), `docs/FEEDBACK_EINRICHTEN.md` |
 | Build | `packaging/` (PyInstaller), `.github/workflows/` |
 

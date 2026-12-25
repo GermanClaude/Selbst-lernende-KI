@@ -48,6 +48,9 @@ FORMAT = 1
 # Nova-Programm.zip -> programm.sig (prueft der Starter beim ersten Einrichten und der Updater).
 RELEASE_SIGNATUREN = (("KI-App.exe", "update.sig"), ("KI.exe", "update-terminal.sig"),
                       ("Nova-Programm.zip", "programm.sig"))
+# Ab 3.1 (Teil-Update): zum Programm-Zip ein signiertes Verzeichnis aller Dateien (SHA-256, Lage im Zip, Bloecke der
+# grossen exe). Damit laedt der Updater nur noch Geaendertes (assistant/programm_delta.py).
+VERZEICHNIS = ("programm-dateien.json", "programm-dateien.sig")
 OEFFENTLICHER_KANAL = "GermanClaude/Selbst-lernende-KI"   # der oeffentliche Update-Kanal (Releases)
 
 
@@ -139,6 +142,23 @@ def _sig_schreiben(ziel: Path, version: str, daten: bytes, n: int, e: int, d: in
     return inhalt
 
 
+def _verzeichnis_schreiben(ordner: Path, ziel_ordner: Path, version: str, n: int, e: int, d: int) -> str:
+    """programm-dateien.json aus dem Programm-Zip bauen (mit den Starter-Hashes) und signieren."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from assistant import programm_delta
+
+    starter = {name: hashlib.sha256((ordner / name).read_bytes()).hexdigest()
+               for name in ("KI-App.exe", "KI.exe") if (ordner / name).is_file()}
+    verzeichnis = programm_delta.verzeichnis_erstellen(ordner / "Nova-Programm.zip", version, starter=starter)
+    roh = programm_delta.verzeichnis_bytes(verzeichnis)
+    (ziel_ordner / VERZEICHNIS[0]).write_bytes(roh)
+    inhalt = _sig_schreiben(ziel_ordner / VERZEICHNIS[1], version, roh, n, e, d)
+    mit_bloecken = sum(1 for x in verzeichnis["dateien"] if x.get("bloecke"))
+    print(f"{VERZEICHNIS[0]}: {len(verzeichnis['dateien'])} Dateien, {mit_bloecken} mit Bloecken, "
+          f"{len(roh) // 1024} KB")
+    return inhalt["sha256"]
+
+
 def _version_aus_repo(wurzel: Path) -> str:
     import re
 
@@ -218,10 +238,16 @@ def main(argv: list[str] | None = None) -> int:
             geschrieben.append((exe_name, sig_name, inhalt["sha256"]))
         if not geschrieben:
             raise SystemExit(f"Im Ordner {ordner} liegt keine KI-App.exe/KI.exe/Nova-Programm.zip.")
+        if (ordner / "Nova-Programm.zip").is_file():
+            sha = _verzeichnis_schreiben(ordner, ziel_ordner, version, n, e, d)
+            geschrieben.append((VERZEICHNIS[0], VERZEICHNIS[1], sha))
         for exe_name, sig_name, sha in geschrieben:
             print(f"{sig_name} fuer {exe_name} geschrieben (Version {version}, SHA-256 {sha})")
+        hochladen = [sig for _, sig, _ in geschrieben]
+        if any(sig == VERZEICHNIS[1] for _, sig, _ in geschrieben):
+            hochladen.append(VERZEICHNIS[0])
         print(f"Jetzt als Release-Assets hochladen, z.B.:  gh release upload v{version} "
-              + " ".join(sig for _, sig, _ in geschrieben) + f" --repo {OEFFENTLICHER_KANAL}")
+              + " ".join(hochladen) + f" --repo {OEFFENTLICHER_KANAL}")
         return 0
 
     if not args.datei:

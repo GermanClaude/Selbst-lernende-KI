@@ -297,19 +297,29 @@ def entpacken(quelle, version: str, wurzel: Path | None = None, fortschritt=None
         kinder = [p for p in tmp.iterdir()]
         if len(kinder) == 1 and kinder[0].is_dir() and (kinder[0] / APP_EXE).is_file():
             inhalt = kinder[0]            # Zip mit einem obersten Ordner (z.B. "Nova-Programm/")
-        if not ((inhalt / APP_EXE).is_file() and (inhalt / TERMINAL_EXE).is_file()):
-            raise ValueError("Im Programm-Paket fehlen KI-App.exe/KI.exe.")
-        (inhalt / MARKER).write_text(json.dumps({"version": version, "entpackt": time.strftime("%Y-%m-%d %H:%M:%S")}),
-                                     encoding="utf-8")
-        ziel = wurzel / version
-        if ziel.exists():                 # unvollstaendiger/alter Rest: beiseite und weg
-            alt = wurzel / f"{version}.alt-{os.getpid()}"
-            os.replace(ziel, alt)
-            shutil.rmtree(alt, ignore_errors=True)
-        os.replace(inhalt, ziel)
-        return ziel
+        return fertig_machen(inhalt, version, wurzel)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def fertig_machen(inhalt: Path, version: str, wurzel: Path | None = None) -> Path:
+    """Einen fertig gefuellten Nebenordner zur Programmversion <wurzel>/<version> machen: Fertig-Marke setzen und
+    umbenennen. Gemeinsam fuer das Entpacken des ganzen Zips und das Teil-Update (programm_delta)."""
+    if not _ist_versionsname(version):
+        raise ValueError(f"keine Versionsnummer: {version!r}")
+    wurzel = Path(wurzel) if wurzel is not None else programm_wurzel()
+    inhalt = Path(inhalt)
+    if not ((inhalt / APP_EXE).is_file() and (inhalt / TERMINAL_EXE).is_file()):
+        raise ValueError("Im Programm-Paket fehlen KI-App.exe/KI.exe.")
+    (inhalt / MARKER).write_text(json.dumps({"version": version, "entpackt": time.strftime("%Y-%m-%d %H:%M:%S")}),
+                                 encoding="utf-8")
+    ziel = wurzel / version
+    if ziel.exists():                 # unvollstaendiger/alter Rest: beiseite und weg
+        alt = wurzel / f"{version}.alt-{os.getpid()}"
+        os.replace(ziel, alt)
+        shutil.rmtree(alt, ignore_errors=True)
+    os.replace(inhalt, ziel)
+    return ziel
 
 
 def aufraeumen(daten: Path | None, behalten: int = 1, wurzel: Path | None = None,

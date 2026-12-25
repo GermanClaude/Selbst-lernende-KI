@@ -1,7 +1,8 @@
 """Fortschritt eines Updates - fuer den Update-Ladebildschirm (Owner, 17.12.2026: "dass man wirklich sieht, da wird
 jetzt was runtergeladen, und wie lange es ungefaehr dauert, der gesamte Prozess, bis du Nova wieder benutzen kannst").
 
-Ein Update hat vier Schritte: Herunterladen (~220 MB), Pruefen (Signatur), Entpacken, Neu starten. Die Restzeit ist
+Ein Update hat vier Schritte: Herunterladen (ab 3.1 meist nur die Aenderungen, sonst ~245 MB), Pruefen (Signatur),
+Entpacken bzw. Zusammensetzen, Neu starten. Die Restzeit ist
 ehrlich gerechnet: beim Herunterladen aus der gemessenen Geschwindigkeit, fuer die anderen Schritte aus der Dauer der
 letzten Updates auf DIESEM PC (data/update.json, "dauer") - beim allerersten Mal aus vorsichtigen Standardwerten.
 """
@@ -77,6 +78,7 @@ class Fortschritt:
         self._letzte_meldung = 0.0
         self.fehler = ""
         self.gemessen: dict[str, float] = {}      # was dieses Update tatsaechlich gedauert hat
+        self.laden_messen = True                  # False beim Teil-Update: da steckt Vergleichen mit in "laden"
 
     # -- Zaehlen ---------------------------------------------------------------------------------------------------
     def geladen(self) -> int:
@@ -108,7 +110,7 @@ class Fortschritt:
             return
         jetzt = self.jetzt()
         dauer = jetzt - self.phase_seit
-        if self.phase == "laden" and dauer > 0.5 and self.geladen() > 5 * _MB:
+        if self.phase == "laden" and self.laden_messen and dauer > 0.5 and self.geladen() > 5 * _MB:
             self.gemessen["mb_s"] = round(self.geladen() / _MB / dauer, 3)
         elif self.phase == "pruefen":
             self.gemessen["pruefen_s"] = round(dauer, 3)

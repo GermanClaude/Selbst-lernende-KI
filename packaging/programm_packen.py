@@ -5,7 +5,12 @@
 Erwartet:  dist/Nova-Programm/   (pyinstaller packaging/ki.spec)
 Erzeugt:   dist/Nova-Programm.zip
 Die Starter (dist/KI-App.exe + dist/KI.exe) baut packaging/starter_bauen.py. Veroeffentlicht und mit
-update_signieren.py --release signiert werden genau diese drei Dateien.
+update_signieren.py --release signiert werden genau diese drei Dateien (dazu entsteht dort das signierte
+Datei-Verzeichnis programm-dateien.json fuer das Teil-Update).
+
+Ab 3.1 liegen die beiden grossen exe im Programmordner (KI-App.exe/KI.exe, darin steckt der ganze Python-Code)
+UNKOMPRIMIERT im Zip: sie lassen sich ohnehin kaum packen (~2 %), und nur so kann das Teil-Update einzelne
+16-KB-Bloecke daraus holen statt der ganzen 38 MB (assistant/programm_delta.py).
 """
 from __future__ import annotations
 
@@ -16,6 +21,11 @@ import zipfile
 from pathlib import Path
 
 PFLICHT = ("KI-App.exe", "KI.exe")
+
+
+def unkomprimiert(pfad: Path, ordner: Path) -> bool:
+    """Die exe direkt im Programmordner (nicht unter _internal) kommen unkomprimiert ins Zip."""
+    return pfad.parent == ordner and pfad.suffix.lower() == ".exe"
 
 
 def packen(dist: Path) -> Path:
@@ -29,7 +39,7 @@ def packen(dist: Path) -> Path:
     with zipfile.ZipFile(ziel, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for p in dateien:
             info = zipfile.ZipInfo(p.relative_to(ordner).as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED if unkomprimiert(p, ordner) else zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             with open(p, "rb") as fh, zf.open(info, "w") as out:
                 shutil.copyfileobj(fh, out, 1 << 20)

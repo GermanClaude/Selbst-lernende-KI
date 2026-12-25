@@ -35,10 +35,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse
 
 from . import __version__
 from . import ordnerinstallation as O
+from . import programm_delta as D
 from .logging_setup import get_logger
 from .premium import signatur_ok   # RSA-Pruefung der Update-Signatur (derselbe Schluessel wie Premium)
 
@@ -146,6 +147,8 @@ class UpdateInfo:
     signatur_url: str = ""      # update.sig/update-terminal.sig GENAU dieses Releases (nie "das neueste")
     download_groesse: int = 0   # Bytes laut Release (fuer Fortschritt und Restzeit; 0 = unbekannt)
     programm_groesse: int = 0
+    dateien_url: str = ""       # Teil-Update (ab 3.1): signiertes Verzeichnis programm-dateien.json ...
+    dateien_sig_url: str = ""   # ... und seine Signatur programm-dateien.sig
 
 
 @dataclass
@@ -386,6 +389,7 @@ class Updater:
         inplace: bool | None = None,
         ordner: bool | None = None,
         programm_wurzel: Path | None = None,
+        bereich_holen: Callable | None = None,
     ):
         self.settings = settings
         self.root = Path(root)
@@ -396,6 +400,10 @@ class Updater:
         # man startet (und die ggf. ersetzt wird), ist der Starter - nie die versionierte exe im Programmordner.
         self.ordner = O.laeuft_als_programm() if ordner is None else bool(ordner)
         self.programm_wurzel = Path(programm_wurzel) if programm_wurzel is not None else O.programm_wurzel()
+        # Teil-Update: Abschnitte des Programm-Zips per HTTP-Range (url, start, ende, timeout) -> (daten, endadresse);
+        # None = echtes HTTP (programm_delta._http_bereich). Austauschbar fuer Tests.
+        self.bereich_holen = bereich_holen
+        self.zuletzt_geladen: int | None = None   # Bytes des letzten Programm-Updates (Teil-Update) - fuer Meldungen
         self.exe_path = Path(exe_path or O.starter_exe())
         if self.exe_path.suffix.lower() == ".alt":
             proper = self.exe_path.with_suffix("")  # laeuft als .alt: Updates gehen an die .exe
@@ -593,6 +601,7 @@ class Updater:
             return None
         namen = {str(a.get("name", "")): a for a in assets}
         programm, programm_sig = namen.get(O.ZIP_NAME), namen.get(O.SIG_NAME)
+        dateien, dateien_sig = namen.get(D.DATEIEN_NAME), namen.get(D.DATEIEN_SIG)
         klein = {k.lower(): a for k, a in namen.items()}
         wunsch = SIG_TERMINAL_DATEIEN if flavor == "terminal" else SIG_DATEIEN
         sig_asset = next((klein[n] for n in wunsch if n in klein), None)
@@ -622,6 +631,8 @@ class Updater:
             signatur_url=str((sig_asset or {}).get("browser_download_url") or ""),
             download_groesse=_groesse(asset),
             programm_groesse=_groesse(programm),
+            dateien_url=str((dateien or {}).get("browser_download_url") or ""),
+            dateien_sig_url=str((dateien_sig or {}).get("browser_download_url") or ""),
         )
 
     # -- Signatur -----------------------------------------------------------
@@ -718,13 +729,15 @@ class Updater:
         return message
 
     # -- Update-Ladebildschirm -----------------------------------------------------------------------------------
-    def _fortschritt_start(self, info: UpdateInfo) -> None:
+    def _fortschritt_start(self, info: UpdateInfo, ganz: bool = False) -> None:
         if self.on_fortschritt is None:
             self.fortschritt = None
             return
         from .update_fortschritt import Fortschritt
 
-        if info.kind == "exe" and self.ordner and info.programm_url:
+        if info.kind == "exe" and self.ordner and info.programm_url and info.dateien_url and not ganz:
+            gesamt = 0      # Teil-Update: wie viel zu laden ist, steht erst nach dem Vergleich fest
+        elif info.kind == "exe" and self.ordner and info.programm_url:
             gesamt = int(info.programm_groesse or 0) + int(info.download_groesse or 0)
         else:
             gesamt = int(info.download_groesse or 0)
@@ -853,9 +866,34 @@ class Updater:
         return f"Version {new_version} ist installiert."
 
     def _install_programm(self, info: UpdateInfo, say: Callable[[str], None]) -> str:
-        """Ordner-Installation: das neue Programm als signiertes Zip in den Programmordner entpacken und den
-        Zeiger (data/programm.json) umstellen. Den Starter nur ersetzen, wenn das Release einen ANDEREN hat
-        (selten). Alles wird VOR dem ersten Eingriff geprueft - bei einem Fehler bleibt alles, wie es war."""
+        """Ordner-Installation: das neue Programm in einen eigenen Programmordner bringen und den Zeiger
+        (data/programm.json) umstellen. Den Starter nur ersetzen, wenn das Release einen ANDEREN hat (selten).
+        Ab 3.1 zuerst als Teil-Update (programm_delta: nur Geaendertes laden, Owner-Wunsch 25.12.2026); geht das
+        nicht, wie bisher das ganze signierte Zip. Alles wird VOR dem ersten Eingriff geprueft - bei einem Fehler
+        bleibt alles, wie es war."""
+        ergebnis = None
+        self.zuletzt_geladen = None
+        if info.dateien_url and info.dateien_sig_url and info.programm_url:
+            try:
+                ergebnis = self._programm_teilweise(info, say)
+            except UpdateError:
+                raise                     # Sicherheitsfehler (z.B. Starter-Signatur): nicht auf anderem Weg weiter
+            except Exception as exc:  # noqa: BLE001 - alles andere: ganzes Zip (es ist noch nichts veraendert)
+                logger.warning("Teil-Update ging nicht (%s) - lade das ganze Programm.", exc)
+                say(f"Nur die \u00c4nderungen zu laden ging nicht ({exc}) \u2013 ich lade das ganze Programm.")
+                if self.fortschritt is not None:
+                    self._fortschritt_start(info, ganz=True)   # Anzeige von vorn: jetzt kommt das ganze Zip
+        ziel, neuer_starter = ergebnis if ergebnis is not None else self._programm_ganz(info, say)
+        O.zeiger_setzen(self.root, info.new)
+        say(f"Nova {info.new} liegt in {ziel}")
+        if neuer_starter is not None:
+            new_exe = self.exe_path.with_name(self.exe_path.name + ".neu")
+            new_exe.write_bytes(neuer_starter)
+            self._swap_exe(new_exe)
+        return f"Nova {info.new} ist installiert - sie startet beim Neustart."
+
+    def _programm_ganz(self, info: UpdateInfo, say: Callable[[str], None]) -> tuple[Path, bytes | None]:
+        """Der bisherige Weg: das ganze signierte Programm-Zip laden, pruefen und entpacken."""
         say(f"Lade Nova {info.new} herunter \u2026")
         data = self._laden(info.programm_url, 900, "programm")
         neuer_starter_roh = None
@@ -875,17 +913,7 @@ class Updater:
                                   "Updates kryptografisch - ein untergeschobenes Update kommt so nicht durch.)")
         else:
             logger.warning("Update-Signaturpruefung ist abgeschaltet (data/update.json: signatur_aus).")
-        neuer_starter = None
-        try:   # Starter: nur wenn sich die Datei wirklich geaendert hat (gleiche Pruefung wie frueher die exe)
-            kandidat = neuer_starter_roh or b""
-            if kandidat[:2] == b"MZ" and self.exe_path.is_file() and \
-                    O.sha256_datei(kandidat) != O.sha256_datei(self.exe_path):
-                self._signatur_erzwingen(kandidat, info)
-                neuer_starter = kandidat
-        except UpdateError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
-            logger.warning("Starter nicht aktualisiert: %s", exc)
+        neuer_starter = self._starter_pruefen(neuer_starter_roh, info)
         say(f"Entpacke Nova {info.new} \u2026")
         self._phase("entpacken")
         f = self.fortschritt
@@ -895,13 +923,98 @@ class Updater:
         except (OSError, ValueError) as exc:
             raise UpdateError(f"Das neue Programm liess sich nicht entpacken ({exc}) - die bisherige Version "
                               "bleibt.") from exc
-        O.zeiger_setzen(self.root, info.new)
-        say(f"Nova {info.new} liegt in {ziel}")
-        if neuer_starter is not None:
-            new_exe = self.exe_path.with_name(self.exe_path.name + ".neu")
-            new_exe.write_bytes(neuer_starter)
-            self._swap_exe(new_exe)
-        return f"Nova {info.new} ist installiert - sie startet beim Neustart."
+        return ziel, neuer_starter
+
+    def _starter_pruefen(self, roh: bytes | None, info: UpdateInfo) -> bytes | None:
+        """Den geladenen Starter nur nehmen, wenn er sich wirklich geaendert hat und die Signatur stimmt
+        (gleiche Pruefung wie frueher die exe). Signatur falsch -> UpdateError; sonst ohne neuen Starter weiter."""
+        try:
+            kandidat = roh or b""
+            if kandidat[:2] == b"MZ" and self.exe_path.is_file() and \
+                    O.sha256_datei(kandidat) != O.sha256_datei(self.exe_path):
+                self._signatur_erzwingen(kandidat, info)
+                return kandidat
+        except UpdateError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
+            logger.warning("Starter nicht aktualisiert: %s", exc)
+        return None
+
+    def _programm_alt(self, neu: str) -> Path | None:
+        """Der installierte Programmordner, mit dem das Teil-Update vergleicht (der laufende, sonst der neueste)."""
+        kandidaten = [self.current, O.zeiger_lesen(self.root)] + O.installierte(self.programm_wurzel)
+        for v in kandidaten:
+            if v and v != neu and O._ist_versionsname(v) and O.ist_fertig(self.programm_wurzel / v):
+                return self.programm_wurzel / v
+        return None
+
+    def _starter_gleich(self, info: UpdateInfo, verzeichnis: dict) -> bool:
+        """Steht im signierten Verzeichnis, dass der Starter dieses Releases genau unser Starter ist? Dann muss er
+        gar nicht erst geladen werden."""
+        name = unquote(Path(urlparse(info.download_url or "").path).name)
+        soll = str((verzeichnis.get("starter") or {}).get(name) or "")
+        try:
+            return bool(soll) and self.exe_path.is_file() and O.sha256_datei(self.exe_path) == soll
+        except OSError:
+            return False
+
+    def _programm_teilweise(self, info: UpdateInfo, say: Callable[[str], None]) -> tuple[Path, bytes | None]:
+        """Teil-Update: signiertes Verzeichnis holen, mit dem installierten Programmordner vergleichen, nur
+        Geaendertes per HTTP-Range laden (assistant/programm_delta.py). Jeder Fehler ausser UpdateError -> der
+        Aufrufer nimmt das ganze Zip."""
+        alt = self._programm_alt(info.new)
+        if alt is None:
+            raise D.TeilFehler("kein installierter Programmordner zum Vergleichen")
+        roh = self.fetch(info.dateien_url, timeout=60)
+        huelle = self.fetch(info.dateien_sig_url, timeout=30)
+        verzeichnis = D.verzeichnis_lesen(roh, huelle, info.new)
+        f = self.fortschritt
+        if f is not None:
+            f.laden_messen = False                      # Vergleichen gehoert nicht ins gemessene Ladetempo
+            f.gesamt_erwartet = 0                       # Groesse erst nach dem Vergleich bekannt (nicht ~245 MB zeigen)
+        tmp = self.programm_wurzel / f"{info.new}.neu-{os.getpid()}"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        lader = D.BereichLader(info.programm_url, holen=self.bereich_holen)
+        starter_bytes = [0]
+
+        def melde(geladen: int, gesamt: int) -> None:
+            f.gesamt_erwartet = gesamt + starter_bytes[0]   # die Schaetzung wird beim Bauen genauer
+            f.bytes("programm", geladen, gesamt)
+
+        teil = D.Teilupdate(verzeichnis, alt, tmp, lader, melde_bytes=melde if f is not None else None,
+                            melde_kopieren=(f.entpacken_anteil if f is not None else None))
+        try:
+            say(f"Vergleiche Nova {info.new} mit der installierten Version \u2026")
+            teil.vergleichen()
+            geschaetzt = teil.planen()
+            starter_laden = bool(info.download_url) and not self._starter_gleich(info, verzeichnis)
+            starter_bytes[0] = int(info.download_groesse or 0) if starter_laden else 0
+            if f is not None:
+                melde(0, geschaetzt)
+            mb = 1024 * 1024
+            say(f"Lade nur die \u00c4nderungen: {max(0.1, geschaetzt / mb):.1f} MB statt "
+                f"{int(verzeichnis['zip']['groesse']) // mb} MB \u2026")
+            teil.bauen()
+            neuer_starter_roh = None
+            if starter_laden:
+                try:
+                    neuer_starter_roh = self._laden(info.download_url, 300, "starter")
+                except Exception as exc:  # noqa: BLE001 - ohne neuen Starter laeuft das neue Programm genauso
+                    logger.warning("Starter nicht geladen: %s", exc)
+            self._phase("pruefen")                      # jede gebaute Datei ist schon gegen das Verzeichnis geprueft
+            neuer_starter = self._starter_pruefen(neuer_starter_roh, info)
+            say(f"Setze Nova {info.new} zusammen \u2026")
+            self._phase("entpacken")
+            teil.kopieren()
+            ziel = O.fertig_machen(tmp, info.new, self.programm_wurzel)
+        finally:
+            teil.schliessen()
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.zuletzt_geladen = teil.geladen
+        logger.info("Teil-Update %s: %d Bytes geladen (%d Abrufe), %d Dateien gleich, %d geaendert", info.new,
+                    teil.geladen, lader.abrufe, len(teil.gleich), len(teil.ganz) + len(teil.block))
+        return ziel, neuer_starter
 
     def _install_exe(self, info: UpdateInfo, say: Callable[[str], None]) -> str:
         if self.ordner and info.programm_url:

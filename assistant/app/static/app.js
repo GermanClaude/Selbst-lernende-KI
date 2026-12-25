@@ -1349,6 +1349,8 @@
   }
   function updPhaseDetail(p, st) {
     if (p.id === 'laden' && p.status === 'laeuft') {
+      // Teil-Update (ab 3.1): erst vergleicht Nova ihre Dateien, dann steht fest, wie wenig zu laden ist.
+      if (!st.gesamt && !st.geladen) return 'sucht, was sich geändert hat …';
       let t = st.gesamt ? updMb(st.geladen) + ' von ' + updMb(st.gesamt) : updMb(st.geladen);
       if (st.tempo) t += ' · ' + updMb(st.tempo) + '/s';
       return t;
