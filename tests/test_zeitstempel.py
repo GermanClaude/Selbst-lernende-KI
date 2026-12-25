@@ -43,6 +43,6 @@ def test_frontend_nutzt_gespeicherte_zeit():
     assert "function zeitEl(zeit)" in APP_JS
     # beim Verlauf-Aufbau wird die gespeicherte Zeit an die Blasen durchgereicht
     assert "new Reply(m.zeit)" in APP_JS
-    assert ", m.zeit)" in APP_JS            # addUser(..., m.zeit)
+    assert ", m.zeit, m.images)" in APP_JS  # addUser(..., m.zeit, Dateien)
     # Stil fuer den Zeitstempel ist vorhanden
     assert ".msg-time" in CSS

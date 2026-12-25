@@ -76,8 +76,13 @@ def ereignis_fuer_partner(ev: dict) -> dict | None:
         return None
     art = ev.get("type")
     if art == "user":
-        bilder = ev.get("images") or []
-        return {"type": "user", "text": _kurz(ev.get("text"), 2000), "bilder": len(bilder) if isinstance(bilder, list) else 0}
+        bilder = ev.get("images") if isinstance(ev.get("images"), list) else []
+        # angehaengte Dateien (assistant/anhaenge.py) sind keine Bilder - und ihre Pfade bleiben auf diesem Geraet
+        dateien = sum(1 for b in bilder if isinstance(b, dict) and b.get("datei"))
+        aus = {"type": "user", "text": _kurz(ev.get("text"), 2000), "bilder": len(bilder) - dateien}
+        if dateien:
+            aus["dateien"] = dateien
+        return aus
     if art == "chunk":
         return {"type": "chunk", "text": _kurz(ev.get("text"), 2000)}
     if art == "tool":

@@ -167,6 +167,32 @@
 
   const bildText = (n) => (n === 1 ? '1 Bild' : n + ' Bilder');
 
+  /** Angehaengte Dateien (keine Bilder) aus einer Liste vom Server ([{datei, name, groesse, kopie}]) oder der Leiste
+   *  ([{datei_id, name, groesse, kopie}]) -> [{name, groesse, kopie}]. */
+  function normDateien(list, max) {
+    if (!Array.isArray(list)) return [];
+    const lim = Math.max(1, Number(max) || 40);
+    const out = [];
+    for (const it of list) {
+      if (!it || typeof it !== 'object' || !(typeof it.datei === 'string' || typeof it.datei_id === 'string')) continue;
+      const name = String(it.name == null ? '' : it.name).replace(/[\u0000-\u001f]/g, '').slice(0, 200) || 'Datei';
+      out.push({ name, groesse: Math.max(0, Number(it.groesse) || 0), kopie: !!it.kopie });
+      if (out.length >= lim) break;
+    }
+    return out;
+  }
+
+  /** "2 Bilder", "1 Datei", "1 Bild, 3 Dateien" – fuer wartende Nachrichten (Liste vom Server oder Zahl). */
+  function anhangText(v) {
+    if (!Array.isArray(v)) return bildText(anzahlBilder(v));
+    const d = normDateien(v).length;
+    const b = v.length - d;
+    const teile = [];
+    if (b) teile.push(bildText(b));
+    if (d) teile.push(d === 1 ? '1 Datei' : d + ' Dateien');
+    return teile.join(', ');
+  }
+
   /** "350 KB" / "1,4 MB" */
   function groesseText(bytes) {
     const b = Math.max(0, Number(bytes) || 0);
@@ -413,7 +439,7 @@
     CHAT_GESAMT, FEEDBACK_GESAMT,
     typ, zielMass, behalten, kodierung, hatTransparenz, pruefSchritt, dataUrlTyp, dataUrlBytes, mitTyp,
     istBildDaten, dateiName, anzeigeName, bildUrl, normBilder, anzahlBilder, bildText, groesseText,
-    gesamtLaenge, neueId, echoSchluessel, textGewinnt,
+    gesamtLaenge, neueId, echoSchluessel, textGewinnt, normDateien, anhangText,
     FEEDBACK_ARTEN, STERNE_TEXT, sterne, feedbackArt, feedbackLeer, feedbackDaten, feedbackErgebnis, nachfrageFrei,
     bewertungAnzeige,
     ANBIETER, normBilderSetup, aktivText, kontoIdOk, tokenOk, cloudflareDaten,

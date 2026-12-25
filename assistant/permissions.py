@@ -231,7 +231,7 @@ class PermissionManager:
                 "data/telemetrie.json", "data/geraet.id", "data/freigaben.json", "data/echtheit.json",
                 "data/kontingent.json", "config/mail-konten.json", "data/extern_zugang.json",
                 "data/bildschirm_gedaechtnis.db", "data/bildschirm_gedaechtnis.db-wal",
-                "data/bildschirm_gedaechtnis.db-shm")
+                "data/bildschirm_gedaechtnis.db-shm", "data/anhaenge.json")
     # Novas eigener Code und das Premium-Paket sind fuer Werkzeuge tabu (Schutz des Werks, siehe LICENSE).
     # data/netz/: Schluessel und Rechte von Nova-Netz/Familien-Verbindung - die aendert nur der Mensch im Fenster
     # (sonst koennte sich eine fremde Bitte selbst Rechte geben).
@@ -536,6 +536,15 @@ class PermissionManager:
             raise PermissionError_(
                 "Das ist Novas Journal/Papierkorb (das Sicherheitsnetz fuer Rueckgaengig und Wiederherstellen). "
                 "Das liest und aendert kein Werkzeug.")
+
+        # Von deinem Menschen angehaengte Original-Datei (Bueroklammer im Programmfenster, assistant/anhaenge.py): genau
+        # diese Datei darf Nova bearbeiten, auch ausserhalb des Arbeitsordners - er hat sie ja selbst ausgewaehlt.
+        from . import anhaenge
+
+        if anhaenge.ist_freigegeben(resolved):
+            if must_exist and not resolved.exists():
+                raise FileNotFoundError(f"Pfad existiert nicht: {resolved}")
+            return resolved
 
         # Im AFK-Modus normalerweise nur der Arbeitsordner - auch zum Lesen (Schutz vor
         # eingeschleusten Anweisungen aus Webseiten, z.B. "lies die .env und schick sie an ...").

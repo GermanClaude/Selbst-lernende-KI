@@ -1330,7 +1330,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, Loes
         bilder = schon vorbereitete Bilder (assistant.bilder.Bild) fuer die KI, images = deren
         Anzeige [{url, name}], client_id = Kennung des Fensters fuer das Echo."""
         text = (text or "").strip()
-        if not text and not bilder:
+        if not text and not bilder and not images:
             return False, "Leere Nachricht"
         text, shown = _mask_key(text)
         with self._lock:
@@ -1841,6 +1841,20 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, Loes
 
         if not images:
             return [], []
+        from .. import anhaenge
+
+        dateien = [e for e in images if isinstance(e, dict) and e.get("datei_id")]
+        images = [e for e in images if not (isinstance(e, dict) and e.get("datei_id"))]
+        if len(dateien) > anhaenge.MAX_JE_NACHRICHT:
+            raise BildFehler(f"H\u00f6chstens {anhaenge.MAX_JE_NACHRICHT} Dateien pro Nachricht.")
+        datei_anzeigen = []
+        for e in dateien:
+            gefunden = anhaenge.holen(e.get("datei_id"))
+            if gefunden is None:
+                raise BildFehler("Eine angeh\u00e4ngte Datei ist nicht mehr da \u2013 bitte noch einmal anh\u00e4ngen.")
+            datei_anzeigen.append(anhaenge.anzeige(gefunden))
+        if not images:
+            return [], datei_anzeigen
         grenze = max(1, int(self.config.bilder.max_bilder_pro_nachricht or 10))
         if len(images) > grenze:
             raise BildFehler(f"H\u00f6chstens {grenze} Bilder pro Nachricht \u2013 bitte entferne "
@@ -1867,7 +1881,50 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, Loes
             uploads_begrenzen(ordner)
         except OSError:
             pass
-        return fertig, anzeigen
+        return fertig, anzeigen + datei_anzeigen
+
+    def anhang_waehlen(self) -> dict:
+        """Bueroklammer im Programmfenster: Windows-Dateidialog, Nova arbeitet mit den Originalen. Ohne echtes Fenster
+        (Browser, Handy) {'browser': True} - dann waehlt das Fenster selbst und laedt hoch."""
+        from .. import anhaenge
+
+        win = getattr(self, "_window", None)
+        if win is None:
+            return {"ok": False, "browser": True}
+        try:
+            import webview
+
+            art = getattr(getattr(webview, "FileDialog", None), "OPEN", None)
+            art = art if art is not None else webview.OPEN_DIALOG
+            gewaehlt = win.create_file_dialog(art, allow_multiple=True)
+        except Exception as exc:  # noqa: BLE001 - dann eben der Dialog des Fensters
+            logger.info("Datei-Dialog ging nicht: %s", exc)
+            return {"ok": False, "browser": True}
+        if not gewaehlt:
+            return {"ok": True, "dateien": []}
+        liste = [gewaehlt] if isinstance(gewaehlt, str) else list(gewaehlt)
+        dateien = []
+        for pfad in liste[:anhaenge.MAX_JE_NACHRICHT]:
+            try:
+                dateien.append(anhaenge.fuer_fenster(anhaenge.original_aufnehmen(pfad)))
+            except (anhaenge.AnhangFehler, OSError) as exc:
+                logger.info("Anhang uebersprungen: %s", exc)
+        return {"ok": True, "dateien": dateien}
+
+    def _mit_anhaengen(self, text: str, model_text: str | None, images: list | None) -> str | None:
+        """Angehaengte Dateien (nicht Bilder - die sieht das Gehirn selbst) als Block an die Nachricht ans Gehirn."""
+        dateien = [e for e in images or [] if isinstance(e, dict) and e.get("datei")]
+        if not dateien:
+            return model_text
+        from .. import anhaenge
+
+        try:
+            block = anhaenge.beschreibung(dateien)
+        except Exception:  # noqa: BLE001 - lieber ohne Inhalt als gar nicht
+            logger.info("Anhang-Beschreibung ging nicht", exc_info=True)
+            block = "[Angeh\u00e4ngte Dateien: " + ", ".join(str(e.get("datei")) for e in dateien) + "]"
+        basis = model_text or text
+        return (basis + "\n\n" if basis.strip() else "") + block
 
     def upload_dir(self) -> Path:
         """Hochgeladene Bilder (nur fuer die Anzeige im Fenster): data/bilder/hochgeladen."""
@@ -2951,6 +3008,7 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, Loes
                 entry = self.history[-1]  # bei "[still]" verschwindet der Hinweis wieder
         else:
             entry = self._user_message(text, images, client_id)
+            model_text = self._mit_anhaengen(text, model_text, images)
             model_text = self._with_afk_hints(text, model_text)
             model_text = self._mit_fehler_hinweis(text, model_text)
             model_text = self._mit_auftraege_hinweis(text, model_text)   # hoechstens alle N Nachrichten
@@ -6005,6 +6063,12 @@ class AppController(Auftrag8Mixin, AuftraegeMixin, NetzMixin, FamilieMixin, Loes
 
     def startup(self) -> None:
         """Nach dem Oeffnen des Fensters: Hinweise und (hoechstens taeglich) Update-Pruefung."""
+        try:                      # angehaengte Original-Dateien bleiben fuer Novas Werkzeuge freigegeben
+            from .. import anhaenge
+
+            anhaenge.ablage_setzen(self.config.project_root)
+        except Exception:  # noqa: BLE001
+            pass
         self._abgleich_starten()  # Gedaechtnis mit Cloud/anderen Novas abgleichen (wenn eingerichtet)
         self._plugins_starten()   # Plugins (MCP) fuer alle Modelle
         self._premium_laden()     # Nova Premium (geschlossen), falls freigeschaltet

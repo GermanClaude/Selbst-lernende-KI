@@ -449,8 +449,8 @@
     <div class="drop-zone" id="drop-zone" aria-hidden="true" hidden>
       <div class="dz-card">
         <span class="dz-ic" data-icon="image"></span>
-        <span class="dz-title">Bilder hier ablegen</span>
-        <span class="dz-sub" id="dz-sub">PNG, JPG, GIF oder WebP</span>
+        <span class="dz-title">Dateien hier ablegen</span>
+        <span class="dz-sub" id="dz-sub">Bilder und Dateien jeder Art</span>
       </div>
     </div>
 
@@ -533,20 +533,20 @@
         </div>
         <span class="sr-only" id="fp-live" aria-live="polite"></span>
         <!-- Angehaengte Bilder (Vorschau ueber dem Eingabefeld) -->
-        <div class="att-tray" id="att-tray" role="group" aria-label="Angehängte Bilder" data-i18n-aria="Angehängte Bilder" hidden>
+        <div class="att-tray" id="att-tray" role="group" aria-label="Anhänge" data-i18n-aria="Anhänge" hidden>
           <ul class="att-list" id="att-list"></ul>
           <div class="att-side">
             <span class="att-count" id="att-count"></span>
-            <button class="att-clear" id="att-clear" type="button" title="Alle Bilder entfernen" data-i18n-title="Alle Bilder entfernen" hidden data-i18n="Alle entfernen">Alle entfernen</button>
+            <button class="att-clear" id="att-clear" type="button" title="Alle Anhänge entfernen" data-i18n-title="Alle Anhänge entfernen" hidden data-i18n="Alle entfernen">Alle entfernen</button>
           </div>
           <p class="att-err" id="att-err" role="alert" hidden></p>
         </div>
         <div class="composer" id="composer" data-tour="eingabe">
-          <input id="attach-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple tabindex="-1" hidden>
-          <button class="c-btn attach-btn" id="attach-btn" type="button" aria-label="Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
-                  data-i18n-aria="Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
-                  title="Bilder anhängen – auch mit Strg+V einfügen oder ins Fenster ziehen"
-                  data-i18n-title="Bilder anhängen – auch mit Strg+V einfügen oder ins Fenster ziehen" data-icon="paperclip"></button>
+          <input id="attach-file" type="file" multiple tabindex="-1" hidden>
+          <button class="c-btn attach-btn" id="attach-btn" type="button" aria-label="Dateien oder Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
+                  data-i18n-aria="Dateien oder Bilder anhängen (auch mit Strg+V oder Hineinziehen)"
+                  title="Dateien oder Bilder anhängen – jede Endung, auch mit Strg+V einfügen oder ins Fenster ziehen"
+                  data-i18n-title="Dateien oder Bilder anhängen – jede Endung, auch mit Strg+V einfügen oder ins Fenster ziehen" data-icon="paperclip"></button>
           <label class="sr-only" for="input" data-i18n="Nachricht">Nachricht</label>
           <textarea id="input" rows="1" placeholder="Schreib eine Nachricht …" autocomplete="off" spellcheck="true"
                     aria-autocomplete="list" aria-controls="cmd-pop" aria-expanded="false"></textarea>

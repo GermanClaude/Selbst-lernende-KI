@@ -56,6 +56,9 @@ def test_nur_harmlose_kurze_ereignisse_gehen_raus():
     assert lk.ereignis_fuer_partner({"type": "chunk", "text": "Hallo"}) == {"type": "chunk", "text": "Hallo"}
     assert lk.ereignis_fuer_partner({"type": "user", "text": "x", "images": [{"data": "riesig"}],
                                      "client_id": "geheim"}) == {"type": "user", "text": "x", "bilder": 1}
+    assert lk.ereignis_fuer_partner({"type": "user", "text": "", "images": [
+        {"url": "/api/bild/h/a.png"}, {"datei": "C:\\Privat\\Steuer.pdf", "name": "Steuer.pdf"}]}) == \
+        {"type": "user", "text": "", "bilder": 1, "dateien": 1}
     assert lk.ereignis_fuer_partner({"type": "tool", "name": "datei", "detail": "y" * 900})["detail"].endswith("\u2026")
     assert lk.ereignis_fuer_partner({"type": "chunk", "text": "a", "spur": "zweite"}) is None   # Nebenspur privat
     for privat in ("gedanken", "thinking", "state", "hello", "appearance", "kopplung", "partner"):

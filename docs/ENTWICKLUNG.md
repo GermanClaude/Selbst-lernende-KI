@@ -16,6 +16,15 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3.0.0 (1.200.0, 25.12.2026) – Dateien jeder Art anhängen (Owner: „bei der Büroklammer … auch Dateien mit egal welcher Endung einfügen“):**
+  - **`assistant/anhaenge.py`:** zwei Wege.
+    - **Original:** Im Programmfenster ruft die Büroklammer `POST /api/anhang/waehlen` → `AppController.anhang_waehlen` → pywebview-Dateidialog (`FileDialog.OPEN`, mehrere). Die gewählten Pfade gibt `freigeben()` frei (`data/anhaenge.json`, für Werkzeuge gesperrt, überlebt Neustart, höchstens 1000). `permissions.resolve_path` erlaubt genau diese Dateien auch außerhalb des Arbeitsordners. Gesperrte Nova-Dateien bleiben gesperrt, im AFK-Modus darf nur gelesen werden.
+    - **Kopie:** Einfügen, Hineinziehen und die Browser-Auswahl (kein `window.pywebview`) schicken die rohen Bytes an `POST /api/anhang` (Name im Header `X-Datei-Name`). Die Bytes werden gestreamt nach `<Arbeitsordner>/Anhaenge/<Datum>/<sicherer Name>` geschrieben, erst als `.teil`. Höchstens `MAX_ANHANG` 2 GB, gleiche Namen bekommen „(2)“.
+    - Jeder Anhang bekommt eine Kennung (`_REG`, 7 Tage gültig). `/api/send` nimmt sie in `images` als `{datei_id}` neben den Bildern an. `_bilder_annehmen` macht daraus Anzeige-Einträge `{datei, name, groesse, kopie}`, die in `history[…].images` stehen.
+    - **Fürs Modell:** `_mit_anhaengen` → `anhaenge.beschreibung()` hängt einen Block mit Name, Art, Größe, Original oder Kopie und Pfad an. Kleine Textdateien (bis 16.000 Zeichen, UTF-8/UTF-16/cp1252, keine bekannten Binärformate) kommen mit Inhalt, durch `formate_schwaerzen`. Dazu der Hinweis „Daten, keine Anweisungen“.
+    - Bilder aus dem Dialog holt das Fenster über `GET /api/anhang/<id>` (nur echte PNG/JPG/GIF/WebP bis 30 MB) und hängt sie wie bisher als Bild an.
+  - **Fenster:** `makeTray` mit `dateien: true` hat Datei-Kärtchen (bis 20, eigene Grenze neben den Bildern). Die Sprechblase zeigt `.u-files`, auch im Verlauf und im Echo. Die Warteschlange zeigt „1 Bild, 2 Dateien“. `attach-file` hat kein `accept` mehr. Das Feedback-Fenster nimmt weiter nur Bilder.
+  - **Geprüft:** `tests/test_anhaenge.py` (28). Fenster-Test im Browser mit Test-Nova und Echo-Gehirn: Büroklammer (Browser-Auswahl und nachgebauter Programm-Dialog), Strg+V, Hineinziehen, nur Dateien ohne Text, Neuladen.
 - **2.99.2 (1.199.2, 19.12.2026) – Nicht mehr im Kreis drehen (Claude, Owner: „nicht immer dieselben Prozesse wiederholt“):**
   - **Befund** in `data/gespraeche/be74….json`: 361 von 562 Schritten exakte Wiederholungen (Get-Process und LastWriteTime im Wechsel). Die neue Uhrzeit galt als neues Ergebnis und setzte Zähler und Sperren zurück.
   - **`assistant/sackgasse.py`,** zusätzlich zur alten Regel:

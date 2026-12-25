@@ -8568,13 +8568,15 @@
   function zeitEl(zeit) { return h("span", "msg-time", uhrzeitJetzt(zeit)); }
 
   /** Nutzer-Blase. imgs: [{src, name}] – Miniaturen ueber dem Text (Klick = Grossansicht). */
-  function addUser(text, imgs, zeit) {
+  function addUser(text, imgs, zeit, dateien) {
     const t = String(text == null ? '' : text);
     const list = Array.isArray(imgs) ? imgs.filter((b) => b && b.src) : [];
-    const row = h('div', 'msg user' + (t.trim().startsWith('/') && !list.length ? ' cmd' : ''));
-    if (list.length) {
+    const files = HL.normDateien(dateien);
+    const row = h('div', 'msg user' + (t.trim().startsWith('/') && !list.length && !files.length ? ' cmd' : ''));
+    if (list.length || files.length) {
       const col = h('div', 'user-col');
-      col.append(userImages(list));
+      if (list.length) col.append(userImages(list));
+      if (files.length) col.append(userFiles(files));
       if (t.trim()) col.append(h('div', 'bubble', t));
       row.append(col);
     } else row.append(h('div', 'bubble', t));
@@ -8730,6 +8732,18 @@
       img.addEventListener('load', () => one(true), { once: true });
       img.addEventListener('error', () => one(false), { once: true });
     }
+  }
+
+  /** Angehaengte Dateien in der eigenen Blase: Kaertchen mit Name und Groesse. */
+  function userFiles(list) {
+    const box = h('div', 'u-files');
+    for (const d of list) {
+      const k = h('span', 'u-file');
+      k.title = d.name + ' · ' + dateiGroesse(d.groesse) + (d.kopie ? ' – als Kopie im Arbeitsordner' : ' – ' + kiName() + ' arbeitet mit dem Original');
+      k.append(icon('file'), h('span', 'u-file-name', d.name), h('span', 'u-file-size', dateiGroesse(d.groesse)));
+      box.append(k);
+    }
+    return box;
   }
 
   function userImages(list) {
@@ -9611,7 +9625,7 @@
     if (ended) return false;
     const tray = fromInput && !text.startsWith('/') ? chatTray : null;
     if (tray && tray.busy()) {
-      toast('Einen Moment – die Bilder werden noch vorbereitet.', 'info');
+      toast('Einen Moment – die Anhänge werden noch vorbereitet.', 'info');
       return false;
     }
     const imgs = tray ? tray.items.slice() : [];
@@ -9645,7 +9659,8 @@
     let row = null;
     let p = null;
     if (!busy) {
-      row = addUser(shown, imgs.map((b) => ({ src: b.data, name: b.name, save: false })));
+      row = addUser(shown, imgs.filter((b) => b.data).map((b) => ({ src: b.data, name: b.name, save: false })), undefined,
+        imgs.filter((b) => b.datei_id));
       p = { text: shown, row, t: Date.now(), cid, imgs: imgs.length };
       pendingSent.push(p);
     }
@@ -9659,7 +9674,7 @@
     if (tray && imgs.length) tray.clear();
     if (row) toBottom(true);
     const body = spurBody({ text, interrupt: !!interrupt, client_id: cid });   // an die aktive Spur
-    if (imgs.length) body.images = imgs.map((b) => ({ name: b.name, data: b.data }));
+    if (imgs.length) body.images = imgs.map((b) => (b.datei_id ? { datei_id: b.datei_id } : { name: b.name, data: b.data }));
     const r = await post('/api/send', body);
     if (!r.ok) {
       if (p) {
@@ -9753,8 +9768,8 @@
       if (own.imgs && imgs.length) serverImagesFor(own.row, imgs);
       return;
     }
-    if (!t && !imgs.length) return;
-    addUser(t, imgs.map(serverImg).filter(Boolean));
+    if (!t && !imgs.length && !HL.normDateien(ev.images).length) return;
+    addUser(t, imgs.map(serverImg).filter(Boolean), undefined, ev.images);
     if (!t) return;
     // eigene wartende Nachricht kommt dran: schon fuer Pfeil hoch gemerkt
     const q = queuedOwn.indexOf(t);
@@ -9828,7 +9843,7 @@
     const list = Array.isArray(state.queue) ? state.queue : [];
     return list.filter((it) => it && typeof it === 'object' && it.id != null)
       .map((it) => ({ id: String(it.id), text: String(it.text == null ? '' : it.text),
-                      held: !!it.held, pics: HL.anzahlBilder(it.images) }));
+                      held: !!it.held, pics: HL.anzahlBilder(it.images), anh: HL.anhangText(it.images) }));
   }
 
   function renderQueue() {
@@ -9861,8 +9876,8 @@
     }
     qList.replaceChildren();
     items.forEach((it, k) => {
-      const one = it.text.replace(/\s+/g, ' ').trim() || (it.pics ? HL.bildText(it.pics) : '…');
-      const short = (one.length > 60 ? one.slice(0, 59) + '…' : one) + (it.pics && it.text.trim() ? ' (' + HL.bildText(it.pics) + ')' : '');
+      const one = it.text.replace(/\s+/g, ' ').trim() || (it.pics ? it.anh || HL.bildText(it.pics) : '…');
+      const short = (one.length > 60 ? one.slice(0, 59) + '…' : one) + (it.pics && it.text.trim() ? ' (' + (it.anh || HL.bildText(it.pics)) + ')' : '');
       if (it.id === qs.editing) {   // Bearbeiten-Modus: Textfeld statt Knoepfe; wird nicht von selbst gesendet
         const eli = h('li', 'q-item q-editing');
         eli.dataset.qid = it.id;
@@ -10444,7 +10459,9 @@
     let seq = 0;
     let errTimer = 0;
     const ready = () => slots.filter((s) => !s.loading);
-    const room = () => Math.max(0, o.max() - slots.length);
+    const isFile = (s) => !!(s.datei || s.datei_id);
+    const room = () => Math.max(0, o.max() - slots.filter((s) => !isFile(s)).length);
+    const fileRoom = () => Math.max(0, MAX_DATEIEN - slots.filter(isFile).length);
 
     function showErr(msg) {
       o.err.replaceChildren(icon('alertCircle'), h('span', null, msg));
@@ -10463,7 +10480,7 @@
     }
 
     function lightboxList() {
-      return ready().map((s) => ({ src: s.data, name: s.name, caption: s.w + ' × ' + s.h + ' Pixel · ' + HL.groesseText(s.bytes), save: false }));
+      return ready().filter((s) => s.data).map((s) => ({ src: s.data, name: s.name, caption: s.w + ' × ' + s.h + ' Pixel · ' + HL.groesseText(s.bytes), save: false }));
     }
 
     function render() {
@@ -10484,7 +10501,14 @@
         if (had && had.loading === !!s.loading) { want.push(had.li); continue; }
         const li = h('li', 'att-item' + (s.loading ? ' loading' : ''));
         li.dataset.id = String(s.id);
-        if (s.loading) {
+        if (isFile(s)) {
+          const k = h('span', 'att-thumb att-file' + (s.loading ? ' att-wait' : ''));
+          k.title = s.name + (s.loading ? ' – wird übertragen …' : ' · ' + dateiGroesse(s.groesse)
+            + (s.kopie ? ' – Kopie im Arbeitsordner' : ' – ' + kiName() + ' arbeitet mit dem Original'));
+          k.append(s.loading ? h('span', 'spinner') : icon('file'), h('span', 'att-file-name', s.name),
+            h('span', 'att-file-size', s.loading ? 'lädt …' : dateiGroesse(s.groesse)));
+          li.append(k);
+        } else if (s.loading) {
           const ph = h('span', 'att-thumb att-wait');
           ph.title = s.name + ' – wird vorbereitet …';
           ph.append(h('span', 'spinner'), h('span', 'sr-only', s.name + ' wird vorbereitet'));
@@ -10498,13 +10522,13 @@
           img.alt = '';
           img.src = s.data;
           v.append(img);
-          v.addEventListener('click', () => openLightbox(lightboxList(), ready().indexOf(s), v));
+          v.addEventListener('click', () => openLightbox(lightboxList(), ready().filter((x) => x.data).indexOf(s), v));
           li.append(v);
         }
         const del = h('button', 'att-del');
         del.type = 'button';
         del.title = 'Entfernen';
-        del.setAttribute('aria-label', 'Bild entfernen: ' + s.name);
+        del.setAttribute('aria-label', (isFile(s) ? 'Datei' : 'Bild') + ' entfernen: ' + s.name);
         del.append(icon('x'));
         del.addEventListener('click', () => remove(s, true));
         li.append(del);
@@ -10516,8 +10540,9 @@
       for (const el of [...o.list.children]) if (!keep.has(el)) el.remove();
       want.forEach((li, k) => { if (o.list.children[k] !== li) o.list.insertBefore(li, o.list.children[k] || null); });
       const n = slots.length;
-      o.count.textContent = n ? n + ' von ' + o.max() : '';
-      o.count.title = n ? HL.bildText(n) + ' angehängt, höchstens ' + o.max() : '';
+      const nf = slots.filter(isFile).length;
+      o.count.textContent = n ? (nf ? HL.anhangText(slots.map((s) => (isFile(s) ? { datei_id: 'x' } : {}))) : n + ' von ' + o.max()) : '';
+      o.count.title = n ? (nf ? o.count.textContent : HL.bildText(n)) + ' angehängt' + (n - nf ? ', höchstens ' + o.max() + ' Bilder' : '') : '';
       if (o.clearBtn) o.clearBtn.hidden = n < 2;
       o.box.hidden = !n && o.err.hidden;
       if (fId) {
@@ -10541,12 +10566,12 @@
       else if (o.focusEmpty) o.focusEmpty();
     }
 
-    function start(promise, name) {
-      const slot = { id: ++seq, name: HL.anzeigeName(name), loading: true };
+    function start(promise, name, datei) {
+      const slot = { id: ++seq, name: datei ? String(name || 'Datei').slice(0, 200) : HL.anzeigeName(name), loading: true, datei: !!datei };
       slots.push(slot);
       promise.then((r) => {
         if (!slots.includes(slot)) return; // inzwischen entfernt
-        Object.assign(slot, r, { name: HL.anzeigeName(r.name), loading: false });
+        Object.assign(slot, r, { name: slot.datei ? String(r.name || slot.name).slice(0, 200) : HL.anzeigeName(r.name), loading: false });
         if (HL.gesamtLaenge(ready()) > o.gesamt) {
           slots.splice(slots.indexOf(slot), 1);
           render();
@@ -10559,7 +10584,7 @@
         if (k < 0) return;
         slots.splice(k, 1);
         render();
-        showErr(err instanceof BildFehler ? err.message : 'Ein Bild konnte nicht gelesen werden.');
+        showErr(err instanceof BildFehler ? err.message : slot.datei ? 'Eine Datei konnte nicht angehängt werden.' : 'Ein Bild konnte nicht gelesen werden.');
       });
     }
 
@@ -10576,6 +10601,12 @@
         const name = String(f.name || '');
         const label = name && !/^image\.\w+$/i.test(name) ? '„' + clip(HL.anzeigeName(name), 40) + '“' : 'Das eingefügte Bild';
         const mime = HL.typ(f.type, name);
+        if (o.dateien && (!mime || f.size > HL.MAX_DATEI)) {   // Chat: jede andere Datei (und sehr grosse Bilder) als Datei
+          if (f.size > MAX_ANHANG) { errs.push(label + ' ist zu groß (höchstens 2 GB). Größere Dateien mit der Büroklammer auswählen – dann arbeitet ' + kiName() + ' mit dem Original.'); continue; }
+          if (!fileRoom()) { errs.push('Höchstens ' + MAX_DATEIEN + ' Dateien auf einmal.'); continue; }
+          start(dateiHochladen(f), name || 'datei', true);
+          continue;
+        }
         if (!mime) { errs.push(label + ' ist kein unterstütztes Bild – erlaubt sind PNG, JPG, GIF und WebP.'); continue; }
         if (f.size > HL.MAX_DATEI) { errs.push(label + ' ist zu groß (höchstens 30 MB).'); continue; }
         if (!room()) { over++; continue; }
@@ -10598,9 +10629,23 @@
       if (over) showErr(overText(over));
     }
 
+    /** Schon abgelegte Dateien (Bueroklammer im Programmfenster: Originale) in die Leiste. */
+    function addDateien(list) {
+      const errs = [];
+      for (const d of list || []) {
+        if (!d || !d.id) continue;
+        if (!fileRoom()) { errs.push('Höchstens ' + MAX_DATEIEN + ' Dateien auf einmal.'); break; }
+        slots.push({ id: ++seq, name: String(d.name || 'Datei').slice(0, 200), datei: true, datei_id: d.id,
+          groesse: Number(d.groesse) || 0, kopie: !!d.kopie, loading: false });
+      }
+      render();
+      if (errs.length) showErr(errs[0]);
+      else hideErr();
+    }
+
     /** Nach einem Fehler beim Senden: die Bilder wieder vorn in die Leiste. */
     function restore(list) {
-      const back = (list || []).filter((b) => b && b.data).map((b) => Object.assign({}, b, { id: ++seq, loading: false }));
+      const back = (list || []).filter((b) => b && (b.data || b.datei_id)).map((b) => Object.assign({}, b, { id: ++seq, loading: false }));
       const keep = back.slice(0, room());
       slots.unshift(...keep);
       render();
@@ -10617,22 +10662,63 @@
     return {
       get items() { return ready(); },
       busy: () => slots.some((s) => s.loading),
-      add, addUrls, restore, clear, render, error: showErr,
+      add, addUrls, addDateien, restore, clear, render, error: showErr,
     };
+  }
+
+  // Dateien jeder Art im Chat (assistant/anhaenge.py): Inhalt roh zum Server, der legt ihn im Arbeitsordner ab
+  const MAX_DATEIEN = 20;
+  function dateiGroesse(b) { return b < 1024 ? Math.max(0, Number(b) || 0) + ' Bytes' : HL.groesseText(b); }
+  const MAX_ANHANG = 2 * 1024 * 1024 * 1024;
+  async function dateiHochladen(f) {
+    let r = null;
+    try {
+      r = await fetch('/api/anhang', {
+        method: 'POST', body: f,
+        headers: { 'X-KI-Token': TOKEN, 'Content-Type': 'application/octet-stream', 'X-Datei-Name': encodeURIComponent(String(f.name || 'datei')) },
+      });
+    } catch (_) { r = null; }
+    let d = null;
+    try { d = r ? await r.json() : null; } catch (_) { d = null; }
+    if (!d || !d.ok) throw new BildFehler((d && d.error) || 'Die Datei kam nicht bei ' + kiName() + ' an – bitte noch einmal anhängen.');
+    return { datei_id: d.id, name: d.name, groesse: d.groesse, kopie: !!d.kopie };
   }
 
   chatTray = makeTray({
     box: byId('att-tray'), list: byId('att-list'), count: byId('att-count'), err: byId('att-err'), clearBtn: byId('att-clear'),
     max: () => Math.max(1, Math.min(HL.MAX_CHAT, Number(state.max_bilder) || HL.MAX_CHAT)), kante: HL.MAX_KANTE, gesamt: HL.CHAT_GESAMT,
     tooBig: 'Die Bilder sind zusammen zu groß – entferne ein Bild oder schick sie in zwei Nachrichten.',
+    dateien: true,
     onChange: () => { updateSendBtn(); keepBottom(); },
     focusEmpty: () => focusInput(),
   });
   byId('att-clear').addEventListener('click', () => { chatTray.clear(); focusInput(); });
-  byId('dz-sub').textContent = 'PNG, JPG, GIF oder WebP – höchstens ' + HL.MAX_CHAT + ' auf einmal';
+  byId('dz-sub').textContent = 'Bilder sieht ' + kiName() + ', alle anderen Dateien bekommt ' + kiName() + ' zum Bearbeiten';
 
   const attachFile = byId('attach-file');
-  byId('attach-btn').addEventListener('click', () => { if (!ended) attachFile.click(); });
+  // Bueroklammer: im Programmfenster der Windows-Dialog (Nova arbeitet dann mit den Originalen, jede Groesse),
+  // im Browser/am Handy die Auswahl des Browsers (Inhalt wird hochgeladen). Bilder sieht Nova wie bisher.
+  let waehltGerade = false;
+  byId('attach-btn').addEventListener('click', async () => {
+    if (ended || waehltGerade) return;
+    if (!window.pywebview) { attachFile.click(); return; }
+    waehltGerade = true;
+    let r = null;
+    try { r = await post('/api/anhang/waehlen', {}); } finally { waehltGerade = false; }
+    if (!r || r.browser) { attachFile.click(); return; }
+    if (!r.ok) { chatTray.error(r.error || 'Die Dateiauswahl ging nicht.'); return; }
+    const dateien = [];
+    const bilder = [];
+    for (const d of r.dateien || []) (d.bild && d.url ? bilder : dateien).push(d);
+    if (dateien.length) chatTray.addDateien(dateien);
+    for (const d of bilder) {   // Bilder: wie gewohnt als Bild (Nova sieht es); geht das nicht, als Datei
+      let blob = null;
+      try { const x = await fetch(d.url + '?t=' + encodeURIComponent(TOKEN)); blob = x.ok ? await x.blob() : null; } catch (_) { blob = null; }
+      if (blob && HL.typ(blob.type, d.name)) chatTray.add([new File([blob], d.name, { type: blob.type })]);
+      else chatTray.addDateien([d]);
+    }
+    focusInput();
+  });
   attachFile.addEventListener('change', () => {
     chatTray.add(attachFile.files);
     attachFile.value = '';
@@ -17791,7 +17877,7 @@
     }
     flushHistImgs();
     if (m.role === 'user') {
-      addUser(text, HL.normBilder(m.images).map(serverImg).filter(Boolean), m.zeit);
+      addUser(text, HL.normBilder(m.images).map(serverImg).filter(Boolean), m.zeit, m.images);
       if (text.trim()) rememberOwn(text.trim());
     } else if (m.role === 'notice') {
       if (m.level === 'afk') addAfkNotice(text); // AFK-Schritt (Trennzeile) oder Bericht (Karte)

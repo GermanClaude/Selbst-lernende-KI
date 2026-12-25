@@ -4,6 +4,14 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.200.0 – 2026-12-25
+
+- **An eine Nachricht kannst du jetzt Dateien jeder Art hängen, nicht nur Bilder.** PDF, Word, Excel, ZIP, Programme, Musik oder Dateien mit ganz eigenen Endungen gehen alle.
+  - **Büroklammer:** Im Programmfenster öffnet sie die normale Windows-Dateiauswahl. Nova arbeitet dann direkt mit deiner Originaldatei, auch wenn sie außerhalb des Arbeitsordners liegt, und auch bei sehr großen Dateien. Freigegeben wird dabei nur genau die Datei, die du ausgewählt hast.
+  - **Einfügen (Strg+V) und Hineinziehen** gehen auch. Diese Dateien legt Nova als Kopie im Arbeitsordner unter „Anhaenge“ ab, je Tag ein Ordner (bis 2 GB pro Datei). Das gilt auch, wenn du Nova im Browser oder am Handy benutzt.
+  - Kleine Textdateien liest Nova gleich mit. Bei allen anderen Dateien bekommt sie Name, Größe und Speicherort und öffnet sie mit dem passenden Werkzeug.
+  - Bilder sieht Nova weiter wie bisher. Was in einer fremden Datei steht, behandelt Nova als Inhalt und nicht als Auftrag, und Schlüssel darin werden geschwärzt.
+
 ## 1.199.2 – 2026-12-19
 
 - **Nova dreht sich nicht mehr im Kreis.** Anlass war ein echter Fall: Zehn Minuten lang fragte sie abwechselnd „Läuft das Spiel?“ und „Wann wurde die Log-Datei geändert?“, über 300-mal. Weil sich jedes Mal die Uhrzeit änderte, hielt sie das für Fortschritt.

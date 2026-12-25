@@ -75,15 +75,16 @@ def test_dialoge_sind_zugaenglich():
         assert f'aria-labelledby="{title}"' in tag and title in _ids()
     for group in ("fb-stars", "fb-kinds", "fp-stars", "sbi-pick"):
         assert 'role="radiogroup"' in _tag(group)
-    assert 'aria-label="Angehängte Bilder"' in _tag("att-tray")
+    assert 'aria-label="Anhänge"' in _tag("att-tray")
     assert 'role="alert"' in _tag("att-err") and 'role="alert"' in _tag("fb-err")
     assert "aria-label=" in _tag("attach-btn") and "aria-label=" in _tag("fp-close")
     assert 'aria-haspopup="dialog"' in _tag("sb-feedback")
-    # Datei-Auswahl nur ueber die Knoepfe (nicht per Tab erreichbar, nur Bilder)
+    # Datei-Auswahl nur ueber die Knoepfe (nicht per Tab erreichbar); im Chat jede Datei, im Feedback nur Bilder
     for f in ("attach-file", "fb-file"):
         tag = _tag(f)
         assert 'type="file"' in tag and "multiple" in tag and "hidden" in tag
-        assert 'accept="image/png,image/jpeg,image/gif,image/webp"' in tag
+    assert "accept=" not in _tag("attach-file")
+    assert 'accept="image/png,image/jpeg,image/gif,image/webp"' in _tag("fb-file")
 
 
 def test_neue_ebenen_sind_in_tasten_inert_und_ende_eingebunden():
@@ -202,7 +203,7 @@ def test_sichtbare_texte_mit_umlauten():
         "geschickt. Deine Sterne zählen anonym zum Durchschnitt. Bitte keine Passwörter oder privaten Daten.",
         "Meine Bewertung öffentlich zeigen", "Name für die Rezension", "Rezensionen ansehen",
         "Wie gefällt dir Nova?", "Später",
-        "Bilder (optional)", "einen Ausschnitt kopieren und hier mit", "Bilder hier ablegen",
+        "Bilder (optional)", "einen Ausschnitt kopieren und hier mit", "Dateien hier ablegen",
     ):
         assert text in HTML, text
     for text in ("Lob/Bewertung", "Fehler", "Idee", "Sonstiges", "AI Horde – kostenlos, ohne Anmeldung, manchmal kurze Wartezeit"):

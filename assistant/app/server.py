@@ -52,7 +52,7 @@ class _LeiserServer(ThreadingHTTPServer):
             return
         super().handle_error(request, client_address)
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from ..logging_setup import get_logger
 
@@ -884,6 +884,8 @@ class AppServer:
                     return self._json(ctl.kontolos_info())
                 if url.path.startswith("/api/bild/"):
                     return self._bild(url.path[len("/api/bild/"):])
+                if url.path.startswith("/api/anhang/"):
+                    return self._anhang_bild(url.path[len("/api/anhang/"):])
                 return self._deny(404)
 
             def _bild(self, rest: str) -> None:
@@ -986,6 +988,8 @@ class AppServer:
                     return self._deny()
                 if url.path == "/api/kamera/bild":
                     return self._kamera_bild()
+                if url.path == "/api/anhang":          # Datei jeder Art als Anhang (roh, gestreamt - assistant/anhaenge.py)
+                    return self._anhang_hochladen(url)
                 try:
                     length = int(self.headers.get("Content-Length") or 0)
                     if length < 0:
@@ -1141,6 +1145,51 @@ class AppServer:
                     return self._json({"ok": False, "error": "kein Bild"}, 415)
                 return self._json(server.controller.kamera_bild(data))
 
+            def _anhang_hochladen(self, url) -> None:
+                """Inhalt einer angehaengten Datei (rohe Bytes, ?name=...) gestreamt in den Arbeitsordner ablegen."""
+                from .. import anhaenge
+
+                try:
+                    laenge = int(self.headers.get("Content-Length") or -1)
+                except ValueError:
+                    laenge = -1
+                name = unquote(self.headers.get("X-Datei-Name") or "") or (parse_qs(url.query).get("name") or ["datei"])[0]
+                if laenge < 0 or laenge > anhaenge.MAX_ANHANG:
+                    if laenge > 0:
+                        self._verwerfen(laenge)
+                    self.close_connection = True
+                    return self._json({"ok": False, "error": "Die Datei ist zu gro\u00df (h\u00f6chstens 2 GB) oder kam "
+                                                             "nicht richtig an."}, 413 if laenge > 0 else 400)
+                try:
+                    eintrag = anhaenge.kopie_aufnehmen(server.controller.permissions.workspace_root, name, laenge,
+                                                       self.rfile.read)
+                except anhaenge.AnhangFehler as exc:
+                    self.close_connection = True
+                    return self._json({"ok": False, "error": str(exc)}, 400)
+                except OSError as exc:
+                    self.close_connection = True
+                    logger.warning("Anhang nicht gespeichert: %s", type(exc).__name__)
+                    return self._json({"ok": False, "error": "Die Datei lie\u00df sich nicht ablegen (Festplatte voll?)."},
+                                      500)
+                return self._json({"ok": True, **anhaenge.fuer_fenster(eintrag)})
+
+            def _anhang_bild(self, aid: str) -> None:
+                """Ein angehaengtes Bild zurueck ans Fenster (damit Nova es SIEHT) - nur echte Bilder, hoechstens 30 MB."""
+                from .. import anhaenge
+                from ..bilder import erkenne_typ
+
+                e = anhaenge.holen(aid)
+                if e is None or not anhaenge.ist_bild(e["name"]) or e["groesse"] > 30 * 1024 * 1024:
+                    return self._deny(404)
+                try:
+                    daten = Path(e["pfad"]).read_bytes()
+                except OSError:
+                    return self._deny(404)
+                typ = erkenne_typ(daten)
+                if typ not in ("image/png", "image/jpeg", "image/gif", "image/webp"):
+                    return self._deny(415)
+                return self._send(200, daten, typ, {"Cache-Control": "no-store"})
+
             def _post(self, url, body: dict):
                 spur = str((body or {}).get("spur") or "")
                 if url.path == "/api/spur":            # parallele Chat-Spuren: neu / liste / schliessen
@@ -1179,6 +1228,8 @@ class AppServer:
                 if url.path == "/api/queue":
                     return self._json(ctl.queue_action(str(body.get("action", "")), body.get("id"),
                                                        body.get("text")))
+                if url.path == "/api/anhang/waehlen":   # Bueroklammer: Windows-Dateidialog -> Originale anhaengen
+                    return self._json(ctl.anhang_waehlen())
                 if url.path == "/api/verlauf":      # einzelne Nachrichten loeschen (auch aus dem Gedaechtnis)
                     return self._json(ctl.verlauf_loeschen(body))
                 if url.path == "/api/gespraeche":   # mehrere Gespraeche: neu/wechseln/umbenennen/loeschen
