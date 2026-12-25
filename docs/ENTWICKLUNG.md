@@ -16,6 +16,23 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3.1.1 (1.201.1, 26.12.2026) – Korrekturen aus dem Funktions-Rundgang (Owner: „alle Features testen, dass alles funktioniert“):**
+  - **Rundgang:** Test-Nova aus dem Quellcode mit Echo-Gehirn in eigenem Datenordner, im Browser:
+    - rund 40 Befehle ohne Wirkung nach außen
+    - alle 28 Anwendungs-Reiter
+    - alle Reiter von Charakter & Profil
+    - Seitenleiste mit allen Dialogen und eigenen Seiten (Call, Übersetzer, Labor, Preisfinder, Netz, Marktplatz)
+    - Nachrichten löschen
+    - Gedächtnis
+    - Die JS-Prüfungen aus `test_oberflaeche`, die sonst Node brauchen, liefen im Browser.
+    - Keine JS-Fehler.
+  - **Echt geprüft:** die gebaute 3.1, per Teil-Update aus 3.0 zusammengesetzt, im Testordner mit `KI_SELBSTTEST` (Fenster und Seite ok) und `KI.exe --version`.
+  - **Behoben:**
+    - `reiter.ANWENDUNGEN` ohne `telefon`, das Menü bot es aber an. Der Test prüft jetzt beide Richtungen.
+    - `updater.changelog_summary` ließ bei `- **Titel.** Text` ein `**` stehen.
+  - **Offen, nicht behoben:**
+    - Die Rechtstexte (`LIZENZVERTRAG.md`, `IMPRESSUM.md`, `DATENSCHUTZ.md`, `WIDERRUF.md`) haben noch Platzhalter für Name, Anschrift, Land und Zahlungsanbieter.
+    - Die Claude-Modell-Liste kennt Opus/Sonnet 5.5 und Fable 5.1. Neuer sind Opus/Sonnet 5.6 und Fable 5.2.
 - **3.1.0 (1.201.0, 25.12.2026) – Teil-Update: nur Geändertes laden (Owner: „nur das Update und nicht die gesamte App“):**
   - **Befund:** Jedes Update lud das ganze `Nova-Programm.zip` (~245 MB). Gemessen 2.99.2 → 3.0: 2182 von 2252 Dateien gleich. Fast die ganze Änderung steckt in `KI-App.exe`/`KI.exe` (je ~38 MB, darin das PYZ mit dem ganzen Python-Code). Die sind zu ~90 % gleich, nur verschoben. Ab und zu ändert sich eine Bibliothek mit (3.0: `ctranslate2.dll` 23 MB), weil die CI ungepinnt installiert.
   - **`assistant/programm_delta.py`:**

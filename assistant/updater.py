@@ -232,7 +232,11 @@ def changelog_summary(changelog: str, version: str) -> str:
             if fett:
                 return fett.group(1).strip()
             if s[:2] in ("- ", "* "):
-                return s[2:].strip().strip("*").strip()
+                s = s[2:].strip()
+                fett = re.match(r"\*\*(.+?)\*\*", s)   # "- **Titel.** Erklaerung" -> nur der Titel
+                if fett:
+                    return fett.group(1).strip()
+                return s.strip("*").strip()
             return s.strip("*").strip()
     return ""
 

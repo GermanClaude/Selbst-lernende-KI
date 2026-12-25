@@ -23,7 +23,7 @@ SYMBOLE = ("bot", "chat", "code", "scale", "users", "music", "mic", "globe", "sh
 ANWENDUNGEN = ("entwicklerteam", "kirat", "proben", "musik", "automaton", "mitschnitt", "werkstatt", "webcrawler",
                "virenscan", "adblocker", "lernen", "geraete", "dauer", "waechter", "zugaenge", "mail", "tagesbrief",
                "modi", "strata", "einstellungen", "aktivitaet", "farben", "design", "wegwerfmail", "kopplung", "schutz",
-               "discord")
+               "discord", "telefon")
 
 
 class ReiterFehler(ValueError):

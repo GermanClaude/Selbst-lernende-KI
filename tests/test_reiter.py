@@ -50,6 +50,8 @@ def test_anwendungen_passen_zur_oberflaeche():
 
     js = (Path(__file__).resolve().parents[1] / "assistant" / "app" / "static" / "app.js").read_text(encoding="utf-8")
     modi = set(re.findall(r"^      ([a-z]+): \{ icon: '", js, re.M))
-    assert set(reiter.ANWENDUNGEN) <= modi
+    # beide Richtungen: das Menue "Anwendung als Reiter anheften" bietet ALLE MODI an - fehlte eine hier, kam
+    # "Unbekannte Anwendung" (so war es bei Nova-Telefon, gefunden im Funktions-Rundgang 26.12.2026)
+    assert set(reiter.ANWENDUNGEN) == modi
     icons = set(re.findall(r"^    ([a-zA-Z]+): '", js, re.M))
     assert set(reiter.SYMBOLE) <= icons

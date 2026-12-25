@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.201.1 – 2026-12-26
+
+- **Zwei kleine Korrekturen aus einem großen Funktions-Rundgang.**
+  - „Nova-Telefon“ lässt sich jetzt oben als Reiter anheften. Vorher kam die Meldung „Unbekannte Anwendung“.
+  - Bei „/versionen“ steht die Kurzfassung der Neuerungen wieder sauber da, ohne übrig gebliebene Sternchen.
+
 ## 1.201.0 – 2026-12-25
 
 - **Updates sind jetzt viel kleiner: Nova lädt nur noch, was sich geändert hat.** Bisher kam bei jedem Update das ganze Programm neu (rund 245 MB), obwohl sich meist nur wenige MB ändern.
