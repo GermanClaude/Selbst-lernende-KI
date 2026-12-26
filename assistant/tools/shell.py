@@ -27,6 +27,10 @@ from ..geheimnisse import ERSATZ, NICHT_SCHREIBEN, SCHWAERZ_HINWEIS, ausgabe_sch
 from .base import Tool, ToolContext
 
 _TIMEOUT = 120
+# Windows: Befehle OHNE eigenes Konsolenfenster starten - sonst blitzt bei jedem Schritt ein schwarzes Fenster
+# auf und klaut den Fokus (Owner, 26.12.2026: "reisst mich beim Schreiben/Spielen jedes Mal raus"). Das Programm
+# laeuft genauso, nur unsichtbar im Hintergrund.
+_KEIN_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _MAX_OUTPUT = 20_000
 _MAX_READ_BYTES = 1_000_000
 _MAX_BEFEHLE = 20
@@ -121,6 +125,7 @@ def _kill_tree(proc: subprocess.Popen) -> None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=15,
+                creationflags=_KEIN_FENSTER,   # auch der Abbruch darf kein Fenster aufblitzen lassen
             )
         else:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -222,7 +227,7 @@ class ShellTool(Tool):
                 and bool(getattr(getattr(ctx.permissions, "settings", None), "folgen_warnen", True))):
             notiz = vorsorge(folge.titel)
 
-        extra = {} if sys.platform == "win32" else {"start_new_session": True}
+        extra = {"creationflags": _KEIN_FENSTER} if sys.platform == "win32" else {"start_new_session": True}
         timed_out = False
         start = shell_start.python_code(skript, cwd) if skript else shell_start.vorbereiten(befehl, cwd)
         if start is None:

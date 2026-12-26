@@ -179,8 +179,10 @@ def create_desktop_shortcut(root: Path, name: str) -> str:
         "$l.WindowStyle = 7; $l.Description = 'Selbst-lernende KI als App'; $l.Save(); "
         "Write-Output (Join-Path $d '" + safe_name + ".lnk')"
     )
+    from ..leise import KEIN_FENSTER
     proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                          capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+                          capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL,
+                          creationflags=KEIN_FENSTER)
     if proc.returncode != 0:
         raise OSError((proc.stderr or proc.stdout).strip() or "Verknuepfung konnte nicht angelegt werden")
     return proc.stdout.strip()

@@ -202,7 +202,8 @@ def tts_pyttsx3(text: str, pfad: str) -> None:
 
 
 def _lauf_subprozess(args: list[str]) -> None:
-    ergebnis = subprocess.run(args, capture_output=True, text=True, errors="replace")
+    from .leise import KEIN_FENSTER
+    ergebnis = subprocess.run(args, capture_output=True, text=True, errors="replace", creationflags=KEIN_FENSTER)
     if ergebnis.returncode != 0:
         raise GesangFehler(f"ffmpeg-Schritt fehlgeschlagen: {ergebnis.stderr.strip()[:300]}")
 

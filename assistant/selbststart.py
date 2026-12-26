@@ -386,9 +386,11 @@ def _matches(text: str, markers: list[str]) -> bool:
 
 
 def _run(cmd: list[str], timeout: float = 30) -> str:
+    from .leise import KEIN_FENSTER
     from .tools.shell import _decode  # gleiche robuste Dekodierung wie das Shell-Werkzeug
 
-    proc = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout)
+    proc = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
+                          creationflags=KEIN_FENSTER)
     return _decode(proc.stdout)
 
 
@@ -569,9 +571,11 @@ def _xdg_autostart(markers: list[str]) -> list[Autostart]:
 
 def entferne(entry: Autostart, root: Path) -> str:
     """Entfernt einen Autostart. Dateien werden nach data/entfernt/ verschoben."""
+    from .leise import KEIN_FENSTER
     if entry.kind == "aufgabe":
         proc = subprocess.run(["schtasks", "/Delete", "/TN", entry.ref["name"], "/F"],
-                              capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+                              capture_output=True, stdin=subprocess.DEVNULL, timeout=30,
+                              creationflags=KEIN_FENSTER)
         if proc.returncode != 0:
             from .tools.shell import _decode
 
@@ -596,7 +600,8 @@ def entferne(entry: Autostart, root: Path) -> str:
         if sys.platform == "win32":
             # Ohne /T, wenn es dieses Fenster geoeffnet hat - sonst wuerde die KI mit beendet.
             tree = [] if entry.ref.get("vorfahr") else ["/T"]
-            subprocess.run(["taskkill", "/F", *tree, "/PID", str(pid)], capture_output=True, timeout=30)
+            subprocess.run(["taskkill", "/F", *tree, "/PID", str(pid)], capture_output=True, timeout=30,
+                           creationflags=KEIN_FENSTER)
         else:
             import signal
 

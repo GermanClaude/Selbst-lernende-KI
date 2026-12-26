@@ -161,8 +161,9 @@ def dekodiere(pfad: str, sr: int = 22050):
     if ffmpeg is None:
         raise MelodieFehler("Zum Anhoeren der Aufnahme fehlt ffmpeg. " + medien.INSTALL_HINWEIS)
     args = [ffmpeg, "-i", pfad, "-ac", "1", "-ar", str(sr), "-f", "s16le", "-loglevel", "quiet", "-"]
+    from .leise import KEIN_FENSTER
     try:
-        r = subprocess.run(args, capture_output=True)
+        r = subprocess.run(args, capture_output=True, creationflags=KEIN_FENSTER)
     except FileNotFoundError:
         raise MelodieFehler("Ich finde ffmpeg nicht. " + medien.INSTALL_HINWEIS)
     if r.returncode != 0 or not r.stdout:

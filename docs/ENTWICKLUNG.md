@@ -16,6 +16,12 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3.3.1 (1.203.1, 26.12.2026) – Keine aufblitzenden Konsolenfenster mehr (Owner: "bei jedem Schritt blitzt ein schwarzes Fenster auf, reisst mich beim Schreiben/Spielen raus; lass Sachen generell im Hintergrund laufen"):**
+  - Ursache: ein Konsolenprogramm (PowerShell/cmd/ffmpeg/schtasks ...) ohne `CREATE_NO_WINDOW` oeffnet kurz ein eigenes Fenster und holt den Vordergrund.
+  - **Zentraler Helfer `assistant/leise.py` (`KEIN_FENSTER`).** An `creationflags` uebergeben -> das Programm laeuft unsichtbar, GUI-Programme sind nicht betroffen, ausserhalb von Windows 0 (kein Effekt).
+  - **Hauptblitzer `tools/shell.py`** (~73 % aller Schritte sind Shell-Befehle): der Befehls-Popen UND das `taskkill` beim Abbrechen bekommen `CREATE_NO_WINDOW`. Test `test_shell_startet_ohne_konsolenfenster`.
+  - Weitere Konsolen-Starter leise: ffmpeg (`gesang`, `melodie`, `medien`), die Verknuepfungs-PowerShell (`app/launcher`), die Autostart-Verwaltung (`selbststart._run`, `entferne`: schtasks/taskkill).
+  - **Scan (AST):** app-Steuerung (`windows_steuerung`) unterdrueckte das Fenster schon; die restlichen offenen Stellen sind GUI-Starts (LMMS, Browser, Uninstaller - kein Konsolenfenster) oder einmalige `pip install`/`winget`-Pfade. Die koennen bei genau der Aktion noch kurz blitzen - Folge-Durchgang bei Bedarf.
 - **3.3.0 (1.203.0, 26.12.2026) – Novas Logbuch + Fehler-Durchgang (Owner: "mal was fuer euch KIs"; "guck nach sonstigen Fehlern"):**
   - **Logbuch (`assistant/logbuch.py`, `tools/logbuch_tool.py`, `/logbuch`):** Nova haelt freiwillig kurze Eintraege in eigenen Worten fest (Arten notiz/gelernt/gebaut/gedanke), lokal in `data/logbuch.json` (vor Updates geschuetzt), max 500, atomar geschrieben. Werkzeug `logbuch` (schreiben/lesen), Befehl `/logbuch` (ansehen) und `/logbuch loeschen` (nur der Mensch). Handelt nie von selbst. Tests in `tests/test_logbuch.py`.
   - **Fehler-Durchgang (statisch + i18n):**

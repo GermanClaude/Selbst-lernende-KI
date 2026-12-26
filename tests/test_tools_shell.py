@@ -112,3 +112,28 @@ def test_timeout_kills_tree_and_keeps_partial_output(tmp_path, monkeypatch):
     out, _ = build_registry().execute(_ctx(tmp_path), "shell_befehl", {"befehl": befehl})
     assert time.monotonic() - start < 15
     assert "Abgebrochen" in out and "teil-ausgabe" in out
+
+
+def test_shell_startet_ohne_konsolenfenster(tmp_path, monkeypatch):
+    """Windows: Befehle laufen OHNE aufblitzendes Konsolenfenster (CREATE_NO_WINDOW), sonst klaut jeder
+    Schritt den Fokus (Owner, 26.12.2026). Auch der Abbruch (taskkill) blitzt nicht."""
+    if sys.platform != "win32":
+        import pytest
+        pytest.skip("CREATE_NO_WINDOW gibt es nur auf Windows")
+    gesehen = {}
+
+    class FakePopen:
+        def __init__(self, *a, **k):
+            gesehen.update(k)
+            self.pid = 4242
+
+        def wait(self, timeout=None):
+            return 0
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(shell.subprocess, "Popen", FakePopen)
+    build_registry().execute(_ctx(tmp_path), "shell_befehl", {"befehl": "echo hallo"})
+    assert gesehen.get("creationflags", 0) & shell._KEIN_FENSTER       # Fenster unterdrueckt
+    assert shell._KEIN_FENSTER == __import__("subprocess").CREATE_NO_WINDOW

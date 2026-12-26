@@ -220,8 +220,9 @@ def installiere(pip_runner=None) -> tuple[bool, str]:
 
 def _lauf(args: list[str], was: str) -> None:
     """ffmpeg/Hilfsprogramm aufrufen und bei Fehler verstaendlich melden."""
+    from .leise import KEIN_FENSTER
     try:
-        r = subprocess.run(args, capture_output=True, text=True, errors="replace")
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace", creationflags=KEIN_FENSTER)
     except FileNotFoundError:
         raise MedienFehler("Ich finde ffmpeg nicht. " + INSTALL_HINWEIS)
     if r.returncode != 0:
