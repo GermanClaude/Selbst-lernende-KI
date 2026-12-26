@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.203.0 – 2026-12-26
+
+- **Neu: Novas Logbuch.** Ein ruhiger, eigener Platz, an dem Nova in zwei, drei Sätzen festhält, was sie gebaut oder gelernt hat oder was ihr durch den Kopf ging – freiwillig, in ihren eigenen Worten. Für dich eine schöne Rückschau. Anschauen mit `/logbuch`, leeren mit `/logbuch loeschen`. Bleibt wie alles rein auf deinem PC.
+- **Vollständigere Übersetzungen.** Ein paar Einträge in der Seitenleiste (Gehirne-Call, Preisfinder, Marktplatz, Live-Übersetzer) erschienen in Spanisch, Französisch, Italienisch, Niederländisch und Portugiesisch noch auf Englisch – jetzt sind sie übersetzt.
+- **Kleine Stabilitäts-Korrekturen** unter der Haube (einige Systemabfragen konnten bei ungewöhnlichen Ausgaben stolpern – abgefangen).
+
 ## 1.202.0 – 2026-12-26
 
 - **Wegwerf-Mail geht wieder.** Der Dienst dahinter hatte sein Format geändert, dadurch kam „Server nicht verfügbar". Das ist behoben, und wenn der Dienst mal ganz streikt, weicht Nova jetzt auf einen zweiten, unabhängigen Anbieter aus – weiterhin ohne Anmeldung und ohne deine echte Adresse.

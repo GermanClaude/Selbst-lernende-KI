@@ -77,6 +77,7 @@ COMMANDS = [
     ("/status", "Einstellungen & Sicherheitslage"),
     ("/proaktiv", "proaktive Meldungen an/aus (Premium)"),
     ("/gedaechtnis", "was die KI gelernt hat"),
+    ("/logbuch", "Novas Logbuch: kurze Notizen, die Nova selbst hinterlaesst (/logbuch loeschen leert es)"),
     ("/kosten", "Token-Verbrauch & Kosten"),
     ("/sparmodus", "Sparmodus: aus | sanft | ausgewogen | stark"),
     ("/freigabe", "Rechte auf Zeit geben (laeuft automatisch ab)"),

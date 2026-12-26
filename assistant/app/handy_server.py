@@ -87,7 +87,7 @@ def oberflaeche_oeffnen(url: str, ausfuehren=subprocess.run) -> str:
     if ist_termux():
         if shutil.which("am"):
             r = ausfuehren(["am", "start", "-n", APK_AKTIVITAET, "-a", "android.intent.action.VIEW", "-d", url],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, errors="replace")
             ausgabe = (getattr(r, "stdout", "") or "") + (getattr(r, "stderr", "") or "")
             if getattr(r, "returncode", 1) == 0 and "Error" not in ausgabe:
                 return "apk"

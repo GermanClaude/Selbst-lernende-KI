@@ -3733,6 +3733,8 @@ class CLI:
             print(_c(PV.status_text(root), GREY))
         elif base in ("/gedaechtnis", "/memory"):
             self._print_memory()
+        elif base in ("/logbuch", "/tagebuch"):
+            self._logbuch_command(cmd.split()[1:])
         elif base in ("/kosten", "/cost"):
             self._print_cost_detail()
         elif base in ("/sparmodus", "/sparen", "/spar"):
@@ -5397,6 +5399,24 @@ class CLI:
             return False
         print(_c(message, GREEN))
         return self._restart("exe" if self.updater.frozen else "quelle")
+
+    def _logbuch_command(self, args: list) -> None:
+        """/logbuch: Novas eigene Notizen ansehen; /logbuch loeschen leert es (nur der Mensch)."""
+        from .. import logbuch
+
+        root = self.config.project_root
+        sub = (args[0].lower() if args else "")
+        if sub in ("loeschen", "löschen", "leeren", "clear"):
+            n = logbuch.loeschen(root)
+            print(_c(f"Logbuch geleert ({n} Eintraege entfernt)." if n else "Das Logbuch war schon leer.", GREY))
+            return
+        eintraege = logbuch.eintraege(root, 30)
+        if not eintraege:
+            print(_c("Das Logbuch ist noch leer. Nova schreibt hier von selbst, wenn ihr etwas der Rede wert "
+                     "erscheint.", GREY))
+            return
+        print(_c(f"\nNovas Logbuch ({logbuch.anzahl(root)} Eintraege, neueste zuerst):", BOLD))
+        print(logbuch.text_fuer_mensch(eintraege))
 
     def _print_memory(self) -> None:
         facts = self.memory.top_facts(40)

@@ -75,7 +75,8 @@ def _grafik(lauf=subprocess.run) -> str:
     try:
         r = lauf(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                   "(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join '; '"],
-                 capture_output=True, text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                 capture_output=True, text=True, errors="replace", timeout=20,
+                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return (r.stdout or "").strip()[:200] or "?"
     except Exception:  # noqa: BLE001
         return "?"

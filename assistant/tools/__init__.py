@@ -25,7 +25,7 @@ from . import (abwesenheit, agents, anruf, app_fehler, apps, aussehen, geraete, 
                pc_ablauf_tool, zeitmaschine_tool, schutzengel_tool, abos_tool, bildschirm_gedaechtnis_tool,
                anrufnotizen_tool, sicherheit_bericht_tool, spiel_begleiter_tool, marktplatz_tool,
                steuererklaerung_tool, scanner_drucker_tool, uebersetzer_tool, auftragsliste_tool, dechiffrieren_tool,
-               nova_netz_tool, folgen_tool, familie_tool)
+               nova_netz_tool, folgen_tool, familie_tool, logbuch_tool)
 from .base import META_WERKZEUG, Tool, ToolContext, ToolRegistry, WerkzeugNutzenTool
 
 __all__ = ["READ_ONLY_TOOLS", "Tool", "ToolContext", "ToolRegistry", "build_registry", "subset"]
@@ -72,6 +72,7 @@ def build_registry(include_computer: bool = True, include_agents: bool = True) -
     herunterfahren.register(registry)   # PC zeitgesteuert herunterfahren/neustarten/abbrechen
     musik_tool.register(registry)       # kurze, abspielbare Musikstuecke als MIDI komponieren (lokal, gratis)
     mein_status.register(registry)      # eigene Kennung/Premium/Version (statt im Code danach zu suchen)
+    logbuch_tool.register(registry)     # Novas eigenes Logbuch - freiwillige, kurze Notizen in eigenen Worten
     video_tool.register(registry)       # ein Video (YouTube-Link/Datei) ansehen und analysieren (ueber Gemini)
     film_tool.register(registry)        # Filmemacher: umwandeln (mp3/mp4), zusammenschneiden, Tonspuren
     musikmacher_tool.register(registry)  # Musikmacher: Melodie vorsingen -> Noten/MIDI, Musikstudio oeffnen

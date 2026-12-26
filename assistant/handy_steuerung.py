@@ -40,7 +40,7 @@ def _lauf(cmd: list[str], timeout: float = 30.0, eingabe: str | None = None, aus
             raise HandyFehler("ADB fehlt: in Termux 'pkg install android-tools' ausfuehren.")
         raise HandyFehler(f"Programm '{cmd[0]}' fehlt.")
     try:
-        r = ausfuehren(cmd, capture_output=True, text=True, timeout=timeout, input=eingabe)
+        r = ausfuehren(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, input=eingabe)
     except subprocess.TimeoutExpired as exc:
         raise HandyFehler(f"'{cmd[0]}' hat zu lange gebraucht.") from exc
     aus = (r.stdout or "").strip()

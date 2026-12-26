@@ -322,3 +322,19 @@ def test_picker_bietet_automatisch_zuerst_mit_ergebnis():
     assert len(opts) == 51 and opts[1]["wert"] == "en"
     S._system_cache[:] = [""]
     assert "English" in S.wahl_optionen_mit_auto()[0]["label"]
+
+
+# -- Vollstaendigkeit der mitgelieferten Sprachdateien ------------------------
+def test_alle_locales_haben_die_englischen_schluessel():
+    """Jede Oberflaechensprache (es/fr/it/nl/pt) muss jeden Schluessel aus en.json uebersetzen - sonst sieht
+    der Nutzer dort Englisch statt seiner Sprache. (Luecke gefunden 26.12.2026: 8 Seitenleisten-Eintraege
+    - Gehirne-Call, Preisfinder, Marktplatz, Live-Uebersetzer - fehlten in fuenf Sprachen.)"""
+    ordner = S._locales_dir()
+    en = json.loads((ordner / "en.json").read_text(encoding="utf-8"))
+    en_keys = {k for k in en if not k.startswith("__")}
+    for code in ("es", "fr", "it", "nl", "pt"):
+        d = json.loads((ordner / f"{code}.json").read_text(encoding="utf-8"))
+        fehlend = sorted(k for k in en_keys if k not in d)
+        assert not fehlend, f"{code}.json fehlen {len(fehlend)} Uebersetzungen, z.B.: {fehlend[:3]}"
+        leer = [k for k in en_keys if isinstance(d.get(k), str) and not d[k].strip()]
+        assert not leer, f"{code}.json hat leere Uebersetzungen: {leer[:3]}"

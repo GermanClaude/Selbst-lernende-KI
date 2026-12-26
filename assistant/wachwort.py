@@ -332,7 +332,7 @@ def erkenner(lauf=subprocess.run) -> list[str]:
         return []
     try:
         r = lauf(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PRUEFEN], capture_output=True,
-                 text=True, timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                 text=True, errors="replace", timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired):
         return []
     return [k for k in (r.stdout or "").strip().split(",") if k]
