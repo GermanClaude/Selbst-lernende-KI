@@ -329,8 +329,8 @@ def _http_get(url: str, timeout: float = 15, fortschritt: Callable[[int, int], N
 
 def _is_protected(rel: str) -> bool:
     parts = rel.split("/")
-    # config/app-hintergrund.* (selbst gewaehltes Hintergrundbild) nie anfassen.
-    if rel.startswith("config/app-hintergrund."):
+    # config/app-hintergrund.* (Hintergrundbild) und config/app-avatar.* (Avatar-Bild) nie anfassen.
+    if rel.startswith("config/app-hintergrund.") or rel.startswith("config/app-avatar."):
         return True
     return parts[0] in _PROTECTED_DIRS or "__pycache__" in parts or rel in _PROTECTED_FILES or rel.endswith(".pyc")
 

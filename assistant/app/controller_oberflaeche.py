@@ -110,6 +110,37 @@ class OberflaecheMixin:
         self._event({"type": "appearance"})
         return {"ok": True, "settings": aussehen.load(self.config.project_root)}
 
+    def avatarbild_setzen(self, data_url) -> dict:
+        """Ein eigenes Avatar-Bild setzen (als data:-URL). Wird update-fest als config/app-avatar.*
+        gespeichert und die Avatar-Art auf 'bild' gestellt. Nova belebt es dann als Begleiter."""
+        import base64
+        import re
+
+        from .. import aussehen
+
+        m = re.match(r"data:image/(png|jpe?g|webp|gif);base64,(.+)$", str(data_url or ""), re.S)
+        if not m:
+            return {"ok": False, "error": "Bitte ein Bild (PNG, JPG, WebP oder GIF) auswaehlen."}
+        endung = "jpg" if m.group(1) in ("jpeg", "jpg") else m.group(1)
+        try:
+            daten = base64.b64decode(m.group(2))
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "error": "Das Bild liess sich nicht lesen."}
+        daten, endung = aussehen.avatar_vorbereiten(daten, endung)
+        try:
+            aussehen.set_avatar_bild(self.config.project_root, daten, endung)
+        except (ValueError, OSError) as exc:
+            return {"ok": False, "error": schoen(str(exc))}
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
+    def avatarbild_entfernen(self) -> dict:
+        from .. import aussehen
+
+        aussehen.clear_avatar_bild(self.config.project_root)
+        self._event({"type": "appearance"})
+        return {"ok": True, "settings": aussehen.load(self.config.project_root)}
+
     def custom_css(self) -> str:
         from .. import aussehen
 
@@ -146,6 +177,7 @@ class OberflaecheMixin:
             "fensterglas": self.fensterglas_zustand(),
             "hintergrund": data.get("hintergrund") if isinstance(data.get("hintergrund"), dict) else None,
             "hg_vorschau": aussehen.hintergrund_vorschau(root),
+            "avatar_vorschau": aussehen.avatar_bild_vorschau(root),
         }
 
     def design_bilder(self) -> dict:
@@ -180,7 +212,7 @@ class OberflaecheMixin:
                 aussehen.save(root, {"farben": None})
             elif aktion == "setzen":                   # schriftart, schriftgroesse, ecken, dichte, stil ...
                 erlaubt = ("schriftart", "schriftgroesse", "ecken", "dichte", "stil", "avatar", "bewegung",
-                           *aussehen.AUFBAU_KEYS)
+                           "gefuehle", *aussehen.AUFBAU_KEYS)
                 aenderungen = {k: (body.get(k) if body.get(k) not in ("",) else None) for k in erlaubt if k in body}
                 if not aenderungen:
                     return {"ok": False, "error": "Nichts angegeben."}

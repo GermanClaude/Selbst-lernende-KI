@@ -16,6 +16,13 @@ PC-Steuerung, Agenten …) und fragt vor riskanten Aktionen nach (`assistant/per
 ## Stand
 
 - Aktuelle Version: siehe `__version__` in `assistant/__init__.py` und oben in `CHANGELOG.md`.
+- **3.4.0 (1.204.0, 26.12.2026) – Novas Avatar / Begleiter (Owner: „mach so einen coolen AI-Companion/Avatar: Bild hochladen und animieren, oder 2D/3D-Modell mit Animationen, zeigt wie sie arbeitet/codet, Emotionen am Gesicht, auswählbar"):**
+  - **Grundlage:** Die App hat schon ein ausgereiftes Sphären-System (`app.js` `sphere`, Canvas, Stimmungen idle/thinking/working/writing/speaking/asking …, Presets, `moodSync()`, Ereignisse start/thinking/chunk/tool/agent/done/stopped/error). Darauf setzt der Avatar auf – kein Bruch.
+  - **`assistant/app/static/avatar.js` (neu, `window.NovaAvatar`):** eigenständiger, kleiner **SVG-Renderer** (keine Zusatz-Bibliothek, kein 3D-Laufzeit – bewusst, wegen „eigenständig ohne Hilfsprogramme"). Drei reiche Arten: **Gesicht** (Sphäre + Mimik), **Figur** (2D-Begleiter mit Armen/Füßen, „tippt" beim Arbeiten, winkt, feiert), **Bild** (hochgeladenes Bild, belebt: atmet/schwebt, Aura in Novas Farbe, Reaktionen). Emotionen als **Daten** (`EMOTIONEN`), `MOOD2EMO` bildet Novas Stimmung auf eine Emotion ab; Mundformen als SVG-Pfad, Blinzeln, Sprech-Hülle, Reaktionen (freut/fehler/winken), Feier-Funken. Beachtet `animationen: aus` und `prefers-reduced-motion` (ruhige Miene). Vorschau (`preview(emo)`) mit Selbst-Auflösung nach 10 s.
+  - **Wo:** im Leerzustand groß im Hero, sonst als **gedockter Begleiter** unten rechts (`#begleiter`, sichtbar während Nova arbeitet) – ein Renderer, der je nach Zustand umgehängt wird (`refreshBegleiter()` in `app.js`, aufgerufen aus `applyAppearance` und `updateEmpty`). `moodSync()` meldet die Stimmung an `NovaAvatar.setMood`; done/error melden Reaktionen. Klick = Sprachmodus (wie der Hero). CSS `:root.av-rich` blendet den Hero-Orb aus; Mini-Sphären neben den Nachrichten bleiben wie bisher.
+  - **Backend (`aussehen.py`):** `CHOICES["avatar"]` um `gesicht`/`figur`/`bild` erweitert, neuer Schalter `gefuehle` (an/aus). Eigenes Avatar-Bild **update-fest** als `config/app-avatar.*` (wie der Hintergrund): `set_avatar_bild` (setzt zugleich Art=`bild`), `clear_avatar_bild` (zurück auf `gesicht`), `avatar_bild_pfad`, `avatar_bild_vorschau`, `avatar_vorbereiten` (verkleinert auf 512 px, behält Transparenz). `reset` löscht es mit. `updater._is_protected` schützt `config/app-avatar.*`. Controller `avatarbild_setzen`/`avatarbild_entfernen`; Routen GET/POST `/api/avatar/bild` (+ `/bild-weg`), Bild wird an den Bytes erkannt (nie HTML/SVG). `design_zustand` liefert `avatar_vorschau`. Design-Seite: Avatar-Auswahl, Bild-Upload (Ziehen/Datei), Gefühle-Schalter, Live-Emotions-Vorschau.
+  - **Geprüft:** `tests/test_avatar.py` + Avatar-Routen in `tests/test_app.py`; echter Browser-Rundgang (Test-Nova): Gesicht/Figur/Bild gerendert, Emotionen (neutral/denkt/arbeitet/spricht/freut/besorgt), Upload+Ausliefern, abschaltbar, keine Konsolenfehler.
+  - **Bewusst noch nicht (ehrlich, Folge-Ausbau):** ein echtes **3D-Modell** und das **automatische Rigen eines beliebigen hochgeladenen Gesichts** (Augen/Mund erkennen und bewegen) – bräuchte schwere ML/3D-Laufzeiten; das hochgeladene Bild wird vorerst „nur" belebt (Atmen/Schweben/Aura/Reaktion). Die Emotionen und Animationen sind als Daten angelegt und leicht erweiterbar („unbegrenzt viele Animationen").
 - **3.3.2 (1.203.2, 26.12.2026) – Mehr Gerätedaten für den Codegenerator: Mathe-Support + Herkunft (Owner: "alle Hardware-Details, welchen Mathe-Support, Prozessor, Grafikkarte - aber keine persoenlichen Daten"; "sehen, wie/von wem ein Nutzer Nova bekommen hat"):**
   - **Mathe-Support (`hardware._cpu_mathe`):** die aktiven SIMD-Befehlssaetze (SSE2/SSE4.2/AVX/FMA/AVX2/AVX-512) aus numpy - wichtig dafuer, wie schnell Novas lokale KI (ONNX, ctranslate2) laeuft. Landet im Hardware-Steckbrief (`cpu.mathe`), der ohnehin im Pflicht-Ping steckt (verschluesselt; nur der Codegenerator entschluesselt). Der Steckbrief erfasst bereits CPU/GPU+Treiber/RAM/Mainboard/Datentraeger/Monitore/Netzwerk/Windows/Virenschutz - OHNE Seriennummern/MAC/IP.
   - **Herkunft (`telemetrie.woher`):** einmal beim ersten Start ermittelt und gemerkt - `quelle` (link | discord | download | nutzer | owner | weitergegeben | quellcode), `von` (bei 'nutzer' die Werber-Kennung), `host` (bei Download die Hauptadresse). Quellen: ausdrueckliches Kennzeichen (`NOVA_HERKUNFT` bzw. Datei `nova-herkunft.txt` neben dem Starter, Format `owner`/`link`/`discord`/`nutzer:<KENNUNG>`) hat Vorrang, sonst der Windows-Download-Vermerk (Mark-of-the-Web, `:Zone.Identifier` HostUrl). BEWUSST ohne IP, ohne volle URL, ohne Pfade. Im Pflicht-Ping als `woher`.
@@ -3124,6 +3131,16 @@ verwenden** – darin stehen Gedächtnis, Profil und Dateipfade.
 
 ## Offene Punkte / bekannte Probleme
 
+- **Codegenerator – Lesebestätigung (Owner 26.12.2026):** Wenn der Owner im Codegenerator einem Nutzer
+  eine Nachricht schickt (Entwickler-Nachricht/Rundruf), will er sehen, ob/wann der Nutzer sie gelesen
+  bzw. weggeklickt hat. Passt in die bestehende verschlüsselte Ping-Architektur: die Nutzer-Nova schickt
+  beim Anzeigen/Wegklicken ein kleines „gelesen"-Signal (Kennung der Nachricht + Zeit) über den
+  Feedback-Kanal zurück, der Codegenerator entschlüsselt es lokal und zeigt je Nachricht/Nutzer den
+  Status (gesendet → gelesen am …). Kein Apps-Script-Umbau nötig (nur neues Nutzlast-Feld + Anzeige).
+  Noch zu bauen (nach dem Avatar begonnen). Siehe `nova-codegenerator-telemetrie` (Memory).
+- **Avatar-Folgeausbau (3.4.0):** echtes 3D-Modell; automatisches Rigen eines beliebigen hochgeladenen
+  Gesichts (Augen/Mund erkennen und mitbewegen); mehr Default-Animationen der Begleitfigur. Alles als
+  Daten in `avatar.js` erweiterbar.
 - Tests laufen lokal unter Windows (Python 3.14) jetzt grün (0 Fehler, einige übersprungen). Früher
   schlugen 13 fehl – alle Windows-/Umgebungs-spezifisch, nicht produktiv relevant. Behandelt **nur
   test-seitig** (Produktionscode unverändert): 3 sauber gefixt – `test_kamera_web` (Zeilenenden vor dem

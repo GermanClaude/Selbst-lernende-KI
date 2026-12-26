@@ -6,6 +6,7 @@ nichts (die Dateien hier stehen in updater._PROTECTED_* - Updates fassen sie nie
   config/app-anpassung.json  - einfache Einstellungen (Akzentfarbe, Schriftgroesse, Vorlage ...)
   config/app-anpassung.css   - eigenes CSS (wird nach dem App-CSS geladen)
   config/app-hintergrund.*   - selbst gewaehltes Hintergrundbild
+  config/app-avatar.*        - selbst hochgeladenes Avatar-Bild (Avatar-Art "bild")
 'Zuruecksetzen' stellt das Original wieder her.
 """
 from __future__ import annotations
@@ -19,14 +20,19 @@ from pathlib import Path
 JSON_FILE = "app-anpassung.json"
 CSS_FILE = "app-anpassung.css"
 HINTERGRUND_PREFIX = "app-hintergrund"
+AVATAR_PREFIX = "app-avatar"
 _MAX_CSS = 30_000
 _MAX_HINTERGRUND = 6 * 1024 * 1024  # 6 MB - groesser macht /custom.css zu langsam
+_MAX_AVATAR = 4 * 1024 * 1024       # 4 MB - das Avatar-Bild wird ohnehin klein verkleinert
 
 CHOICES = {
     "ecken": ("eckig", "normal", "rund"),
     "dichte": ("kompakt", "normal", "luftig"),
-    "avatar": ("sphaere", "buchstabe"),           # Novas Gesicht: leuchtende Sphaere oder Buchstabe
-    "bewegung": ("ruhig", "normal", "lebhaft"),   # wie lebendig die Sphaere sich bewegt
+    # Novas Gesicht/Begleiter: leuchtende Sphaere, Sphaere mit Gesicht (Mimik), 2D-Begleitfigur,
+    # eigenes hochgeladenes Bild (als Avatar belebt) oder schlichter Buchstabe.
+    "avatar": ("sphaere", "gesicht", "figur", "bild", "buchstabe"),
+    "bewegung": ("ruhig", "normal", "lebhaft"),   # wie lebendig die Sphaere/der Begleiter sich bewegt
+    "gefuehle": ("an", "aus"),                    # Mimik/Emotionen am Avatar-Gesicht (aus = neutrale Miene)
     "stil": ("cockpit", "neon", "einfach", "klassisch", "retro2000", "kali"),   # Gesamt-Stil der App (siehe app.css "STILE")
     "fensterglas": ("aus", "mica", "acryl"),      # echtes Windows-11-Glas fuers App-Fenster (app/fensterglas.py)
     # Aufbau & Chat (Owner 12.12.2026: "weiter machen, dass man alles customisieren kann") - erster Wert bzw.
@@ -337,8 +343,9 @@ def set_css(root: Path, text: str, append: bool = False) -> str:
 def reset(root: Path) -> None:
     for name in (JSON_FILE, CSS_FILE):
         (_dir(root) / name).unlink(missing_ok=True)
-    for p in _dir(root).glob(HINTERGRUND_PREFIX + ".*"):
-        p.unlink(missing_ok=True)
+    for praefix in (HINTERGRUND_PREFIX, AVATAR_PREFIX):
+        for p in _dir(root).glob(praefix + ".*"):
+            p.unlink(missing_ok=True)
 
 
 # -- Design-Vorlagen -----------------------------------------------------------------
@@ -495,6 +502,103 @@ def set_hintergrund_bereich(root: Path, bereich: str) -> dict:
     _dir(root).mkdir(parents=True, exist_ok=True)
     (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
     return current
+
+
+# -- Avatar-Bild (Avatar-Art "bild"): ein eigenes Bild, das Nova als Begleiter belebt -----
+def avatar_vorbereiten(daten: bytes, endung: str, kante: int = 512) -> tuple[bytes, str]:
+    """Das Avatar-Bild auf eine handliche Kantenlaenge verkleinern (laengste Seite <= kante). GIFs
+    (Animation) und ein fehlendes PIL bleiben unveraendert. PNG/WebP behalten Transparenz."""
+    endung = str(endung or "").lstrip(".").lower()
+    if endung == "gif" or not daten:
+        return daten, endung
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(daten)) as bild:
+            if len(daten) <= 512 * 1024 and max(bild.size) <= kante:
+                return daten, endung
+            hat_alpha = bild.mode in ("RGBA", "LA", "P")
+            puffer = io.BytesIO()
+            if hat_alpha:
+                bild = bild.convert("RGBA")
+                bild.thumbnail((kante, kante))
+                bild.save(puffer, "PNG")
+                return puffer.getvalue(), "png"
+            bild = bild.convert("RGB")
+            bild.thumbnail((kante, kante))
+            bild.save(puffer, "JPEG", quality=90)
+        return puffer.getvalue(), "jpg"
+    except Exception:  # noqa: BLE001 - dann eben das Original (set_avatar_bild prueft die Groesse)
+        return daten, endung
+
+
+def set_avatar_bild(root: Path, daten: bytes, endung: str) -> dict:
+    """Ein Avatar-Bild setzen (Bytes + Endung). Wird update-fest als config/app-avatar.<endung>
+    gespeichert und zugleich die Avatar-Art auf 'bild' gestellt."""
+    endung = str(endung or "").lstrip(".").lower()
+    if endung == "jpe":
+        endung = "jpg"
+    if endung not in _BILD_MIME:
+        raise ValueError("Nur PNG, JPG, WebP oder GIF als Avatar-Bild.")
+    if not daten or len(daten) > _MAX_AVATAR:
+        raise ValueError(f"Das Bild ist zu gross (hoechstens {_MAX_AVATAR // 1024 // 1024} MB).")
+    _dir(root).mkdir(parents=True, exist_ok=True)
+    for p in _dir(root).glob(AVATAR_PREFIX + ".*"):
+        p.unlink(missing_ok=True)
+    (_dir(root) / f"{AVATAR_PREFIX}.{endung}").write_bytes(daten)
+    current = load(root)
+    current["avatar_bild"] = {"datei": f"{AVATAR_PREFIX}.{endung}"}
+    current["avatar"] = "bild"
+    (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    return current
+
+
+def clear_avatar_bild(root: Path) -> dict:
+    """Das Avatar-Bild entfernen. War die Avatar-Art 'bild', zurueck auf 'gesicht' (Sphaere mit Mimik)."""
+    for p in _dir(root).glob(AVATAR_PREFIX + ".*"):
+        p.unlink(missing_ok=True)
+    current = load(root)
+    current.pop("avatar_bild", None)
+    if current.get("avatar") == "bild":
+        current["avatar"] = "gesicht"
+    _dir(root).mkdir(parents=True, exist_ok=True)
+    (_dir(root) / JSON_FILE).write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    return current
+
+
+def avatar_bild_pfad(root: Path) -> Path | None:
+    """Pfad zum gespeicherten Avatar-Bild (oder None)."""
+    eintrag = load(root).get("avatar_bild")
+    if not isinstance(eintrag, dict):
+        return None
+    pfad = _dir(root) / str(eintrag.get("datei", ""))
+    return pfad if pfad.name.startswith(AVATAR_PREFIX + ".") and pfad.is_file() else None
+
+
+def avatar_bild_vorschau(root: Path, kante: int = 160) -> str:
+    """Kleines Vorschaubild des Avatar-Bilds als data:-URL ('' ohne Bild oder ohne PIL)."""
+    pfad = avatar_bild_pfad(root)
+    if pfad is None:
+        return ""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(pfad) as bild:
+            hat_alpha = bild.mode in ("RGBA", "LA", "P")
+            bild = bild.convert("RGBA" if hat_alpha else "RGB")
+            bild.thumbnail((kante, kante))
+            puffer = io.BytesIO()
+            if hat_alpha:
+                bild.save(puffer, "PNG")
+                return "data:image/png;base64," + base64.b64encode(puffer.getvalue()).decode("ascii")
+            bild.save(puffer, "JPEG", quality=82)
+        return "data:image/jpeg;base64," + base64.b64encode(puffer.getvalue()).decode("ascii")
+    except Exception:  # noqa: BLE001 - nur eine Vorschau
+        return ""
 
 
 def hintergrund_vorschau(root: Path, kante: int = 240) -> str:

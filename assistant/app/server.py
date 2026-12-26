@@ -62,7 +62,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 _MAX_BODY = 1_000_000
 _MAX_BODY_BILDER = 40 * 1024 * 1024           # /api/send und /api/feedback (Bilder als data:-URL)
 _GROSSE_ANFRAGEN = ("/api/send", "/api/feedback", "/api/blank", "/api/labor",
-                    "/api/appearance/hintergrund")  # Bilder/Dateien als data:-URL
+                    "/api/appearance/hintergrund", "/api/avatar/bild")  # Bilder/Dateien als data:-URL
 # Schutz gegen langsame Verbindungen (Slowloris): jede einzelne Lese-/Schreib-Operation am Socket darf
 # hoechstens so lange haengen. Eine Verbindung, die nur tropfenweise Bytes schickt (oder nach einer Antwort
 # untaetig offen bleibt), wird danach geschlossen - der Browser baut einfach eine neue auf. Der Ereignisstrom
@@ -848,6 +848,8 @@ class AppServer:
                     return self._json(ctl.fensterglas_zustand())
                 if url.path == "/api/design/bilder":       # Novas Bilder (Arbeitsordner/bilder) fuer den Hintergrund
                     return self._json(ctl.design_bilder())
+                if url.path == "/api/avatar/bild":         # eigenes Avatar-Bild ausliefern (Avatar-Art "bild")
+                    return self._avatar_bild()
                 if url.path == "/api/reiter":              # eigene Reiter oben (angeheftete Anwendungen, eigene Chats)
                     from .. import reiter as _reiter
                     laufend = []
@@ -914,6 +916,25 @@ class AppServer:
                 if mime is None:
                     return self._deny(415)
                 self._send(200, data, mime, {"Content-Disposition": f'inline; filename="{name}"',
+                                             "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+            def _avatar_bild(self) -> None:
+                """Das selbst hochgeladene Avatar-Bild (config/app-avatar.*) ausliefern - Typ an den
+                Bytes, nie HTML/SVG, und sandboxed wie /api/bild."""
+                from .. import aussehen
+                from ..bilder import erkenne_typ
+
+                try:
+                    pfad = aussehen.avatar_bild_pfad(server.controller.config.project_root)
+                    if pfad is None or pfad.stat().st_size > _MAX_BILD_DATEI:
+                        return self._deny(404)
+                    data = pfad.read_bytes()
+                except OSError:
+                    return self._deny(404)
+                mime = erkenne_typ(data)
+                if mime is None:
+                    return self._deny(415)
+                self._send(200, data, mime, {"Cache-Control": "no-store",
                                              "Content-Security-Policy": "default-src 'none'; sandbox"})
 
             def _verwerfen(self, length: int) -> None:
@@ -1408,6 +1429,10 @@ class AppServer:
                                                                  (body or {}).get("bereich")))
                 if url.path == "/api/appearance/hintergrund-weg":   # Hintergrundbild entfernen
                     return self._json(ctl.hintergrundbild_entfernen())
+                if url.path == "/api/avatar/bild":     # eigenes Avatar-Bild setzen (Bild als data:-URL)
+                    return self._json(ctl.avatarbild_setzen((body or {}).get("bild")))
+                if url.path == "/api/avatar/bild-weg":  # eigenes Avatar-Bild entfernen
+                    return self._json(ctl.avatarbild_entfernen())
                 if url.path == "/api/assistenz":    # Assistenzmodus: status/profil/briefing/dienst (lokal)
                     return self._json(ctl.assistenz_aktion(body))
                 if url.path == "/api/afk":

@@ -499,6 +499,14 @@
       </div>
     </div>
 
+    <!-- Novas Begleiter (Avatar): sichtbar, waehrend Nova arbeitet - dockt unten rechts an.
+         Gefuellt von avatar.js, ein-/ausgeblendet von app.js je nach Avatar-Art. -->
+    <button class="begleiter" id="begleiter" type="button" hidden
+            aria-label="Nova – Sprachmodus starten" title="Tippe mich an, um mit mir zu reden"
+            data-i18n-aria="Nova – Sprachmodus starten" data-i18n-title="Tippe mich an, um mit mir zu reden">
+      <span class="begleiter-buehne" id="begleiter-buehne" aria-hidden="true"></span>
+    </button>
+
     <!-- Eingabe -->
     <footer class="composer-wrap">
       <div class="composer-inner">
@@ -1682,6 +1690,7 @@
 </div>
 <script src="/static/helfer.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/avatar.js"></script>
 <script src="/static/sehen.js"></script>
 <script src="/static/spiel.js"></script>
 </body>

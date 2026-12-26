@@ -2945,9 +2945,88 @@
         s5.appendChild(h('div', 'ds-label', 'Abstände'));
         dsChips(s5, [['kompakt', 'Kompakt'], ['normal', 'Normal'], ['luftig', 'Luftig']], e.dichte || 'normal',
           (w) => aktion({ aktion: 'setzen', dichte: w === 'normal' ? '' : w }));
-        s5.appendChild(h('div', 'ds-label', 'Novas Gesicht und Bewegung'));
-        dsChips(s5, [['sphaere', 'Leuchtende Sphäre'], ['buchstabe', 'Buchstabe']], e.avatar || 'sphaere',
-          (w) => aktion({ aktion: 'setzen', avatar: w === 'sphaere' ? '' : w }));
+        s5.appendChild(h('div', 'ds-label', 'Novas Gesicht (Avatar)'));
+        const avArt = ['sphaere', 'gesicht', 'figur', 'bild', 'buchstabe'].includes(e.avatar) ? e.avatar : 'sphaere';
+        dsChips(s5, [
+          ['sphaere', 'Leuchtende Sphäre'],
+          ['gesicht', 'Sphäre mit Gesicht'],
+          ['figur', 'Begleitfigur'],
+          ['bild', 'Eigenes Bild'],
+          ['buchstabe', 'Buchstabe'],
+        ], avArt,
+          async (w) => { await aktion({ aktion: 'setzen', avatar: w === 'sphaere' ? '' : w }); neu(); });
+        const reich = avArt === 'gesicht' || avArt === 'figur' || avArt === 'bild';
+        if (avArt === 'gesicht') notiz(s5, 'Die Sphäre bekommt ein Gesicht und zeigt Gefühle – je nachdem, was Nova gerade tut.');
+        if (avArt === 'figur') notiz(s5, 'Eine kleine 2D-Begleitfigur mit Mimik. Sie winkt, denkt mit, „tippt“ beim Arbeiten und freut sich, wenn etwas fertig ist.');
+
+        // Eigenes Bild hochladen (Avatar-Art „Eigenes Bild“): ein Charakter/Form, den Nova belebt.
+        if (avArt === 'bild') {
+          absatz(s5, 'Lade ein Bild hoch (z. B. eine Figur oder Form) – Nova belebt es als Begleiter: '
+            + 'es atmet, schwebt und reagiert (freut sich, zuckt bei Fehlern), mit einem Schein in Novas Farbe. Ein Update ändert es nie.');
+          const aDatei = document.createElement('input');
+          aDatei.type = 'file'; aDatei.accept = 'image/png,image/jpeg,image/webp,image/gif'; aDatei.hidden = true;
+          s5.appendChild(aDatei);
+          const avatarHoch = (f) => {
+            if (!f) return;
+            if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type || '')) { toast('Bitte ein Bild (PNG, JPG, WebP oder GIF).', 'error'); return; }
+            if (f.size > 8 * 1024 * 1024) { toast('Das Bild ist zu groß (höchstens 8 MB).', 'error'); return; }
+            const fr = new FileReader();
+            fr.onload = async () => {
+              dsMerk.eigen = Date.now();
+              const res = await post('/api/avatar/bild', { bild: fr.result });
+              if (res && res.ok) { toast('Avatar-Bild gesetzt.'); neu(); }
+              else toast((res && res.error) || 'Ging gerade nicht.', 'error');
+            };
+            fr.readAsDataURL(f);
+          };
+          aDatei.addEventListener('change', () => { const f = aDatei.files && aDatei.files[0]; aDatei.value = ''; avatarHoch(f); });
+          const aDrop = h('div', 'ds-drop' + (r.avatar_vorschau ? ' mit-bild' : ''));
+          if (r.avatar_vorschau) {
+            const vor = h('img', 'ds-hg-vorschau'); vor.src = r.avatar_vorschau; vor.alt = 'Aktuelles Avatar-Bild';
+            aDrop.appendChild(vor);
+          }
+          const adText = h('div', 'ds-drop-text');
+          adText.appendChild(h('span', '', r.avatar_vorschau ? 'Anderes Bild hierher ziehen oder' : 'Bild hierher ziehen oder'));
+          knopf(adText, 'Vom PC wählen …', 'secondary', null, () => aDatei.click());
+          aDrop.appendChild(adText);
+          const nurDateienA = (ev) => !!(ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files'));
+          aDrop.addEventListener('dragover', (ev) => { if (!nurDateienA(ev)) return; ev.preventDefault(); ev.stopPropagation(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy'; aDrop.classList.add('ueber'); });
+          aDrop.addEventListener('dragleave', () => aDrop.classList.remove('ueber'));
+          aDrop.addEventListener('drop', (ev) => { if (!nurDateienA(ev)) return; ev.preventDefault(); ev.stopPropagation(); aDrop.classList.remove('ueber'); avatarHoch(ev.dataTransfer.files && ev.dataTransfer.files[0]); });
+          s5.appendChild(aDrop);
+          if (r.avatar_vorschau) {
+            const wegZ = h('div', 'ds-zeile');
+            knopf(wegZ, 'Bild entfernen', 'secondary', null, async () => {
+              dsMerk.eigen = Date.now();
+              const res = await post('/api/avatar/bild-weg', {});
+              if (res && res.ok) neu(); else toast((res && res.error) || 'Ging gerade nicht.', 'error');
+            });
+            s5.appendChild(wegZ);
+          }
+        }
+
+        // Gefühle (Mimik) an/aus – nur bei einem Gesicht sinnvoll.
+        if (avArt === 'gesicht' || avArt === 'figur') {
+          s5.appendChild(h('div', 'ds-label', 'Gefühle im Gesicht'));
+          dsChips(s5, [['an', 'An (zeigt Stimmung)'], ['aus', 'Aus (neutrale Miene)']], e.gefuehle === 'aus' ? 'aus' : 'an',
+            (w) => aktion({ aktion: 'setzen', gefuehle: w === 'an' ? '' : w }));
+        }
+
+        // Live-Vorschau der Emotionen (am sichtbaren Begleiter).
+        if (reich && window.NovaAvatar) {
+          s5.appendChild(h('div', 'ds-label', 'Gefühle ausprobieren'));
+          notiz(s5, 'Tippe auf ein Gefühl – Nova zeigt es gleich am Begleiter.');
+          const probe = h('div', 'ds-emo-proben');
+          const emos = [['neutral', 'Neutral'], ['denkt', 'Denkt nach'], ['arbeitet', 'Arbeitet'],
+            ['spricht', 'Spricht'], ['freut', 'Freut sich'], ['fehler', 'Besorgt']];
+          for (const [key, label] of emos) {
+            knopf(probe, label, 'secondary', null, () => { if (window.NovaAvatar) NovaAvatar.preview(key); });
+          }
+          knopf(probe, 'Automatisch', 'secondary', null, () => { if (window.NovaAvatar) NovaAvatar.preview(null); });
+          s5.appendChild(probe);
+        }
+
+        s5.appendChild(h('div', 'ds-label', 'Bewegung'));
         dsChips(s5, [['ruhig', 'Ruhig'], ['normal', 'Normal'], ['lebhaft', 'Lebhaft']], e.bewegung || 'normal',
           (w) => aktion({ aktion: 'setzen', bewegung: w === 'normal' ? '' : w }));
 
@@ -8517,6 +8596,7 @@
     byId('tb-new').hidden = !talked || ended;
     byId('tour-offer').hidden = !historyReady || state.tutorial_done !== false || tourLater || tour.open || ended;
     markLatest();
+    refreshBegleiter();
   }
   function added() { updateEmpty(); keepBottom(); }
 
@@ -8551,6 +8631,7 @@
     else if (speakingOn) m = 'speaking';
     else if (reply || (busy && !afkResting())) m = rs.phase || 'thinking';
     sphere.mood(m);
+    if (window.NovaAvatar) NovaAvatar.setMood(m);
   }
 
   /** Vorlesen am PC an/aus (Ereignis "speaking"; nach Trennung/Ende zuruecksetzen, das "aus" fehlt evtl.). */
@@ -13475,12 +13556,49 @@
     // Novas Sphaere: Art, Farbe, Bewegung (unbekannte Werte -> Standard)
     const orbHex = typeof s.sphaere_farbe === 'string' && /^#(?:[0-9a-f]{3}){1,2}$/i.test(s.sphaere_farbe.trim())
       ? s.sphaere_farbe.trim() : '';
+    const bewegung = ['ruhig', 'normal', 'lebhaft'].includes(s.bewegung) ? s.bewegung : 'normal';
+    // Kleine Sphaeren neben den Nachrichten bleiben Sphaere/Buchstabe; die reichen Avatar-Arten
+    // (Gesicht, Figur, eigenes Bild) zeigt der Begleiter (avatar.js), nicht die Mini-Sphaeren.
     sphere.setLook({
       mode: s.avatar === 'buchstabe' ? 'buchstabe' : 'sphaere',
       color: orbHex,
-      motion: ['ruhig', 'normal', 'lebhaft'].includes(s.bewegung) ? s.bewegung : 'normal',
+      motion: bewegung,
     });
+    // Novas Begleiter (Avatar): Art, eigenes Bild, Bewegung, Mimik an/aus, Animationen an/aus.
+    const avMode = ['gesicht', 'figur', 'bild'].includes(s.avatar) ? s.avatar
+      : (s.avatar === 'buchstabe' ? 'buchstabe' : 'sphaere');
+    const hatBild = s.avatar_bild && typeof s.avatar_bild === 'object' && s.avatar_bild.datei;
+    avLook = {
+      mode: avMode,
+      bildUrl: hatBild ? ('/api/avatar/bild?t=' + encodeURIComponent(TOKEN) + '&v=' + Date.now()) : '',
+      motion: bewegung,
+      gefuehle: s.gefuehle !== 'aus',
+      animationen: s.animationen !== 'aus',
+    };
+    if (window.NovaAvatar) { NovaAvatar.setLook(avLook); NovaAvatar.refresh(); }
+    refreshBegleiter();
     syncHero();
+  }
+
+  // ---------- Novas Begleiter (Avatar) ein-/ausblenden und am richtigen Platz halten ----------
+  let avLook = { mode: 'sphaere', bildUrl: '', motion: 'normal', gefuehle: true, animationen: true };
+  const RICH_AV = new Set(['gesicht', 'figur', 'bild']);
+  /** Reicher Avatar aktiv? Dann im Leerzustand im Hero, sonst gedockt unten rechts im Chat. */
+  function refreshBegleiter() {
+    if (!window.NovaAvatar) return;
+    const rich = RICH_AV.has(avLook.mode) && NovaAvatar.istAktiv();
+    document.documentElement.classList.toggle('av-rich', rich);
+    const beg = byId('begleiter');
+    if (!rich) {
+      NovaAvatar.mount(null);
+      if (beg) beg.hidden = true;
+      return;
+    }
+    const leer = !emptyEl.hidden;    // Leerzustand sichtbar -> Avatar gross im Hero
+    const hero = byId('hero');
+    const ziel = leer && hero ? hero.querySelector('.hero-av') : byId('begleiter-buehne');
+    NovaAvatar.mount(ziel);
+    if (beg) beg.hidden = leer;
   }
 
   function renderGreeting() {
@@ -16331,6 +16449,12 @@
   heroEl.addEventListener('click', () => startJarvis());
   heroEl.addEventListener('pointerenter', () => sphere.kick(0.5));
   heroEl.addEventListener('focus', () => sphere.kick(0.4));
+  // Gedockter Begleiter (avatar.js): antippen = Sprachmodus, wie die grosse Sphaere.
+  const begleiterEl = byId('begleiter');
+  if (begleiterEl) {
+    begleiterEl.addEventListener('click', () => startJarvis());
+    begleiterEl.addEventListener('pointerenter', () => { if (window.NovaAvatar) NovaAvatar.react('winken'); });
+  }
   /** Als Buchstabe (Aussehen "avatar: buchstabe") ist die Kachel wie frueher nur ein Bild. */
   function syncHero() {
     const on = sphere.mode === 'sphaere';
@@ -18185,6 +18309,7 @@
         Werkzeug.neueAntwort();
         setBusy(false);
         sphere.settle();
+        if (window.NovaAvatar) NovaAvatar.react('freut');
         maybeResync();
         if (!ersteAntwortDa) { ersteAntwortDa = true; setTimeout(() => ersteFragen(state), 1500); }
         break;
@@ -18200,6 +18325,7 @@
         addError(String(ev.text || ''));
         setBusy(false);
         sphere.flicker();
+        if (window.NovaAvatar) NovaAvatar.react('fehler');
         maybeResync();
         break;
       case 'mail_entwurf':

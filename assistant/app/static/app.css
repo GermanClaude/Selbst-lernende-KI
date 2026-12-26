@@ -5713,3 +5713,47 @@ body:not(.premium) .sb-premium { background: linear-gradient(90deg, color-mix(in
 .auf-dazu { flex: 1; min-width: 140px; }
 .auf-fuss { margin-top: 12px; display: flex; justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .auf-balken span { transition: none; } }
+
+/* =====================================================================
+   Novas Begleiter / Avatar (avatar.js): Gesicht auf der Sphaere, 2D-Figur
+   oder belebtes eigenes Bild. Farben folgen dem Thema (--orb-a/--orb-b).
+   ===================================================================== */
+:root { --nvav-mouth: #3a2140; }
+.nv-av { position: absolute; inset: 0; display: block; }
+.nv-av .nvav-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.nvav-eye { fill: #f6f1ff; }
+.nvav-pupil { fill: #241433; }
+.nvav-glanz { fill: #fff; opacity: .95; }
+.nvav-brow { stroke: #241433; stroke-width: 3.4; stroke-linecap: round; fill: none; }
+.nvav-mouth { stroke: var(--nvav-mouth); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.nvav-blush { fill: #ff7bb0; opacity: 0; }
+.nvav-ball, .nvav-rumpf { filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--orb-a) 42%, transparent)); }
+.nvav-arm { stroke: color-mix(in srgb, var(--orb-b) 82%, #000 6%); stroke-width: 5; stroke-linecap: round; fill: none; }
+.nvav-fuss { fill: color-mix(in srgb, var(--orb-b) 82%, #000 10%); }
+.nvav-aura { filter: blur(4px); }
+.nvav-ring { stroke: color-mix(in srgb, var(--orb-a) 72%, transparent); stroke-width: 2.6; }
+.nvav-funke { fill: var(--orb-a); }
+
+/* Gedockter Begleiter unten rechts im Chat (sichtbar, waehrend Nova arbeitet) */
+.begleiter {
+  position: absolute; right: 20px; bottom: 104px; z-index: 40;
+  width: 104px; height: 104px; padding: 0; margin: 0; border: 0; background: none;
+  cursor: pointer; -webkit-app-region: no-drag;
+  transition: transform .18s ease, filter .18s ease;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .18));
+}
+.begleiter-buehne { position: absolute; inset: 0; display: block; }
+.begleiter:hover { transform: translateY(-3px) scale(1.03); }
+.begleiter:active { transform: scale(.97); }
+.begleiter:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 50%; }
+@media (max-width: 800px) { .begleiter { width: 78px; height: 78px; right: 12px; bottom: 92px; } }
+
+/* Reicher Avatar im leeren Zustand: er steckt im Hero; der Sphaeren-Orb tritt zurueck. */
+:root.av-rich #hero .hero-av::after,
+:root.av-rich #hero .hero-av::before,
+:root.av-rich #hero .hero-av > .av-l,
+:root.av-rich #hero .hero-av > .orb-cv { display: none !important; content: none !important; }
+:root.av-rich #hero .hero-av { background: none !important; box-shadow: none !important; }
+/* Animationen aus: keine Uebergaenge am Avatar erzwingen (avatar.js haelt dann eine ruhige Miene). */
+@media (prefers-reduced-motion: reduce) { .begleiter { transition: none; } }

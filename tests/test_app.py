@@ -1350,3 +1350,48 @@ def test_handy_message_when_nova_is_free_runs_normally(app):
     antwort = ctl._handy_antwort("Hallo")
     assert antwort != handy.STILL and "Hallo vom PC" in antwort
     assert relay.gesendet == []                               # keine "Angekommen"-Meldung, wenn sie frei ist
+
+
+# -- Novas Avatar / Begleiter: eigenes Bild hochladen, ausliefern, entfernen -----------
+_AV_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d49444154789c636060606000000005000157a5d5c20000000049454e44ae426082"
+)
+
+
+def _bild_status(server):
+    """GET /api/avatar/bild liefert rohe Bytes (kein JSON) - Status + ersten Bytes holen."""
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{server.port}/api/avatar/bild?t={server.token}")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, resp.headers.get("Content-Type", ""), resp.read(8)
+    except urllib.error.HTTPError as exc:
+        return exc.code, "", b""
+
+
+def test_avatar_bild_hochladen_ausliefern_entfernen(app):
+    import base64
+
+    server = app([])
+    # ohne Bild liefert die Route nichts
+    assert _bild_status(server)[0] == 404
+    data_url = "data:image/png;base64," + base64.b64encode(_AV_PNG).decode()
+    status, res = _req(server, "/api/avatar/bild", {"bild": data_url})
+    assert status == 200 and res["ok"] and res["settings"]["avatar"] == "bild"
+    # jetzt wird das Bild ausgeliefert (als Bild, nie als HTML/SVG)
+    st, typ, kopf = _bild_status(server)
+    assert st == 200 and typ.startswith("image/") and kopf == b"\x89PNG\r\n\x1a\n"
+    # die Design-Seite kennt die Vorschau
+    status, d = _req(server, "/api/design")
+    assert status == 200 and "avatar_vorschau" in d
+    # entfernen -> Route liefert wieder nichts, Art faellt auf "gesicht"
+    status, res = _req(server, "/api/avatar/bild-weg", {})
+    assert status == 200 and res["ok"] and res["settings"]["avatar"] == "gesicht"
+    assert _bild_status(server)[0] == 404
+
+
+def test_avatar_bild_nur_echte_bilder(app):
+    server = app([])
+    status, res = _req(server, "/api/avatar/bild", {"bild": "kein-bild"})
+    assert status == 200 and res["ok"] is False

@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.204.0 – 2026-12-26
+
+- **Neu: Novas Avatar – ein lebendiger Begleiter mit Gesicht.** Nova kann jetzt ein kleines Gesicht bekommen, das zeigt, was sie gerade fühlt: Sie schaut nachdenklich, wenn sie überlegt, konzentriert, während sie arbeitet oder tippt, freut sich sichtbar, wenn etwas fertig ist, und guckt besorgt, wenn ein Fehler auftritt. Der Begleiter ist zu sehen, während Nova arbeitet, und du kannst ihn antippen, um mit ihr zu sprechen.
+- **Du wählst, wie Nova aussieht.** Unter „Design → Novas Gesicht (Avatar)" gibt es vier Looks: die gewohnte **leuchtende Sphäre**, die **Sphäre mit Gesicht** (mit Mimik), eine freundliche **Begleitfigur** (eine kleine 2D-Figur, die winkt, mitdenkt, beim Arbeiten „tippt" und sich freut) – oder **dein eigenes Bild**: Lade einen Charakter oder eine Form hoch, und Nova belebt ihn als Begleiter (er atmet, schwebt und reagiert, mit einem Schein in Novas Farbe).
+- **Zum Ausprobieren:** Im Design kannst du die Gefühle direkt antippen und sofort sehen. Alles ist abschaltbar (zurück zur schlichten Sphäre oder zum Buchstaben), die Mimik lässt sich getrennt ausschalten, und bei „Animationen aus" bzw. reduzierter Bewegung bleibt das Gesicht ruhig. Dein eigenes Bild bleibt auf deinem PC und wird von Updates nie angefasst.
+
 ## 1.203.2 – 2026-12-26
 
 - **Bessere Gerätestatistik für die Fehlersuche (für den Entwickler, ohne persönliche Daten).** Nova erfasst jetzt zusätzlich, welche Rechen-Befehlssätze dein Prozessor beherrscht (z. B. AVX, AVX2 – das entscheidet, wie flott Novas lokale KI läuft), und grob, wie Nova auf den PC kam (z. B. über den Download-Link oder als Datei weitergegeben) – als Kategorie, ohne IP, ohne Adresse, ohne Dateipfade. Das hilft dem Entwickler beim Überblick und bei der Fehlersuche; es werden weiterhin keine persönlichen Daten übertragen.
