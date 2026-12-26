@@ -4,6 +4,10 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.203.2 – 2026-12-26
+
+- **Bessere Gerätestatistik für die Fehlersuche (für den Entwickler, ohne persönliche Daten).** Nova erfasst jetzt zusätzlich, welche Rechen-Befehlssätze dein Prozessor beherrscht (z. B. AVX, AVX2 – das entscheidet, wie flott Novas lokale KI läuft), und grob, wie Nova auf den PC kam (z. B. über den Download-Link oder als Datei weitergegeben) – als Kategorie, ohne IP, ohne Adresse, ohne Dateipfade. Das hilft dem Entwickler beim Überblick und bei der Fehlersuche; es werden weiterhin keine persönlichen Daten übertragen.
+
 ## 1.203.1 – 2026-12-26
 
 - **Keine aufblitzenden schwarzen Fenster mehr.** Wenn Nova einen Befehl ausführte, blitzte kurz ein Konsolenfenster auf und riss den Fokus an sich – das unterbrach dich beim Schreiben oder Spielen. Jetzt laufen solche Befehle unsichtbar im Hintergrund, ohne Fenster und ohne dich herauszureißen. Gilt auch für Musik/Video (ffmpeg) und die Autostart-Verwaltung.

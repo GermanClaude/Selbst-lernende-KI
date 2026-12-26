@@ -80,3 +80,26 @@ def test_controller_zustand(tmp_path, monkeypatch):
         assert "parameter" in z and "status" in z
     finally:
         ctl.shutdown()
+
+
+def test_cpu_mathe_befehlssaetze(monkeypatch):
+    """Der 'Mathe-Support' (SIMD-Befehlssaetze wie AVX/AVX2/FMA) kommt aus numpy und landet im Steckbrief -
+    wichtig fuer den Herausgeber, um einzuschaetzen, wie schnell Novas lokale KI laeuft (Owner 26.12.2026)."""
+    import types
+    gefakte = {"SSE2": True, "SSE42": True, "AVX": True, "FMA3": True, "AVX2": True,
+               "AVX512F": False, "NEON": False}
+    monkeypatch.setitem(__import__("sys").modules, "numpy._core._multiarray_umath",
+                        types.SimpleNamespace(__cpu_features__=gefakte))
+    assert hardware._cpu_mathe() == ["SSE2", "SSE4.2", "AVX", "FMA", "AVX2"]   # AVX-512 aus -> fehlt
+
+
+def test_cpu_mathe_ohne_numpy_leer(monkeypatch):
+    import builtins
+    echt = builtins.__import__
+
+    def ohne_numpy(name, *a, **k):
+        if name.startswith("numpy"):
+            raise ImportError("kein numpy")
+        return echt(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", ohne_numpy)
+    assert hardware._cpu_mathe() == []

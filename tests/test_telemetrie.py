@@ -277,3 +277,48 @@ def test_steckbrief_misst_nie_im_testlauf(tmp_path):
     from assistant import hardware as H
 
     assert H.steckbrief_auffrischen(tmp_path) is False and not (tmp_path / "config" / "hardware.json").exists()
+
+
+# -- Herkunft: wie der Nutzer an Nova gekommen ist (Owner-Wunsch 26.12.2026) --------------------
+def test_woher_kennzeichen_nutzer_und_owner(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOVA_HERKUNFT", "nutzer:ABCD-1234")
+    assert T.woher(tmp_path) == {"quelle": "nutzer", "von": "ABCD-1234", "host": ""}
+    # einmal ermittelt -> gemerkt (auch wenn das Kennzeichen spaeter verschwindet)
+    monkeypatch.delenv("NOVA_HERKUNFT", raising=False)
+    assert T.woher(tmp_path)["von"] == "ABCD-1234"
+    monkeypatch.setenv("NOVA_HERKUNFT", "owner")
+    assert T.woher(tmp_path / "zwei")["quelle"] == "owner"
+
+
+def test_woher_download_vermerk_wird_zugeordnet(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOVA_HERKUNFT", raising=False)
+    monkeypatch.setattr(T.sys if hasattr(T, "sys") else __import__("sys"), "frozen", True, raising=False)
+    import sys as _s
+    monkeypatch.setattr(_s, "frozen", True, raising=False)
+    monkeypatch.setattr(T, "_zone_identifier",
+                        lambda p: "https://github.com/GermanClaude/Selbst-lernende-KI/releases/x/KI-App.exe")
+    assert T.woher(tmp_path) == {"quelle": "link", "von": "", "host": "github.com"}
+    monkeypatch.setattr(T, "_zone_identifier", lambda p: "https://cdn.discordapp.com/attachments/1/2/KI-App.exe")
+    r = T.woher(tmp_path / "b")
+    assert r["quelle"] == "discord" and "discord" in r["host"]
+    monkeypatch.setattr(T, "_zone_identifier", lambda p: "")      # kein Vermerk -> per Datei weitergegeben
+    assert T.woher(tmp_path / "c")["quelle"] == "weitergegeben"
+
+
+def test_woher_steckt_in_der_pflicht_nutzlast(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOVA_HERKUNFT", "discord")
+    nutzlast = T.pflicht_nutzlast(tmp_path, _cfg(tmp_path))
+    assert nutzlast["woher"]["quelle"] == "discord"
+
+
+def test_zone_identifier_liest_hosturl(tmp_path):
+    exe = tmp_path / "KI-App.exe"
+    exe.write_bytes(b"MZ")
+    ads = tmp_path / "KI-App.exe:Zone.Identifier"
+    try:
+        ads.write_text("[ZoneTransfer]\nZoneId=3\nReferrerUrl=https://x\nHostUrl=https://github.com/a/b\n",
+                       encoding="utf-8")
+    except OSError:
+        import pytest
+        pytest.skip("Alternativdatenstroeme gibt es nur auf NTFS/Windows")
+    assert T._zone_identifier(exe) == "https://github.com/a/b"

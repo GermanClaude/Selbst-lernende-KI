@@ -172,6 +172,25 @@ def _gekuerzt(wert, tiefe: int = 0):
     return str(wert)[:80]
 
 
+def _cpu_mathe() -> list[str]:
+    """CPU-Mathe-/Beschleunigungs-Befehlssaetze (SIMD) - wichtig dafuer, ob Novas lokale KI (ONNX, ctranslate2,
+    Sprachmodelle) schnell laeuft. Aus numpy gelesen (Nova bundelt es ohnehin), ganz ohne Zusatzmessung.
+    Gibt die gaengigen aktiven zurueck, z.B. ['SSE2', 'SSE4.2', 'AVX', 'FMA', 'AVX2', 'AVX-512']."""
+    try:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                from numpy._core._multiarray_umath import __cpu_features__ as cf   # numpy >= 2
+            except Exception:  # noqa: BLE001
+                from numpy.core._multiarray_umath import __cpu_features__ as cf    # numpy < 2
+    except Exception:  # noqa: BLE001 - ohne numpy einfach leer
+        return []
+    kandidaten = (("SSE2", "SSE2"), ("SSE42", "SSE4.2"), ("AVX", "AVX"), ("FMA3", "FMA"),
+                  ("AVX2", "AVX2"), ("AVX512F", "AVX-512"), ("NEON", "NEON"), ("ASIMD", "ASIMD"))
+    return [name for schluessel, name in kandidaten if cf.get(schluessel)]
+
+
 def _steckbrief_linux() -> dict:
     import platform
 
@@ -182,6 +201,9 @@ def _steckbrief_linux() -> dict:
         sb["cpu"] = {"name": (modelle[0] if modelle else "")[:80], "threads": len(modelle) or os.cpu_count()}
     except OSError:
         sb["cpu"] = {"threads": os.cpu_count()}
+    mathe = _cpu_mathe()
+    if mathe:
+        sb["cpu"]["mathe"] = mathe
     try:
         for z in Path("/proc/meminfo").read_text().splitlines():
             if z.startswith("MemTotal:"):
@@ -212,6 +234,11 @@ def steckbrief() -> dict:
         daten = {}
     typen = [t for t in (daten.get("gehaeuse") or []) if isinstance(t, int)]
     daten["gehaeuse"] = ", ".join(dict.fromkeys(_GEHAEUSE.get(t, f"Typ {t}") for t in typen)) or None
+    mathe = _cpu_mathe()
+    if mathe:
+        daten.setdefault("cpu", {})
+        if isinstance(daten["cpu"], dict):
+            daten["cpu"]["mathe"] = mathe        # Befehlssaetze (AVX usw.) - "Mathe-Support"
     return _gekuerzt(daten)
 
 

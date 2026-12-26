@@ -263,6 +263,88 @@ def _herkunft(root, config) -> dict:
             "funktionen": funktionen, "gespraeche": int(gespraeche)}
 
 
+_WOHER_HOSTS = (("github", "link"), ("githubusercontent", "link"), ("selbst-lernende-ki", "link"),
+                ("discord", "discord"), ("discordapp", "discord"))
+
+
+def _zone_identifier(pfad) -> str:
+    """HostUrl/ReferrerUrl aus dem Windows-Download-Vermerk (Mark-of-the-Web, NTFS-Alternativdatenstrom).
+    Leer, wenn es keinen gibt (dann wurde die Datei nicht aus dem Netz geladen, sondern direkt weitergegeben)."""
+    try:
+        with open(str(pfad) + ":Zone.Identifier", "r", encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return ""
+    for zeile in text.splitlines():
+        low = zeile.lower()
+        if low.startswith("hosturl="):
+            return zeile.split("=", 1)[1].strip()
+    for zeile in text.splitlines():
+        if zeile.lower().startswith("referrerurl="):
+            return zeile.split("=", 1)[1].strip()
+    return ""
+
+
+def _woher_ermitteln(root) -> dict:
+    """WIE der Nutzer an Nova gekommen ist (Owner-Wunsch 26.12.2026). BEWUSST ohne IP, ohne vollstaendige
+    URL/Pfade - nur eine Kategorie, bei Download die Hauptadresse, bei 'nutzer' die Werber-Kennung.
+      quelle: link | discord | download | nutzer | owner | weitergegeben | quellcode | unbekannt
+      von:    bei 'nutzer' die Kennung des aktiven Nutzers, der Nova weitergegeben hat (falls bekannt)
+      host:   bei Download die Hauptadresse (z.B. github.com)."""
+    import os
+    import sys
+    from urllib.parse import urlsplit
+
+    from . import ordnerinstallation as O
+
+    tag = (os.environ.get("NOVA_HERKUNFT") or "").strip()
+    if not tag:
+        try:
+            basis = O.starter_exe().parent
+            for name in ("nova-herkunft.txt", ".nova-herkunft"):
+                p = basis / name
+                if p.is_file():
+                    tag = p.read_text(encoding="utf-8", errors="replace").strip()[:80]
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+    if tag:
+        low = tag.lower()
+        if low.startswith(("nutzer:", "user:", "von:")):
+            return {"quelle": "nutzer", "von": tag.split(":", 1)[1].strip()[:40], "host": ""}
+        if low in ("owner", "entwickler", "dev"):
+            return {"quelle": "owner", "von": "", "host": ""}
+        if low in ("link", "discord", "download", "weitergegeben"):
+            return {"quelle": low, "von": "", "host": ""}
+    if getattr(sys, "frozen", False):
+        try:
+            host = (urlsplit(_zone_identifier(O.starter_exe())).hostname or "").lower()
+        except Exception:  # noqa: BLE001
+            host = ""
+        if host:
+            for teil, quelle in _WOHER_HOSTS:
+                if teil in host:
+                    return {"quelle": quelle, "von": "", "host": host[:60]}
+            return {"quelle": "download", "von": "", "host": host[:60]}
+        return {"quelle": "weitergegeben", "von": "", "host": ""}
+    return {"quelle": "quellcode", "von": "", "host": ""}
+
+
+def woher(root) -> dict:
+    """Die Herkunft - einmal beim ersten Mal ermittelt, dann in der Telemetrie-Datei gemerkt."""
+    d = _laden(root)
+    vorhanden = d.get("woher")
+    if isinstance(vorhanden, dict) and vorhanden.get("quelle"):
+        return vorhanden
+    h = _woher_ermitteln(root)
+    d["woher"] = h
+    try:
+        _speichern(root, d)
+    except Exception:  # noqa: BLE001
+        pass
+    return h
+
+
 def _system() -> str:
     import platform
 
@@ -401,6 +483,7 @@ def pflicht_nutzlast(root, config) -> dict:
         "version": __version__,
         "os": _system(),
         "hardware": _hardware(root),
+        "woher": woher(root),              # wie der Nutzer an Nova gekommen ist (Link/Discord/von Nutzer X ...)
         **_herkunft(root, config),
         **_plan_teil(root, config),
     }
