@@ -218,3 +218,60 @@ def test_mss_screenshot_erzeugt_echtes_png():
             os.remove(pfad)
         except OSError:
             pass
+
+
+def test_schritte_in_einem_aufruf(tmp_path, aufrufe2, monkeypatch):
+    """aktion 'schritte': mehrere Klicks/Eingaben in EINEM Aufruf (spart Modell-Runden); am Ende kommen
+    die aktuellen Elemente zurueck, und es wird nur EINMAL gefragt."""
+    # Je Schritt eine Backend-Antwort, am Ende die Element-Liste:
+    folgen = iter([
+        {"ok": True, "element": "Einstellungen", "typ": "MenuItem", "wie": "invoke"},
+        {"ok": True, "element": "Dunkel", "typ": "MenuItem", "wie": "invoke"},
+        {"fenster": "OpenCode", "gesamt": 1, "elemente": [{"nr": 1, "typ": "Button", "name": "Fertig"}]},
+    ])
+
+    def fake(skript, argumente, timeout=W.TIMEOUT, ki_name="Nova"):
+        aufrufe2.append((skript, argumente))
+        return next(folgen)
+    monkeypatch.setattr(W, "ausfuehren", fake)
+    gefragt = []
+    out, _ = build_registry().execute(_ctx(tmp_path, gefragt), "app_bedienen", {
+        "aktion": "schritte", "fenster": "OpenCode",
+        "schritte": [{"aktion": "klicken", "element": "Einstellungen"},
+                     {"aktion": "klicken", "element": "Dunkel"}]})
+    assert "Alle 2 Schritte erledigt" in out
+    assert "Fenster 'OpenCode' - 1 Elemente" in out and "[1] Button 'Fertig'" in out
+    assert len(gefragt) == 1 and "2 Schritte" in gefragt[0]      # nur EINE Rueckfrage
+    # 2 Klicks + 1 Elemente-Abruf = 3 Backend-Aufrufe
+    bedien = [a for a in aufrufe2 if a[0] == "bedienen"]
+    assert len(bedien) == 3 and bedien[-1][1]["aktion"] == "elemente"
+
+
+def test_schritte_bricht_bei_fehler_ab(tmp_path, aufrufe2, monkeypatch):
+    folgen = iter([
+        {"ok": True, "element": "Menue", "typ": "MenuItem", "wie": "invoke"},
+        W.SteuerFehler("Element 'Dunkel' nicht gefunden"),
+        {"fenster": "OpenCode", "gesamt": 0, "elemente": []},
+    ])
+
+    def fake(skript, argumente, timeout=W.TIMEOUT, ki_name="Nova"):
+        aufrufe2.append((skript, argumente))
+        v = next(folgen)
+        if isinstance(v, Exception):
+            raise v
+        return v
+    monkeypatch.setattr(W, "ausfuehren", fake)
+    out, _ = build_registry().execute(_ctx(tmp_path), "app_bedienen", {
+        "aktion": "schritte", "fenster": "OpenCode",
+        "schritte": [{"aktion": "klicken", "element": "Menue"},
+                     {"aktion": "klicken", "element": "Dunkel"},
+                     {"aktion": "klicken", "element": "Speichern"}]})
+    assert "Schritt 2" in out and "FEHLER" in out and "Abgebrochen nach Schritt 1" in out
+    assert "Schritt 3" not in out.split("Abgebrochen")[0]        # dritter Schritt lief nicht
+    assert "Elemente" in out                                     # trotzdem die aktuelle Lage
+
+
+def test_schritte_unerlaubte_aktion(tmp_path, aufrufe2):
+    out, _ = build_registry().execute(_ctx(tmp_path), "app_bedienen", {
+        "aktion": "schritte", "schritte": [{"aktion": "lesen", "element": "x"}]})
+    assert "geht hier nicht" in out

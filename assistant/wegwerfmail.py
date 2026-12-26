@@ -1,7 +1,8 @@
 """Wegwerf-E-Mail-Postfach: eine temporaere Adresse fuer Anmeldungen, ohne die echte Adresse herzugeben.
 
 Nutzt kostenlose, SCHLUESSELLOSE Dienste (keine Anmeldung, kein API-Key): mail.tm, bei Drosselung/
-Ausfall weicht Nova automatisch auf den baugleichen Dienst mail.gw aus. Ablauf:
+Ausfall weicht Nova automatisch auf den baugleichen Dienst mail.gw aus, und wenn beide (gleicher
+Betreiber) keine Domain frei haben oder tot sind, auf den unabhaengigen Dienst Guerrilla Mail. Ablauf:
   1. erzeuge()        - legt ein Wegwerf-Postfach an und gibt {adresse, token, passwort, server} zurueck
   2. nachrichten(tok) - listet die eingegangenen Mails (neueste zuerst)
   3. nachricht(tok,id)- holt eine Mail im Volltext
@@ -56,7 +57,10 @@ def _retry_after(exc) -> float | None:
 def _einmal(method: str, url: str, token: str | None = None, body: dict | None = None):
     """Genau ein HTTP-Aufruf. Gibt (status, roh) zurueck; HTTPError wird zu (code, body), URLError fliegt."""
     daten = json.dumps(body).encode("utf-8") if body is not None else None
-    headers = {"Accept": "application/json"}
+    # Gezielt JSON-LD (Hydra) anfordern: mail.tm liefert bei "application/json" seit Ende 2026 eine nackte
+    # Liste statt des Objekts mit "hydra:member" - mit ld+json kommt zuverlaessig das Objekt. _mitglieder
+    # versteht zur Sicherheit beide Formen.
+    headers = {"Accept": "application/ld+json, application/json"}
     if daten is not None:
         headers["Content-Type"] = "application/json"
     if token:
@@ -97,7 +101,14 @@ def _json(roh: bytes) -> dict:
 
 
 def _mitglieder(roh: bytes) -> list:
-    d = _json(roh)
+    try:
+        d = json.loads(roh or b"[]")
+    except ValueError:
+        return []
+    if isinstance(d, list):          # mail.tm liefert bei "application/json" eine nackte Liste
+        return d
+    if not isinstance(d, dict):
+        return []
     m = d.get("hydra:member")
     if not isinstance(m, list):
         m = d.get("member")      # neuere JSON-LD-Variante schreibt nur "member"
@@ -154,6 +165,10 @@ def erzeuge(http=None) -> dict:
             continue
         pf["server"] = basis
         return pf
+    try:                                 # mail.tm/mail.gw beide aus (z.B. keine Domain frei) -> Guerrilla Mail
+        return _guerrilla_erzeuge()
+    except WegwerfFehler as exc:
+        fehler = fehler or exc
     raise fehler or WegwerfFehler("Gerade ist kein Wegwerf-Mail-Server frei. Bitte spaeter noch einmal.")
 
 
@@ -167,8 +182,82 @@ def _ruf(server: str | None, http):
     return call
 
 
+# ---------------------------------------------------------------- Ausweich-Anbieter: Guerrilla Mail
+# Unabhaengig von mail.tm/mail.gw (anderer Betreiber, andere API) - greift, wenn beide oben keine Domain
+# frei haben oder nicht erreichbar sind. Ebenfalls schluessellos und ohne Anmeldung. Zustand ueber sid_token.
+GUERRILLA = "guerrilla"
+_GUERRILLA_API = "https://api.guerrillamail.com/ajax.php"
+
+
+def _guerrilla_roh(params: dict) -> bytes:
+    """Ein GET gegen die Guerrilla-Mail-API (ueberschreibbar in Tests). Wirft WegwerfFehler bei Netzfehler."""
+    from urllib.parse import urlencode
+    req = urllib.request.Request(_GUERRILLA_API + "?" + urlencode(params),
+                                 headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.read()
+    except urllib.error.HTTPError as exc:
+        return exc.read() or b"{}"
+    except urllib.error.URLError as exc:
+        raise WegwerfFehler("Der Wegwerf-Mail-Dienst war nicht erreichbar - bist du online? "
+                            f"({getattr(exc, 'reason', exc)})") from exc
+
+
+def _guerrilla(params: dict) -> dict:
+    return _json(_guerrilla_roh(params))
+
+
+def _enttagge(html: str) -> str:
+    """Grobe HTML->Text-Umwandlung fuer Guerrilla-Mailtexte (die kommen als HTML)."""
+    import re
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html or "")
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|div|tr|li|h[1-6])>", "\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    import html as _h
+    text = _h.unescape(text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def _guerrilla_erzeuge() -> dict:
+    d = _guerrilla({"f": "get_email_address"})
+    adresse, sid = d.get("email_addr"), d.get("sid_token")
+    if not adresse or not sid:
+        raise WegwerfFehler("Gerade ist kein Wegwerf-Mail-Server frei. Bitte spaeter noch einmal.")
+    return {"adresse": str(adresse), "token": str(sid), "passwort": "", "server": GUERRILLA}
+
+
+def _guerrilla_nachrichten(sid: str) -> list:
+    d = _guerrilla({"f": "get_email_list", "offset": 0, "sid_token": sid})
+    out = []
+    for m in (d.get("list") or []):
+        if not isinstance(m, dict):
+            continue
+        out.append({"id": str(m.get("mail_id")),
+                    "von": m.get("mail_from") or "?",
+                    "betreff": m.get("mail_subject") or "(kein Betreff)",
+                    "intro": m.get("mail_excerpt") or "",
+                    "datum": m.get("mail_date") or m.get("mail_timestamp") or "",
+                    "gesehen": bool(int(m.get("mail_read") or 0))})
+    return out
+
+
+def _guerrilla_nachricht(sid: str, mid: str) -> dict:
+    d = _guerrilla({"f": "fetch_email", "email_id": str(mid), "sid_token": sid})
+    if not d.get("mail_id"):
+        raise WegwerfFehler("Diese Nachricht gibt es nicht mehr.")
+    return {"id": str(d.get("mail_id")),
+            "von": d.get("mail_from") or "?",
+            "betreff": d.get("mail_subject") or "(kein Betreff)",
+            "datum": d.get("mail_date") or "",
+            "text": _enttagge(d.get("mail_body") or "")}
+
+
 def nachrichten(token: str, http=None, server: str | None = None) -> list:
     """Eingegangene Mails (neueste zuerst): [{id, von, betreff, intro, datum, gesehen}]."""
+    if server == GUERRILLA and http is None:
+        return _guerrilla_nachrichten(token)
     call = _ruf(server, http)
     status, roh = call("GET", "/messages", token)
     if status in (429, 503):
@@ -189,6 +278,8 @@ def nachrichten(token: str, http=None, server: str | None = None) -> list:
 
 def nachricht(token: str, mid: str, http=None, server: str | None = None) -> dict:
     """Eine Mail im Volltext: {id, von, betreff, datum, text}."""
+    if server == GUERRILLA and http is None:
+        return _guerrilla_nachricht(token, mid)
     call = _ruf(server, http)
     status, roh = call("GET", f"/messages/{mid}", token)
     if status in (429, 503):

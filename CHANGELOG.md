@@ -4,6 +4,12 @@ Jede Version hat hier einen Abschnitt `## <Version> – <Datum>`. Der Updater ze
 beim Aktualisieren alle Abschnitte zwischen deiner und der neuen Version an, und
 deine KI erklärt sie dir in eigenen Worten.
 
+## 1.202.0 – 2026-12-26
+
+- **Wegwerf-Mail geht wieder.** Der Dienst dahinter hatte sein Format geändert, dadurch kam „Server nicht verfügbar". Das ist behoben, und wenn der Dienst mal ganz streikt, weicht Nova jetzt auf einen zweiten, unabhängigen Anbieter aus – weiterhin ohne Anmeldung und ohne deine echte Adresse.
+- **Der Werbeblocker überspringt jetzt auch Video-Werbung.** Auf YouTube drückt Nova den „Überspringen"-Knopf, sobald er da ist; geht das noch nicht, spult sie die Werbung stumm ans Ende. Bei Streaming-Anbietern (z. B. Prime Video) drückt sie einen sichtbaren „Werbung überspringen"-Knopf. Ehrlich dazu: Werbung, die fest in den Film eingebaut ist, lässt sich so nicht wegklicken.
+- **Nova arbeitet in Fenstern schneller.** Für einfache Abläufe (z. B. ein Menü öffnen und eine Einstellung umstellen) macht sie jetzt mehrere Schritte in einem Zug, statt für jeden Klick neu nachzudenken. Das spart spürbar Zeit.
+
 ## 1.201.1 – 2026-12-26
 
 - **Zwei kleine Korrekturen aus einem großen Funktions-Rundgang.**

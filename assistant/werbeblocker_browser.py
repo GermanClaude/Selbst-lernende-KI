@@ -38,7 +38,7 @@ from pathlib import Path
 from . import adblocker as A
 
 ORDNER = "nova-werbeblocker"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 LISTEN_ORDNER = "nova-werbeblocker-listen"
 LISTEN = (("easylist", "https://easylist.to/easylist/easylist.txt"),
           ("easylistgermany", "https://easylist.to/easylistgermany/easylistgermany.txt"))
@@ -642,6 +642,62 @@ def regeln(domains: list[str], erlaubt: list[str], gesperrt=None) -> list[dict]:
     return rs
 
 
+# Video-Werbung ueberspringen (2.x, Owner 26.12.2026: "auf YouTube die Werbe-Videos ueberspringen, bei Prime Video
+# und sowas automatisch skippen"). Laeuft NUR auf den Video-Seiten (YouTube, Prime Video/Amazon), nicht ueberall -
+# so wird nie versehentlich ein normaler Knopf geklickt. Fasst nur den Player an (Skip-Knopf, das Video selbst).
+# Ehrlich: Fest in den Stream eingebaute (server-seitige) Werbung laesst sich so NICHT ueberspringen; nur ein
+# sichtbarer Ueberspringen-Knopf bzw. eine getrennte Werbe-Einblendung.
+VIDEO_SKIP_MATCHES = ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*",
+                      "*://*.primevideo.com/*", "*://*.amazon.de/*", "*://*.amazon.com/*"]
+
+VIDEO_SKIP_JS = r"""/* Nova-Werbeblocker: Video-Werbung ueberspringen. Laeuft nur auf YouTube und Prime Video/Amazon.
+   YouTube: Skip-Knopf druecken; geht das noch nicht, die Werbung stumm ans Ende spulen; Overlay-Werbung schliessen.
+   Streaming: nur einen Knopf druecken, dessen Text eindeutig Werbung meint ("Werbung ueberspringen", "Skip ad").
+   Fasst nur den Player an, liest nichts mit, schickt nichts weg. Server-seitig eingebaute Werbung geht nicht. */
+(function () {
+  'use strict';
+  if (window.__novaVideoSkip) return;
+  window.__novaVideoSkip = true;
+  var host = location.hostname;
+  var istYoutube = /(^|\.)youtube(-nocookie)?\.com$/.test(host);
+
+  function sichtbar(el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function klick(el) { if (sichtbar(el)) { el.click(); return true; } return false; }
+
+  function youtube() {
+    var sel = '.ytp-ad-overlay-close-button, .ytp-ad-overlay-close-container, .ytp-ad-overlay-close-button-container';
+    document.querySelectorAll(sel).forEach(klick);                 // Overlay-/Banner-Werbung schliessen
+    var spieler = document.querySelector('.html5-video-player');
+    if (!spieler || !spieler.classList.contains('ad-showing')) return;
+    var skip = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, ' +
+      '.ytp-ad-skip-button-container button, button.ytp-ad-skip-button-modern');
+    if (klick(skip)) return;
+    var v = spieler.querySelector('video');                        // noch kein Skip: Werbung stumm ans Ende
+    if (v && isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) {
+      try { v.muted = true; v.currentTime = v.duration; } catch (e) {}
+    }
+  }
+
+  var WERBE_TEXT = /werbung \u00fcberspringen|anzeige \u00fcberspringen|skip ad\b|skip ads|skip advert|advertisement \u00fcberspringen|werbung\b.*\u00fcberspringen/i;
+  function streaming() {
+    var kn = document.querySelectorAll('button, [role="button"], .atvwebplayersdk-skipelement-button');
+    for (var i = 0; i < kn.length; i++) {
+      var t = ((kn[i].textContent || '') + ' ' + (kn[i].getAttribute('aria-label') || '')).trim();
+      if (WERBE_TEXT.test(t) && klick(kn[i])) return;
+    }
+  }
+
+  function tick() { try { istYoutube ? youtube() : streaming(); } catch (e) {} }
+  setInterval(tick, 500);
+  document.addEventListener('visibilitychange', tick);
+})();
+"""
+
+
 def manifest(mit_symbol: bool = True) -> dict:
     m = {
         "manifest_version": 3,
@@ -656,7 +712,8 @@ def manifest(mit_symbol: bool = True) -> dict:
         "content_scripts": [
             {"matches": ["<all_urls>"], "css": ["flaechen.css"], "all_frames": True, "run_at": "document_start"},
             {"matches": ["<all_urls>"], "js": ["popup_schutz.js"], "world": "MAIN", "all_frames": True,
-             "match_about_blank": True, "run_at": "document_start"}],
+             "match_about_blank": True, "run_at": "document_start"},
+            {"matches": VIDEO_SKIP_MATCHES, "js": ["video_skip.js"], "run_at": "document_idle"}],
     }
     if mit_symbol:
         m["icons"] = {"128": "symbol.png"}
@@ -682,6 +739,7 @@ def erzeugen(hosts, root, ordner: Path | None = None) -> dict:
                                           encoding="utf-8")
         (ziel / "flaechen.css").write_text(FLAECHEN_CSS, encoding="utf-8")
         (ziel / "popup_schutz.js").write_text(POPUP_JS, encoding="utf-8")
+        (ziel / "video_skip.js").write_text(VIDEO_SKIP_JS, encoding="utf-8")
         listen = listen_regeln(listen_laden(root))
         (ziel / "listen.json").write_text(json.dumps(listen, separators=(",", ":")), encoding="utf-8")
     except OSError as exc:
@@ -699,7 +757,9 @@ def veraltet(root) -> bool:
         m = json.loads((ordner_fuer(root) / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return True
-    return str(m.get("version") or "") != VERSION or not (ordner_fuer(root) / "popup_schutz.js").is_file()
+    return (str(m.get("version") or "") != VERSION
+            or not (ordner_fuer(root) / "popup_schutz.js").is_file()
+            or not (ordner_fuer(root) / "video_skip.js").is_file())
 
 
 def auffrischen(hosts, root, http=None, jetzt: float | None = None) -> dict:

@@ -137,7 +137,7 @@ def test_ausweichen_auf_zweiten_server(monkeypatch):
 
 
 def test_nicht_erreichbar_wird_gemeldet(monkeypatch):
-    # Beide Server offline -> klare Meldung, kein stilles Scheitern.
+    # Alle drei Dienste offline -> klare Meldung, kein stilles Scheitern.
     import types
     import urllib.error
     monkeypatch.setattr(WM, "time", types.SimpleNamespace(sleep=lambda *_: None))
@@ -145,9 +145,55 @@ def test_nicht_erreichbar_wird_gemeldet(monkeypatch):
     def fake_einmal(method, url, token=None, body=None):
         raise urllib.error.URLError("offline")
     monkeypatch.setattr(WM, "_einmal", fake_einmal)
+
+    def fake_guerrilla(params):
+        raise WM.WegwerfFehler("Der Wegwerf-Mail-Dienst war nicht erreichbar - bist du online? (offline)")
+    monkeypatch.setattr(WM, "_guerrilla_roh", fake_guerrilla)
     with pytest.raises(WM.WegwerfFehler) as ei:
         WM.erzeuge()
     assert "erreichbar" in str(ei.value).lower()
+
+
+def test_mitglieder_versteht_nackte_liste():
+    # mail.tm liefert bei "application/json" seit Ende 2026 eine nackte Liste statt {"hydra:member":[...]}.
+    assert WM._mitglieder(b'[{"domain": "a.tld", "isActive": true}]') == [{"domain": "a.tld", "isActive": True}]
+    assert WM._mitglieder(b'{"hydra:member": [{"domain": "b.tld"}]}') == [{"domain": "b.tld"}]
+    assert WM._mitglieder(b'{"member": [{"domain": "c.tld"}]}') == [{"domain": "c.tld"}]
+    assert WM._mitglieder(b'[]') == [] and WM._mitglieder(b'kaputt') == []
+
+
+def test_guerrilla_ausweich(monkeypatch):
+    # mail.tm + mail.gw haben keine Domain frei -> unabhaengiger Dienst Guerrilla Mail springt ein.
+    import types
+    import urllib.error
+    monkeypatch.setattr(WM, "time", types.SimpleNamespace(sleep=lambda *_: None))
+    monkeypatch.setattr(WM, "_einmal",
+                        lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("down")))
+
+    konto = {"sid": "SID-xyz", "adresse": "abc@guerrillamailblock.com"}
+
+    def fake_guerrilla(params):
+        f = params.get("f")
+        if f == "get_email_address":
+            return _enc({"email_addr": konto["adresse"], "sid_token": konto["sid"]})
+        if f == "get_email_list":
+            assert params["sid_token"] == konto["sid"]
+            return _enc({"list": [{"mail_id": "7", "mail_from": "shop@x.test",
+                                   "mail_subject": "Dein Code", "mail_excerpt": "…",
+                                   "mail_date": "2026-12-26 00:00:00", "mail_read": "0"}]})
+        if f == "fetch_email":
+            return _enc({"mail_id": params["email_id"], "mail_from": "shop@x.test",
+                         "mail_subject": "Dein Code", "mail_date": "2026-12-26 00:00:00",
+                         "mail_body": "<p>Dein Code lautet <b>4321</b>.</p>"})
+        return _enc({})
+    monkeypatch.setattr(WM, "_guerrilla_roh", fake_guerrilla)
+
+    pf = WM.erzeuge()
+    assert pf["server"] == WM.GUERRILLA and pf["adresse"] == konto["adresse"] and pf["token"] == konto["sid"]
+    msgs = WM.nachrichten(pf["token"], server=pf["server"])
+    assert len(msgs) == 1 and msgs[0]["id"] == "7" and msgs[0]["gesehen"] is False
+    voll = WM.nachricht(pf["token"], "7", server=pf["server"])
+    assert "4321" in voll["text"] and "<b>" not in voll["text"]    # HTML wird zu Text
 
 
 # -- Controller-Seite + Premium-Gating ---------------------------------------------

@@ -211,7 +211,7 @@ def test_erweiterung_11_mit_popup_schutz_und_listen(tmp_path):
     assert r["ok"] and r["listen_regeln"] == 0
     assert json.loads((ordner / "listen.json").read_text(encoding="utf-8")) == []   # noch keine Listen: leer, gueltig
     m = json.loads((ordner / "manifest.json").read_text(encoding="utf-8"))
-    assert m["version"] == W.VERSION == "1.1.0" and m["permissions"] == ["declarativeNetRequest"]
+    assert m["version"] == W.VERSION == "1.2.0" and m["permissions"] == ["declarativeNetRequest"]
     assert [x["path"] for x in m["declarative_net_request"]["rule_resources"]] == ["regeln.json", "listen.json"]
     js = [c for c in m["content_scripts"] if "js" in c][0]
     assert js["js"] == ["popup_schutz.js"] and js["world"] == "MAIN" and js["run_at"] == "document_start"
@@ -294,3 +294,27 @@ def test_reiter_zeigt_listen_und_popup_schutz(tmp_path, monkeypatch):
         assert "Pop-up-Schutz" in r["hinweis"] and "EasyList" in r["hinweis"]
     finally:
         ctl.shutdown()
+
+
+def test_video_skip_skript(tmp_path):
+    """Video-Werbung ueberspringen: Skript liegt in der Erweiterung, haengt nur an den Video-Seiten, ist
+    ASCII, fasst nur den Player an und schickt nichts weg."""
+    import json as _json
+    hosts = tmp_path / "hosts"
+    hosts.write_text("", encoding="utf-8")
+    W.erzeugen(hosts, tmp_path)
+    ordner = W.ordner_fuer(tmp_path)
+    code = (ordner / "video_skip.js").read_text(encoding="utf-8")
+    assert code == W.VIDEO_SKIP_JS and code.isascii()
+    m = _json.loads((ordner / "manifest.json").read_text(encoding="utf-8"))
+    vs = [c for c in m["content_scripts"] if c.get("js") == ["video_skip.js"]][0]
+    assert "*://*.youtube.com/*" in vs["matches"] and "*://*.primevideo.com/*" in vs["matches"]
+    assert vs["matches"] == W.VIDEO_SKIP_MATCHES and "<all_urls>" not in vs["matches"]   # nur Video-Seiten
+    assert vs["run_at"] == "document_idle"
+    for stueck in ("ad-showing", "ytp-ad-skip-button", "currentTime", "muted", "__novaVideoSkip"):
+        assert stueck in code, stueck
+    for netz in ("fetch(", "XMLHttpRequest", "sendBeacon", "chrome.runtime", "localStorage"):
+        assert netz not in code, netz
+    assert W.veraltet(tmp_path) is False
+    (ordner / "video_skip.js").unlink()
+    assert W.veraltet(tmp_path) is True                 # fehlt das Skript, schreibt Nova die Erweiterung neu
